@@ -74,10 +74,12 @@ export const PLOT_SUBCOMMANDS = [
     'geography-abs',
     'marketcap',
     'marketcap-abs',
-    'valuation',
+    'decision',
 ];
 
 export const HELP_SUBCOMMANDS = ['filter'];
+
+export const DECISION_COMMANDS = ['decision', 'dec'];
 
 export const VALUATION_HORIZON_FLAG_MAP = {
     all: 'full',

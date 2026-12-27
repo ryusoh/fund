@@ -1,3 +1,11 @@
+import { INITIAL_CHART_DATE_RANGE } from '../../../config.js';
+import { transactionState, setChartDateRange } from '../../state.js';
+import {
+    formatDateRange,
+    parseDateRange,
+    parseSimplifiedDateRange,
+    updateContextYearFromRange,
+} from '../dateUtils.js';
 import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
 import { VALUATION_HORIZON_FLAG_MAP, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
@@ -5,7 +13,7 @@ import { showOnlyTerminalPane } from '../../paneVisibility.js';
 import { DEFAULT_TERMINAL_CHARS, measureTerminalChars } from '../textWrap.js';
 
 let labModulePromise = null;
-let paneInitialized = false;
+let paneInitialization = null;
 
 function loadLabModule() {
     if (!labModulePromise) {
@@ -14,7 +22,7 @@ function loadLabModule() {
     return labModulePromise;
 }
 
-const USAGE_LINE = `Usage: plot valuation | plot valuation <TICKER> [${VALUATION_HORIZON_FLAGS.join('|')}] (alias: p val)`;
+const USAGE_LINE = `Usage: plot decision | plot decision <TICKER> [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: p dec)`;
 
 function parseHorizonFlag(flag) {
     return flag && Object.prototype.hasOwnProperty.call(VALUATION_HORIZON_FLAG_MAP, flag)
@@ -22,15 +30,69 @@ function parseHorizonFlag(flag) {
         : null;
 }
 
-function resolveHorizonMode(lab, flag, isPaneVisible) {
-    const explicit = parseHorizonFlag(flag);
-    if (explicit) {
-        return explicit;
+// The boot range is the portfolio preset. A ticker has its own default cone.
+function selectedRange() {
+    const range = transactionState.chartDateRange;
+    if ((!range?.from && !range?.to) || transactionState.chartDateRangeIsPreset) {
+        return null;
     }
-    if (isPaneVisible && typeof lab.getActiveAnalysisHorizonMode === 'function') {
-        return lab.getActiveAnalysisHorizonMode() === 'full' ? 'full' : '2y';
+    return range;
+}
+
+function parseDecisionDates(option, tokens) {
+    const pair = option.split(':');
+    const bounded = pair.length === 2 && !['from', 'f', 'to'].includes(pair[0]);
+    if (tokens.length === 1 && !bounded) {
+        return parseSimplifiedDateRange(option);
     }
-    return '2y';
+    // Calendar-year inputs in the shared long form stop at year + 5. Use
+    // equivalent quarter boundaries through the ticker's model horizon.
+    const args = bounded ? [pair[0], 'to', pair[1]] : tokens;
+    return parseDateRange(
+        args.map((token, i) => (/^\d{4}$/.test(token) ? token + (i === 2 ? 'q4' : 'q1') : token))
+    );
+}
+
+function parseOptions(tokens) {
+    if (!tokens.length) {
+        return {};
+    }
+    const option = tokens.join(' ').toLowerCase();
+    const horizon = parseHorizonFlag(option);
+    if (horizon || ['alltime', 'reset', 'clear'].includes(option)) {
+        return { horizonMode: horizon || 'full' };
+    }
+    // Reject partial numbers before the shared parsers attempt a year prefix.
+    const parts = option.split(/[: ]/);
+    if (!parts.every((part) => /^(?:from|f|to|\d{4}|(?:\d{4})?q[1-4])$/.test(part))) {
+        return null;
+    }
+    const range = parseDecisionDates(option, tokens);
+    return range.from || range.to ? { range } : null;
+}
+
+function showFilteredTicker(lab, symbol, options, appendMessage, preserveHorizon = true) {
+    const range = options.horizonMode ? null : options.range || selectedRange();
+    const horizonMode =
+        options.horizonMode || (preserveHorizon ? lab.getActiveAnalysisHorizonMode() : '2y');
+    const snapshot = lab.showTickerDecision(symbol, {
+        horizonMode,
+        ...(range && { dateRange: range }),
+    });
+    if (!snapshot) {
+        return false;
+    }
+    if (options.range || options.horizonMode) {
+        const next =
+            range || (horizonMode === 'full' ? { from: null, to: null } : INITIAL_CHART_DATE_RANGE);
+        setChartDateRange(next);
+        updateContextYearFromRange(next);
+    }
+    updateCrosshairUI(null, null);
+    appendMessage(
+        range ? `${symbol} · ${formatDateRange(range)}\n${snapshot.text}` : snapshot.text
+    );
+    return true;
 }
 
 async function initPane(lab) {
@@ -38,10 +100,10 @@ async function initPane(lab) {
     if (!section) {
         return null;
     }
-    if (!paneInitialized) {
-        paneInitialized = true;
-        await lab.initAnalysisPane(section);
+    if (!paneInitialization) {
+        paneInitialization = lab.initAnalysisPane(section);
     }
+    await paneInitialization;
     setAnalysisAutocompleteSymbols(lab.getAnalysisSymbols());
     return section;
 }
@@ -85,7 +147,11 @@ export async function openTickerValuation(symbol, { horizonMode } = {}) {
     const explicitHorizon = horizonMode === 'full' || horizonMode === '2y' ? horizonMode : null;
     const preservedHorizon = lab.getActiveAnalysisHorizonMode() === 'full' ? 'full' : '2y';
     const resolvedHorizon = explicitHorizon || preservedHorizon;
-    return lab.showTickerDecision(symbol, { horizonMode: resolvedHorizon });
+    const range = selectedRange();
+    return lab.showTickerDecision(symbol, {
+        horizonMode: resolvedHorizon,
+        ...(range && { dateRange: range }),
+    });
 }
 
 function formatBoardPercent(value) {
@@ -180,7 +246,7 @@ function formatAsciiBoardRow(cells, widths) {
 
 function formatBoardMessage(board) {
     if (!board || !Array.isArray(board.rows) || board.rows.length === 0) {
-        return `No valuation tickers loaded.\n${USAGE_LINE}`;
+        return `No decision tickers loaded.\n${USAGE_LINE}`;
     }
     const rows = board.rows.map((row) => {
         const decision = row.decision || {};
@@ -222,7 +288,7 @@ function formatBoardMessage(board) {
 }
 
 function getVisibleAnalysisSection() {
-    if (!paneInitialized) {
+    if (!paneInitialization) {
         return null;
     }
     const section = document.getElementById('analysisSection');
@@ -232,7 +298,7 @@ function getVisibleAnalysisSection() {
 async function handleBoardSubcommand(lab, appendMessage) {
     const section = await initPane(lab);
     if (!section) {
-        appendMessage('Valuation pane is not available on this page.');
+        appendMessage('Decision pane is not available on this page.');
         return;
     }
     const board = lab.showDecisionBoard();
@@ -241,25 +307,30 @@ async function handleBoardSubcommand(lab, appendMessage) {
     appendMessage(formatBoardMessage(board));
 }
 
-async function handleTickerSubcommand(lab, rawSymbol, flag, appendMessage) {
+async function handleTickerSubcommand(lab, rawSymbol, tokens, appendMessage) {
+    const options = parseOptions(tokens);
+    if (!options) {
+        appendMessage(`Unknown decision option: ${tokens.join(' ')}\n${USAGE_LINE}`);
+        return;
+    }
     const symbol = rawSymbol.toUpperCase();
     const visibleSection = getVisibleAnalysisSection();
-    const horizonMode = resolveHorizonMode(lab, flag, Boolean(visibleSection));
     const activeCfg = visibleSection ? lab.getActiveAnalysisConfig() : null;
-    const activeHorizon =
-        typeof lab.getActiveAnalysisHorizonMode === 'function'
-            ? lab.getActiveAnalysisHorizonMode()
-            : '2y';
-    if (visibleSection && activeCfg?.symbol === symbol && activeHorizon === horizonMode) {
+    const repeat =
+        !tokens.length ||
+        (options.horizonMode &&
+            !selectedRange() &&
+            options.horizonMode === lab.getActiveAnalysisHorizonMode());
+    if (visibleSection && activeCfg?.symbol === symbol && repeat) {
         visibleSection.classList.add('is-hidden');
         updateCrosshairUI(null, null);
-        appendMessage(`Hidden ${symbol} valuation chart.`);
+        appendMessage(`Hidden ${symbol} decision chart.`);
         return;
     }
 
     const section = await initPane(lab);
     if (!section) {
-        appendMessage('Valuation pane is not available on this page.');
+        appendMessage('Decision pane is not available on this page.');
         return;
     }
 
@@ -275,19 +346,17 @@ async function handleTickerSubcommand(lab, rawSymbol, flag, appendMessage) {
     }
 
     if (!(await openAnalysisPane(lab))) {
-        appendMessage('Valuation pane is not available on this page.');
+        appendMessage('Decision pane is not available on this page.');
         return;
     }
 
-    const snapshot = lab.showTickerDecision(symbol, { horizonMode });
-    if (snapshot) {
-        appendMessage(snapshot.text);
+    if (showFilteredTicker(lab, symbol, options, appendMessage, Boolean(visibleSection))) {
         return;
     }
 
     const available = lab.getAnalysisSymbols().join(', ');
     appendMessage(
-        `Unknown valuation symbol: ${rawSymbol}\nAvailable symbols: ${available}\n${USAGE_LINE}`
+        `Unknown decision symbol: ${rawSymbol}\nAvailable symbols: ${available}\n${USAGE_LINE}`
     );
 }
 
@@ -298,47 +367,32 @@ export async function handleActiveValuationShortcut(cmdLower, args, { appendMess
     }
 
     const lab = await loadLabModule();
-    const shortcutHorizon = parseHorizonFlag(cmdLower);
-    if (shortcutHorizon && args.length === 0) {
-        const activeCfg = lab.getActiveAnalysisConfig();
-        if (!activeCfg?.symbol) {
-            return false;
-        }
-        const snapshot = lab.showTickerDecision(activeCfg.symbol, {
-            horizonMode: shortcutHorizon,
-        });
-        if (snapshot) {
-            appendMessage(snapshot.text);
-        }
+    const upper = cmdLower.toUpperCase();
+    if (lab.getAnalysisSymbols().includes(upper)) {
+        await handleTickerSubcommand(lab, upper, args, appendMessage);
         return true;
     }
-
-    const upper = cmdLower.toUpperCase();
-    if (!lab.getAnalysisSymbols().includes(upper)) {
+    const options = cmdLower === 'summary' ? {} : parseOptions([cmdLower, ...args]);
+    const symbol = options && lab.getActiveAnalysisConfig()?.symbol;
+    if (!symbol) {
+        if (!options && /^(?:\d{4}|q\d|(?:from|f|to):)/.test(cmdLower)) {
+            appendMessage(
+                `Unknown decision option: ${[cmdLower, ...args].join(' ')}\n${USAGE_LINE}`
+            );
+            return true;
+        }
         return false;
     }
-    const flag = args[0] ? String(args[0]).trim().toLowerCase() : '';
-    if (flag && !parseHorizonFlag(flag)) {
-        appendMessage(`Unknown valuation option: ${args[0]}\n${USAGE_LINE}`);
-        return true;
-    }
-    await handleTickerSubcommand(lab, upper, flag, appendMessage);
+    showFilteredTicker(lab, symbol, options, appendMessage);
     return true;
 }
 
 export async function handleAnalysisCommand(args, { appendMessage }) {
-    const first = args[0] ? String(args[0]).trim() : '';
-    const flag = args[1] ? String(args[1]).trim().toLowerCase() : '';
-    if (first && flag && !parseHorizonFlag(flag)) {
-        appendMessage(`Unknown valuation option: ${args[1]}\n${USAGE_LINE}`);
-        return;
-    }
-
+    const [first, ...tokens] = args.map((arg) => String(arg).trim()).filter(Boolean);
     const lab = await loadLabModule();
     if (!first) {
         await handleBoardSubcommand(lab, appendMessage);
         return;
     }
-
-    await handleTickerSubcommand(lab, first, flag, appendMessage);
+    await handleTickerSubcommand(lab, first, tokens, appendMessage);
 }

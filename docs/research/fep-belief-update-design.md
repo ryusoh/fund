@@ -12,7 +12,7 @@ Resolved interactively via `/grill-me` (two rounds, Q1–Q7) and live codebase/m
 
 | Branch                                     | Locked Decision                                                                                                                                                                                                                                                                                                                                             |
 | :----------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Q1 · Surface & UI Coupling**             | **CLI & skill-only — zero changes to `event_scanner.py`, `event_flags.json`, or `decision.js`.** Keep `plot valuation` deterministic and uncluttered, avoid market-noise CI failures in `prediction-sweep.yml`, and put all FEP diagnostics into `scripts/analysis/belief_gap.py` + `/thesis-update`.                                                       |
+| **Q1 · Surface & UI Coupling**             | **CLI & skill-only — zero changes to `event_scanner.py`, `event_flags.json`, or `decision.js`.** Keep `plot decision` deterministic and uncluttered, avoid market-noise CI failures in `prediction-sweep.yml`, and put all FEP diagnostics into `scripts/analysis/belief_gap.py` + `/thesis-update`.                                                        |
 | **Q2 · Expectations-Inversion Anchor**     | **Dual-anchor: `targetCagr` (`V_buy` hurdle, e.g. `12%` stocks / `8%` `VT`) primary + `benchmark` (`V_fair`, e.g. `6.5%` / `5%`) secondary.** Avoids the `10y` discounting distortion where `6.5%` makes `GOOG` look `-62%` undervalued (`g_base* = -11.5%`), while `12%` yields realistic hurdle expectations (`g_base* = 5.4%`).                          |
 | **Q3 · Surprisal Scope**                   | **Audit both Price-vs-Value surprisal AND Revealed-Preference Kelly surprisal.** Decompose both market-vs-model price divergence ($\lvert \ln(P_0 / V_{\text{buy}}) \rvert$) and portfolio-vs-model weight divergence ($\lvert w_{\text{curr}} - w_{\text{rec}} \rvert > \delta$, especially when `decision_journal` logs `HOLD`).                          |
 | **Q4 · Investigation & Clearance Storage** | **Reuse existing `data/analysis/<TICKER>.json` schema (`open_questions`, `predictions[]`, `decision_journal`, `belief_state.as_of`) + `/thesis-update <SYM> gap` mode.** Zero new JSON keys in `sync_configs.py` and zero orphan TODO markdown files.                                                                                                       |
@@ -31,11 +31,11 @@ Under Karl Friston's **Free Energy Principle (Active Inference)**, an investor m
 
 Minimizing variational free energy $F$ requires choosing between **Pragmatic Action** (buy/add/trim/sell in the world) and **Epistemic Inference** (foraging for missing primary evidence or fixing basis/parameter drift in $q(\theta)$).
 
-`plot valuation` (`js/pages/analysis/decision.js`) already solves the **pragmatic action** mapping deterministically, assuming infinite model precision whenever Gate 1 (`thesis_intact_probability >= 0.15` and effective `eps > 0`) holds. However, asking an LLM ad-hoc for "a TODO list to investigate" lacks mathematical grounding: without inverting the generative model first, ad-hoc checklists produce generic boilerplate ("check margins, check competition") and confirmation bias.
+`plot decision` (`js/pages/analysis/decision.js`) already solves the **pragmatic action** mapping deterministically, assuming infinite model precision whenever Gate 1 (`thesis_intact_probability >= 0.15` and effective `eps > 0`) holds. However, asking an LLM ad-hoc for "a TODO list to investigate" lacks mathematical grounding: without inverting the generative model first, ad-hoc checklists produce generic boilerplate ("check margins, check competition") and confirmation bias.
 
 ```mermaid
 flowchart LR
-    PV["plot valuation (p val)"] -->|"Price or Kelly gap spotted"| BG["belief_gap.py (Deterministic CLI)"]
+    PV["plot decision (p dec)"] -->|"Price or Kelly gap spotted"| BG["belief_gap.py (Deterministic CLI)"]
     BG -->|"Step 0: Hygiene"| H["Basis Check: fwdEPS, drivers drift, EV/MC, stale as_of"]
     BG -->|"Step 1: Invert P0 & w_curr"| I["Implied p_bear*, g_base*, Δg*, exitPe*, σ*, ½K(fwdEPS)"]
     BG -->|"Step 2: Rank EIG"| S["Scenario & drivers log-elasticities + industry_thesis peers"]
@@ -207,7 +207,7 @@ venv/bin/python scripts/sync_commands.py && make sync-check && venv/bin/pytest t
 
 - **Files to touch:**
     - `docs/fermat-pascal-kelly-system.md` (add 1-line pointer in §4 Bayesian Updating Layer to `docs/research/fep-belief-update-design.md`)
-    - `docs/analysis-decision-chart-design.md` (add pointer for out-of-band belief auditing when `plot valuation` surfaces large valuation/Kelly gaps)
+    - `docs/analysis-decision-chart-design.md` (add pointer for out-of-band belief auditing when `plot decision` surfaces large valuation/Kelly gaps)
 - **Verify:**
 
 ```bash
@@ -237,7 +237,7 @@ Auditing only $q_{\text{json}}(\theta)$ against $o_{\text{filings}, P_0}$ leaves
 ```mermaid
 flowchart LR
     ANKI["金融 Deck (Local Staged Notes, Graph & FSRS Stats)"] -->|"Step 0B: anki_prior"| PRIOR["Prior Brief: Consolidated Hubs, Fragile Gaps, 1-Hop Blanket"]
-    PV["plot valuation"] --> BG["belief_gap.py (Inversions + EIG)"]
+    PV["plot decision"] --> BG["belief_gap.py (Inversions + EIG)"]
     BG & PRIOR --> TRI["Step 1: 3-Way FEP Triangulation (P0 x q_json x q_anki)"]
     TRI -->|"1. Uncompiled Prior"| COMP["Compile mechanism -> scenarios / drivers / thesis"]
     TRI -->|"2. Falsified Card"| DUAL["Patch JSON + stage 金融 card reconsolidation"]

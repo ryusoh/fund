@@ -71,18 +71,23 @@ describe('updateTerminalCrosshair and helpers', () => {
             }
         );
 
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay.style.visibility).toBe('visible');
 
-        overlay.classList.remove('terminal-crosshair-active');
-        const transitionEndEvent = new Event('transitionend');
-        overlay.dispatchEvent(transitionEndEvent);
+        // A transition can end before the first hover frame runs on a busy page.
+        overlay.dispatchEvent(new Event('transitionend'));
+        jest.runAllTimers();
+        expect(overlay.style.visibility).toBe('visible');
+        expect(overlay.classList.contains('terminal-crosshair-active')).toBe(true);
+
+        updateTerminalCrosshair(null, null);
+        overlay.dispatchEvent(new Event('transitionend'));
         expect(overlay.style.visibility).toBe('hidden');
     });
 
     it('hides overlay when snapshot is null', () => {
         updateTerminalCrosshair({ header: 'Test Header', dateLabel: '2024-01-01' }, null);
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay).toBeTruthy();
 
         updateTerminalCrosshair(null, null);
@@ -103,7 +108,7 @@ describe('updateTerminalCrosshair and helpers', () => {
                 entries: [],
             }
         );
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay.style.visibility).toBe('visible');
     });
 
@@ -123,7 +128,7 @@ describe('updateTerminalCrosshair and helpers', () => {
         );
 
         global.Intl = originalIntl;
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay.style.visibility).toBe('visible');
     });
 
@@ -155,13 +160,13 @@ describe('updateTerminalCrosshair and helpers', () => {
                 ],
             }
         );
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay.style.visibility).toBe('visible');
     });
 
     it('covers empty snapshot branches', () => {
         updateTerminalCrosshair({}, { start: 1, end: 2, durationDays: 1, entries: [] });
-        const overlay = document.querySelector('.terminal-crosshair-overlay');
+        const overlay = document.getElementById('terminalCrosshairOverlay');
         expect(overlay.style.visibility).toBe('visible');
     });
 });
@@ -172,8 +177,6 @@ describe('initTerminal command processing and events', () => {
     let outputContainer;
     let terminalContainer;
     let searchInput;
-    let matchCount;
-    let searchArrows;
 
     beforeAll(() => {
         // Reset DOM for these tests
@@ -189,19 +192,15 @@ describe('initTerminal command processing and events', () => {
         outputContainer = document.getElementById('terminalOutput');
         terminalContainer = document.getElementById('terminalContainer');
         searchInput = document.getElementById('terminalSearchInput');
-        matchCount = document.getElementById('searchMatchCount');
-        searchArrows = document.getElementById('searchArrows');
 
-        terminalObj = initTerminal(
-            /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
-                inputElement,
-                outputContainer,
-                terminal: terminalContainer,
-                searchInput,
-                matchCount,
-                searchArrows,
-            })
-        );
+        terminalObj = initTerminal({
+            filterAndSort: jest.fn(),
+            toggleTable: jest.fn(),
+            closeAllFilterDropdowns: jest.fn(),
+            resetSortState: jest.fn(),
+            chartManager: null,
+            onCommandExecuted: jest.fn(),
+        });
     });
 
     it('handles empty command', async () => {
@@ -218,10 +217,11 @@ describe('initTerminal command processing and events', () => {
     });
 
     it('handles unknown command with hint', async () => {
-        // Mock to return false for foobar to trigger 'Command not found'
-        jest.mocked(commands.executeCommand).mockResolvedValueOnce(false);
+        jest.mocked(commands.executeCommand).mockImplementationOnce(async (command, context) => {
+            context.appendMessage('Command not found: ' + command);
+        });
         await terminalObj.processCommand('foobar');
-        expect(outputContainer.innerHTML).toContain('foobar');
+        expect(outputContainer.textContent).toContain('Command not found: foobar');
     });
 
     it('handles keyboard navigation (ArrowUp, ArrowDown)', () => {

@@ -183,33 +183,43 @@ describe('autocomplete.js', () => {
             expect(autocompleteState.matches).toEqual(constants.HELP_SUBCOMMANDS);
         });
 
-        test('should autocomplete plot valuation, tickers, and all horizon flag (and retire an/analysis)', () => {
+        test('should autocomplete plot decision, tickers, and all horizon flag (and retire an/analysis)', () => {
             setAnalysisAutocompleteSymbols(['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']);
 
             input.value = 'p v';
             autocompleteCommand(input);
-            expect(autocompleteState.matches).toEqual(['volatility', 'valuation']);
-
-            input.value = 'p va';
+            expect(autocompleteState.matches).toEqual(['volatility']);
+            input.value = 'plot de';
             autocompleteCommand(input);
-            expect(input.value).toBe('p valuation ');
-
-            input.value = 'p val go';
+            expect(input.value).toBe('plot decision ');
+            input.value = 'p dec go';
             autocompleteCommand(input);
-            expect(input.value).toBe('p val GOOG ');
+            expect(input.value).toBe('p dec GOOG ');
+            autocompleteCommand(input);
+            expect(autocompleteState.matches).toEqual(['all', 'default']);
+            input.value = 'plot decision ANET a';
+            autocompleteCommand(input);
+            expect(input.value).toBe('plot decision ANET all ');
 
-            input.value = 'plot valuation c';
+            for (const prefix of ['p va', 'p val go', 'plot valuation c']) {
+                input.value = prefix;
+                autocompleteCommand(input);
+                expect(autocompleteState.matches).toEqual([]);
+                expect(input.value).toBe(prefix);
+            }
+
+            input.value = 'plot decision c';
             autocompleteCommand(input);
             expect(autocompleteState.matches).toEqual(['CBRS']);
-            expect(input.value).toBe('plot valuation CBRS ');
+            expect(input.value).toBe('plot decision CBRS ');
 
-            input.value = 'p val ANET a';
+            input.value = 'p dec ANET a';
             autocompleteCommand(input);
-            expect(input.value).toBe('p val ANET all ');
+            expect(input.value).toBe('p dec ANET all ');
 
-            input.value = 'p val ANET d';
+            input.value = 'p dec ANET d';
             autocompleteCommand(input);
-            expect(input.value).toBe('p val ANET default ');
+            expect(input.value).toBe('p dec ANET default ');
 
             input.value = 'an go';
             autocompleteCommand(input);

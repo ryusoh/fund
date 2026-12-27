@@ -132,7 +132,9 @@ export function createChartManager(options = {}) {
 
     const renderFrame = async (timestamp) => {
         pendingFrame = null;
-        const canvas = document.getElementById('runningAmountCanvas');
+        const canvas = /** @type {HTMLCanvasElement | null} */ (
+            document.getElementById('runningAmountCanvas')
+        );
         if (!canvas) {
             stopAnimationsAndCrosshair();
             return;
@@ -207,9 +209,13 @@ export function createChartManager(options = {}) {
                 stopAnimationsAndCrosshair();
                 return;
             }
+            // A hidden plot must not clear the active analysis pane's crosshair.
+            if (canvas.offsetWidth === 0 || canvas.offsetHeight === 0) {
+                return;
+            }
             const overlay = resolveCrosshairOverlay(canvas);
             if (!overlay) {
-                this.redraw(timestamp);
+                this.redraw();
                 return;
             }
             const dpr = window.devicePixelRatio || 1;

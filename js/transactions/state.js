@@ -1,4 +1,4 @@
-import { CURRENCY_SYMBOLS } from '@js/config.js';
+import { CURRENCY_SYMBOLS, INITIAL_CHART_DATE_RANGE } from '@js/config.js';
 
 const sortState = { column: 'tradeDate', order: 'desc' };
 const DEFAULT_CURRENCY = 'USD';
@@ -15,6 +15,7 @@ export const transactionState = {
     historicalPrices: {},
     activeChart: 'contribution', // 'contribution' or 'performance'
     chartDateRange: { from: null, to: null },
+    chartDateRangeIsPreset: false,
     /** @type {Record<string, boolean>} */
     chartVisibility: {
         contribution: true,
@@ -124,7 +125,10 @@ export function setHistoricalPrices(prices) {
     transactionState.historicalPrices = prices && typeof prices === 'object' ? prices : {};
 }
 
-export function setChartDateRange({ from, to }) {
+export function setChartDateRange(range) {
+    // An explicit 'from' filter may have exactly the same dates as the boot preset.
+    transactionState.chartDateRangeIsPreset = range === INITIAL_CHART_DATE_RANGE;
+    const { from, to } = range;
     transactionState.chartDateRange = { from, to };
 }
 

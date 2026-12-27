@@ -74,6 +74,55 @@ async function measureStage(page) {
     });
 }
 
+// Use stable prices so local data refreshes cannot remove the two-column case.
+async function checkCrosshair(page, width, decimals) {
+    await page.setViewportSize({ width, height: VIEWPORT.height });
+    await page.evaluate(async (fractional) => {
+        const { buildValuationCrosshairSnapshot } =
+            await import('/js/pages/analysis/decisionChart.js');
+        const { updateTerminalCrosshair } = await import('/js/transactions/terminal.js');
+        const levels = fractional ? [66.12, 72.34, 78.56, 84.78, 91.23] : [157, 173, 190, 209, 230];
+        const hit = {
+            side: 'past',
+            date: '2026-09-28',
+            close: levels[2],
+            channel: { levels: levels.map((end) => ({ end })) },
+            study: {
+                bands: { lower: levels[0], mean: levels[2], upper: levels[4] },
+                rsi: 45,
+                ...(fractional && { structure: { side: 'Top', price: 99 }, setup: 1 }),
+            },
+            zoneLabel: 'RICH',
+            bands: { strongBuy: levels[0], buy: levels[1], fair: levels[3], sell: levels[4] },
+        };
+        const canvas = document.querySelector('#decisionChartCanvas');
+        const snap = buildValuationCrosshairSnapshot(hit, canvas.getBoundingClientRect(), {
+            symbol: 'XYZ',
+        });
+        updateTerminalCrosshair(snap);
+        const panel = document.querySelector('.terminal-crosshair-panel');
+        const groups = panel.querySelectorAll('.terminal-crosshair-group');
+        const [left, right] = Array.from(groups, (g) => g.getBoundingClientRect());
+        const row = panel.querySelector('.terminal-crosshair-row');
+        for (const r of panel.querySelectorAll('.terminal-crosshair-row')) {
+            if (r.offsetHeight !== row.offsetHeight || r.scrollWidth > r.clientWidth + 1) {
+                throw new Error('Wrapped or clipped crosshair reading: ' + r.textContent);
+            }
+        }
+        if (panel.scrollHeight > panel.clientHeight + 1 || panel.offsetTop < 0) {
+            throw new Error('Clipped crosshair panel at ' + innerWidth + 'px');
+        }
+        const paired = left.right <= right.left;
+        if (!paired && !fractional) {
+            throw new Error('Expected two columns for short prices');
+        }
+        if (paired && Math.abs(left.bottom - right.bottom) > 1) {
+            throw new Error('Crosshair columns must align at the bottom');
+        }
+        updateTerminalCrosshair(null);
+    }, decimals);
+}
+
 async function main() {
     const base = `http://localhost:${PORT}`;
     let serverErr = '';
@@ -166,7 +215,7 @@ async function main() {
 
         // Gate 1 (thesis broken) tickers behave like `stats` commands: print
         // summary text to #terminalOutput without revealing #analysisSection.
-        await runCommand(page, 'p val cbrs');
+        await runCommand(page, 'p dec cbrs');
         await page.waitForFunction(
             () => {
                 const out = document.querySelector('#terminalOutput');
@@ -180,10 +229,10 @@ async function main() {
             return Boolean(sec && sec.classList.contains('is-hidden'));
         });
         if (!cbrsSectionHidden) {
-            throw new Error("expected #analysisSection to stay hidden after 'p val cbrs'");
+            throw new Error("expected #analysisSection to stay hidden after 'p dec cbrs'");
         }
 
-        await runCommand(page, 'plot valuation');
+        await runCommand(page, 'plot decision');
         await page.waitForFunction(
             () => {
                 const out = document.querySelector('#terminalOutput');
@@ -225,7 +274,7 @@ async function main() {
             };
         });
         if (!boardLayout.hidden) {
-            throw new Error("expected #analysisSection to stay hidden after 'plot valuation'");
+            throw new Error("expected #analysisSection to stay hidden after 'plot decision'");
         }
         if (!boardLayout.aligned || !boardLayout.fits) {
             throw new Error(
@@ -233,12 +282,12 @@ async function main() {
             );
         }
 
-        await visit('goog-2y', 'plot valuation goog', 'ticker');
-        await visit('goog-all', 'plot valuation goog all', 'ticker');
-        await visit('anet-2y', 'p val anet', 'ticker');
-        await visit('pdd-2y', 'p val pdd', 'ticker');
-        await visit('vt-2y', 'p val vt', 'ticker');
-        await visit('aehr-2y', 'p val aehr', 'ticker');
+        await visit('goog-2y', 'plot decision goog', 'ticker');
+        await visit('goog-all', 'plot decision goog all', 'ticker');
+        await visit('anet-2y', 'p dec anet', 'ticker');
+        await visit('pdd-2y', 'p dec pdd', 'ticker');
+        await visit('vt-2y', 'p dec vt', 'ticker');
+        await visit('aehr-2y', 'p dec aehr', 'ticker');
 
         const clients = results.map((r) => r.client);
         const spread = Math.max(...clients) - Math.min(...clients);
@@ -250,6 +299,10 @@ async function main() {
             );
         }
 
+        for (const width of [1280, 1024, 1023, 769]) {
+            await checkCrosshair(page, width, false);
+            await checkCrosshair(page, width, true);
+        }
         console.log('analysis-pane viewport-fit gate: PASS');
         for (const r of results) {
             console.log(

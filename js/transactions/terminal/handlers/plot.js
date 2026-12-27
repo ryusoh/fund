@@ -31,7 +31,7 @@ import {
 import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
 import { chartNeedsPerformanceSeries, ensureChartData } from '../../chart/dataRequirements.js';
 import { toggleZoom, getZoomState } from '../../zoom.js';
-import { PLOT_SUBCOMMANDS, VALUATION_HORIZON_FLAGS } from '../constants.js';
+import { DECISION_COMMANDS, PLOT_SUBCOMMANDS, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
 import { wrapTerminalText } from '../textWrap.js';
@@ -85,7 +85,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  plot concentration   - Show portfolio concentration (HHI) chart\n' +
             '  plot pe              - Show weighted average P/E ratio chart\n' +
             '  plot fx              - Show FX rate chart for the selected base currency\n' +
-            '  plot valuation (val) - Print portfolio table or show ticker chart\n\n' +
+            '  plot decision (dec)  - Show the decision board or a ticker chart\n\n' +
             'Usage: plot <subcommand> or p <subcommand>\n' +
             '  balance       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  performance   [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
@@ -100,7 +100,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  rolling       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  beta          [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  yield         [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            `  valuation     [<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}] (alias: val)`;
+            `  decision      [<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: dec, e.g. p dec NVDA 2026q3)`;
         appendMessage(wrapTerminalText(result));
         return;
     }
@@ -108,7 +108,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     const subcommand = args[0].toLowerCase();
     const rawArgs = args.slice(1);
 
-    if (subcommand === 'valuation' || subcommand === 'val') {
+    if (DECISION_COMMANDS.includes(subcommand)) {
         if (getZoomState()) {
             await toggleZoom();
         }

@@ -534,7 +534,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       carries a `drivers` block.
 - **Locked Design Decisions (2026-12-08):**
     1. **Sample-size guardrails & Brier surfaces:**
-        - **Terminal UI (`plot valuation <TICKER>`):** Wire `computeBrierScore()`
+        - **Terminal UI (`plot decision <TICKER>`):** Wire `computeBrierScore()`
           (`js/pages/analysis/bayes.js`) into `buildDecisionSnapshot()`
           (`js/pages/analysis/decision.js`), appending `Brier 0.271 (n=3 · low-N)` to the sizing
           line when `n >= 1` (`· low-N` suffix when `n < 5`; omitted when `n == 0`) and exposing
@@ -617,7 +617,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
             - When `thesis_commit` is present, it must match `^[0-9a-f]{7,40}$`.
             - Privacy guard: reject any `session_id` or `agent_provider` keys inside git-tracked
               `data/analysis/*.json` or `valuation/evidence/*.jsonl`.
-    3. **Terminal UI (`plot valuation`), `belief_gap`, & skills:**
+    3. **Terminal UI (`plot decision`), `belief_gap`, & skills:**
         - `js/pages/analysis/decision.js` (`buildDecisionSnapshot`): resolve `latestArtifactPath`
           from the latest `decision_journal` entry carrying `artifact_path` (or `null`), expose
           `latestArtifactPath` on the snapshot object, and append a plain-text 4th line

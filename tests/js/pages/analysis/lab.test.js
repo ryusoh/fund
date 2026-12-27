@@ -378,6 +378,7 @@ const mockCtx = {
     stroke: jest.fn(),
     fillRect: jest.fn(),
     rect: jest.fn(),
+    clip: jest.fn(),
     roundRect: jest.fn(),
     setLineDash: jest.fn(),
     fillText: jest.fn(),
@@ -397,6 +398,7 @@ describe('analysis lab 2-view controller (WO5)', () => {
         guarded = false,
         deadlines = {},
         quotes = null,
+        paper = null,
     } = {}) {
         jest.resetModules();
         mockSelectedCurrency = 'USD';
@@ -412,6 +414,7 @@ describe('analysis lab 2-view controller (WO5)', () => {
         jest.doMock('../../../../js/transactions/state.js', () => ({
             getSelectedCurrency: () => mockSelectedCurrency,
             getShowChartLabels: () => true,
+            setChartDateRange: jest.fn(),
             whenTransactionDataReady: mockWhenReady,
         }));
         jest.doMock('../../../../js/transactions/utils.js', () => ({
@@ -479,6 +482,9 @@ describe('analysis lab 2-view controller (WO5)', () => {
         global.fetch = /** @type {any} */ (
             jest.fn(async (urlStr) => {
                 const url = String(urlStr);
+                if (url === '/__fund/timing') {
+                    return { ok: true, json: async () => paper };
+                }
                 if (url.includes('index.json')) {
                     return { ok: true, json: async () => cloneJson(indexPayload) };
                 }
@@ -535,6 +541,34 @@ describe('analysis lab 2-view controller (WO5)', () => {
     afterEach(() => {
         jest.clearAllMocks();
         document.body.innerHTML = '';
+    });
+
+    it('puts paper details in the summary and retires the marker at the cutoff', async () => {
+        jest.useFakeTimers();
+        try {
+            const start = Date.parse('2026-11-24T12:00:00Z');
+            jest.setSystemTime(start);
+            const paper = {
+                entry: '2026-11-24',
+                expires: new Date(start + 5000).toISOString(),
+                cues: { GOOG: { kind: 'full', sector: 'ETF', gap: 3 } },
+            };
+            const { root } = await setupLab({ paper });
+            const cfg = lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'GOOG');
+            Object.assign(cfg.decision, { verdictCode: 'ADD', kellyUnavailable: false });
+            const summary = lab.showTickerDecision('GOOG');
+            expect(summary.text).toContain('Paper · Full order on Nov 24');
+            const canvas = root.querySelector('canvas');
+            expect(canvas.getAttribute('aria-label')).toContain('led ETF');
+            const legendClasses = root.querySelector('#decisionChartLegend').classList;
+            expect(legendClasses.contains('sr-only')).toBe(true);
+            expect(legendClasses.contains('chart-legend')).toBe(false);
+            jest.advanceTimersByTime(5001);
+            expect(canvas.getAttribute('aria-label')).not.toContain('Paper ·');
+            expect(lab.getTickerDecisionSnapshot('GOOG').text).not.toContain('Paper ·');
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('prices six acquisition paths behind the standard three cases and holds sizing', async () => {
@@ -739,6 +773,34 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(Math.max(...yearsFull)).toBeGreaterThan(Math.max(...years2y));
 
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
+    });
+
+    it('keeps the filtered snapshot scoped to its dates and lets a pinch exit the filter', async () => {
+        const { root } = await setupLab();
+        const dateRange = { from: '2026-04-01', to: '2026-06-30' };
+        const snapshot = lab.showTickerDecision('GOOG', { dateRange });
+        expect(snapshot.text).toContain('Week of 2026-06-01');
+        expect(snapshot.text).not.toContain('Mean');
+        const canvas = root.querySelector('#decisionChartCanvas');
+        for (const [type, distance] of [
+            ['touchstart', 200],
+            ['touchmove', 90],
+            ['touchend', 0],
+        ]) {
+            const event = /** @type {any} */ (new Event(String(type), { cancelable: true }));
+            event.touches = distance
+                ? [
+                      { clientX: 0, clientY: 0 },
+                      { clientX: distance, clientY: 0 },
+                  ]
+                : [];
+            canvas.dispatchEvent(event);
+        }
+        expect(lab.__analysisLabTesting.state.dateRange).toBeNull();
+        expect(lab.getActiveAnalysisHorizonMode()).toBe('full');
+        expect(
+            require('../../../../js/transactions/state.js').setChartDateRange
+        ).toHaveBeenCalledWith({ from: null, to: null });
     });
 
     it('switches and preserves the discrete valuation horizon through canvas gestures', async () => {

@@ -261,6 +261,7 @@ async function animateZoomOut(terminal, chart, terminalOutput) {
         anim.cancel();
     }
     terminal.classList.remove('terminal-zoomed');
+    document.getElementById('analysisSection')?.classList.remove('chart-zoomed-out');
     if (chart) {
         chart.classList.remove('chart-zoomed-out');
         chart.style.opacity = '';

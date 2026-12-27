@@ -295,3 +295,53 @@
 .analysis-pane ::-webkit-scrollbar-thumb:hover {
     background: rgba(170, 170, 178, 0.55);
 }
+
+/* Keep the terminal's single list when either group has just one reading. */
+.terminal-crosshair-list:has(> .terminal-crosshair-group + .terminal-crosshair-group):not(
+        :has(.terminal-crosshair-group > :only-child)
+    ) {
+    /* Move an entire group below its peer before splitting a price sequence. */
+    flex-flow: row wrap;
+    align-items: flex-end;
+    column-gap: clamp(12px, 3vw - 14px, 24px);
+}
+
+.terminal-crosshair-group {
+    flex: auto;
+    display: flex;
+    flex-direction: column;
+    row-gap: inherit;
+    min-width: 0;
+}
+
+.terminal-crosshair-group .terminal-crosshair-row {
+    flex-wrap: nowrap;
+}
+
+.terminal-crosshair-group .terminal-crosshair-key {
+    flex-shrink: 0;
+}
+
+.terminal-crosshair-group .terminal-crosshair-value {
+    text-align: right;
+}
+
+@media (width < 1024px) {
+    .terminal-crosshair-overlay:has(.terminal-crosshair-group) {
+        padding-inline: 8px;
+    }
+
+    .terminal-crosshair-panel:has(.terminal-crosshair-group) {
+        max-height: 100%;
+        padding: 12px;
+    }
+
+    .terminal-crosshair-list:has(> .terminal-crosshair-group) {
+        row-gap: 2px;
+    }
+
+    .terminal-crosshair-group .terminal-crosshair-row {
+        gap: 6px;
+        line-height: 1.35;
+    }
+}

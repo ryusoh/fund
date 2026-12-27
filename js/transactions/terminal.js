@@ -109,7 +109,9 @@ function ensureCrosshairOverlay() {
     crosshairDetails = details;
 
     overlay.addEventListener('transitionend', () => {
-        if (!overlay.classList.contains('terminal-crosshair-active')) {
+        // A visibility transition may finish before the first hover frame adds the active class.
+        // Hide the panel only during a pending fade-out.
+        if (crosshairTimeout !== null) {
             overlay.style.visibility = 'hidden';
         }
     });
@@ -164,9 +166,17 @@ function buildCrosshairListStructure(snapshot) {
     for (let i = 0; i < series.length; i++) {
         const entry = series[i];
         const hasBreakdown = typeof entry.formatted === 'string' && entry.formatted.includes('\n');
-        key += `${entry.key}\u0001${entry.label || ''}\u0001${hasBreakdown ? 1 : 0}\u0002`;
+        key += `${entry.key}\u0001${entry.label || ''}\u0001${entry.group || ''}\u0001${hasBreakdown ? 1 : 0}\u0002`;
     }
     return key;
+}
+
+function createCrosshairGroup(name) {
+    const section = document.createElement('div');
+    section.className = 'terminal-crosshair-group';
+    section.setAttribute('role', 'group');
+    section.setAttribute('aria-label', name);
+    return section;
 }
 
 function buildCrosshairRows(detailsList, snapshot, structureKey) {
@@ -178,6 +188,7 @@ function buildCrosshairRows(detailsList, snapshot, structureKey) {
 
     const series = Array.isArray(snapshot.series) ? snapshot.series : [];
     const rows = new Array(series.length);
+    const groups = new Map();
     let headerDiv = null;
 
     if (snapshot.header) {
@@ -199,7 +210,13 @@ function buildCrosshairRows(detailsList, snapshot, structureKey) {
             row.rowDiv.appendChild(row.breakdownDiv);
             row.breakdownAttached = true;
         }
-        detailsList.appendChild(row.rowDiv);
+        if (entry.group && !groups.has(entry.group)) {
+            const group = createCrosshairGroup(entry.group);
+            groups.set(entry.group, group);
+            detailsList.appendChild(group);
+        }
+        const container = groups.get(entry.group) || detailsList;
+        container.appendChild(row.rowDiv);
         rows[i] = row;
     }
 
