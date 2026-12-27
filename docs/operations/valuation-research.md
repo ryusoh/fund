@@ -166,6 +166,14 @@ deficit alone cannot establish the completion of a capital program.
 Check reporting currency, debt, maturity schedule, cash runway, dilution,
 customer dependencies and governance before closing research.
 
+The original and expanded groups share the same exchange eligibility rules.
+For original-screen over-the-counter listings, `screen.venueExclusions`
+records the observed Yahoo venue (PNK or OQX), positive USD price, market
+time and fetch time. These names stay outside both groups. A missing quote,
+unrecognized venue, stale timestamp or identity mismatch remains a missing
+control, blocks the original comparison and marks the daily step partial.
+Previously frozen weeks retain their recorded exclusions.
+
 A private `feed.json` in the state directory can supply verified events and
 extra directed links. The following synthetic example illustrates the shape.
 

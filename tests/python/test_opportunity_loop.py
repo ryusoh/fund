@@ -519,6 +519,58 @@ def test_fills_require_prior_matching_id_and_preserve_unknown_costs(setup):
     assert "notional" not in json.dumps(r)
 
 
+@pytest.mark.parametrize("venue", ["PNK", "OQX"])
+def test_verified_otc_is_outside_both_exchange_universes(setup, venue):
+    root, state = setup
+    public = root / "data/analysis/screener_public.json"
+    payload = json.loads(public.read_text())
+    payload["candidates"].append(dict(symbol="OTCX", screenBucket="PASS"))
+    save(public, payload)
+    feed = json.loads((state / "feed.json").read_text())
+    q = quote("OTCX")
+    q["info"]["exchange"] = venue
+    feed["quotes"]["OTCX"] = q
+    save(state / "feed.json", feed)
+    result = run(setup)
+    assert result["cohorts"]["original"]["status"] == "registered"
+    assert result["screen"]["missingControls"] == []
+    assert result["screen"]["venueExclusions"]["OTCX"] == dict(
+        exchange=venue, marketTime=NOW.isoformat(), marketFetchedAt=NOW.isoformat(), price=20
+    )
+    assert "OTCX" in result["screen"]["excluded"]
+    for arm in ("original", "expanded"):
+        assert "OTCX" not in result["cohorts"][arm]["ranked"]
+    assert "OTCX" not in result["coverage"]
+    assert run(setup, TOMORROW)["screen"] == result["screen"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(symbol="OTHER"),
+        dict(exchange="UNKNOWN"),
+        dict(currency="EUR"),
+        dict(quoteType="ETF"),
+        dict(regularMarketTime=NOW.timestamp() - 8 * 86400),
+        dict(regularMarketTime=TOMORROW.timestamp()),
+        dict(regularMarketPrice=0),
+        dict(regularMarketPrice=None),
+    ],
+)
+def test_unverified_control_still_blocks_and_is_reported(setup, change):
+    _, state = setup
+    feed = json.loads((state / "feed.json").read_text())
+    info = feed["quotes"]["CCC"]["info"]
+    info["exchange"] = "PNK"
+    info.update(change)
+    save(state / "feed.json", feed)
+    r = run(setup)
+    assert r["cohorts"]["original"]["status"] == "incomplete original screen"
+    assert r["screen"]["missingControls"] == ["CCC"]
+    assert not r["screen"]["venueExclusions"]
+    assert r["gaps"]["missingControls"] == ["CCC"]
+
+
 def test_online_rollover_failure_and_offline_cli(setup, monkeypatch, capsys):
     root, state = setup
     save(state / "feed.json", {})

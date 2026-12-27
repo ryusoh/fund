@@ -105,7 +105,7 @@ def _scan(
     screen["events"] = triggers
     observed = {r["symbol"] for r in screen["candidates"]}
     screen["missingSeeds"] = sorted(seeds - observed)
-    screen["missingControls"] = sorted(control - observed)
+    screen["missingControls"] = sorted(control - observed - screen["venueExclusions"].keys())
     screen["controlAsOf"] = source.isoformat() if control else None
     screen["fetchErrors"] = errors
     if screen["candidates"] and not errors:
@@ -315,6 +315,8 @@ def run(
     gaps = {k: v["gaps"] for k, v in reports.items() if v["gaps"]}
     if cases["gaps"]:
         gaps["decisions"] = cases["gaps"]
+    if screen["missingControls"]:
+        gaps["missingControls"] = screen["missingControls"]
     recent_reviews = {
         d["task"]["symbol"]
         for d in decisions
