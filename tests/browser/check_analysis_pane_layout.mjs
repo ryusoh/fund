@@ -53,6 +53,35 @@ async function runCommand(page, cmd) {
     }, cmd);
 }
 
+async function checkBoardRows(board, width) {
+    const dimensions = await board.evaluate(async (pre, viewport) => {
+        await document.fonts.ready;
+        // Allow the terminal's resize observer to lay out the existing message.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const right = pre.getBoundingClientRect().right;
+        const lineHeight = parseFloat(getComputedStyle(pre).lineHeight);
+        const lines = pre.textContent.split('\n').filter((line) => /^[+|]/.test(line));
+        if (lines.length < 3 || new Set(lines.map((line) => line.length)).size !== 1) {
+            throw new Error(`Missing or misaligned decision table at ${viewport}px`);
+        }
+        let offset = 0;
+        for (const line of lines) {
+            const range = document.createRange();
+            range.setStart(pre.firstChild, offset);
+            range.setEnd(pre.firstChild, offset + line.length);
+            const rect = range.getBoundingClientRect();
+            if (rect.right > right + 1 || rect.height > lineHeight + 1) {
+                throw new Error(`Decision row wrapped or overflowed at ${viewport}px: ${line}`);
+            }
+            offset += line.length + 1;
+        }
+        return { rows: lines.length, columns: lines[0].length };
+    }, width);
+    console.log(
+        `  decision board at ${width}px: ${dimensions.rows} rows, ${dimensions.columns} columns`
+    );
+}
+
 async function measureStage(page) {
     return page.evaluate(() => {
         const stage = document.querySelector('.analysis-stage');
@@ -238,7 +267,6 @@ async function main() {
                 const out = document.querySelector('#terminalOutput');
                 return Boolean(
                     out &&
-                    out.textContent.includes('| TICKER') &&
                     out.textContent.includes('PROBS / FLAGS') &&
                     out.textContent.includes('Residual Target Cash')
                 );
@@ -246,40 +274,15 @@ async function main() {
             undefined,
             { timeout: 15000 }
         );
-        const boardLayout = await page.evaluate(() => {
-            const sec = document.querySelector('#analysisSection');
-            const output = document.querySelector('#terminalOutput');
-            const pre = Array.from(output.querySelectorAll('pre')).find((el) =>
-                el.textContent.includes('| TICKER')
-            );
-            if (!pre) {
-                return { hidden: false, aligned: false, fits: false };
-            }
-            const tableLines = pre.textContent.split('\n').filter((line) => /^[+|]/.test(line));
-            const aligned = new Set(tableLines.map((line) => line.length)).size === 1;
-            const probe = document.createElement('pre');
-            probe.textContent = tableLines[0];
-            probe.style.cssText =
-                'position:absolute;visibility:hidden;margin:0;padding:0;white-space:pre;';
-            output.appendChild(probe);
-            const tableWidth = probe.getBoundingClientRect().width;
-            probe.remove();
-            const style = getComputedStyle(output);
-            const available =
-                output.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-            return {
-                hidden: Boolean(sec && sec.classList.contains('is-hidden')),
-                aligned,
-                fits: tableWidth <= available + 1,
-            };
-        });
-        if (!boardLayout.hidden) {
+        if (!(await page.locator('#analysisSection').isHidden())) {
             throw new Error("expected #analysisSection to stay hidden after 'plot decision'");
         }
-        if (!boardLayout.aligned || !boardLayout.fits) {
-            throw new Error(
-                `portfolio ASCII table is misaligned or too wide: ${JSON.stringify(boardLayout)}`
-            );
+        const board = page
+            .locator('#terminalOutput pre')
+            .filter({ hasText: 'Residual Target Cash' });
+        for (const width of [1920, 1440, 1024, 769, VIEWPORT.width]) {
+            await page.setViewportSize({ ...VIEWPORT, width });
+            await checkBoardRows(board, width);
         }
 
         await visit('goog-2y', 'plot decision goog', 'ticker');

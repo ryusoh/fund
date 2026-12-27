@@ -96,6 +96,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
     let appendMessage;
     let sharedState;
     let executeCommand;
+    let initTerminal;
 
     beforeEach(() => {
         jest.isolateModules(() => {
@@ -110,6 +111,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
                 transactionState: sharedState,
             } = require('../../../../../js/transactions/state.js'));
             ({ executeCommand } = require('../../../../../js/transactions/terminal/commands.js'));
+            ({ initTerminal } = require('../../../../../js/transactions/terminal.js'));
             ({ handleTransactionCommand } = require(TRANSACTION_HANDLER_PATH));
             ({ createUiController } = require(UI_PATH));
             ({ getAnalysisAutocompleteSymbols } = require(AUTOCOMPLETE_PATH));
@@ -178,6 +180,74 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         );
     });
 
+    it('fits the same board to the pane as the scrollbar appears and the window resizes', async () => {
+        const originalObserver = window.ResizeObserver;
+        const observe = jest.fn();
+        const resize = jest.fn();
+        window.ResizeObserver = jest.fn().mockImplementation((callback) => {
+            resize.mockImplementation(callback);
+            return { observe };
+        });
+        const output = document.createElement('div');
+        output.id = 'terminalOutput';
+        output.style.padding = '0px';
+        document.body.appendChild(output);
+        let width = 1400;
+        Object.defineProperty(output, 'clientWidth', { get: () => width });
+        const probe = jest
+            .spyOn(Object.getPrototypeOf(document.createElement('pre')), 'getBoundingClientRect')
+            .mockReturnValue({ width: 1000 });
+        try {
+            const session = initTerminal({
+                filterAndSort: jest.fn(),
+                closeAllFilterDropdowns: jest.fn(),
+                resetSortState: jest.fn(),
+            });
+            await session.processCommand('plot decision');
+            const pre = output.querySelector('pre');
+            const wide = pre.textContent;
+            expect(wide.split('\n')[1]).toMatch(/TICKER.*VERDICT.*VALUATION.*MEAN.*SIZING.*PROBS/);
+            expect(observe).toHaveBeenCalledWith(output);
+            for (const chars of [85, 73, 56, 38, 139]) {
+                width = (chars + 1) * 10;
+                resize([{ contentRect: { width } }]);
+                const lines = pre.textContent.split('\n').filter((line) => /^[+|]/.test(line));
+                expect(new Set(lines.map((line) => line.length)).size).toBe(1);
+                expect(lines[0].length).toBeLessThanOrEqual(chars);
+                for (const value of [
+                    'MRVL',
+                    'Research hold',
+                    'AVOID · THESIS BROKEN',
+                    'Kelly n/a',
+                    'GOOG',
+                    'Buy < $300.0 (-2.0%)',
+                    '13.7%',
+                    '20.0%→25.3%',
+                    '20/60/20 · c80% ⚑',
+                    'Flags GOOG: 8-K 2026-11-05',
+                    'Residual Target Cash 31.1%',
+                    'Warnings: FLAGS STALE',
+                ]) {
+                    expect(pre.textContent).toContain(value);
+                }
+                if (chars === 73) {
+                    expect(lines).toHaveLength(11);
+                }
+            }
+            const lastText = pre.firstChild;
+            resize([{ contentRect: { width } }]);
+            expect(pre.firstChild).toBe(lastText);
+            await session.processCommand('clear');
+            resize([{ contentRect: { width: 400 } }]);
+            expect(output.textContent).toBe('');
+            expect(pre.textContent).toBe(wide);
+            expect(labModule.showDecisionBoard).toHaveBeenCalledTimes(1);
+        } finally {
+            probe.mockRestore();
+            window.ResizeObserver = originalObserver;
+        }
+    });
+
     it('keeps every ticker visible in terminal scrollback as the watchlist grows', async () => {
         const rows = Array.from({ length: 30 }, (_, index) => ({
             symbol: `W${String(index + 1).padStart(2, '0')}`,
@@ -237,7 +307,10 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
 
         await handlePlotCommand(['decision'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(true);
-        expect(appendMessage).toHaveBeenLastCalledWith(expect.stringContaining('PROBS / FLAGS'));
+        expect(appendMessage).toHaveBeenLastCalledWith(
+            expect.stringContaining('PROBS / FLAGS'),
+            expect.any(Function)
+        );
 
         jest.mocked(labModule.showTickerDecision).mockReturnValue(
             tickerSnapshot('GOOG: ADD · Mean 13.7%')

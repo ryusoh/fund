@@ -135,12 +135,11 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
 
 Printed to `#terminalOutput` using the rows and totals from
 `buildBoardSnapshot()`. The table uses ASCII `+`/`-`/`|` borders without a
-redundant title. Column widths grow to fit their contents up to a character
-budget measured from `#terminalOutput`'s available pixel width and the actual
-monospace font's measured character width; wider content wraps within cells so
-the border stays inside the terminal. Terminal scrollback provides vertical
-scaling as the tracked universe grows. There is no portfolio chart/pane or fixed
-row-count viewport.
+redundant title. The terminal measures the available width in monospace
+characters. It shows all six columns when they fit. Otherwise each ticker uses
+two lines, with valuation below the verdict and probabilities below sizing.
+Narrow panes stack the details in a bordered block per ticker. Resizing the
+pane reflows boards in scrollback using their original values and warnings.
 
 - **Columns:** `TICKER` | `VERDICT` | `VALUATION` (zone + directional trigger,
   price, and signed distance) | `MEAN` (`expectedCagr`) | `SIZING`
