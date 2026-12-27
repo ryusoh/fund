@@ -103,7 +103,7 @@ def test_empty_and_partial_vendor_response_cannot_refresh_mark(monkeypatch):
     from types import SimpleNamespace
 
     info = {}
-    fake = SimpleNamespace(info=info, fast_info={})
+    fake = SimpleNamespace(info=info)
     monkeypatch.setattr(sync, "yf", SimpleNamespace(Ticker=lambda _: fake))
     assert "marketDataUpdatedAt" not in sync.fetch_market_metadata("TEST")
     info["regularMarketPrice"] = 20

@@ -629,37 +629,24 @@ def fetch_market_metadata(
         ticker = yf.Ticker(symbol)
         # Explicitly cast to Dict[str, Any] to help mypy
         info = cast(Dict[str, Any], ticker.info or {})
-        fast = cast(Dict[str, Any], getattr(ticker, 'fast_info', {}) or {})
     except Exception as e:
         logging.warning(f"Error: {e}")
         return {}
 
     result_metadata: Dict[str, Any] = {}  # Changed variable name
     for target, source in MARKET_FIELD_MAP.items():
-        current_value: Any
-        if target == 'price':
-            current_value = fast.get('last_price')
-            if current_value is None:
-                current_value = info.get(source)
-        else:
-            current_value = info.get(source)
-            if target == 'dividendYield':
-                current_value = normalize_dividend_yield(current_value, dividend_yield_unit)
+        current_value: Any = info.get(source)
+        if target == 'dividendYield':
+            current_value = normalize_dividend_yield(current_value, dividend_yield_unit)
 
         if current_value not in (None, 'None'):
             result_metadata[target] = current_value  # Assigned to new variable
 
-    # Handle fiftyTwoWeekHigh
-    fifty_two_week_high = fast.get('year_high')
-    if fifty_two_week_high is None:
-        fifty_two_week_high = info.get('fiftyTwoWeekHigh')
+    fifty_two_week_high = info.get('fiftyTwoWeekHigh')
     if fifty_two_week_high not in (None, 'None'):
         result_metadata['fiftyTwoWeekHigh'] = fifty_two_week_high  # Assigned to new variable
 
-    # Handle fiftyTwoWeekLow
-    fifty_two_week_low = fast.get('year_low')
-    if fifty_two_week_low is None:
-        fifty_two_week_low = info.get('fiftyTwoWeekLow')
+    fifty_two_week_low = info.get('fiftyTwoWeekLow')
     if fifty_two_week_low not in (None, 'None'):
         result_metadata['fiftyTwoWeekLow'] = fifty_two_week_low  # Assigned to new variable
 
