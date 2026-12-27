@@ -1,3 +1,5 @@
+import { CHART_LABEL_BACKGROUND } from '../../transactions/chart/config.js';
+
 const BUY = new Set(['BUY_INITIATE', 'STRONG_BUY_INITIATE', 'ADD', 'STRONG_BUY_ADD']);
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -92,7 +94,7 @@ export function paintSchedule(ctx, x, y, span, portion, colors) {
     const white = colors.current || '#fff';
     const accent = portion === 1 ? colors.greenDeep || '#81c995' : colors.gold || '#f0b90b';
     ctx.save();
-    ctx.fillStyle = 'rgba(5, 7, 13, 0.91)';
+    ctx.fillStyle = CHART_LABEL_BACKGROUND;
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(x - 7, y - 7, span + 14, 14, 7);
@@ -103,6 +105,9 @@ export function paintSchedule(ctx, x, y, span, portion, colors) {
     const circle = (cx, color, part) => {
         ctx.beginPath();
         ctx.arc(cx, y, 4.6, 0, Math.PI * 2);
+        // Mask the quote point under the unfilled part of the order.
+        ctx.fillStyle = '#05070d';
+        ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.25;
         ctx.stroke();

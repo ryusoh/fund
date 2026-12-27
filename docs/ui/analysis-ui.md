@@ -231,8 +231,10 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       crosshair or weekly summary. Price uses the full height of the chart.
     - A hollow diamond marks the ninth consecutive close above or below
       the close four weeks earlier, following a strict reversal of that
-      comparison. Only the weekly setup is counted. The panel labels
-      it `Setup 9 · 1W` with the direction.
+      comparison. The peach diamond above the close marks an upward setup.
+      The ice-blue diamond below it marks a downward setup. The matching
+      desktop reading shows `Setup 9 · 1W` and its direction. Only the
+      weekly setup is counted.
     - A single column beside the scenario prices shows up to four Square
       of Nine references, the next half and whole turns above and below the
       quote. Starting at twelve o'clock, fill the right half clockwise
@@ -280,6 +282,8 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
       greedily packed right-edge end-value labels.
 - **Today price pills & accessible legend (`#decisionChartLegend`):**
+    - All price labels and the private schedule marker share the ordinary
+      terminal chart background, black at 40% opacity.
     - The four valuation thresholds (`Sell`, `Rich`, `Buy`, `Deep`) use
       collision-packed labels just right of `xToday`. The white quote retains
       its price position and moves into a separate column on crowded charts.

@@ -875,6 +875,47 @@ describe('nudgeLabelPosition', () => {
     });
 });
 
+describe('boxed chart values', () => {
+    const { drawStartValue, drawEndValue } = require('../../../js/transactions/chart/core.js');
+    it.each([drawStartValue, drawEndValue])(
+        'centers the visible glyphs inside the box in %p',
+        (draw) => {
+            const ctx = {
+                measureText: () => ({
+                    width: 40,
+                    actualBoundingBoxAscent: 7,
+                    actualBoundingBoxDescent: 4,
+                }),
+                fillText: jest.fn(),
+                beginPath: jest.fn(),
+                roundRect: jest.fn(),
+                fill: jest.fn(),
+            };
+            const bounds = draw(
+                ctx,
+                100,
+                100,
+                100,
+                '#fff',
+                false,
+                { top: 10, left: 10 },
+                400,
+                200,
+                String,
+                true
+            );
+            expect(ctx.fillText).toHaveBeenCalledWith('100', bounds.x, bounds.y + 1.5);
+            expect(ctx.roundRect).toHaveBeenCalledWith(
+                bounds.x - 4,
+                bounds.y - bounds.height / 2,
+                bounds.width,
+                bounds.height,
+                3
+            );
+        }
+    );
+});
+
 describe('drawStartValue returns bounds', () => {
     let drawStartValue;
 

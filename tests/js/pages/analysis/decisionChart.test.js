@@ -92,7 +92,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
         }),
         fillRect: jest.fn(),
         rect: jest.fn((...args) => ops.push(['rect', ...args])),
-        roundRect: jest.fn((...args) => ops.push(['roundRect', ...args])),
+        roundRect: jest.fn((...args) => ops.push(['roundRect', ...args, ctx.fillStyle])),
         setLineDash: jest.fn((dash) => {
             currentDash = Array.isArray(dash) ? [...dash] : [];
         }),
@@ -335,6 +335,10 @@ describe('decisionChart (WO4)', () => {
         const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
         try {
             const geo = renderDecisionChart(screen, { ...payload, paper });
+            const backgrounds = screen.ops
+                .filter((op) => op[0] === 'roundRect')
+                .map((op) => op.at(-1));
+            expect(new Set(backgrounds)).toEqual(new Set(['rgba(0, 0, 0, 0.4)']));
             expect(geo.pastPoints).toHaveLength(24);
             expect(geo.latest.up[0]).toEqual({ anchor: 100, level: 144, turns: 1 });
             expect(screen.attrs['aria-label']).toContain(
@@ -1190,6 +1194,43 @@ describe('decisionChart (WO4)', () => {
         expect(geo.yScale(geo.yMin)).toBeCloseTo(geo.plotBottom);
     });
 
+    it.each([
+        [1, '#ffae91', 'Up'],
+        [-1, '#89d8ff', 'Down'],
+    ])(
+        'places the weekly %s setup diamond on the matching side of the price',
+        (direction, color, label) => {
+            const closes = [
+                105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115,
+            ];
+            const prices = closes.map((c, i) => ({
+                d: new Date(Date.UTC(2026, 6, 3 + i * 7)).toISOString().slice(0, 10),
+                c: 105 + Number(direction) * (c - 105),
+            }));
+            const canvas = makeStubCanvas(684, 350);
+            const config = { symbol: 'XYZ', market: { price: 105 } };
+            const geo = renderDecisionChart(canvas, {
+                config,
+                decision: { snapshotDate: '2026-10-24' },
+                metrics: { price: 105 },
+                history: { priceBasis: 'rawClose', priceBasisVerified: true, prices },
+            });
+            const ninth = geo.pastPoints[13];
+            const marker = canvas.strokeCalls.find(
+                (call) => call.lineWidth === 1.25 && call.xs.length === 4
+            );
+            expect(marker.strokeStyle).toBe(color);
+            expect(marker.xs[0]).toBe(ninth.x);
+            const y = geo.yScale(ninth.close) - Number(direction) * 7;
+            expect(canvas.ctx.moveTo).toHaveBeenCalledWith(ninth.x, y - 3);
+            const hit = resolveCrosshairHit(ninth.x, geo);
+            const snap = buildValuationCrosshairSnapshot(hit, geo, config);
+            expect(snap.series).toContainEqual(
+                expect.objectContaining({ key: 'setup', color, formatted: label })
+            );
+        }
+    );
+
     it('leaves sparse history unshaded even when an EPS valuation is available', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = {
@@ -1616,6 +1657,25 @@ describe('decisionChart (WO4)', () => {
             expect(canvas.listeners.get('touchcancel').size).toBe(0);
         }
     );
+
+    it('centers price glyphs without moving the current price or its box', () => {
+        const canvas = makeStubCanvas(684, 350);
+        canvas.ctx.measureText.mockImplementation((text) => ({
+            width: String(text).length * 6,
+            actualBoundingBoxAscent: 7,
+            actualBoundingBoxDescent: 4,
+        }));
+        const geo = renderDecisionChart(canvas, {
+            config: { symbol: 'XYZ', market: { price: 100 } },
+            decision: { snapshotDate: '2026-10-24' },
+            metrics: { price: 100 },
+            history: { prices: [{ d: '2026-10-16', c: 95 }] },
+        });
+        const box = canvas.ops.find((op) => op[0] === 'roundRect');
+        const center = geo.yScale(100);
+        expect(box[2] + box[4] / 2).toBeCloseTo(center);
+        expect(canvas.ctx.fillText).toHaveBeenCalledWith('$100', box[1] + 4, center + 1.5);
+    });
 
     it('hides dark-box end labels and price pills when showChartLabels is false and redraws on chartLabelsChanged', () => {
         const goog = loadJson('data/analysis/GOOG.json');

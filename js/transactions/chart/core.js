@@ -1,3 +1,4 @@
+import { CHART_LABEL_BACKGROUND } from './config.js';
 import { niceNumber, getMonoFontFamily, colorWithAlpha, clamp01 } from './helpers.js';
 
 function sanitizeRange(yMin, yMax) {
@@ -921,6 +922,12 @@ function calculateEndValuePosition(
     return { textX, textY };
 }
 
+// Canvas centers the em square. Offset only the ink, keeping the box and its collision bounds fixed.
+export function centeredLabelY(centerY, metrics) {
+    const offset = (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+    return Number.isFinite(offset) ? centerY + offset : centerY;
+}
+
 export function drawEndValue(
     context,
     x,
@@ -982,7 +989,7 @@ export function drawEndValue(
     }
 
     if (showBackground) {
-        context.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        context.fillStyle = CHART_LABEL_BACKGROUND;
         context.beginPath();
         if (typeof context.roundRect === 'function') {
             context.roundRect(
@@ -1004,7 +1011,7 @@ export function drawEndValue(
     }
 
     context.fillStyle = color;
-    context.fillText(text, textX, textY);
+    context.fillText(text, textX, showBackground ? centeredLabelY(textY, textMetrics) : textY);
 
     return {
         x: textX,
@@ -1063,7 +1070,7 @@ export function drawStartValue(
     }
 
     if (showBackground) {
-        context.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        context.fillStyle = CHART_LABEL_BACKGROUND;
         context.beginPath();
         if (typeof context.roundRect === 'function') {
             context.roundRect(
@@ -1085,7 +1092,7 @@ export function drawStartValue(
     }
 
     context.fillStyle = color;
-    context.fillText(text, textX, textY);
+    context.fillText(text, textX, showBackground ? centeredLabelY(textY, textMetrics) : textY);
 
     return {
         x: textX,

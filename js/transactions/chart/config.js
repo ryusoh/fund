@@ -40,6 +40,8 @@ export const BALANCE_GRADIENTS = {
     appreciation: ['#CC4E1F', '#FF9A62'],
 };
 
+export const CHART_LABEL_BACKGROUND = 'rgba(0, 0, 0, 0.4)';
+
 export const CHART_PADDING_MOBILE = Object.freeze({ top: 15, right: 16, bottom: 35, left: 54 });
 export const CHART_PADDING_DESKTOP = Object.freeze({ top: 20, right: 24, bottom: 48, left: 76 });
 
