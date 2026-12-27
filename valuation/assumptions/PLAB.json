@@ -279,7 +279,8 @@
             "Q4 FY2026 high-end IC revenue reached $72.2M, +9.7% YoY, and revenue exceeded the guidance midpoint [Q4 FY2026 SEC Exhibit 99.1/99.2].",
             "Allen silicon-photonics/storage ramps, Korean 28 nm toward 8 nm capability, Boise initial EUV investment, Taiwan expansion, and display projects provide identifiable growth pathways [Q4 FY2026 SEC Exhibit 99.2].",
             "Cash plus short-term investments was $639.924M against $3.929M finance-lease debt, with undrawn revolver capacity; this provides time for expansion to mature, although NCI attribution limits the shareholder claim [FY2026 10-K Item 7 and Note 9].",
-            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23]."
+            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23].",
+            "Photronics can approve JV dividends without a minority veto. The lending agreement permits distributions in proportion to ownership [FY2026 10-K Item 7, December credit agreement §7.06(a)]."
         ],
         "evidence_against": [
             "FY2024-FY2026 revenue was nearly flat while operating margin fell 25.6% to 21.6% and capex rose $130.942M to $257.583M; FY2026 conventional FCF was $44.666M and FCF after SBC $30.507M [FY2026 10-K].",
@@ -288,7 +289,8 @@
             "Customer A/B represented approximately 16%/13% of FY2026 revenue and the top five approximately 49%; related-party revenue was $141.0M with $46.6M related receivables [FY2026 10-K Item 1 and Notes 21-22].",
             "NCI received $55.352M of FY2026 net income and carried $474.422M equity; $528.8M of $639.9M cash plus short-term investments was associated with 50.01%-owned JVs, limiting attributable liquidity [FY2026 10-K and Q4 release].",
             "High-end IC means 28 nm and smaller; Q4 strength was 22/28 nm in Asia, not disclosed EUV-volume revenue, and no quantified AI, advanced-packaging, or pricing attribution was found [FY2026 10-K and Q4 presentation].",
-            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K]."
+            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K].",
+            "Cash and short-term investments outside the JVs fell from approximately $169.3M in Q3 to $111.1M in Q4 FY2026 while JV balances rose $25.3M [Q3 and Q4 releases, cash highlights]."
         ],
         "open_questions": [
             "What are Customer A/B identities, and does the $141.0M related-party customer map to either one?",
@@ -296,12 +298,12 @@
             "Can high-end growth restore gross margin to at least 34% while capex remains elevated?",
             "How much FY2027 revenue and EPS recovery follows the weak Q1 guide, given no official full-year revenue or EPS guidance?",
             "What are realized pricing-versus-mix effects and quantified AI, advanced-packaging, EUV, silicon-photonics, or <=8 nm revenue?",
-            "Will JV dividends be upstreamed and buybacks restarted while parent liquidity remains adequate?",
-            "What covenants does the new revolver contain, and which Xiamen facility expiry date is correct?",
+            "What net amount can the JVs distribute after local investment, transfer procedures and withholding? Track cash outside the JVs alongside external borrowing and buybacks.",
+            "Which Xiamen facility expiry date is correct, July or August 2027?",
             "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?",
             "Can annual replacement spending settle near $165M and the minority earnings share fall to 28% by FY2031?"
         ],
-        "as_of": "2026-12-24T00:00:00Z",
+        "as_of": "2026-12-27T00:00:00Z",
         "thesis_intact_probability": 0.68
     },
     "reviewed_filings": [
@@ -344,6 +346,16 @@
             "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm",
             "reviewed_date": "2026-12-24",
             "note": "Items 2.02 and 9.01 furnish the FY2026 release and slides already reviewed on December 23 as Exhibits 99.1 and 99.2. No incremental guidance or separate evidence weight."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/plab-20261201.htm",
+            "reviewed_date": "2026-12-27",
+            "note": "Item 2.03 reports the December 1 credit agreement. The $100M facility was undrawn through the 10-K filing."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/ex_10.htm",
+            "reviewed_date": "2026-12-27",
+            "note": "Sections 1.01, 7.06 and 7.11 distinguish ratable subsidiary distributions from parent capital returns and limit the cash offset in the leverage test."
         }
     ],
     "predictions": [
@@ -434,6 +446,19 @@
             "resolved_date": null,
             "notes": "Use annual GAAP cash flows. A miss challenges the projected taper in expansion spending.",
             "registered_date": "2026-12-26"
+        },
+        {
+            "id": "plab-q1fy27-outside-jv",
+            "claim": "Q1 FY2027 quarter-end consolidated cash, cash equivalents and short-term investments less the amount associated with JVs is at least $130M",
+            "target_date": "2027-03-15",
+            "probability": 0.4,
+            "direction": "bullish",
+            "independenceGroup": "plab-fy27-liquidity",
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "A recovery of roughly one third of the Q4 decline. Below even odds given the FY2027 tool budget. Subtract the two cash figures in the Q1 earnings release on the same basis as Q4. Leave open if either amount is missing. Check borrowings and payment timing separately.",
+            "registered_date": "2026-12-27"
         },
         {
             "id": "checkpoint:PLAB:fy2027:base",
@@ -669,6 +694,23 @@
             "alternatives_rejected": [
                 "No annualization of Q1 or reliance on two FY1 analysts.",
                 "No credit for consolidated cash or separate penalty on trailing FCF."
+            ],
+            "expected_outcomes": {
+                "high_end_ramp_earns_returns": 0.2,
+                "investment_digestion_and_gradual_recovery": 0.55,
+                "capital_intensity_outruns_mask_economics": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/PLAB.md"
+        },
+        {
+            "date": "2026-12-27",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Neutral cash review. The 10-K and credit agreement support pro rata JV dividends. After partners and finance leases, full credit for attributable liquidity gives $6.33 per December share before tax and operating reserves. At the December 24 close of $19.02 that leaves $746M against an estimated $102.5M of after-tax operating profit for shareholders, assuming 21% tax and 31% minority participation. The five-year model still implies 8.27% versus a 12% hurdle. Keep the research hold and review Q1 liquidity outside the JVs alongside investment payments.",
+            "alternatives_rejected": [
+                "Subtracting all consolidated liquidity gives Photronics credit for the partners’ share. Adding cash to the earnings model also counts interest and reinvestment benefits twice.",
+                "Distribution rights alone do not change the authored growth rates or scenario probabilities. Base already assumes spending falls and margins recover. The automatic Bull/Base/Bear weights moved from 19/55/26% to the authored 20/55/25%."
             ],
             "expected_outcomes": {
                 "high_end_ramp_earns_returns": 0.2,

@@ -1,7 +1,7 @@
 # PLAB – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: PLAB – Photronics, Inc.
-- **Date**: 2026-12-25
+- **Date**: 2026-12-27
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -49,9 +49,9 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 Valuation-relevant accounting basis:
 
-- `model.preferences.overrides.eps` is pinned to **USD 2.09**, FY2026 GAAP and non-GAAP diluted EPS. The initial read-only Yahoo trailing-EPS field of USD 2.84 conflicted with the filing-based result and is not used as the model base.
-- Consolidated cash and EBITDA are not treated as wholly attributable to PLAB shareholders. NCI received USD 55.352M of FY2026 net income and carried USD 474.422M of equity; the Q4 release associated USD 528.8M of USD 639.9M cash plus short-term investments with 50.01%-owned JVs.
-- No consolidated net-cash-per-share addition is made to scenario terminal values. JV cash is not assumed inaccessible, but ownership attribution and jurisdiction remain unresolved enough to withhold that credit.
+- FY2026 GAAP and adjusted diluted EPS both round to USD 2.09. The model uses **USD 1.92** normalized parent EPS, including interest, as derived in §4.1.
+- Photronics controls JV dividend decisions and owns 50.01% of the ventures. A distribution sends the other 49.99% to partners. Evaluate timing, tax and reinvestment before counting the parent's share as surplus. See the [10-K, Item 7 and Note 16](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm).
+- Exit earnings already include interest and returns on the expansion. A separate cash valuation must remove the corresponding income, allow for capital needs and count minority claims once. The scenarios add no separate cash balance.
 
 ---
 
@@ -105,6 +105,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
     - Management consistently sustained high-end investment through the slowdown, but tight memory conditions and capacity/infrastructure spending now weigh on visibility and margins.
 - Capital allocation:
     - Capex rose at a 9.7% CAGR versus 1.3% revenue CAGR over FY2019–FY2026. Allen, Korea, Boise, Taiwan, and display projects are identifiable, but project-level ROIC is undisclosed.
+    - The [December credit agreement, §§1.01, 7.06 and 7.11](https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/ex_10.htm) permits pro rata subsidiary distributions. For ordinary cash dividends or buybacks, Photronics must have no continuing default, meet the financial covenants after payment and keep pro forma net leverage at or below 1.75×. The lender caps the eligible cash offset at the greater of USD 30M or 15% of covenant EBITDA.
     - FY2025’s USD 97.4M repurchase shows willingness to return capital; FY2026’s pause is defensible only if organic projects earn adequate returns.
 - Alignment:
     - The related-party customer is disclosed and described as arm’s-length, but dependence and negotiating leverage remain watch items. The executive incentive framework uses gross margin and operating income rather than an explicit ROIC/FCF hurdle.
@@ -314,7 +315,7 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker PL
 - Benchmark return: 6.5% (SP500).
 - Target (hurdle) CAGR: 12%.
 - Commentary:
-    - `WATCH` requires both a sufficient expected return and evidence that expansion can earn adequate per-share returns. The 2026-12-23 initial expected CAGR of 10.03% is below the 12% hurdle; the dated result and sensitivity range are recorded in §8.2.
+    - `WATCH` requires both a sufficient expected return and evidence that expansion can earn adequate per-share returns. See §8.2 for the latest hurdle test and sensitivities.
     - Low headline multiples do not override NCI attribution, FY2027 cash demands, or scenario dispersion.
 
 ### 5.2 Cash conversion and the peer check
@@ -383,9 +384,30 @@ Machine-readable records live in `valuation/evidence/PLAB.jsonl`; the dated rese
 
 - Confirmed primary evidence JSONL: `valuation/evidence/PLAB.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/plab-initial-thesis.md`
-- Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
+- Dated manual predictions include `plab-q1fy27-outside-jv`, `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, `plab-fy27-bear-eps`, `plab-ic-2028` and `plab-cash-2029`.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-27 – What does the operating business cost?
+
+**Neutral · WATCH.** At an illustrative USD 19.30, subtracting all consolidated cash and short-term investments using the October share count gives USD 8.31 per share, or USD 484M. That calculation assigns the partners’ cash to Photronics. The ownership adjustment alone adds USD 264.35M to the implied cost of the business.
+
+| October 31 balances             |       USD M | Basis                                                                                 |
+| ------------------------------- | ----------: | ------------------------------------------------------------------------------------- |
+| Cash and short-term investments |     639.924 | 512.148 cash plus 127.776 investments. Restricted cash of 2.696 is already excluded.  |
+| Less partners’ share            |    −264.347 | 49.99% of 528.8 held by the JVs                                                       |
+| Less finance leases             |      −3.929 | Charge all to the parent as a precaution. Operating leases remain in operating costs. |
+| Net attributable liquidity      | **371.648** | Assumes full access to the parent's economic share before taxes and operating needs.  |
+
+The China line was undrawn at year-end and the new US revolver remained undrawn through the filing. The [10-K cover, Items 7–8 and Notes 9 and 12](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) gives 58.228M shares at October 31 and 58.758M on December 10. Use the latter for equity value and 58.624M weighted diluted shares for FY26 EPS. Net attributable liquidity is about **USD 6.33 per share**. At USD 19.30 that leaves **USD 12.97 per share or USD 762M**. At the [December 24 close](https://finance.yahoo.com/quote/PLAB/history/) of USD 19.02 it leaves **USD 12.69 or USD 746M**. Both estimates assume every attributable dollar can be taken out. Each USD 50M needed in the business raises the residual by USD 0.85 per share.
+
+**Earnings power.** FY24–26 net income attributable to Photronics was USD 130.7M, 136.4M and 122.7M. FY26 includes income from the cash. Removing interest and other nonoperating items under §4.1 gives a rough after-tax operating profit attributable to shareholders of USD 188.011M operating income × 79% × 69% = **USD 102.5M**. The illustrative residual costs **7.4×** that estimate, or **7.3×** at the close. Actual JV operating profit shares may differ. Consolidated FY26 operating cash flow less equipment purchases was only USD 44.7M. At flat operating cash flow, FY27 spending of USD 300–350M leaves between a USD 48M deficit and a USD 2M surplus. Management expects to fund USD 221.4M of the USD 260.3M in existing obligations over twelve months. Include those payments in the spending estimate once.
+
+**Where cash moved.** From [Q3](https://www.sec.gov/Archives/edgar/data/810136/000081013626000006/plabQ32026EarningsEx99-1PR.htm) to [Q4](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm), JV balances rose USD 25.3M while liquidity outside the JVs fell from USD 169.3M to USD 111.1M. This residual includes other subsidiaries. Management can approve JV distributions, although Chinese transfer procedures and withholding affect timing and proceeds. A distribution changes where cash sits without creating another asset. Test whether the outside balance recovers to USD 130M in Q1 and check borrowings and equipment payment timing before treating a rebound as cash generation.
+
+**How much upside could cash add?** The existing Base already assumes annual capex falls from USD 325M to 195M and operating margin recovers to 22% by FY31. The independent check values future operations separately from retained cash after investment. Reserve USD 70M, roughly one month of sales. Assume net recovery of 70% after three years in Bear, 90% after one year in Base and immediate access at par in Bull. These are sensitivities. At a 3% cash yield and 12% required return, immediate access at par in all three cases adds USD 1.31 per share to benchmark value, holding weights and operating assumptions fixed. Even then the independent 12% hurdle price rises only from USD 15.38 to USD 16.40. Check actual distributions and committed tool payments before assigning full credit.
+
+**Decision.** At the same 6.5% benchmark, the independent check gives USD 19.63 over 4.84 years versus USD 20.65 over five years in the unchanged authored model. Its Base has USD 404M of high-end IC sales in FY31 against USD 502M in §4.1. A smaller Bull payoff and more weight on Bear offset stronger Bear cash backing. At USD 19.02 the authored model implies 8.27% annualized, with 5.7–11.3% across the prior sensitivities, below the 12% hurdle. Keep the research hold pending independent validation. Revisit on Q1 results by March 15, 2027.
 
 #### 2026-12-25 – Parent cash and utilization review
 
