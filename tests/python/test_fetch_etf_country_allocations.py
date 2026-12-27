@@ -54,6 +54,42 @@ def test_fetch_etf_country_allocation_fallback_pattern(mock_get, mock_environ_ge
     assert result == {"United States": 60.5, "Japan": 10.2}
 
 
+def test_country_weights_with_leading_decimal():
+    page = (
+        'countries:[{name:"United States",y:98.44},{name:"Sweden",y:.8},'
+        '{name:"Spain",value: .76},{name:"Other",y:.0}]'
+    )
+    with patch.object(fec, '_fetch_page_content', return_value=page):
+        assert fec.fetch_etf_country_allocation('VT') == {
+            "United States": 98.44,
+            "Sweden": 0.8,
+            "Spain": 0.76,
+            "Other": 0.0,
+        }
+
+
+def test_malformed_decimal_rejects_whole_country_table():
+    page = 'countries:[{name:"United States",y:99.2},{name:"Sweden",y:.8oops}]'
+    with patch.object(fec, '_fetch_page_content', return_value=page):
+        assert fec.fetch_etf_country_allocation('VT') == {}
+
+
+def test_missing_weight_uses_fallback_but_zero_takes_precedence():
+    page = (
+        'countries:[{name:"Japan",y:"",value:4},{name:"Sweden",y:null,value:1},'
+        '{name:"Other",y:0,value:5}]'
+    )
+    with patch.object(fec, '_fetch_page_content', return_value=page):
+        assert fec.fetch_etf_country_allocation('VT') == {"Japan": 4, "Sweden": 1, "Other": 0}
+
+
+def test_invalid_weight_does_not_publish_partial_table():
+    for invalid in ['"unknown"', '"NaN"', '-1', '101', 'null', 'true', 'false,value:1']:
+        page = 'countries:[{name:"Sweden",y:.8},{name:"Japan",y:' + invalid + '}]'
+        with patch.object(fec, '_fetch_page_content', return_value=page):
+            assert fec.fetch_etf_country_allocation('VT') == {}
+
+
 @patch('os.environ.get')
 @patch('requests.get')
 def test_fetch_etf_country_allocation_fallback_pattern_invalid_json(mock_get, mock_environ_get):

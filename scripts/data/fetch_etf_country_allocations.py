@@ -95,18 +95,27 @@ def _parse_fallback_patterns(content: str, etf_ticker: str) -> dict[str, float]:
                 # Convert JS-like object to valid JSON
                 js_data = re.sub(r'(\w+):', r'"\1":', js_data)
                 js_data = re.sub(r"'([^']*)'", r'"\1"', js_data)
+                # StockAnalysis writes fractional percentage points as JS literals like y:.8.
+                js_data = re.sub(r'("(?:y|value)"\s*:\s*)\.(?=[0-9])', r'\g<1>0.', js_data)
                 countries_list = json.loads(js_data)
 
                 for item in countries_list:
                     name = item.get('name')
-                    value = item.get('y') or item.get('value')
-                    if name and value is not None:
-                        country_data[name] = float(value)
+                    value = item.get('y')
+                    if value in (None, ''):
+                        value = item.get('value')
+                    if not name or value is None or isinstance(value, bool):
+                        raise ValueError("Incomplete country allocation")
+                    weight = float(value)
+                    if not 0 <= weight <= 100:
+                        raise ValueError("Invalid country weight")
+                    country_data[name] = weight
 
                 if country_data:
                     print(f"  Found {len(country_data)} countries for {etf_ticker}")
                     break
             except Exception as e:
+                country_data.clear()
                 print(f"  Error parsing JSON for {etf_ticker}: {e}")
                 continue
 
