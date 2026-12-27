@@ -10,6 +10,7 @@ import {
     computeLogTicks,
     renderDecisionChart,
     resolveCrosshairHit,
+    technicalSummary,
 } from '../../../../js/pages/analysis/decisionChart.js';
 import { generateYearBasedTicks } from '../../../../js/transactions/chart/core.js';
 import { setCrosshairExternalUpdate } from '../../../../js/transactions/chart/interaction.js';
@@ -141,6 +142,41 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
 }
 
 describe('decisionChart (WO4)', () => {
+    it('shares weekly studies across text and chart views until a source input changes', () => {
+        const prices = Array.from({ length: 17 }, (_, i) => ({
+            d: new Date(Date.UTC(2026, 6, 3 + i * 7)).toISOString().slice(0, 10),
+            c: 100 + i,
+        }));
+        const history = {
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            prices,
+            asOf: '2026-10-24',
+        };
+        const metrics = { price: 117 };
+        const decision = { snapshotDate: '2026-10-24' };
+        const config = { symbol: 'XYZ', history, decision, metrics };
+        const read = jest.fn(() => 100);
+        Object.defineProperty(prices[0], 'c', { get: read });
+        expect(technicalSummary(config)).toContain('RSI 100.0');
+        const payload = { config, history, decision, metrics, width: 684, height: 350 };
+        const first = buildDecisionChartGeometry(payload);
+        const expanded = buildDecisionChartGeometry({ ...payload, horizonMode: 'full' });
+        expect(expanded.latest).toBe(first.latest);
+        expect(read).toHaveBeenCalledTimes(1);
+        metrics.price = 120;
+        expect(buildDecisionChartGeometry(payload).latest).not.toBe(first.latest);
+        decision.snapshotDate = '2026-10-23';
+        buildDecisionChartGeometry(payload);
+        expect(read).toHaveBeenCalledTimes(3);
+        history.asOf = '2026-07-10';
+        expect(technicalSummary(config)).toBe('');
+        history.priceBasisVerified = false;
+        expect(buildDecisionChartGeometry(payload).studyPoints.every((point) => !point.study)).toBe(
+            true
+        );
+    });
+
     it('selects all three modes and preserves geometric continuity at TODAY with PDD cache EPS', () => {
         // This corridor requires historical and projected EPS on the same basis.
         const pdd = {

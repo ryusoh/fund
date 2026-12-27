@@ -87,10 +87,15 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
 none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
       chart's box — at 390×844 both are 318×676 CSS px.
 - **Lazy loading & pane exclusivity:**
-    - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
-      initializes `#analysisSection`, and registers tracked symbols with
-      `autocomplete.js` (`setAnalysisAutocompleteSymbols`). Portfolio-only
-      output leaves the section hidden.
+    - On first use, `handlers/analysis.js` loads `@pages/analysis/lab.js` and
+      starts the requests in `decisionData.js` in parallel. It initializes
+      `#analysisSection` once and registers the symbols with
+      `autocomplete.js` (`setAnalysisAutocompleteSymbols`).
+    - The terminal board skips hidden rows and needs no price histories.
+      A ticker chart waits for its own history. Desktop browsers warm the
+      remaining charts after the first result unless data saving is enabled.
+      The idle callback has a 250 ms timeout. Mobile preloads chartable histories
+      before registering the carousel. Both paths share each history request.
     - Ticker terminal pane switches (`#runningAmountSection`, `#analysisSection`,
       `.table-responsive-container`) route through `showOnlyTerminalPane()` /
       `hideAllTerminalPanes()` in `js/transactions/paneVisibility.js` (gated by

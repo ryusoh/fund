@@ -1,3 +1,7 @@
+jest.mock('../../../../../js/pages/analysis/decisionData.js', () => ({
+    loadDecisionData: jest.fn(async () => ({})),
+}));
+
 jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     initAnalysisPane: jest.fn(async () => {}),
     showDecisionBoard: jest.fn(() => ({
@@ -50,7 +54,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
         warnings: ['FLAGS STALE'],
     })),
     showTickerDecision: jest.fn(),
-    getTickerDecisionSnapshot: jest.fn(),
+    prepareTickerDecision: jest.fn(async () => null),
     getAnalysisSymbols: jest.fn(() => ['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']),
     getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']),
     getActiveAnalysisConfig: jest.fn(() => null),
@@ -91,8 +95,10 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
     let appendMessage;
     let sharedState;
     let executeCommand;
+    const originalIdleCallback = window.requestIdleCallback;
 
     beforeEach(() => {
+        window.requestIdleCallback = jest.fn(() => 1);
         jest.isolateModules(() => {
             ({
                 handleAnalysisCommand,
@@ -114,6 +120,10 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         jest.clearAllMocks();
         jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue(null);
         jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('2y');
+    });
+
+    afterEach(() => {
+        window.requestIdleCallback = originalIdleCallback;
     });
 
     it.each(['val', 'valuation'])(
@@ -138,7 +148,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         expect(
             document.getElementById('runningAmountSection').classList.contains('is-hidden')
         ).toBe(false);
-        expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section);
+        expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section, { data: {} });
         expect(labModule.showDecisionBoard).toHaveBeenCalledTimes(1);
         expect(getAnalysisAutocompleteSymbols()).toEqual([
             'AEHR',
@@ -339,6 +349,9 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
             expect.stringContaining('Unknown decision symbol: close')
         );
         expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('Available symbols'));
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            true
+        );
 
         await handlePlotCommand(['dec', 'goog', 'kelly'], { appendMessage });
         expect(appendMessage).toHaveBeenCalledWith(
@@ -483,6 +496,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         expect(typeof realLab.initAnalysisPane).toBe('function');
         expect(typeof realLab.showDecisionBoard).toBe('function');
         expect(typeof realLab.showTickerDecision).toBe('function');
+        expect(typeof realLab.prepareTickerDecision).toBe('function');
         expect(typeof realLab.getTickerDecisionSnapshot).toBe('function');
         expect(typeof realLab.getAnalysisSymbols).toBe('function');
         expect(typeof realLab.getActiveAnalysisConfig).toBe('function');
@@ -528,6 +542,102 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         expect(tableContainer.classList.contains('is-hidden')).toBe(false);
     });
 
+    it('prints the board before warming histories once during idle time', async () => {
+        await handleAnalysisCommand([], { appendMessage });
+        await handleAnalysisCommand([], { appendMessage });
+        expect(appendMessage).toHaveBeenCalledTimes(2);
+        expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
+        expect(window.requestIdleCallback).toHaveBeenCalledTimes(1);
+        expect(window.requestIdleCallback).toHaveBeenCalledWith(expect.any(Function), {
+            timeout: 250,
+        });
+        jest.mocked(window.requestIdleCallback).mock.calls[0][0](/** @type {any} */ ({}));
+        await Promise.resolve();
+        expect(labModule.prepareTickerDecision).toHaveBeenCalledTimes(5);
+    });
+
+    it('warms histories after a short delay on browsers without idle callbacks', async () => {
+        jest.useFakeTimers();
+        delete window.requestIdleCallback;
+        try {
+            await handleAnalysisCommand([], { appendMessage });
+            expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(250);
+            expect(labModule.prepareTickerDecision).toHaveBeenCalledTimes(5);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('uses only requested histories when data saving is enabled', async () => {
+        const previous = window.navigator.connection;
+        window.navigator.connection = { saveData: true };
+        try {
+            await handleAnalysisCommand([], { appendMessage });
+            expect(window.requestIdleCallback).not.toHaveBeenCalled();
+            expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
+        } finally {
+            window.navigator.connection = previous;
+        }
+    });
+
+    it('keeps the newest chart when ticker histories arrive out of order', async () => {
+        let finish = () => {};
+        const pending = new Promise((resolve) => {
+            finish = () => resolve(null);
+        });
+        jest.mocked(labModule.prepareTickerDecision).mockImplementationOnce(async () => {
+            await pending;
+            return null;
+        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(tickerSnapshot('ANET: HOLD'));
+        const first = handleAnalysisCommand(['GOOG'], { appendMessage });
+        await handleAnalysisCommand(['ANET'], { appendMessage });
+        finish();
+        await first;
+        expect(labModule.showTickerDecision).toHaveBeenCalledTimes(1);
+        expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: '2y' });
+        expect(appendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the terminal cleared when a pending ticker history arrives', async () => {
+        await handleAnalysisCommand([], { appendMessage });
+        appendMessage.mockClear();
+        let finish = () => {};
+        const pending = new Promise((resolve) => {
+            finish = () => resolve(null);
+        });
+        jest.mocked(labModule.prepareTickerDecision).mockImplementationOnce(async () => {
+            await pending;
+            return null;
+        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(tickerSnapshot('GOOG'));
+        const chart = executeCommand('p dec GOOG 2026q3', { appendMessage });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(labModule.prepareTickerDecision).toHaveBeenCalledWith('GOOG');
+        await executeCommand('clear', {
+            clearOutput: jest.fn(),
+            closeAllFilterDropdowns: jest.fn(),
+            resetSortState: jest.fn(),
+            filterAndSort: jest.fn(),
+        });
+        finish();
+        await chart;
+        expect(labModule.showTickerDecision).not.toHaveBeenCalled();
+        expect(appendMessage).not.toHaveBeenCalled();
+        expect(sharedState.chartDateRange).toEqual({ from: null, to: null });
+    });
+
+    it('allows a retry after a failed index request', async () => {
+        const { loadDecisionData } = require('../../../../../js/pages/analysis/decisionData.js');
+        jest.mocked(loadDecisionData).mockRejectedValueOnce(new Error('offline'));
+        await handleAnalysisCommand([], { appendMessage });
+        expect(labModule.initAnalysisPane).not.toHaveBeenCalled();
+        await handleAnalysisCommand(['goog'], { appendMessage });
+        expect(loadDecisionData).toHaveBeenLastCalledWith('GOOG');
+        expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
+    });
+
     it('waits for mobile prewarm before rendering a simultaneous ticker request', async () => {
         let finish = () => {};
         const loading = new Promise((resolve) => {
@@ -553,7 +663,10 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         const symbols = await prewarmAnalysis();
 
         expect(symbols).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']);
-        expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section);
+        expect(jest.mocked(labModule.prepareTickerDecision).mock.calls).toEqual(
+            symbols.map((symbol) => [symbol])
+        );
+        expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section, { data: {} });
         expect(section.classList.contains('is-hidden')).toBe(true);
         expect(appendMessage).not.toHaveBeenCalled();
         // Autocomplete keeps the analysis index order; the carousel reorders.
@@ -617,7 +730,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
     );
 
     it('treats Gate 1 (thesis broken) tickers like a stats command without opening the pane', async () => {
-        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
+        jest.mocked(labModule.prepareTickerDecision).mockResolvedValueOnce(
             /** @type {any} */ ({
                 symbol: 'CBRS',
                 gate1Broken: true,
@@ -628,7 +741,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         await handlePlotCommand(['dec', 'cbrs'], { appendMessage });
 
         expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
-        expect(labModule.getTickerDecisionSnapshot).toHaveBeenCalledWith('CBRS');
+        expect(labModule.prepareTickerDecision).toHaveBeenCalledWith('CBRS');
         expect(labModule.showTickerDecision).not.toHaveBeenCalled();
         expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
             true
@@ -642,7 +755,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
 
         // Repeating the explicit Gate 1 command remains text-only after portfolio output.
         await handlePlotCommand(['dec'], { appendMessage });
-        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
+        jest.mocked(labModule.prepareTickerDecision).mockResolvedValueOnce(
             /** @type {any} */ ({
                 symbol: 'CBRS',
                 gate1Broken: true,

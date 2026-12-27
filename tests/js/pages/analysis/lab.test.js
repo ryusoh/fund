@@ -400,6 +400,8 @@ describe('analysis lab 2-view controller (WO5)', () => {
         quotes = null,
         histories = {},
         paper = null,
+        hidden = false,
+        initialSymbol = '',
     } = {}) {
         jest.resetModules();
         mockSelectedCurrency = 'USD';
@@ -536,13 +538,76 @@ describe('analysis lab 2-view controller (WO5)', () => {
         document.body.innerHTML = '<section id="analysisSection" class="analysis-pane"></section>';
         lab = await import('../../../../js/pages/analysis/lab.js');
         const root = document.getElementById('analysisSection');
-        await lab.initAnalysisPane(root, { autoLoad: true });
+        if (hidden) {
+            root.classList.add('is-hidden');
+            const { loadDecisionData } =
+                await import('../../../../js/pages/analysis/decisionData.js');
+            await lab.initAnalysisPane(root, { data: await loadDecisionData(initialSymbol) });
+        } else {
+            await lab.initAnalysisPane(root);
+        }
         return { lab, root };
     }
 
     afterEach(() => {
         jest.clearAllMocks();
         document.body.innerHTML = '';
+    });
+
+    function historyRequests() {
+        return jest
+            .mocked(global.fetch)
+            .mock.calls.map(([url]) => new URL(String(url), window.location.href).pathname)
+            .filter((path) => path.endsWith('.history.json'));
+    }
+
+    it('builds a complete text board without rendering hidden rows or reading histories', async () => {
+        const { root } = await setupLab({ hidden: true });
+        expect(lab.showDecisionBoard().rows).toHaveLength(6);
+        expect(root.querySelectorAll('.board-row')).toHaveLength(0);
+        expect(await lab.prepareTickerDecision('CBRS')).toMatchObject({ gate1Broken: true });
+        expect(await lab.prepareTickerDecision('UNKNOWN')).toBeNull();
+        expect(historyRequests()).toEqual([]);
+        await Promise.all([lab.prepareTickerDecision('GOOG'), lab.prepareTickerDecision('GOOG')]);
+        await lab.prepareTickerDecision('GOOG');
+        expect(historyRequests()).toEqual(['/data/analysis/GOOG.history.json']);
+        expect(
+            lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'GOOG').history
+                .priceBasisVerified
+        ).toBe(true);
+    });
+
+    it('starts the requested history and configs before portfolio data settles', async () => {
+        let finish = () => {};
+        const realTimeData = new Promise((resolve) => {
+            finish = () => resolve({ balance: 100, tickerWeights: { GOOG: 35 } });
+        });
+        const loading = setupLab({ hidden: true, initialSymbol: 'GOOG', realTimeData });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(historyRequests()).toEqual(['/data/analysis/GOOG.history.json']);
+        expect(global.fetch).toHaveBeenCalledWith(
+            expect.stringContaining('/GOOG.json'),
+            expect.anything()
+        );
+        finish();
+        await loading;
+        await lab.prepareTickerDecision('GOOG');
+        expect(historyRequests()).toHaveLength(1);
+        expect(
+            lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'GOOG').weight
+        ).toBeCloseTo(0.35);
+    });
+
+    it('retains the unverified fallback when a requested history fails', async () => {
+        await setupLab({ hidden: true });
+        jest.mocked(global.fetch).mockRejectedValueOnce(new Error('offline'));
+        await lab.prepareTickerDecision('ANET');
+        expect(lab.showTickerDecision('ANET').text).not.toContain('Weekly');
+        expect(lab.getActiveAnalysisConfig().history).toMatchObject({
+            priceBasisVerified: false,
+            priceBasis: 'unavailable',
+            prices: [],
+        });
     });
 
     it('puts paper details in the summary and retires the marker at the cutoff', async () => {

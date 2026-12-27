@@ -1,5 +1,13 @@
 import { updateCrosshairUI } from './chart/interaction.js';
 
+let paneRevision = 0;
+
+// A slow chart must not reopen a pane after a newer selection or reset.
+export function beginPaneRequest() {
+    const revision = ++paneRevision;
+    return () => revision === paneRevision;
+}
+
 export const TERMINAL_PANE_SELECTORS = Object.freeze({
     plot: '#runningAmountSection',
     analysis: '#analysisSection',
@@ -16,6 +24,7 @@ export function showOnlyTerminalPane(targetKey) {
     }
 
     let targetEl = null;
+    paneRevision++;
     let hidChartPane = false;
 
     for (const [key, selector] of Object.entries(TERMINAL_PANE_SELECTORS)) {
@@ -51,6 +60,7 @@ export function hideAllTerminalPanes() {
         return;
     }
 
+    paneRevision++;
     let hidChartPane = false;
 
     for (const [key, selector] of Object.entries(TERMINAL_PANE_SELECTORS)) {

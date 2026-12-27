@@ -10,17 +10,27 @@ import {
 import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
 import { VALUATION_HORIZON_FLAG_MAP, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
-import { showOnlyTerminalPane } from '../../paneVisibility.js';
+import { beginPaneRequest, showOnlyTerminalPane } from '../../paneVisibility.js';
 import { DEFAULT_TERMINAL_CHARS, measureTerminalChars } from '../textWrap.js';
+import { logger } from '../../../utils/logger.js';
 
-let labModulePromise = null;
 let paneInitialization = null;
+let warmingScheduled = false;
 
-function loadLabModule() {
-    if (!labModulePromise) {
-        labModulePromise = import('@pages/analysis/lab.js');
+function scheduleHistoryWarmup() {
+    if (warmingScheduled || window.navigator.connection?.saveData) {
+        return;
     }
-    return labModulePromise;
+    warmingScheduled = true;
+    const warm = () => {
+        void prewarmAnalysis();
+    };
+    // Animated pages can go several seconds without an idle frame.
+    if (window.requestIdleCallback) {
+        window.requestIdleCallback(warm, { timeout: 250 });
+    } else {
+        window.setTimeout(warm, 250);
+    }
 }
 
 const USAGE_LINE = `Usage: plot decision | plot decision <TICKER> [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: p dec)`;
@@ -96,25 +106,30 @@ function showFilteredTicker(lab, symbol, options, appendMessage, preserveHorizon
     return true;
 }
 
-async function initPane(lab) {
+async function initializePane(section, symbol) {
+    // Begin the index and quote requests while the chart's module graph loads.
+    const [lab, data] = await Promise.all([
+        import('@pages/analysis/lab.js'),
+        import('@pages/analysis/decisionData.js').then((loader) => loader.loadDecisionData(symbol)),
+    ]);
+    await lab.initAnalysisPane(section, { data });
+    setAnalysisAutocompleteSymbols(lab.getAnalysisSymbols());
+    return lab;
+}
+
+function initPane(symbol = '') {
     const section = document.getElementById('analysisSection');
     if (!section) {
         return null;
     }
     if (!paneInitialization) {
-        paneInitialization = lab.initAnalysisPane(section);
+        paneInitialization = initializePane(section, symbol).catch((error) => {
+            logger.error('Analysis init failed:', error);
+            paneInitialization = null;
+            return null;
+        });
     }
-    await paneInitialization;
-    setAnalysisAutocompleteSymbols(lab.getAnalysisSymbols());
-    return section;
-}
-
-async function openAnalysisPane(lab) {
-    const section = await initPane(lab);
-    if (!section) {
-        return null;
-    }
-    return showOnlyTerminalPane('analysis');
+    return paneInitialization;
 }
 
 /**
@@ -124,12 +139,14 @@ async function openAnalysisPane(lab) {
  * then watchlist) and is empty when the index cannot be loaded.
  */
 export async function prewarmAnalysis() {
-    const lab = await loadLabModule();
-    const section = await initPane(lab);
-    if (!section) {
+    const lab = await initPane();
+    if (!lab) {
         return [];
     }
-    return lab.getValuationSymbols();
+    warmingScheduled = true;
+    const symbols = lab.getValuationSymbols();
+    await Promise.all(symbols.map((symbol) => lab.prepareTickerDecision(symbol)));
+    return symbols;
 }
 
 /**
@@ -140,11 +157,16 @@ export async function prewarmAnalysis() {
  * @param {{ horizonMode?: '1y' | '2y' | 'full' }} [options]
  */
 export async function openTickerValuation(symbol, { horizonMode } = {}) {
-    const lab = await loadLabModule();
-    const section = await openAnalysisPane(lab);
-    if (!section) {
+    const isCurrent = beginPaneRequest();
+    const lab = await initPane(symbol);
+    if (!lab) {
         return null;
     }
+    await lab.prepareTickerDecision(symbol);
+    if (!isCurrent()) {
+        return null;
+    }
+    showOnlyTerminalPane('analysis');
     const range = selectedRange();
     return lab.showTickerDecision(symbol, {
         horizonMode: horizonMode || currentPlotHorizon() || lab.getActiveAnalysisHorizonMode(),
@@ -293,25 +315,37 @@ function getVisibleAnalysisSection() {
     return section && !section.classList.contains('is-hidden') ? section : null;
 }
 
-async function handleBoardSubcommand(lab, appendMessage) {
-    const section = await initPane(lab);
-    if (!section) {
+async function handleBoardSubcommand(appendMessage) {
+    const isCurrent = beginPaneRequest();
+    const lab = await initPane();
+    if (!isCurrent()) {
+        return;
+    }
+    const section = document.getElementById('analysisSection');
+    if (!lab || !section) {
         appendMessage('Decision pane is not available on this page.');
         return;
     }
-    const board = lab.showDecisionBoard();
     section.classList.add('is-hidden');
+    const board = lab.showDecisionBoard();
     updateCrosshairUI(null, null);
     appendMessage(formatBoardMessage(board));
+    scheduleHistoryWarmup();
 }
 
-async function handleTickerSubcommand(lab, rawSymbol, tokens, appendMessage) {
+async function handleTickerSubcommand(rawSymbol, tokens, appendMessage) {
     const options = parseOptions(tokens);
     if (!options) {
         appendMessage(`Unknown decision option: ${tokens.join(' ')}\n${USAGE_LINE}`);
         return;
     }
     const symbol = rawSymbol.toUpperCase();
+    const isCurrent = beginPaneRequest();
+    const lab = await initPane(symbol);
+    if (!lab) {
+        appendMessage('Decision pane is not available on this page.');
+        return;
+    }
     const visibleSection = getVisibleAnalysisSection();
     const activeCfg = visibleSection ? lab.getActiveAnalysisConfig() : null;
     const repeat =
@@ -326,36 +360,25 @@ async function handleTickerSubcommand(lab, rawSymbol, tokens, appendMessage) {
         return;
     }
 
-    const section = await initPane(lab);
-    if (!section) {
-        appendMessage('Decision pane is not available on this page.');
+    const symbols = lab.getAnalysisSymbols();
+    if (!symbols.includes(symbol)) {
+        appendMessage(
+            `Unknown decision symbol: ${rawSymbol}\nAvailable symbols: ${symbols.join(', ')}\n${USAGE_LINE}`
+        );
+        return;
+    }
+    const broken = await lab.prepareTickerDecision(symbol);
+    if (!isCurrent()) {
+        return;
+    }
+    if (broken) {
+        appendMessage(broken.text);
         return;
     }
 
-    // Gate 1 (thesis broken) tickers have no forward valuation to chart;
-    // behave like a `stats` command and print only the summary text.
-    const preview =
-        typeof lab.getTickerDecisionSnapshot === 'function'
-            ? lab.getTickerDecisionSnapshot(symbol)
-            : null;
-    if (preview?.gate1Broken) {
-        appendMessage(preview.text);
-        return;
-    }
-
-    if (!(await openAnalysisPane(lab))) {
-        appendMessage('Decision pane is not available on this page.');
-        return;
-    }
-
-    if (showFilteredTicker(lab, symbol, options, appendMessage, Boolean(visibleSection))) {
-        return;
-    }
-
-    const available = lab.getAnalysisSymbols().join(', ');
-    appendMessage(
-        `Unknown decision symbol: ${rawSymbol}\nAvailable symbols: ${available}\n${USAGE_LINE}`
-    );
+    showOnlyTerminalPane('analysis');
+    showFilteredTicker(lab, symbol, options, appendMessage, Boolean(visibleSection));
+    scheduleHistoryWarmup();
 }
 
 export async function handleActiveValuationShortcut(cmdLower, args, { appendMessage }) {
@@ -364,10 +387,10 @@ export async function handleActiveValuationShortcut(cmdLower, args, { appendMess
         return false;
     }
 
-    const lab = await loadLabModule();
+    const lab = await paneInitialization;
     const upper = cmdLower.toUpperCase();
     if (lab.getAnalysisSymbols().includes(upper)) {
-        await handleTickerSubcommand(lab, upper, args, appendMessage);
+        await handleTickerSubcommand(upper, args, appendMessage);
         return true;
     }
     const options = cmdLower === 'summary' ? {} : parseOptions([cmdLower, ...args]);
@@ -381,16 +404,16 @@ export async function handleActiveValuationShortcut(cmdLower, args, { appendMess
         }
         return false;
     }
+    beginPaneRequest();
     showFilteredTicker(lab, symbol, options, appendMessage);
     return true;
 }
 
 export async function handleAnalysisCommand(args, { appendMessage }) {
     const [first, ...tokens] = args.map((arg) => String(arg).trim()).filter(Boolean);
-    const lab = await loadLabModule();
     if (!first) {
-        await handleBoardSubcommand(lab, appendMessage);
+        await handleBoardSubcommand(appendMessage);
         return;
     }
-    await handleTickerSubcommand(lab, first, tokens, appendMessage);
+    await handleTickerSubcommand(first, tokens, appendMessage);
 }

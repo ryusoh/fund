@@ -245,19 +245,36 @@ function extractSortedPositivePrices(history, todayMs) {
     return parsed;
 }
 
+// Snapshot text and chart redraws share the same immutable weekly price series.
+// Daily studies also have a live preview that can expire between renders.
+const studiesByPrices = new WeakMap();
+
 function technicalHistory(history, todayMs, todayPrice, config) {
-    if (history?.priceBasisVerified && history.priceBasis === 'rawClose') {
+    const verified = history?.priceBasisVerified && history.priceBasis === 'rawClose';
+    if (verified) {
         const daily = dailyStudies(history, config, todayMs, todayPrice);
         if (daily) {
             return daily;
         }
     }
+    const raw = history?.prices;
+    const cutoff = verified ? (parseUtcDayMs(history.asOf) ?? todayMs) : null;
+    const cached = studiesByPrices.get(raw);
+    if (
+        cached &&
+        cached.todayMs === todayMs &&
+        cached.todayPrice === todayPrice &&
+        cached.cutoff === cutoff
+    ) {
+        return cached;
+    }
     const prices = extractSortedPositivePrices(history, todayMs);
-    const latest =
-        history?.priceBasisVerified && history.priceBasis === 'rawClose'
-            ? weeklyStudies(prices, todayMs, todayPrice, parseUtcDayMs(history.asOf) ?? todayMs)
-            : null;
-    return { prices, latest };
+    const latest = cutoff === null ? null : weeklyStudies(prices, todayMs, todayPrice, cutoff);
+    const result = { prices, latest, todayMs, todayPrice, cutoff };
+    if (Array.isArray(raw)) {
+        studiesByPrices.set(raw, result);
+    }
+    return result;
 }
 
 export function technicalSummary(config) {
