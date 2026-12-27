@@ -507,6 +507,7 @@ export const CALENDAR_MONTH_LABEL_BACKGROUND = {
 };
 
 export const CALENDAR_MONTH_LABEL_HIGHLIGHT = {
+    pnlEnabled: false,
     intervalMs: 40,
     waveSize: 4,
     baseColor: 'rgba(255, 255, 255, 0.95)',

@@ -498,11 +498,9 @@ function finalizeDetailedMode(
             .attr('opacity', 0);
     }
 
-    setThinkingHighlight(
-        highlightTargets,
-        showDetailed && shouldHighlightMonth,
-        showDetailed && shouldHighlightMonth ? thinkingOptions : undefined
-    );
+    if (CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlEnabled && showDetailed && shouldHighlightMonth) {
+        setThinkingHighlight(highlightTargets, true, thinkingOptions);
+    }
 }
 
 /* istanbul ignore next: utility to extract domain label context */
