@@ -11,7 +11,7 @@ import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
 import { VALUATION_HORIZON_FLAG_MAP, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
 import { beginPaneRequest, showOnlyTerminalPane } from '../../paneVisibility.js';
-import { DEFAULT_TERMINAL_CHARS, measureTerminalChars } from '../textWrap.js';
+import { measureTerminalChars, wrapLine } from '../textWrap.js';
 import { logger } from '../../../utils/logger.js';
 
 let paneInitialization = null;
@@ -209,94 +209,87 @@ function formatBoardProbabilities(decision) {
 }
 
 const BOARD_HEADERS = ['TICKER', 'VERDICT', 'VALUATION', 'MEAN', 'SIZING', 'PROBS / FLAGS'];
-const BOARD_BORDER_CHARS = BOARD_HEADERS.length * 3 + 1;
 
-function measureTerminalBoardChars() {
-    return measureTerminalChars({
-        fallback: DEFAULT_TERMINAL_CHARS,
-        minChars: BOARD_BORDER_CHARS + 1,
-    });
+function boardBorder(widths) {
+    return `+${widths.map((width) => '-'.repeat(width + 2)).join('+')}+`;
 }
 
-function fitBoardColumnWidths(rows, maxChars) {
-    const widths = BOARD_HEADERS.map((header, column) =>
-        Math.max(header.length, ...rows.map((row) => row.cells[column].length))
-    );
-    while (widths.reduce((sum, width) => sum + width, 0) + BOARD_BORDER_CHARS > maxChars) {
-        let widest = -1;
-        for (let column = 0; column < widths.length; column++) {
-            if (
-                widths[column] > BOARD_HEADERS[column].length &&
-                (widest < 0 || widths[column] > widths[widest])
-            ) {
-                widest = column;
+function boardRow(cells, widths) {
+    return `| ${cells.map((cell, i) => cell.padEnd(widths[i])).join(' | ')} |`;
+}
+
+function stackedBoard(rows, maxChars, tickerWidth, meanWidth) {
+    const width = Math.max(1, maxChars - 4);
+    const border = boardBorder([width]);
+    const lines = [border];
+    for (const [symbol, verdict, valuation, mean, sizing, probs] of rows) {
+        const details = [
+            `${symbol.padEnd(tickerWidth)} ${verdict}`,
+            valuation,
+            `MEAN ${mean.padStart(meanWidth)}  SIZING ${sizing}`,
+            `PROBS / FLAGS ${probs}`,
+        ];
+        for (const detail of details) {
+            for (const line of wrapLine(detail, width).split('\n')) {
+                lines.push(boardRow([line], [width]));
             }
         }
-        if (widest < 0) {
-            break;
-        }
-        widths[widest]--;
-    }
-    return widths;
-}
-
-function wrapBoardCell(text, width) {
-    const lines = [];
-    let remaining = text;
-    while (remaining.length > width) {
-        const breakAt = remaining.lastIndexOf(' ', width);
-        const splitAt = breakAt > 0 ? breakAt : width;
-        lines.push(remaining.slice(0, splitAt));
-        remaining = remaining.slice(splitAt).trimStart();
-    }
-    lines.push(remaining);
-    return lines;
-}
-
-function formatAsciiBoardRow(cells, widths) {
-    const wrapped = cells.map((cell, column) => wrapBoardCell(cell, widths[column]));
-    const height = Math.max(...wrapped.map((cell) => cell.length));
-    const lines = [];
-    for (let line = 0; line < height; line++) {
-        const cellsForLine = wrapped.map((cell, column) =>
-            (cell[line] || '').padEnd(widths[column])
-        );
-        lines.push(`| ${cellsForLine.join(' | ')} |`);
+        lines.push(border);
     }
     return lines;
 }
 
-function formatBoardMessage(board) {
+function formatBoardTable(rows, maxChars) {
+    const widths = BOARD_HEADERS.map((header, column) =>
+        Math.max(header.length, ...rows.map((cells) => cells[column].length))
+    );
+    const border = boardBorder(widths);
+    if (border.length <= maxChars) {
+        return [
+            border,
+            boardRow(BOARD_HEADERS, widths),
+            border,
+            ...rows.map((cells) => boardRow(cells, widths)),
+            border,
+        ];
+    }
+
+    // Pair related fields on two lines, keeping prices, weights and splits intact.
+    const [ticker, verdict, valuation, mean, sizing, probs] = widths;
+    const middle = Math.max(valuation, verdict + 2 + mean);
+    const paired = [ticker, middle, Math.max(sizing, probs)];
+    const rule = boardBorder(paired);
+    if (rule.length > maxChars) {
+        return stackedBoard(rows, maxChars, ticker, mean);
+    }
+    /** @param {string[]} cells */
+    const pair = ([symbol, action, trigger, rate, weights, split]) => [
+        boardRow([symbol, action.padEnd(middle - mean) + rate.padStart(mean), weights], paired),
+        boardRow(['', trigger, split], paired),
+    ];
+    return [rule, ...pair(BOARD_HEADERS), rule, ...rows.flatMap(pair), rule];
+}
+
+function appendBoardMessage(board, appendMessage) {
     if (!board || !Array.isArray(board.rows) || board.rows.length === 0) {
-        return `No decision tickers loaded.\n${USAGE_LINE}`;
+        appendMessage(`No decision tickers loaded.\n${USAGE_LINE}`);
+        return;
     }
-    const rows = board.rows.map((row) => {
+    const lines = [];
+    const cells = board.rows.map((row) => {
         const decision = row.decision || {};
         const warnings = Array.isArray(decision.tickerWarnings) ? decision.tickerWarnings : [];
-        return {
-            symbol: row.symbol,
-            cells: [
-                row.symbol,
-                decision.verdictLabel || decision.verdictDisplay || 'HOLD',
-                formatBoardValuation(decision),
-                formatBoardPercent(row.config?.metrics?.expectedCagr),
-                row.config?.metrics?.eventHold ? 'Research hold' : formatBoardSizing(decision),
-                formatBoardProbabilities(decision),
-            ],
-            warnings,
-        };
-    });
-    const widths = fitBoardColumnWidths(rows, measureTerminalBoardChars());
-    const border = `+${widths.map((width) => '-'.repeat(width + 2)).join('+')}+`;
-    const lines = [border, ...formatAsciiBoardRow(BOARD_HEADERS, widths), border];
-    rows.forEach((row) => {
-        lines.push(...formatAsciiBoardRow(row.cells, widths));
-    });
-    lines.push(border);
-    rows.forEach((row) => {
-        if (row.warnings.length > 0) {
-            lines.push(`Flags ${row.symbol}: ${row.warnings.join(' · ')}`);
+        if (warnings.length > 0) {
+            lines.push(`Flags ${row.symbol}: ${warnings.join(' · ')}`);
         }
+        return [
+            row.symbol,
+            decision.verdictLabel || decision.verdictDisplay || 'HOLD',
+            formatBoardValuation(decision),
+            formatBoardPercent(row.config?.metrics?.expectedCagr),
+            row.config?.metrics?.eventHold ? 'Research hold' : formatBoardSizing(decision),
+            formatBoardProbabilities(decision),
+        ];
     });
     const wCurrPct = formatBoardPercent(board.totalCurrentWeight);
     const wRecPct = formatBoardPercent(board.totalRecommendedWeight);
@@ -306,7 +299,8 @@ function formatBoardMessage(board) {
         lines.push(`Warnings: ${board.warnings.join(' · ')}`);
     }
     lines.push(USAGE_LINE);
-    return lines.join('\n');
+    const format = (chars) => [...formatBoardTable(cells, chars), ...lines].join('\n');
+    appendMessage(format(measureTerminalChars()), format);
 }
 
 function getVisibleAnalysisSection() {
@@ -331,7 +325,7 @@ async function handleBoardSubcommand(appendMessage) {
     section.classList.add('is-hidden');
     const board = lab.showDecisionBoard();
     updateCrosshairUI(null, null);
-    appendMessage(formatBoardMessage(board));
+    appendBoardMessage(board, appendMessage);
     warmRemainingHistories(lab);
 }
 

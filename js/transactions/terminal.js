@@ -21,6 +21,7 @@ const getCrosshairDateFormatter = (() => {
 })();
 
 import { executeCommand } from './terminal/commands.js';
+import { measureTerminalChars } from './terminal/textWrap.js';
 import { autocompleteCommand, resetAutocompleteState } from './terminal/autocomplete.js';
 
 import { initFade, requestFadeUpdate } from './fade.js';
@@ -411,7 +412,29 @@ export function initTerminal({
     const terminal = document.getElementById('terminal');
     const outputContainer = document.getElementById('terminalOutput');
 
-    function appendMessage(message) {
+    // Keep reflowable snapshots only as long as their scrollback entries exist.
+    const snapshots = new WeakMap();
+    let observer;
+    let lastWidth = 0;
+    /** @param {ResizeObserverEntry[]} entries */
+    function reflowMessages([{ contentRect }]) {
+        if (!contentRect.width || contentRect.width === lastWidth) {
+            return;
+        }
+        lastWidth = contentRect.width;
+        const chars = measureTerminalChars();
+        for (const pre of outputContainer.children) {
+            const snapshot = snapshots.get(pre);
+            if (snapshot) {
+                const text = snapshot.format(chars);
+                if (text !== pre.textContent) {
+                    snapshot.replace(text);
+                }
+            }
+        }
+    }
+
+    function appendMessage(message, format = null) {
         if (!outputContainer) {
             return;
         }
@@ -421,7 +444,7 @@ export function initTerminal({
         outputContainer.scrollTop = outputContainer.scrollHeight;
         requestFadeUpdate(outputContainer);
         // A chart can finish loading after the user has entered another command.
-        return (text) => {
+        const replace = (text) => {
             if (pre.parentNode !== outputContainer) {
                 return;
             }
@@ -434,6 +457,14 @@ export function initTerminal({
             }
             requestFadeUpdate(outputContainer);
         };
+        if (format && window.ResizeObserver) {
+            snapshots.set(pre, { format, replace });
+            if (!observer) {
+                observer = new window.ResizeObserver(reflowMessages);
+                observer.observe(outputContainer);
+            }
+        }
+        return replace;
     }
     async function processCommand(command) {
         if (!outputContainer) {
