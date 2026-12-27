@@ -1,3 +1,4 @@
+import { renderAsciiTable } from '../stats/formatting.js';
 import { logger } from '../../../utils/logger.js';
 
 const SCREENER_PUBLIC_URL = '../data/analysis/screener_public.json';
@@ -59,18 +60,20 @@ function filterCandidates(candidates, rawFilter) {
 function formatTableRow(candidate) {
     const metrics = candidate.metrics || {};
     const flags = (candidate.disqualifiers || []).join(',') || '-';
-    const sym = String(candidate.symbol || '').padEnd(7);
-    const bucket = String(candidate.screenBucket || '').padEnd(14);
-    const stat = String(candidate.trackingStatus || '').padEnd(9);
-    const qual = fmtNum(candidate.qualityScore, 1).padStart(5);
-    const val = fmtNum(candidate.valuationScore, 1).padStart(5);
-    const comp = fmtNum(candidate.compositeScore, 1).padStart(5);
-    const dd = String(candidate.ddTier || 'N/A').padEnd(7);
-    const graph = fmtNum(candidate.graphScore, 1).padStart(5);
-    const fwdPe = fmtNum(metrics.forwardPE, 1).padStart(7);
-    const fcfY = fmtPct(metrics.fcfYield).padStart(6);
-    const dd52w = fmtPct(metrics.drawdownFrom52wHigh, true).padStart(7);
-    return `${sym} ${bucket} ${stat} ${qual} ${val} ${comp} ${dd} ${graph} ${fwdPe} ${fcfY} ${dd52w} ${flags}`;
+    return [
+        candidate.symbol || '',
+        candidate.screenBucket || '',
+        candidate.trackingStatus || '',
+        fmtNum(candidate.qualityScore, 1),
+        fmtNum(candidate.valuationScore, 1),
+        fmtNum(candidate.compositeScore, 1),
+        candidate.ddTier || 'N/A',
+        fmtNum(candidate.graphScore, 1),
+        fmtNum(metrics.forwardPE, 1),
+        fmtPct(metrics.fcfYield),
+        fmtPct(metrics.drawdownFrom52wHigh, true),
+        flags,
+    ];
 }
 
 /**
@@ -103,8 +106,38 @@ export function formatPublicScreenerText(payload, filterArg = '') {
     }
 
     const lines = [
-        'SYM     BUCKET         STAT       QUAL   VAL  COMP DD      GRAPH  FWD_PE  FCF_Y  DD_52W FLAGS',
-        ...filtered.map(formatTableRow),
+        renderAsciiTable({
+            compact: true,
+            headers: [
+                'SYM',
+                'BUCKET',
+                'STAT',
+                'QUAL',
+                'VAL',
+                'COMP',
+                'DD',
+                'GRAPH',
+                'FWD_PE',
+                'FCF_Y',
+                'DD_52W',
+                'FLAGS',
+            ],
+            rows: filtered.map(formatTableRow),
+            alignments: [
+                'left',
+                'left',
+                'left',
+                'right',
+                'right',
+                'right',
+                'left',
+                'right',
+                'right',
+                'right',
+                'right',
+                'left',
+            ],
+        }),
     ];
 
     if (!normLower) {

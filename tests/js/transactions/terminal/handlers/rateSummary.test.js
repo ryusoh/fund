@@ -29,7 +29,7 @@ describe('Treasury sensitivity reports', () => {
     const curve = { referenceTen: 0.0496, breakEvenBp: 34.4, parallel: stress };
     const symbols = { ANET: { ...row, curve }, ABC: row, DEF: { error: 'Ineligible' } };
 
-    async function run(command, payload) {
+    async function run(command, payload, width = null) {
         const tickers = Object.keys(payload || {}).map((symbol) => ({
             symbol,
             path: `../data/analysis/${symbol}.json`,
@@ -54,7 +54,8 @@ describe('Treasury sensitivity reports', () => {
         });
         const appendMessage = jest.fn();
         await executeCommand(command, { appendMessage });
-        return appendMessage.mock.calls[0][0];
+        const [text, format] = appendMessage.mock.calls[0];
+        return width ? format(width) : text;
     }
 
     afterEach(() => {
@@ -81,6 +82,26 @@ describe('Treasury sensitivity reports', () => {
         expect(await run('stats rates ABC', report)).not.toContain('research');
         expect(await run('stats rates ABC extra', report)).toContain('Usage');
         expect(await run('s rates missing', report)).toContain('Unknown rate symbol');
+    });
+
+    it('reflows portfolio and detail rows from the loaded Treasury snapshot', async () => {
+        const overview = await run('s rates', symbols, 38);
+        expect(overview).toContain('Watchlist ANET');
+        expect(overview).toContain('Kelly P → M 1.50% → 1.00%');
+        expect(overview).toContain('DEF  Ineligible');
+        const detail = await run('s rates anet', symbols, 34);
+        expect(detail).toContain('$260.00');
+        expect(detail).toContain('$240.00');
+        expect(detail).toContain('Scaled K');
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+        for (const [text, width] of [
+            [overview, 38],
+            [detail, 34],
+        ]) {
+            expect(Math.max(...text.split('\n').map((line) => line.length))).toBeLessThanOrEqual(
+                width
+            );
+        }
     });
 
     it('shows holdings before the watchlist in index order, with exclusions last', async () => {
@@ -114,6 +135,9 @@ describe('Treasury sensitivity reports', () => {
     it('withholds unavailable, malformed and stale observations', async () => {
         expect(await run('stats rates', null)).toContain('unavailable');
         expect(await run('stats rates', { ABC: null })).toContain('unavailable');
+        expect(await run('s rates ABC', { ABC: { ...row, auto: { curve: {} } } })).toContain(
+            'unavailable'
+        );
         expect(await run('stats rates', { ABC: { error: 'No data' } })).toBe('ABC  No data');
         const old = '2000-01-01';
         expect(await run('stats rates', { ABC: { ...row, rates: { date: old } } })).toContain(

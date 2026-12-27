@@ -1,3 +1,4 @@
+import { displayWidth } from '../textWrap.js';
 import { formatCurrency, formatCurrencyCompact } from '../../utils.js';
 
 function makeBorder(widths, char = '-', cellPad = 1) {
@@ -8,7 +9,7 @@ function formatRow(cells, widths, normalizedAlignments, cellPad = 1) {
     const pad = ' '.repeat(cellPad);
     const formatted = cells.map((cell, index) => {
         const text = String(cell ?? '');
-        const width = widths[index];
+        const width = widths[index] + text.length - displayWidth(text);
         const alignment = normalizedAlignments[index];
         if (alignment === 'right') {
             return `${pad}${text.padStart(width)}${pad}`;
@@ -26,11 +27,11 @@ function formatRow(cells, widths, normalizedAlignments, cellPad = 1) {
 function calculateWidths(headers, rows, columnCount) {
     const widths = new Array(columnCount).fill(0);
     headers.forEach((header, index) => {
-        widths[index] = Math.max(widths[index], String(header).length);
+        widths[index] = Math.max(widths[index], displayWidth(String(header)));
     });
     rows.forEach((row) => {
         row.forEach((cell, index) => {
-            widths[index] = Math.max(widths[index], String(cell ?? '').length);
+            widths[index] = Math.max(widths[index], displayWidth(String(cell ?? '')));
         });
     });
     return widths;
@@ -38,7 +39,7 @@ function calculateWidths(headers, rows, columnCount) {
 
 function renderTitle(title, totalWidth, widths, lines, cellPad = 1) {
     const text = String(title);
-    const padding = Math.max(totalWidth - 2 - text.length, 0);
+    const padding = Math.max(totalWidth - 2 - displayWidth(text), 0);
     const leftPadding = Math.floor(padding / 2);
     const rightPadding = padding - leftPadding;
     const titleLine = `|${' '.repeat(leftPadding)}${text}${' '.repeat(rightPadding)}|`;
@@ -48,7 +49,7 @@ function renderTitle(title, totalWidth, widths, lines, cellPad = 1) {
 
 function buildTableLines(
     title,
-    headers,
+    headings,
     rows,
     widths,
     totalWidth,
@@ -62,8 +63,10 @@ function buildTableLines(
         renderTitle(title, totalWidth, widths, lines, cellPad);
     }
 
-    if (headers.length) {
-        lines.push(formatRow(headers, widths, normalizedAlignments, cellPad));
+    if (headings.length) {
+        for (const heading of headings) {
+            lines.push(formatRow(heading, widths, normalizedAlignments, cellPad));
+        }
         lines.push(makeBorder(widths, '=', cellPad));
     }
 
@@ -98,7 +101,7 @@ export function renderAsciiTable({
 
     const lines = buildTableLines(
         title,
-        headers,
+        headers.length ? [headers] : [],
         rows,
         widths,
         totalWidth,
@@ -106,6 +109,17 @@ export function renderAsciiTable({
         cellPad
     );
     return lines.join('\n');
+}
+
+export function renderFittedGrid(headings, rows, width) {
+    const widths = calculateWidths([], [...headings, ...rows], headings[0].length);
+    const compact = widths.reduce((sum, w) => sum + w + 1, 1);
+    if (compact > width) {
+        return null;
+    }
+    const pad = compact + 2 * widths.length <= width ? 1 : 0;
+    const alignments = widths.map((_, index) => (index === 0 ? 'left' : 'right'));
+    return buildTableLines(null, headings, rows, widths, compact, alignments, pad).join('\n');
 }
 
 export function formatNumeric(value, digits = 2) {
