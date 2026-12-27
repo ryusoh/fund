@@ -36,19 +36,20 @@ following steps serially. A **control** is a fixed comparison method.
 An **adaptive** forecast uses past observations. A **blend** combines them.
 A comparison is informative about learning only when the predictions differ.
 
-| Step                | Question and comparison                                                                                                              | Evidence to inspect                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| 1. `cycle`          | Do valuation ranks predict subsequent returns? Compare adaptive, static, screen, earnings yield and equal weights on the same names. | `plan`, `assessment`, `gaps`, `fees`, `evidence`                                         |
-| 2. `turnover`       | Does faster rebalancing pay after trading? Follow full, half and learned changes with drift between decisions.                       | `registration`, `through`, `intervals`, `summary`                                        |
-| 3. `thesis`         | Do dated binary claims beat both raw probabilities and 50%?                                                                          | `fit`, `issues`, `meanClaimBrier`                                                        |
-| 4. `distribution`   | Does changing scenario probabilities improve the distribution at its own horizon?                                                    | `registered`, `excluded`, `assessment` by month count                                    |
-| 5. `risk_forward`   | Does learning the fast covariance share improve next-month risk forecasts?                                                           | `registration`, `priorScores`, `gaps`                                                    |
-| 6. `drivers`        | Can first filings predict the next annual earnings and owner cash?                                                                   | `historicalAttribution`, `prospective`, `internationalResults`                           |
-| 7. `intervals`      | Do narrower or better-centered forecasts improve both accuracy and coverage?                                                         | `results`, `rangeEvidence`, `boundedIssuers`                                             |
-| 8. `filing_returns` | Do verified forecasts improve 12-month returns over equal weight, last earnings yield and consensus?                                 | `status`, `plan`, `trainingPeriods`, `scores`                                            |
-| 9. `quarterly`      | Does scenario growth beat flat trailing diluted earnings per share (EPS) next quarter?                                               | `configErrors`, `fetchErrors`, `scoredIssuers`, `meanAbsoluteErrorOverBase`              |
-| 10. `interim`       | Does a 10-Q improve the annual forecast beyond a simple update?                                                                      | `margin`, `perShareScaledByForecastSales`, `salesRevisionsScaledByOriginalForecastSales` |
-| 11. `risk`          | How did covariance policies behave in a replay of today's universe?                                                                  | Dated report, including `base.unresolved.start`. Monthly when due.                       |
+| Step                                                 | Question and comparison                                                                                                              | Evidence to inspect                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 1. `cycle`                                           | Do valuation ranks predict subsequent returns? Compare adaptive, static, screen, earnings yield and equal weights on the same names. | `plan`, `assessment`, `gaps`, `fees`, `evidence`                                         |
+| 2. `turnover`                                        | Does faster rebalancing pay after trading? Follow full, half and learned changes with drift between decisions.                       | `registration`, `through`, `intervals`, `summary`                                        |
+| 3. `thesis`                                          | Do dated binary claims beat both raw probabilities and 50%?                                                                          | `fit`, `issues`, `meanClaimBrier`                                                        |
+| 4. `distribution`                                    | Does changing scenario probabilities improve the distribution at its own horizon?                                                    | `registered`, `excluded`, `assessment` by month count                                    |
+| 5. `risk_forward`                                    | Does learning the fast covariance share improve next-month risk forecasts?                                                           | `registration`, `priorScores`, `gaps`                                                    |
+| 6. `drivers`                                         | Can first filings predict the next annual earnings and owner cash?                                                                   | `historicalAttribution`, `prospective`, `internationalResults`                           |
+| 7. `intervals`                                       | Do narrower or better-centered forecasts improve both accuracy and coverage?                                                         | `results`, `rangeEvidence`, `boundedIssuers`                                             |
+| 8. `filing_returns`                                  | Do verified forecasts improve 12-month returns over equal weight, last earnings yield and consensus?                                 | `status`, `plan`, `trainingPeriods`, `scores`                                            |
+| 9. `quarterly`                                       | Does scenario growth beat flat trailing diluted earnings per share (EPS) next quarter?                                               | `configErrors`, `fetchErrors`, `scoredIssuers`, `meanAbsoluteErrorOverBase`              |
+| 10. `interim`                                        | Does a 10-Q improve the annual forecast beyond a simple update?                                                                      | `margin`, `perShareScaledByForecastSales`, `salesRevisionsScaledByOriginalForecastSales` |
+| 11. [`opportunities`](#private-opportunity-research) | Do new candidates and independent forecasts improve net returns?                                                                     | `screen`, `newDisclosures`, `cohorts`, `cases`, `fills`, `monitor`                       |
+| 12. `risk`                                           | How did covariance policies behave in a replay of today's universe?                                                                  | Dated report, including `base.unresolved.start`. Monthly when due.                       |
 
 ### What changes when a result arrives?
 
@@ -133,6 +134,207 @@ policy. Examine seven days of verified evidence, allow **zero or one PR**
 for a reproducible issue, and stop after the review. The daily runner has
 no publication step. Changing the review frequency does not create more
 market outcomes.
+
+## Private opportunity research
+
+The [opportunities step](../../scripts/analysis/valuation_opportunities.py)
+runs with `valuation_daily`. It reuses the frozen screen, settlement and
+forecast evaluation machinery, with separate private histories. It writes
+only under `.agents/state/valuation_opportunities/`. Keep that directory
+private and persistent across runs. A new checkout starts with no training
+history. The study has no order, configuration or automatic promotion path.
+
+For a standalone check from the repository root, use the first command for
+local data or the second to include network discovery and adjusted price
+settlement. A local run can register real observations and will report gaps
+for due outcomes without cached data. Never load test inputs into this state.
+
+```sh
+venv/bin/python -m scripts.analysis.valuation_opportunities run
+venv/bin/python -m scripts.analysis.valuation_opportunities run --discover
+```
+
+### Discovery and economic dependencies
+
+Inspect `latest.json` under `snapshot`. Reports have a separate immutable
+copy in `reports/`. The first successful supplemental screen each ISO week
+combines the recent public screen membership with two Yahoo queries of up to
+20 US-region names each, sorted by trading volume. One searches $250M–$5B
+capitalizations. The other looks for operating cash flow and a P/E below 15. Neither is exhaustive. Candidates include US-listed international
+businesses, drawdown recoveries and possible reinvestment cycles. A cash
+deficit alone cannot establish the completion of a capital program.
+Check reporting currency, debt, maturity schedule, cash runway, dilution,
+customer dependencies and governance before closing research.
+
+A private `feed.json` in the state directory can supply verified events and
+extra directed links. The following synthetic example illustrates the shape.
+
+```json
+{
+    "events": [
+        {
+            "symbol": "AAA",
+            "kind": "qualification",
+            "published": "2026-01-05T14:00:00Z",
+            "expires": "2026-02-05T14:00:00Z",
+            "source": "https://example.org/customer-report",
+            "effects": {
+                "BBB": {
+                    "unitsM": 1,
+                    "yield": 0.8,
+                    "price": 10,
+                    "margin": 0.5,
+                    "tax": 0.2,
+                    "capexM": 1,
+                    "workingCapitalM": 0.2,
+                    "sharesM": 10
+                }
+            }
+        }
+    ],
+    "links": { "AAA": ["BBB"] }
+}
+```
+
+- Event kinds are `spinOff`, `indexDeletion`, `forcedSale`, `qualification`,
+  `capexCompletion`, `earningsInflection`, `repeatOrder` and `international`.
+  These require dated evidence. Optional `quotes` replaces the weekly network
+  screen with a symbol map of `{ "fetched": "<ISO timestamp>", "info": { ... } }`
+  using Yahoo info fields, including symbol, exchange, currency, financialCurrency,
+  quoteType, regularMarketPrice, regularMarketTime in Unix seconds, averageVolume,
+  marketCap, sector, totalDebt, totalCash, operatingCashflow and peer metrics.
+  Do not insert later data or mix currency bases. The price must be at most
+  seven days old and available by the fetch time.
+- [Discovery](../../scripts/analysis/opportunity_discovery.py) keeps failures,
+  exclusions and disqualifiers. A $100,000 illustrative lot at 5% participation
+  yields exit days at 1×, 5× and 20× capital. The stress halves volume. These
+  are capacity diagnostics. A listing may have insufficient executable depth.
+  `researchQueue` excludes active cases, decisions from the last week,
+  blocked names and the control screen. It prioritizes the largest absolute
+  change in owner cash per share relative to price, scaled by the fraction
+  of the 5× lot executable in one stressed day. It breaks ties by screening
+  score, stressed 20× capacity and symbol. Inspect the sign of each change.
+  The priority measures investigative value, including adverse changes.
+- [The graph](../../scripts/analysis/opportunity_economics.py) groups active
+  evidence by source URL without fragments. It traces one shortest review
+  path per issuer through cycles and overlapping suppliers. Check
+  `newDisclosures` against the last run. `weeklyChanges` retains keys and
+  observation times for seven days while the source is still active. Look up
+  each key under `graph.disclosures`. Different URLs can describe the same
+  shock. Group them before evaluating independent cases. The AI budget and
+  optical migration tests are illustrative. A path alone implies no sales.
+  For an explicit affected issuer, signed units in millions times yield and
+  USD price give sales in millions. Apply operating margin and tax, subtract
+  incremental net investment and working capital, then divide by diluted
+  shares in millions. The example produces $0.20 of incremental cash per share.
+- `coverage` includes fresh reviewed names. `hurdles` computes the terminal
+  EPS required at 12%, 30% and 40% annualized using the scenario's own exit
+  P/E, cash and reinvested dividends, and stresses that multiple down 20%.
+  Zero or negative shareholder proceeds in the stress mean a full loss.
+  For unchanged horizons `monitor` first reprices the original expected
+  terminal wealth. The remaining change in annualized return is the model
+  effect. Check share basis, splits and rolling forecast dates before
+  interpreting it as a change in fundamentals.
+  A hurdle is a reverse calculation. It assigns no likelihood to the outcome.
+
+### Independent forecast and decision protocol
+
+The coordinator uses [the private ledger](../../scripts/analysis/opportunity_ledger.py).
+Store input JSON outside tracked files. The commands below use a synthetic ID.
+Repeat the packet and submission pair for each role. Keep the coordinator's
+directory inaccessible to workers. The CLI checks distinct declared identities
+and packet keys. It cannot verify worker identity or enforce isolation outside
+its own responses.
+
+```sh
+venv/bin/python -m scripts.analysis.valuation_opportunities open "$CASE_FILE"
+venv/bin/python -m scripts.analysis.valuation_opportunities packet idea-1 fundamental
+venv/bin/python -m scripts.analysis.valuation_opportunities submit idea-1 fundamental "$ANSWER_FILE"
+venv/bin/python -m scripts.analysis.valuation_opportunities reveal idea-1
+venv/bin/python -m scripts.analysis.valuation_opportunities decide idea-1 "$DECISION_FILE"
+venv/bin/python -m scripts.analysis.valuation_opportunities observe idea-1 "$MILESTONE_FILE"
+```
+
+Open with `{"id":"idea-1","symbol":"AAA","independenceGroup":"customer-cycle-1"}`.
+Use a different ID for each forecast vintage. The window closes in 48 hours
+or at quote expiry, whichever comes first. For every role supply the packet
+`key`, distinct `worker`, model and prompt `version`, `rationale`, HTTPS `source`,
+`locator`, timezone-aware `published` timestamp no later than the opening cutoff,
+and `probability` from zero to one that the issuer beats VT in USD total return
+over the next 12 months. Keep the first forecasts independent. Record specific
+evidence and uncertainty before reading the other answers.
+
+| Role         | Additional JSON fields                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| discovery    | `mechanism` describing why this could be mispriced                                                   |
+| fundamental  | Year-five `salesM` in USD millions, net `margin`, diluted `sharesM` in millions, `ownerCashPerShare` |
+| expectations | `exitPE` and `basis` covering consensus date, fiscal period and earnings definition                  |
+| adversarial  | `falsifier` and positive fractional `loss` magnitude                                                 |
+| catalyst     | `milestone`, integer calendar `days` from 1 to 360, positive fractional `upside`                     |
+| portfolio    | USD-listed `alternative` ticker, fractional `weight` and 12-month `alternativeReturn`                |
+
+Reveal requires all six responses. This separate five-year price-only exercise
+uses net earnings and no separate terminal cash or dividends. Compare required
+sales and margin with the operating build and owner cash. Check the pending
+catalyst, alternative and the loss if wrong. Record the decision on the day
+of a fresh report with e.g. `{"action":"PASS","reason":"customer has not qualified production","roundTripBps":100}`.
+Actions are `BUY`, `ADD`, `HOLD`, `PASS`, `SELL`, `TRIM` and `EXIT`.
+Use the one affected slice of capital for trims and additions. Include spread,
+execution costs and impact in the assumed round trip. Use `USD:CASH` with
+zero forecast for idle cash. It has no interest or trading charges.
+
+`spreadsByDay` compares the catalyst and loss scenarios with keeping the
+alternative through the milestone or a one-year delay. Both scenarios pay
+the assumed round trip. The alternative compounds at its forecast rate.
+Optional `switchTaxBps` estimates the upfront tax cost of freeing the funded
+slice as basis points of that slice. Its effect appears only in a separate
+upside sensitivity. Omission leaves the tax effect unknown. Realized paper
+book comparisons remain pre-tax.
+
+A real fill remains subject to the independent holdings workflow. To attribute
+one, use the same ID for a prior matching journal entry and the private case,
+then the existing `--decision-id` and `--fee` fields when recording the fill.
+Legacy ledgers support `--extend-ledger`. No historical links are inferred.
+Same-day fills, mismatched tickers and opposite directions fail the link check.
+Multiple fills aggregate per parent. A missing charge makes its fee rate unknown.
+
+Use `observe` once when a dated source confirms or invalidates the milestone.
+Supply boolean `confirmed`, `published`, HTTPS `source`, `locator` and `evidence`.
+The observation clock determines when an invalidation can affect the paper
+position. Never backdate. Keep uncertain milestones pending.
+
+### Reading the experiment
+
+1. Compare the original, expanded and reviewed monthly cohorts. The first two
+   compare equal-weight returns on matching dates and independently learn
+   feature weights from disjoint historical periods. The reviewed arm uses
+   the latest sealed decision per issuer within seven days, including passes.
+   Its [overlay](../../scripts/analysis/valuation_overlay.py) tests the residual
+   agent probability rank against earnings yield, cash yield and margin in
+   groups of at least three peers. The primary test is the 12-month increment
+   over peers after one extra 100 bp round trip. Report missing data and the
+   number of distinct windows. Groups use sector as a coarse peer proxy.
+2. [Individual cases](../../scripts/analysis/opportunity_paper.py) start at
+   the next scheduled session close. Evaluate complete USD adjusted paths
+   through the first session on or after the anniversary. Missing sessions,
+   delistings without verified outcomes or missing funding assets leave gaps.
+   The matched books compare discovery, VT, funding, selection, equal and
+   learned votes, fixed and proposed weights, and scheduled versus contingent
+   exits. The contingent book rotates after reaching the total-return target
+   or receiving a verified invalidation, at the next close. Each book starts
+   from cash and liquidates at the end. Compare costs doubled and entry one
+   session later. A pass retains the alternative. Inspect the rejected return
+   too. Individual cases are separate comparisons, never a combined NAV.
+3. The next decision weights each role and version by one plus the sum of
+   its Brier improvements over 0.25 divided by the observation count plus four.
+   Only earlier observed days can train. Overlapping issuer or event-group
+   cases cannot add observations. Missing due cases suspend learning.
+   Inspect shared errors, costs and results excluding the best contribution.
+   `byFamiliarity` breaks down equal-vote Brier scores by the committed
+   competence tier at case opening. Missing coverage stays unknown. Blind
+   packets withhold the tier. It has no effect on forecast weights.
+   A positive score cannot change a live assumption, override a hold or
+   authorize capital deployment.
 
 ## Market and return studies
 
