@@ -5,6 +5,7 @@ import {
     DEFAULT_CHART_PADDING,
     attachDecisionChartInteractions,
     buildDecisionChartGeometry,
+    decisionRangeSummary,
     buildValuationCrosshairSnapshot,
     computeLogTicks,
     renderDecisionChart,
@@ -448,6 +449,32 @@ describe('decisionChart (WO4)', () => {
                 ],
             },
         };
+
+        it('shows available daily closes before the default two-year viewport on request', () => {
+            const bars = ['2024-09-27', '2024-09-30', '2024-10-01', '2026-12-24'].map((d, i) => ({
+                d,
+                c: 100 + i,
+            }));
+            const dailyPayload = {
+                ...payload,
+                history: {
+                    ...payload.history,
+                    symbol: 'XYZ',
+                    asOf: '2026-12-27',
+                    daily: { bars },
+                },
+            };
+            const canvas = makeStubCanvas(640, 340);
+            const initial = renderDecisionChart(canvas, dailyPayload);
+            expect(initial.pastPoints.map((p) => p.d)).toEqual(['2026-12-24']);
+            const historical = renderDecisionChart(canvas, {
+                ...dailyPayload,
+                dateRange: { from: '2024-07-01', to: '2024-09-30' },
+            });
+            expect(historical?.pastPoints.map((p) => p.d)).toEqual(['2024-09-27', '2024-09-30']);
+            expect(historical.includesToday).toBe(false);
+            expect(historical.pastPoints[1].study.bands).toBeNull();
+        });
 
         it('keeps extreme entry hurdles available on hover without compressing the two year price path', () => {
             const canvas = makeStubCanvas(684, 350);
@@ -929,7 +956,7 @@ describe('decisionChart (WO4)', () => {
         expect(trackedPastSnap.series.map((s) => s.label)).toEqual([
             'GOOG',
             'QSTDD',
-            'BB 20',
+            'BB 20W',
             'RSI 14',
             'Zone',
             'Sell',
@@ -1231,6 +1258,168 @@ describe('decisionChart (WO4)', () => {
         }
     );
 
+    it('draws a single nested mark for a shared completion and keeps calendar filters on real sessions', () => {
+        const closes = [
+            105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117,
+            118, 119, 120, 121,
+        ];
+        const bars = closes.map((c, i) => ({
+            d: new Date(Date.UTC(2026, 5, 5 + 7 * i)).toISOString().slice(0, 10),
+            c,
+            weekEnd: true,
+        }));
+        const history = {
+            symbol: 'XYZ',
+            asOf: '2026-10-24',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            prices: [],
+            daily: { bars },
+        };
+        const config = { symbol: 'XYZ', market: { price: 121 } };
+        const canvas = makeStubCanvas(800, 360);
+        const payload = {
+            config,
+            history,
+            decision: { snapshotDate: '2026-10-24' },
+            metrics: { price: 121 },
+        };
+        const geo = renderDecisionChart(canvas, payload);
+        expect(geo.studyPoints).toHaveLength(21);
+        const ninth = geo.pastPoints[13];
+        expect(ninth.study).toMatchObject({ daySetup: 1, setup: 1 });
+        const marker = canvas.strokeCalls.filter((c) => c.lineWidth === 1.25 && c.xs.length === 4);
+        expect(marker).toHaveLength(1);
+        expect(marker[0].xs[0]).toBe(ninth.x);
+        expect(canvas.strokeCalls.some((c) => c.lineWidth === 0.4 && c.xs[0] === ninth.x)).toBe(
+            true
+        );
+        const hit = resolveCrosshairHit(ninth.x, geo);
+        const snap = buildValuationCrosshairSnapshot(hit, geo, config);
+        expect(snap.series.map((row) => row.label)).toEqual(
+            expect.arrayContaining(['Setup 9 · 1D', 'Setup 9 · 1W'])
+        );
+        const end = geo.pastPoints[20];
+        const latest = buildValuationCrosshairSnapshot(
+            resolveCrosshairHit(end.x, geo),
+            geo,
+            config
+        );
+        expect(latest.series.map((row) => row.label)).toEqual(
+            expect.arrayContaining(['RSI 14D', 'BB 20W'])
+        );
+        const filtered = renderDecisionChart(canvas, {
+            ...payload,
+            dateRange: { from: bars[8].d, to: bars[13].d },
+        });
+        expect(filtered.pastPoints.map((p) => p.d)).toEqual(bars.slice(8, 14).map((b) => b.d));
+        expect(decisionRangeSummary(filtered)).not.toContain('Week of');
+    });
+
+    it('rings a provisional ninth day and retracts it on the next quote', () => {
+        const bars = [105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113].map(
+            (c, i) => ({
+                d: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10),
+                c,
+            })
+        );
+        const config = {
+            symbol: 'XYZ',
+            priceAsOf: '2026-09-14T14:59Z',
+            priceSource: 'realtime_feed',
+        };
+        const history = {
+            symbol: 'XYZ',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            asOf: '2026-09-14T08:00Z',
+            prices: [],
+            daily: { bars, openAt: '2026-09-14T13:30Z', closeAt: '2026-09-14T20:00Z' },
+        };
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-14T15:00Z'));
+        try {
+            const canvas = makeStubCanvas(672, 340);
+            const draw = (price) =>
+                renderDecisionChart(canvas, {
+                    config,
+                    history,
+                    decision: { snapshotDate: '2026-09-14' },
+                    metrics: { price },
+                });
+            const geo = draw(114);
+            const snapshot = buildValuationCrosshairSnapshot(
+                resolveCrosshairHit(geo.xToday, geo),
+                geo,
+                config
+            );
+            expect(snapshot.series.map((s) => s.label)).toContain('9? · 1D');
+            expect(canvas.ctx.arc).toHaveBeenCalledWith(
+                geo.xToday,
+                expect.any(Number),
+                5,
+                0,
+                2 * Math.PI
+            );
+            canvas.ctx.arc.mockClear();
+            const update = draw(95);
+            expect(update.latest.daily.daySetup).toBe(0);
+            const hit = resolveCrosshairHit(update.xToday, update);
+            expect(hit.basisLabel).toBe('Live quote');
+            expect(hit.unit).toBe('quotePrice');
+            expect(buildValuationCrosshairSnapshot(hit, update, config).dateLabel).toContain(
+                'Live'
+            );
+            expect(decisionRangeSummary(update)).toContain('Live');
+            clock.mockReturnValue(Date.parse('2026-09-14T15:01Z'));
+            const expired = draw(95);
+            expect(decisionRangeSummary(expired)).not.toContain('Live');
+            expect(resolveCrosshairHit(expired.xToday, expired).basisLabel).toBe('Raw close');
+            expect(canvas.ctx.arc).not.toHaveBeenCalledWith(
+                geo.xToday,
+                expect.any(Number),
+                5,
+                0,
+                2 * Math.PI
+            );
+            expect(history.daily.bars).toHaveLength(13);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it('draws daily low and high nines without turning daily prices into weekly channel samples', () => {
+        const closes = [
+            105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113, 114, 85, 84, 83, 82,
+            81, 80, 79, 78, 77, 76,
+        ];
+        const bars = closes.map((c, i) => ({
+            d: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10),
+            c,
+        }));
+        const history = {
+            symbol: 'XYZ',
+            asOf: '2026-09-25',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            prices: [],
+            daily: { bars },
+        };
+        const config = { symbol: 'XYZ', market: { price: 76 } };
+        const canvas = makeStubCanvas(672, 340);
+        const geo = renderDecisionChart(canvas, {
+            config,
+            history,
+            decision: { snapshotDate: '2026-09-25' },
+            metrics: { price: 76 },
+        });
+        expect(geo.studyPoints).toHaveLength(0);
+        expect(geo.pastPoints.filter((p) => p.study.daySetup).map((p) => p.study.daySetup)).toEqual(
+            [1, -1]
+        );
+        expect(
+            canvas.strokeCalls.filter((c) => c.lineWidth === 0.6 && c.xs.length === 4)
+        ).toHaveLength(2);
+    });
     it('leaves sparse history unshaded even when an EPS valuation is available', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = {
