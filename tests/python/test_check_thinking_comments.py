@@ -1,4 +1,4 @@
-"""Tests for scripts/check_thinking_comments.py (the thinking-check gate).
+"""Tests for scripts/agents/check_thinking_comments.py (the thinking-check gate).
 
 Sample violations live in string literals, never in real comments, so this
 file stays clean under the gate itself.
@@ -6,7 +6,7 @@ file stays clean under the gate itself.
 
 from types import SimpleNamespace
 
-from scripts.check_thinking_comments import (
+from scripts.agents.check_thinking_comments import (
     find_violations,
     iter_tracked_sources,
     main,
@@ -189,7 +189,7 @@ def test_iter_tracked_sources_skips_deleted_files(tmp_path, monkeypatch):
     missing = tmp_path / 'deleted.py'
     result = SimpleNamespace(stdout=f'{present}\n{missing}\n')
     monkeypatch.setattr(
-        'scripts.check_thinking_comments.subprocess.run', lambda *args, **kwargs: result
+        'scripts.agents.check_thinking_comments.subprocess.run', lambda *args, **kwargs: result
     )
 
     assert list(iter_tracked_sources()) == [str(present)]
@@ -213,7 +213,9 @@ def test_main_clean_tree_returns_zero(capsys):
 def test_main_with_violation_returns_one(tmp_path, monkeypatch, capsys):
     bad = tmp_path / 'bad.py'
     bad.write_text('def test_x():\n    pass\n', encoding='utf-8')
-    monkeypatch.setattr('scripts.check_thinking_comments.iter_tracked_sources', lambda: [str(bad)])
+    monkeypatch.setattr(
+        'scripts.agents.check_thinking_comments.iter_tracked_sources', lambda: [str(bad)]
+    )
     assert main() == 1
     out = capsys.readouterr().out
     assert '❌' in out

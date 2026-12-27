@@ -799,7 +799,7 @@ whether tests detect altered behavior.
 
 #### 1. Stream-of-Consciousness / Cognitive Leakage Guard (`make thinking-check`)
 
-- **Script**: `scripts/check_thinking_comments.py`.
+- **Script**: `scripts/agents/check_thinking_comments.py`.
 - **Purpose**: Scans all tracked py/js/ts/css files for model thinking-out-loud remnants (`Wait,`, `Ah,`, `Let me check`, `Oops,`, abandoned `pass`-only test bodies).
 - **Invariant**: Code comments must state facts about behavior; reasoning trails belong in PR descriptions or scratch files.
 

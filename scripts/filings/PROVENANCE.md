@@ -16,6 +16,8 @@ unmodified, as the license requires). It became first-party code under
 
 ## Modifications relative to upstream
 
+- This provenance guide now points to the comment checker in `scripts/agents/`.
+
 - `fins/processors/html_financial_statement_common.py` (2026-12-14): recognize
   month abbreviations with trailing periods, skip common missing-value markers
   when choosing row labels, and guard year detection against non-finite values.
@@ -69,7 +71,7 @@ smoke (`tests/python/test_filings_import.py`) and add modules until it passes.
 This tree is excluded from automated gates: ruff/black (`pyproject.toml`), mypy
 (`mypy.ini`), coverage (`[tool.coverage.run]` omit), pre-commit hooks
 (`.pre-commit-config.yaml`), and the thinking-comment gate
-(`scripts/check_thinking_comments.py`). Formatters and auto-fixers must never
+(`scripts/agents/check_thinking_comments.py`). Formatters and auto-fixers must never
 rewrite it. As modules are genuinely adopted (fixed, refactored, owned), move
 them under the first-party gates one at a time rather than normalizing the
 whole tree at once.

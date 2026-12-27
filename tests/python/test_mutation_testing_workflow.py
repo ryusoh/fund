@@ -27,7 +27,7 @@ def test_mutation_workflow_splits_js_and_py_with_line_scoping() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
     assert "mutation-js:" in workflow
     assert "mutation-py:" in workflow
-    assert "scripts/mutation_diff_scope.py" in workflow
+    assert "scripts/agents/mutation_diff_scope.py" in workflow
 
 
 def test_mutmut_also_copy_includes_cross_language_and_schema_dirs() -> None:

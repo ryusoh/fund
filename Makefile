@@ -394,10 +394,10 @@ sync-check:
 # scan of all tracked Python/JS/TS/CSS sources for thinking-out-loud comments
 # and abandoned test bodies (pass-only pytest functions, empty it()/test()
 # callbacks). Whole-codebase, not just tests — unattended agents write both
-# languages. Implementation: scripts/check_thinking_comments.py.
+# languages. Implementation: scripts/agents/check_thinking_comments.py.
 thinking-check:
 	@echo "🧠 Stream-of-consciousness scan (py/js/ts/css)..."
-	@$(PY) scripts/check_thinking_comments.py
+	@$(PY) scripts/agents/check_thinking_comments.py
 
 # Bot PR hygiene gate (AGENTS.md non-negotiable #10): deterministic scan of
 # commits authored by google-labs-jules[bot] in origin/main..HEAD — fails on
@@ -421,18 +421,18 @@ mutate-js:
 	@# One retry: belt-and-braces against sandbox flakes (the terminal_core
 	@# rAF race itself was fixed — docs/agents/agentic-quality-gates.md §2).
 	TZ=UTC npx --yes stryker run --mutate $(MUTATE) || TZ=UTC npx --yes stryker run --mutate $(MUTATE)
-	$(PY) scripts/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
+	$(PY) scripts/agents/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
 
 mutate-py:
 	$(PY) -m mutmut run $(SCOPE)
 	$(PY) -m mutmut export-cicd-stats
-	$(PY) scripts/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
+	$(PY) scripts/agents/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
 
 # Ratchet the floors in mutation-ratchet.json UP to the last measured scores
 # (never lowers them). Run after reviewing a scheduled-run report.
 mutate-ratchet-update:
-	-$(PY) scripts/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json --update
-	-$(PY) scripts/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json --update
+	-$(PY) scripts/agents/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json --update
+	-$(PY) scripts/agents/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json --update
 
 check: fmt-check lint
 

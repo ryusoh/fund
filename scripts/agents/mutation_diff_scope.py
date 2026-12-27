@@ -1,5 +1,7 @@
 """Compute diff-scoped mutation targets from git unified-zero diffs.
 
+Usage: python scripts/agents/mutation_diff_scope.py --base BASE --head HEAD
+
 Outputs comma-separated Stryker ``file.js:start-end`` ranges so the weekly
 mutation-testing workflow mutates only lines touched in the diff window rather
 than every line in every modified file.
