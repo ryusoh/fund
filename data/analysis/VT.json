@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-27T07:50:25.381406+00:00",
+        "asOf": "2026-12-27T13:44:03.984618+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -25,8 +25,18 @@
             "kellyScale": 0.35,
             "targetCagr": 0.08,
             "overrides": {
-                "eps": 7.347304,
-                "epsAsOf": "2026-09-30"
+                "eps": 8.113978,
+                "epsAsOf": "2026-11-30"
+            },
+            "fundSnapshot": {
+                "asOf": "2026-11-30",
+                "priceDate": "2026-11-30",
+                "reviewed": "2026-12-27",
+                "currency": "USD",
+                "price": 150.92,
+                "portfolioPe": 18.6,
+                "source": "https://investor.vanguard.com/irr/funds/profile/VT",
+                "priceSource": "https://advisors.vanguard.com/investments/products/api/market-data/historical?ticker=VT&intradayDates=2026-12-24"
             }
         }
     },
@@ -108,22 +118,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0561,
-        "expectedMultiple": 1.7268,
+        "expectedCagr": 0.0667,
+        "expectedMultiple": 1.907,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2629,
-            "scaledKelly": 0.092
+            "fullKelly": 0.6299,
+            "scaledKelly": 0.2205
         },
         "fundamental": {
-            "fair": 160.0,
-            "cagr": 0.05615,
-            "kelly": 0.092016
+            "fair": 176.69,
+            "cagr": 0.066685,
+            "kelly": 0.220466
         },
         "marketAdjusted": {
-            "fair": 160.0,
-            "cagr": 0.05615,
-            "kelly": 0.035414
+            "fair": 176.69,
+            "cagr": 0.066685,
+            "kelly": 0.163392
         },
         "rateSensitivity": {
             "asOf": "2026-12-27",
@@ -150,38 +160,37 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 176.06
+                    "fair": 194.43
                 },
                 {
                     "bp": -50,
-                    "fair": 167.82
+                    "fair": 185.33
                 },
                 {
                     "bp": -25,
-                    "fair": 163.86
+                    "fair": 180.95
                 },
                 {
                     "bp": 25,
-                    "fair": 156.24
+                    "fair": 172.54
                 },
                 {
                     "bp": 50,
-                    "fair": 152.57
+                    "fair": 168.49
                 },
                 {
                     "bp": 100,
-                    "fair": 145.53
+                    "fair": 160.71
                 }
             ],
             "ratesOnly": {
-                "fair": 160.0,
-                "cagr": 0.05615,
-                "kelly": 0.035414
+                "fair": 176.69,
+                "cagr": 0.066685,
+                "kelly": 0.163392
             },
             "auto": {
-                "alerts": {
-                    "basis": "Review paired sponsor portfolio P/E and fund price"
-                },
+                "alerts": {},
+                "fundBasis": "paired sponsor inputs",
                 "probabilities": {
                     "prior": {
                         "bull": 0.25,
@@ -316,8 +325,7 @@
             "volatility": "2026-12-24"
         },
         "issues": [
-            "forecasts need review (0 unscorable, 2 unsigned)",
-            "review paired sponsor portfolio P/E and fund price"
+            "forecasts need review (0 unscorable, 2 unsigned)"
         ],
         "valuationUntil": "2026-12-28T22:00:00+00:00",
         "sizingUntil": "2026-12-28T22:00:00+00:00",
@@ -341,9 +349,9 @@
         "drivers": {},
         "eps": {
             "reported": 10.0845,
-            "base": 7.347304,
-            "asOf": "2026-09-30",
-            "status": "review"
+            "base": 8.113978,
+            "asOf": "2026-11-30",
+            "status": "paired sponsor inputs"
         },
         "cash": {},
         "estimates": {
@@ -356,11 +364,11 @@
             },
             "exCash": null,
             "drivers": {
-                "point": 0.05614961137226682,
+                "point": 0.06668460022253986,
                 "values": [
-                    0.1058781785423557,
-                    0.054122732233978565,
-                    -0.024080526478635567
+                    0.11690920497578539,
+                    0.0646375031635209,
+                    -0.01434582538931406
                 ],
                 "mass": [
                     0.25,
@@ -407,11 +415,11 @@
                 ]
             },
             "history": {
-                "point": 0.05614961137226682,
+                "point": 0.06668460022253986,
                 "values": [
-                    0.1058781785423557,
-                    0.054122732233978565,
-                    -0.024080526478635567
+                    0.11690920497578539,
+                    0.0646375031635209,
+                    -0.01434582538931406
                 ],
                 "mass": [
                     0.25,
