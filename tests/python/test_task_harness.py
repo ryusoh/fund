@@ -481,13 +481,23 @@ def test_guarded_inputs(repo, capsys):
         h.wt.verify_protected(repo, g, "HEAD")
 
 
-def test_protected_plan_pinned_before_claim(repo):
+@pytest.mark.parametrize("separator", [", ", "\n  ", ",\n  "])
+def test_protected_plan_pinned_before_claim(repo, separator):
     (repo / "safe.md").write_text(
-        "### Work Order 1: fix\n- **Files:** out.txt\n- **Protected:** README\n"
+        "### Work Order 1: fix\n- **Files:** out.txt\n"
+        f"- **Protected:** `plan.md`{separator}`README`\n"
         "- **Change:** fix\n- **Verify:** grep base README\n"
     )
     assert run(repo, "init", "safe", "safe.md") == 0
+    assert h.snapshot(repo)["safe"].gate(1).protected == ["README", "plan.md"]
     (repo / "README").write_text("weakened")
     git(repo, "commit", "-am", "change check")
     assert run(repo, "start", "safe") == 1
     assert h.snapshot(repo)["safe"].gate(1).status == "PENDING"
+
+
+@pytest.mark.parametrize("paths", ["README,,plan.md", "README,\n  ../outside", "README,"])
+def test_invalid_protected_paths_are_rejected(paths):
+    plan = SAMPLE_MARKDOWN.replace("- **File**:", f"- **Protected:** {paths}\n- **File**:", 1)
+    with pytest.raises(ValueError, match="repository-relative path"):
+        parse_work_orders(plan)
