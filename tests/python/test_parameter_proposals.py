@@ -296,7 +296,8 @@ def test_policy_macro_regimes_and_evidence_checkpoint_log_odds_tilt(tmp_path: Pa
             }
         ),
     ]
-    (tmp_path / "GOOD.evidence.jsonl").write_text("\n".join(evid_lines) + "\n", encoding="utf-8")
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence/GOOD.jsonl").write_text("\n".join(evid_lines) + "\n", encoding="utf-8")
 
     policy = {
         "macroRegimes": {"ai_capex": {"bull": 0.25, "base": 0.55, "bear": 0.20}},
@@ -374,7 +375,8 @@ def test_bayesian_posteriors_and_terminal_peg_reanchor(tmp_path: Path) -> None:
             "valid_to": None,
         },
     ]
-    (tmp_path / "BAYES.evidence.jsonl").write_text(
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence/BAYES.jsonl").write_text(
         "\n".join(json.dumps(r) for r in evid_rows) + "\n", encoding="utf-8"
     )
 
@@ -565,7 +567,8 @@ def test_prob_tilt_threshold_and_suppressed_raw_tilt_visibility(tmp_path: Path) 
     (analysis_dir / "TST.json").write_text(json.dumps(cfg), encoding="utf-8")
 
     # ~0.18 tilt yields a 2pp shift -> changed=True under 0.02 threshold
-    (analysis_dir / "TST.evidence.jsonl").write_text(
+    (analysis_dir / "evidence").mkdir()
+    (analysis_dir / "evidence/TST.jsonl").write_text(
         json.dumps(
             {
                 "date": "2026-12-20",
@@ -599,7 +602,7 @@ def test_prob_tilt_threshold_and_suppressed_raw_tilt_visibility(tmp_path: Path) 
     assert p2["proposed"] == p2["rawTilted"]
 
     # Tiny tilt yields a 1pp shift -> suppressed=True, rawTilted visible in card output
-    (analysis_dir / "TST.evidence.jsonl").write_text(
+    (analysis_dir / "evidence/TST.jsonl").write_text(
         json.dumps(
             {
                 "date": "2026-12-20",

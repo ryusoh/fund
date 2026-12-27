@@ -99,7 +99,11 @@ def _removed_code(repo: Path, sha: str, source: str, whole_suite: bool) -> bool:
     """A whole test file may disappear only with the entire module."""
     current = _file_content(repo, sha, source)
     if current is None:
-        return True
+        # A moved module still needs its tests. Detect renames across the entire commit.
+        deleted = _git(
+            repo, "show", "--find-renames", "--diff-filter=D", "--name-only", "-z", "--format=", sha
+        )
+        return source in deleted.split("\0")
     if whole_suite:
         return False
 
@@ -222,12 +226,13 @@ def _suppressions_violation(repo: Path, sha: str, path: str, base: str = "main")
 
 def _numstat(repo: Path, sha: str) -> list[tuple[str, str, str]]:
     """Return (added, deleted, path) rows for one commit ('-' for binary)."""
-    out = _git(repo, "show", "--numstat", "--format=", sha)
+    # Inspect both paths. A combined rename row reports zero lines for unchanged content.
+    out = _git(repo, "show", "--no-renames", "--numstat", "-z", "--format=", sha)
     rows = []
-    for line in out.splitlines():
-        fields = line.split("\t")
-        if len(fields) >= 3:
-            rows.append((fields[0], fields[1], fields[-1]))
+    for line in out.split("\0"):
+        if line:
+            added, deleted, path = line.split("\t", 2)
+            rows.append((added, deleted, path))
     return rows
 
 

@@ -1,6 +1,6 @@
 """Cross-ticker investment post-mortem & rulebook ledger CLI.
 
-Maintains git-tracked ``data/analysis/lessons.jsonl`` (zero private Anki data),
+Maintains git-tracked ``valuation/lessons.jsonl`` (zero private Anki data),
 validating schema + provenance privacy and surfacing active ticker-specific plus
 PORTFOLIO-wide rules at the start of /thesis-update and /deep-research sessions.
 """
@@ -18,7 +18,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.provenance import scan_forbidden_keys
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LESSONS_PATH = ROOT / "data" / "analysis" / "lessons.jsonl"
+DEFAULT_LESSONS_PATH = ROOT / "valuation" / "lessons.jsonl"
 
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 REGIME_TAG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")

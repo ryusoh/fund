@@ -349,7 +349,8 @@ def test_auto_growth_probabilities_and_alerts(tmp_path: Path) -> None:
 
     cfg = _growth_config()
     original = deepcopy(cfg)
-    evidence = tmp_path / "XYZ.evidence.jsonl"
+    (tmp_path / "evidence").mkdir()
+    evidence = tmp_path / "evidence/XYZ.jsonl"
     evidence.write_text(
         "\n".join(
             [
@@ -384,7 +385,8 @@ def test_auto_growth_probabilities_and_alerts(tmp_path: Path) -> None:
 
 def test_auto_quantified_evidence_needs_independent_groups(tmp_path: Path) -> None:
     cfg = _growth_config()
-    path = tmp_path / "XYZ.evidence.jsonl"
+    (tmp_path / "evidence").mkdir()
+    path = tmp_path / "evidence/XYZ.jsonl"
     attrs = dict(scenarioId="base", parameter="epsCagr", estimate=0.04, standardError=0.02)
     path.write_text("\n".join(_evidence(group, **attrs) for group in ("same", "same")))
     assert "growth" not in monitor.ticker(cfg, RATES, DAY, tmp_path)["auto"]

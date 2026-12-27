@@ -5,7 +5,7 @@ description: Audit missed upside and downside independently, challenge valuation
 # Thesis Update Skill (/thesis-update)
 
 Update `docs/thesis/<TICKER>.md`, `valuation/assumptions/<TICKER>.json`, and
-`data/analysis/<TICKER>.evidence.jsonl` directly in chat with local repo tools
+`valuation/evidence/<TICKER>.jsonl` directly in chat with local repo tools
 (no external LLM APIs). Usage:
 `/thesis-update <TICKER> [optional: filing ref, topic, or clip]` or
 `/thesis-update <TICKER> gap` (FEP valuation/Kelly divergence audit). Design
@@ -53,7 +53,7 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 - **Primary-source anchor:** verify empirical SEC claims via the confirm pass
   (confidence ≥ 0.60 with primary text spans) before promoting them.
 - **Public primary sources only:** Git-tracked research dossiers,
-  `docs/thesis/<TICKER>.md`, `decision_journal`, and `*.evidence.jsonl` must cite
+  `docs/thesis/<TICKER>.md`, `decision_journal`, and `valuation/evidence/*.jsonl` must cite
   primary filings, official regulatory releases, or corroborated public press
   deep-links — never social/UGC URLs (`xueqiu.com`, `mp.weixin.qq.com`,
   `bilibili.com`, `zhihu.com`, `x.com`, `reddit.com`, `substack.com`), user
@@ -143,8 +143,8 @@ false neutrality. Only after registration read `docs/thesis/<TICKER>.md` (especi
 `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` /
 `FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (read only scenarios,
 prior sigmas, `belief_state`, `predictions`, `open_questions`), and
-`data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
-from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
+`valuation/evidence/<TICKER>.jsonl`, and load active cross-ticker lessons
+from `valuation/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
 When revising EPS, `exitPe`, or bear-case durability from a 10-K/10-Q, audit
 **Notes to Financial Statements (Footnotes)** for accounting policy changes,
 non-operating marks, SBC/dilution, and off-balance-sheet obligations; separate
@@ -231,7 +231,7 @@ Present:
    claim tracker (`continued`, `strengthened`, `narrowed`, `pivoted`,
    `retracted`, `unverified`). Never backfill later outcomes into earlier
    quarters, distinguish _"not discussed"_ from _"transcript unavailable"_, and
-   register falsifiable commitments in `predictions[]` and `*.evidence.jsonl`.
+   register falsifiable commitments in `predictions[]` and `valuation/evidence/*.jsonl`.
 5. **Guidance realization (`guidance_history[]`):** On Q4/FY prints (for annual
    guiders) or quarterly prints (for `period: "Q"` guiders), flip the resolved
    row from `open`/`raised_guide` to `actual` with primary deep-link
@@ -288,7 +288,7 @@ shrink the anchor):
    `/research-visuals` for `docs/research/tickers/visuals/` and link to it from
    §8.2 (update `docs/thesis/industry/visuals/` only on structural value-chain
    shifts; never embed live/dated numeric PNGs inside `docs/thesis/<TICKER>.md`).
-3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line per primary
+3. **`valuation/evidence/<TICKER>.jsonl`:** append one JSON line per primary
    filing/source (one filing per `source_url`; keep forward inferences out of
    SEC `confirm_confidence`, checked by `SEC_CONFIRM_HYGIENE`) with date, direction,
    strength, citation locator, optional `"confirm_confidence"` (`0`–`1`, required
@@ -342,7 +342,7 @@ shrink the anchor):
    or `overrides.eps`, launch a fresh-context
    **Blind Checker** subagent (`research` or read-only subagent) with **zero
    maker reasoning prose** — pass only:
-    - `git diff valuation/assumptions/<TICKER>.json data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
+    - `git diff valuation/assumptions/<TICKER>.json data/analysis/<TICKER>.json valuation/evidence/<TICKER>.jsonl`
       (for brand-new untracked files such as `/watchlist-add`, pass the full file
       contents or `git diff --no-index /dev/null <file>`)
     - `verify_thesis --ticker <TICKER> --base-ref <sha> --json` output
@@ -386,7 +386,7 @@ facts) so later updates can retrieve it cleanly. Resolve any `REVISE` or `REJECT
 findings and re-run `verify_thesis` before handing off. 4. **Investment lesson capture:** Whenever (a) a prediction resolves wrong with
 `|p - outcome| >= 0.65`, (b) a position is trimmed or exited, or (c) a `gap`
 audit uncovers a repeatable modeling trap, record a structured rule in
-`data/analysis/lessons.jsonl`:
+`valuation/lessons.jsonl`:
 
 ```bash
 venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD> --ticker <TICKER|PORTFOLIO> --regime <SLUG> --failure-mode '<WHAT_FAILED>' --rule '<FUTURE_CONSTRAINT>' --source-ref '<DOCS_OR_EVIDENCE_REF>'
@@ -502,7 +502,7 @@ JSON alone:
 3. **Close the loop in canonical git state (Public-Source-Only Privacy Rule):**
    Keep `anki_prior.py` outputs strictly ephemeral in chat and gitignored
    `.agents/state/`; git-tracked `fund` files (`docs/thesis/`,
-   `decision_journal`, `*.evidence.jsonl`) must cite **only public primary
+   `decision_journal`, `valuation/evidence/*.jsonl`) must cite **only public primary
    sources** — never copy private card text, tags, counts, or `guid`s into git.
    A filing re-review with no novel fact belongs in `reviewed_filings[]` and
    `decision_journal`, not a duplicate `strength >= 0.50` evidence row; reserve
@@ -511,7 +511,7 @@ JSON alone:
     - **Model missed evidence / basis drift / uncompiled prior:** Patch
       `scenarios`, `drivers`, `overrides.eps`, `exitPe`, or
       `thesis_intact_probability` in `valuation/assumptions/<TICKER>.json`, update
-      `docs/thesis/<TICKER>.md` and `*.evidence.jsonl`, add new falsifiers to
+      `docs/thesis/<TICKER>.md` and `valuation/evidence/*.jsonl`, add new falsifiers to
       `predictions[]`, and run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.
     - **Market overreaction / thesis confirmed:** Append a `decision_journal`

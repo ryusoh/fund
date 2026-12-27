@@ -15,7 +15,7 @@ benchmark/blog; **[practitioner]** = engineering blog / community evidence.
   docs via `/research` (`.agents/skills/research/SKILL.md`); thesis subsystem
   (`docs/thesis/<TICKER>.md` + `data/analysis/<TICKER>.json`, single source of
   truth per `docs/ai_update_flow.md`); BLF-style belief state +
-  `evidence.jsonl` + dated falsifiable predictions with live Brier scoring
+  `valuation/evidence/*.jsonl` + dated falsifiable predictions with live Brier scoring
   (`js/pages/analysis/bayes.js`, `data/analysis/<TICKER>.json`); Farnam-Street
   decision journal; fan/VaR/Kelly visualizations per
   `docs/fermat-pascal-kelly-system.md`; vendored SEC filings read tools at
@@ -740,7 +740,7 @@ No new code — the agent harness is the infra.
 - **Design (skill outline):** fan the question to parallel subagents
   (Agent tool), each read-only with a narrow brief: (1) filings — via
   `filings_adapter.py` CLI (`sections`/`read`/`verify`); (2) internal state —
-  `data/analysis/<T>.json`, `*.evidence.jsonl`, `docs/thesis/**`; (3) web —
+  `data/analysis/<T>.json`, `valuation/evidence/*.jsonl`, `docs/thesis/**`; (3) web —
   primary sources only (filings, investor relations, standards bodies).
   Synthesis pass merges with claim→source mapping; confirm pass re-verifies
   each load-bearing claim (filings claims via `verify`, web claims by
@@ -760,7 +760,7 @@ summaries (GraphRAG-style cost), graph machinery beyond a flat temporal index.
 **Deferral rationale (2026-10-02):** those three are scale-dependent tools,
 and the thesis corpus is small and high-curation — ~4 ticker files plus 2
 industry theses, with the load-bearing claims already structured at write
-time in `belief_state`/`predictions`/`*.evidence.jsonl`. Prose extraction
+time in `belief_state`/`predictions`/`valuation/evidence/*.jsonl`. Prose extraction
 would mostly duplicate what is already machine-readable; community summaries
 answer "what are the themes" for a corpus one person can read in 20 minutes;
 graph math pays on the 15k-note Anki deck, not on 6 thesis docs. Every piece
@@ -776,7 +776,7 @@ Verified facts that shape v1:
   top-level keys are silently stripped by the nightly sync, but
   `evidence_for`/`evidence_against` are copied with `list(...)`, so **per-item
   keys survive**. Put validity on evidence items, never new top-level keys.
-- `*.evidence.jsonl` is untouched by the sync; `bayes.js:169` `parseJsonl`
+- `valuation/evidence/*.jsonl` is untouched by the sync; `bayes.js:169` `parseJsonl`
   preserves unknown fields. Optional `valid_from`/`valid_to` are backward
   compatible everywhere.
 

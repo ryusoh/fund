@@ -32,7 +32,7 @@ concrete enough to feed `/action-items` → `/implement-action-items`.
       `docs/thesis/`). Real example: ANET has 3 scenarios with
       `epsCagrSigma: null`, `position.maxKellyWeight: 0.03`,
       `position.constraints: {minWeight: 0, maxWeight: 0.3}`.
-- Evidence log: `data/analysis/<TICKER>.evidence.jsonl`, one JSON object per
+- Evidence log: `valuation/evidence/<TICKER>.jsonl`, one JSON object per
   line (`date, claim, source_url, direction, strength, thesis_commit_ref`);
   `bayes.js` `parseJsonl` preserves unknown fields, and
   `BayesianEngine.computeBrierScore` (`js/pages/analysis/bayes.js:137`) scores
@@ -314,7 +314,7 @@ maturities do not match the model's multi-year fundamental horizon.
 
 ### Evidence schema extension (backward compatible)
 
-`*.evidence.jsonl` lines may add a numerical parameter estimate. All existing
+`valuation/evidence/*.jsonl` lines may add a numerical parameter estimate. All existing
 evidence provenance and validity fields still apply.
 
 ```json
@@ -452,10 +452,9 @@ assumption as the fixed-horizon comparator; it does not claim that the rolling
 scenario parameter was originally authored for FY2025–FY2030.
 
 The canonical machine-readable registration is
-[`parameter-evaluations.json`](parameter-evaluations.json), record
-`ANET-FIXED-EPS-CAGR-FY2025-FY2030`. It is versioned research input under
-`docs/research/`, not generated `data/`; the JSON record is the single schema and
-value source rather than a duplicate YAML block. Its uncertainty fields and
+[`parameter-evaluations.json`](../../valuation/parameter-evaluations.json), record
+`ANET-FIXED-EPS-CAGR-FY2025-FY2030`. The registry under `valuation/`
+defines the schema and values for this forecast. Its uncertainty fields and
 resolution are null, and its expected resolution date is 2031-02-28.
 
 The diagnostic estimate is calculated from the frozen, documented $2.75 and
@@ -1784,7 +1783,7 @@ is a rejected historical proposal, not an executable work order.
  * without a metric field leave parameters untouched (backward compatible).
  *
  * @param {Array<Object>} scenarios - normalized scenario objects
- * @param {Array<Object>} evidenceList - parsed evidence.jsonl entries
+ * @param {Array<Object>} evidenceList - parsed evidence log entries
  * @param {number} [fallbackSigma] - prior std when the scenario lacks one
  * @returns {Array<Object>}
  */
@@ -1944,7 +1943,7 @@ import { BayesianEngine, applyParameterPosteriors } from './bayes.js';
 const [raw, thesisTitles, evidenceText] = await Promise.all([
     fetchJson(entry.path),
     fetchThesisScenarioTitles(entry.symbol),
-    fetchText(`../data/analysis/${entry.symbol}.evidence.jsonl`).catch(() => null),
+    fetchText(`../valuation/evidence/${entry.symbol}.jsonl`).catch(() => null),
 ]);
 ```
 
@@ -1984,7 +1983,7 @@ config.metrics = computeMetrics(config);
 **Change:** insert immediately before:
 
 ```js
-if (u.includes('AAPL.evidence.jsonl')) {
+if (u.includes('valuation/evidence/AAPL.jsonl')) {
     return Promise.resolve({
         ok: true,
         text: async () =>

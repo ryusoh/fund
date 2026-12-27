@@ -230,7 +230,7 @@ USD billions except percentages and diluted USD per ADS. FY2026 is an estimate a
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
-- Q3 2026 results and guidance, N2/A14 roadmap, official long-term targets, current customer demand signals, and superior peer returns. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
+- Q3 2026 results and guidance, N2/A14 roadmap, official long-term targets, current customer demand signals, and superior peer returns. See `valuation/evidence/TSM.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
 
 ### 4.3 Base Case – Process Ramp Then Normalization
 
@@ -255,7 +255,7 @@ USD billions except percentages and diluted USD per ADS. FY2026 is an estimate a
 
 #### 4.3.4 Evidence & supporting material (Base)
 
-- FY2025 financial baseline, Q3 2026 trajectory, capacity plans, official through-cycle margin target, overseas-dilution guidance, and large net-cash position. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
+- FY2025 financial baseline, Q3 2026 trajectory, capacity plans, official through-cycle margin target, overseas-dilution guidance, and large net-cash position. See `valuation/evidence/TSM.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
 
 ### 4.4 Bear Case – Capacity Digestion & Margin Reversion
 
@@ -280,7 +280,7 @@ USD billions except percentages and diluted USD per ADS. FY2026 is an estimate a
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
-- Customer concentration, US$60–64bn FY2026 CapEx, overseas-dilution guidance, historical semiconductor cyclicality, weaker direct-peer economics, and the static EV/FCF warning. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
+- Customer concentration, US$60–64bn FY2026 CapEx, overseas-dilution guidance, historical semiconductor cyclicality, weaker direct-peer economics, and the static EV/FCF warning. See `valuation/evidence/TSM.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -353,11 +353,11 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker TS
 
 ## 8. Evidence Log & Updates
 
-Detailed evidence is maintained in `data/analysis/TSM.evidence.jsonl`; the initial dossier is [tsm-initial-thesis.md](../research/tickers/tsm-initial-thesis.md).
+Detailed evidence is maintained in `valuation/evidence/TSM.jsonl`; the initial dossier is [tsm-initial-thesis.md](../research/tickers/tsm-initial-thesis.md).
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/TSM.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/TSM.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/tsm-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)

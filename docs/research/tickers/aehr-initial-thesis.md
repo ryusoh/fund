@@ -108,7 +108,7 @@ The stack is now trustworthy for section reading, confirm passes, and XBRL-grade
 
 ## Action items
 
-1. **`/thesis-update AEHR`** — create `docs/thesis/AEHR.md` (house structure per ANET.md), `data/analysis/AEHR.json` (schema 1.1.0), and `AEHR.evidence.jsonl` seeded from this doc. Decision first: does the user want AEHR in the tracked analysis universe at all, given ~90× guided earnings valuation?
+1. **`/thesis-update AEHR`** — create `docs/thesis/AEHR.md` (house structure per ANET.md), `data/analysis/AEHR.json` (schema 1.1.0), and `valuation/evidence/AEHR.jsonl` seeded from this doc. Decision first: does the user want AEHR in the tracked analysis universe at all, given ~90× guided earnings valuation?
 2. **Calendar the 2026-11-02 Q1 FY2027 print** as the first falsifiable checkpoint; candidate predictions (with target dates): FY2027 revenue ≥ $130M (guide low end); top-customer concentration stays ≤ 30% in FY2027; SiC/power revenue mix continues recovering off the 17% trough.
 3. **Resolve open items 3–5** (proxy, S-3, competitor naming) before any sizing decision.
 4. **Decide on an industry-layer doc** — nothing in `docs/thesis/industry/` covers semiconductor test/SiC; AEHR's AI angle overlaps `cloud-ai-ecosystem.md` but its SiC leg does not.

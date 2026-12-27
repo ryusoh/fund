@@ -294,7 +294,7 @@ Review January 31, 2027 and again on Q2 results (calendar estimate February 4). 
 
 ## 8. Evidence Log & Updates
 
-Append-only log. Machine-readable records: `data/analysis/AEHR.evidence.jsonl`.
+Append-only log. Machine-readable records: `valuation/evidence/AEHR.jsonl`.
 
 ### 8.1 Initial scenario evidence seed (2026-10-12, folded from retired `docs/thesis/AEHR/`)
 

@@ -219,7 +219,7 @@ def diagnostics(root: Path, day: date) -> Row:
         analysis_dir=data / "analysis", root_data_dir=data, as_of=day
     )
     decisions = analyze_decision_attribution(analysis_dir=data / "analysis", root_data_dir=data)
-    registry = json.loads((root / "docs/research/parameter-evaluations.json").read_text())
+    registry = json.loads((root / "valuation/parameter-evaluations.json").read_text())
     parameters = build_report(registry, as_of=day)
     return {
         "calibration": calibration["portfolio"],

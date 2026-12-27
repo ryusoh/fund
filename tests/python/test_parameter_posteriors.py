@@ -55,9 +55,10 @@ def _report(
 
 
 def _result(report: dict[str, Any], parameter: str = "epsCagr") -> dict[str, Any]:
+    results: list[dict[str, Any]] = report["results"]
     return next(
         result
-        for result in report["results"]
+        for result in results
         if result["scenarioId"] == "base" and result["parameter"] == parameter
     )
 
@@ -299,7 +300,8 @@ def test_cli_writes_read_only_output_under_gitignored_state(
     analysis_dir = tmp_path / "analysis"
     analysis_dir.mkdir()
     config_path = analysis_dir / "X.json"
-    evidence_path = analysis_dir / "X.evidence.jsonl"
+    (analysis_dir / "evidence").mkdir()
+    evidence_path = analysis_dir / "evidence/X.jsonl"
     config_path.write_text(json.dumps(_config()), encoding="utf-8")
     evidence_path.write_text(json.dumps(_evidence()) + "\n", encoding="utf-8")
     config_before = config_path.read_bytes()
@@ -412,7 +414,8 @@ def test_apply_updates_config_and_stamps_only_accepted_evidence(
     analysis_dir = tmp_path / "analysis"
     analysis_dir.mkdir()
     cfg_path = analysis_dir / "X.json"
-    ev_path = analysis_dir / "X.evidence.jsonl"
+    (analysis_dir / "evidence").mkdir()
+    ev_path = analysis_dir / "evidence/X.jsonl"
     cfg_path.write_text(json.dumps(_config()), encoding="utf-8")
     accepted_obs = _evidence(estimate=0.25, standardError=0.05, independenceGroup="acc")
     conflict_obs = _evidence(estimate=0.80, standardError=0.02, independenceGroup="con")

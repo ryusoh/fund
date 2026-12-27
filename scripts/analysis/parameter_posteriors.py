@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.analysis import burn_in
-from scripts.analysis.valuation_inputs import source_path
+from scripts.analysis.valuation_inputs import evidence_dir, source_path
 from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -569,7 +569,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--evidence",
         type=Path,
-        help="Evidence JSONL path (default: <analysis-dir>/<TICKER>.evidence.jsonl)",
+        help="Evidence JSONL path (default: valuation/evidence/<TICKER>.jsonl)",
     )
     parser.add_argument(
         "--sigma-floor",
@@ -604,7 +604,7 @@ def main(argv: list[str] | None = None) -> int:
         floors = _collect_floors(args.sigma_floor)
         output_path = _resolve_output(args.output) if args.output else None
         config_path = source_path(args.analysis_dir / f"{ticker}.json")
-        evidence_path = args.evidence or args.analysis_dir / f"{ticker}.evidence.jsonl"
+        evidence_path = args.evidence or evidence_dir(args.analysis_dir) / f"{ticker}.jsonl"
         config_raw = config_path.read_bytes()
         evidence_raw = evidence_path.read_bytes() if evidence_path.is_file() else b""
         config = strict_json.loads(config_raw.decode("utf-8"))

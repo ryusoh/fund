@@ -359,11 +359,11 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker MR
 
 ## 8. Evidence Log & Updates
 
-Detailed evidence is maintained in `data/analysis/MRVL.evidence.jsonl`; the initial dossier is [mrvl-initial-thesis.md](../research/tickers/mrvl-initial-thesis.md).
+Detailed evidence is maintained in `valuation/evidence/MRVL.jsonl`; the initial dossier is [mrvl-initial-thesis.md](../research/tickers/mrvl-initial-thesis.md).
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/MRVL.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/MRVL.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/mrvl-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)

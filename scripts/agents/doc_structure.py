@@ -116,7 +116,9 @@ def _doc_path_error(relative: str) -> str | None:
         return None
     if category == 'thesis':
         if len(path.parts) > 3 and path.parts[2] not in THESIS_ALLOWED_SUBDIRS:
-            return f'unexpected thesis subdirectory: {path.parts[2]} (use data/analysis/*.evidence.jsonl)'
+            return (
+                f'unexpected thesis subdirectory: {path.parts[2]} (use valuation/evidence/*.jsonl)'
+            )
         if len(path.parts) == 3 and THESIS_MD_RE.fullmatch(name):
             return None
         if (

@@ -239,7 +239,7 @@ Pipeline-owned engine outputs live in `data/analysis/NVDA.json` (`derived.*`) an
 
 ## 8. Evidence Log & Updates
 
-Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
+Append-only log. Machine-readable records: `valuation/evidence/NVDA.jsonl`.
 
 ### 8.1 Log index
 

@@ -40,7 +40,7 @@ flowchart LR
     BG -->|"Step 1: Invert P0 & w_curr"| I["Implied p_bear*, g_base*, Δg*, exitPe*, σ*, ½K(fwdEPS)"]
     BG -->|"Step 2: Rank EIG"| S["Scenario & drivers log-elasticities + industry_thesis peers"]
     H & I & S --> TU["/thesis-update <SYM> gap (Prove Market Right)"]
-    TU -->|"Evidence found"| U["Patch scenarios / drivers / predictions[] / evidence.jsonl"]
+    TU -->|"Evidence found"| U["Patch scenarios / drivers / predictions[] / evidence logs"]
     TU -->|"Market wrong / thesis intact"| C["Log decision_journal + bump belief_state.as_of -> Act"]
 ```
 
@@ -156,7 +156,7 @@ Extend `.agents/skills/thesis-update/SKILL.md` (with a matching cross-reference 
     - Query `filings_adapter` (`list`, `candidates`, `verify`), check `industry_thesis` peer/customer catalysts if `industry_thesis` is set, and inspect primary IR/regulatory sources since `belief_state.as_of`.
     - **Escalation guardrail (Q7):** Stay single-agent inline by default. If `UNMODELED_LEFT_TAIL` / `UNMODELED_RIGHT_TAIL` fires or primary evidence spans multiple un-ingested filings/peers, ask the user before invoking 4-subagent `/deep-research` (`~15x` token cost).
 3. **Step 2 — Close the Free-Energy Loop in Canonical Git Artifacts:**
-    - **Case A — Model was missing real evidence / basis drift:** Propose surgical patches to `data/analysis/<TICKER>.json` (`scenarios`, `drivers`, `overrides.eps`, `thesis_intact_probability`), `docs/thesis/<TICKER>.md`, and `data/analysis/<TICKER>.evidence.jsonl`; convert new falsifiers into dated `predictions[]` entries; re-run `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.
+    - **Case A — Model was missing real evidence / basis drift:** Propose surgical patches to `data/analysis/<TICKER>.json` (`scenarios`, `drivers`, `overrides.eps`, `thesis_intact_probability`), `docs/thesis/<TICKER>.md`, and `valuation/evidence/<TICKER>.jsonl`; convert new falsifiers into dated `predictions[]` entries; re-run `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.
     - **Case B — Market is overreacting / existing scenarios confirmed:** Append a `decision_journal` entry recording the rejected market-implied numbers (`g_base*`, `p_bear*`, or `½K` tension rationale) with a next `review_date`, bump `belief_state.as_of`, and surface the validated pragmatic action (`BUY`, `ADD`, `TRIM`, or explicit cap-override rationale).
 
 ---
@@ -296,7 +296,7 @@ Read-side prior retrieval requires **zero external APIs and zero live Anki Deskt
 | **Q10 · Prior Precision** ($\Pi_c$) **Definition**                       | **Orthogonal 2D Buckets (`PageRank ⊥ FSRS`).** Rank retrieved priors by relevance × `PageRank` percentile, tagging each card `Consolidated` (`ivl >= 180d`, `reps >= 3`, `lapses == 0`) vs `Fragile/Recent` (`lapses >= 1` or `ivl < 90d` or `reps <= 2`), plus flagging `Uncovered EIG Drivers` (`0` matching cards).                                                                                               |
 | **Q11 · Allowed Model Coupling** ($q_{\text{anki}} \to q_{\text{json}}$) | **Scenarios, `drivers`, `exitPe` anchors, and `thesis_intact_probability` only (after primary-source confirm pass `>= 0.60`).** Keep `risk.volatility` market-derived — never override `volatility` downward from qualitative card conviction.                                                                                                                                                                       |
 | **Q12 · Legacy Card Reconsolidation Policy**                             | **Surprisal-Matched Reconsolidation (Human-Gated).** When primary evidence falsifies a legacy card, suspend + tag the old `note_id` as `superseded` via AnkiConnect and import a fresh `ivl = 0` posterior card via `/anki-capture` so FSRS actively schedules early repetitions; reserve in-place `updateNoteFields` (by `note_id`) for non-falsifying refinements on Basic cards.                                  |
-| **Q13 · Public Repo Provenance & Privacy Boundary**                      | **Strictly Ephemeral Anki Reads, Public-Source-Only Git Writes.** Keep `anki_prior.py` outputs strictly in chat + gitignored `.agents/state/`; git-tracked `fund` files (`docs/thesis/`, `decision_journal`, `*.evidence.jsonl`) cite only public primary sources — zero private card text, tags, counts, or `guid`s.                                                                                                |
+| **Q13 · Public Repo Provenance & Privacy Boundary**                      | **Strictly Ephemeral Anki Reads, Public-Source-Only Git Writes.** Keep `anki_prior.py` outputs strictly in chat + gitignored `.agents/state/`; git-tracked `fund` files (`docs/thesis/`, `decision_journal`, `valuation/evidence/*.jsonl`) cite only public primary sources — zero private card text, tags, counts, or `guid`s.                                                                                      |
 
 ---
 

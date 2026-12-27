@@ -6,7 +6,7 @@
 - **Action Scope:** Zero-share `/watchlist-add AVGO` (`WATCH`, `position.shares = 0`, `maxWeight = 0.05` `probation_watchlist`)
 - **Verification Basis:** Stage 0 business gate + 4-subagent read-only deep research (Filings & Footnote Audit, Internal State & Quantitative Context, Primary Web/Peers/Price Shocks, Adversarial Red Team) + independent fresh-context Confirm Pass (`15/15` SEC claims verified at `>= 60%` confidence via `filings_adapter verify` [S1, S2] plus 7 external/8-K primary records verified).
 
-> **Quarantine Notice (`UNVERIFIED`):** Broadcom does not furnish SEC-filed earnings-call transcripts; its official replay sits behind the IR portal. Commentary sourced solely from third-party earnings-call recaps or press reports (including FY2027 full-year AI semiconductor guidance of US\$125B, Q4 XPU vs. AI networking mix, Q1 FY2027 Non-GAAP gross margin guidance of ~71%, >90% VCF enterprise conversion, 4/5 XPU customer counts, Ming-Chi Kuo's Nov 2026 Google TPU 8i rumor, and the Dec 2026 FT OpenAI backstop report) is strictly quarantined as `UNVERIFIED` in §10 and excluded from `data/analysis/AVGO.evidence.jsonl` and thesis facts.
+> **Quarantine Notice (`UNVERIFIED`):** Broadcom does not furnish SEC-filed earnings-call transcripts; its official replay sits behind the IR portal. Commentary sourced solely from third-party earnings-call recaps or press reports (including FY2027 full-year AI semiconductor guidance of US\$125B, Q4 XPU vs. AI networking mix, Q1 FY2027 Non-GAAP gross margin guidance of ~71%, >90% VCF enterprise conversion, 4/5 XPU customer counts, Ming-Chi Kuo's Nov 2026 Google TPU 8i rumor, and the Dec 2026 FT OpenAI backstop report) is strictly quarantined as `UNVERIFIED` in §10 and excluded from `valuation/evidence/AVGO.jsonl` and thesis facts.
 
 ---
 
@@ -206,7 +206,7 @@ From `yfinance` raw daily and weekly closes (`2024-12-20` to `2026-12-21`; 2Y ra
 
 - Price **`US$399.79`** (prev close `US$390.33`; 52w range `US$278.00–US$495.00`, −19.2% off high; 50d MA `US$334.78`, 200d MA `US$368.24`).
 - Market Cap **`US$1,912.6B`**, Enterprise Value **`US$1,941.4B`** (`EV/MC = 1.015×`), dividend **`US$2.88/sh`** (0.74% yield).
-- **Critical Rollover Trap (`lessons.jsonl`):** Because FY2026 ended `2026-11-01`, Yahoo's `0y` (`consensus.fy0`) is **FY2027** (`avg = US$19.75`, +68.5% YoY; rev `US$179.12B`, n=38; note Yahoo's stale `low/high` bug on `0y`), and `+1y` (`consensus.fy1`) is **FY2028** (`avg = US$30.81`, +56.0% YoY, range `US$24.71–US$34.12`, **dispersion 30.5% > 30%**, n=49; rev `US$280.28B`, n=48). Yahoo's `forwardEps = US$30.69` (**13.0×**) is therefore **FY2028**, NOT next-year EPS — we pin `overrides.eps = 11.72` (sourced FY2026 Non-GAAP EPS) and NEVER substitute vendor `forwardEps`.
+- **Critical Rollover Trap (`valuation/lessons.jsonl`):** Because FY2026 ended `2026-11-01`, Yahoo's `0y` (`consensus.fy0`) is **FY2027** (`avg = US$19.75`, +68.5% YoY; rev `US$179.12B`, n=38; note Yahoo's stale `low/high` bug on `0y`), and `+1y` (`consensus.fy1`) is **FY2028** (`avg = US$30.81`, +56.0% YoY, range `US$24.71–US$34.12`, **dispersion 30.5% > 30%**, n=49; rev `US$280.28B`, n=48). Yahoo's `forwardEps = US$30.69` (**13.0×**) is therefore **FY2028**, NOT next-year EPS — we pin `overrides.eps = 11.72` (sourced FY2026 Non-GAAP EPS) and NEVER substitute vendor `forwardEps`.
 - **Secondary Non-P/E Cross-Checks (FY2026 backward-looking vs. EV `US$1,941.4B`):**
     - `EV / TTM EBITDA`: **30.4×** (Yahoo `US$63.88B`) / **26.7×** (implied Adj. EBITDA `US$72.59B`).
     - `EV / FY2026 FCF`: **42.9×** (`US$45.28B`, 2.33% yield).
@@ -338,7 +338,7 @@ _Minor phrasing note:_ In the FY2026 10-K, `"Pillar Two"` is not quoted verbatim
 
 ### 10.5 Action Items
 
-- Register `AVGO` in `data/analysis/watchlist.json`, author `data/analysis/AVGO.json`, `data/analysis/AVGO.evidence.jsonl`, and `docs/thesis/AVGO.md`.
+- Register `AVGO` in `data/analysis/watchlist.json`, author `data/analysis/AVGO.json`, `valuation/evidence/AVGO.jsonl`, and `docs/thesis/AVGO.md`.
 - Run ticker-scoped `sync_configs`, `scenario_checkpoints --apply`, early `verify_thesis`, Blind Checker pass, and CI gate.
 - Next review date: `2027-03-15` following Q1 FY2027 results (`nextEarningsDate` ~`2027-03-03/04`).
 - Cross-ticker read-through follow-up (out of scope for this commit): monitor `NVDA`/`ANET`/`GOOG`/`CLS` exposure to frontier-lab financing structures and `ai_capex` cluster cap.

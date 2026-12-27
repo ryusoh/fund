@@ -207,7 +207,7 @@ Sensitivity` band (`p_bear ±10pp`, `g_base ±3pp`) rather than sizing off point
 - My interpretation:
     - {{Why this evidence increases Bull plausibility}}
 - Links / files:
-    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
+    - `valuation/evidence/{{TICKER}}.jsonl` or research dossier / external URLs
 
 ---
 
@@ -247,7 +247,7 @@ Sensitivity` band (`p_bear ±10pp`, `g_base ±3pp`) rather than sizing off point
 - My interpretation:
     - {{Why Base is my anchor scenario right now}}
 - Links / files:
-    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
+    - `valuation/evidence/{{TICKER}}.jsonl` or research dossier / external URLs
 
 ---
 
@@ -287,7 +287,7 @@ Sensitivity` band (`p_bear ±10pp`, `g_base ±3pp`) rather than sizing off point
 - My interpretation:
     - {{Why Bear probability is non-trivial; what would move it higher}}
 - Links / files:
-    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
+    - `valuation/evidence/{{TICKER}}.jsonl` or research dossier / external URLs
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -368,11 +368,11 @@ Sensitivity` band (`p_bear ±10pp`, `g_base ±3pp`) rather than sizing off point
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Machine-readable records live in `data/analysis/{{TICKER}}.evidence.jsonl`; dated research dossiers live under `docs/research/tickers/`.
+Machine-readable records live in `valuation/evidence/{{TICKER}}.jsonl`; dated research dossiers live under `docs/research/tickers/`.
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/{{TICKER}}.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/{{TICKER}}.jsonl`
 - Research dossiers: `docs/research/tickers/{{ticker}}-*.md`
 
 ### 8.2 High-level update entries (reverse chronological)

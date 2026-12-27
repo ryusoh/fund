@@ -1002,7 +1002,7 @@
             "scenarios.bear.drivers.asOf",
             "predictions",
             "guidance_history",
-            "events/MRVL.json"
+            "valuation/events/MRVL.json"
         ],
         "drivers": {
             "bull": {

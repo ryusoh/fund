@@ -301,7 +301,7 @@ def judge(state: Row, rows: list[Row]) -> list[Row]:
 def _export(directory: Path, reviews: list[Row]) -> None:
     additions: dict[Path, str] = {}
     for ticker in sorted({r["ticker"] for r in reviews if r["verified"]}):
-        path = directory / f"{ticker}.evidence.jsonl"
+        path = directory / f"{ticker}.jsonl"
         if path.is_symlink():
             raise ValueError("Evidence log must be a regular file")
         raw = path.read_bytes().decode("utf-8") if path.exists() else ""
@@ -409,7 +409,9 @@ def main(argv: list[str] | None = None) -> int:
     apply = commands.add_parser("apply")
     apply.add_argument("judgments", type=Path)
     apply.add_argument(
-        "--evidence-dir", type=Path, help="Explicitly export verified evidence JSONL"
+        "--evidence-dir",
+        type=Path,
+        help="Export verified logs to this directory (e.g. valuation/evidence)",
     )
     try:
         result = _run(parser.parse_args(argv))

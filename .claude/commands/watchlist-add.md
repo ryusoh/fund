@@ -118,7 +118,7 @@ coverage through that workflow:
   falsification predictions (including 1–2 next-quarter micro-forecasts for
   faster calibration feedback), and an initial `WATCH` decision-journal entry
   with a review date.
-- `data/analysis/<TICKER>.evidence.jsonl`, seeded with confirmed, append-only
+- `valuation/evidence/<TICKER>.jsonl`, seeded with confirmed, append-only
   evidence records and valid citation locators.
 - EPS or price overrides only when justified by the existing schema and sourced
   calculations. Do not infer thesis-intact probability from confidence, legacy
@@ -169,7 +169,7 @@ Required authored artifacts:
 - Watchlist registration in `data/analysis/watchlist.json`.
 - `docs/thesis/<TICKER>.md`.
 - `valuation/assumptions/<TICKER>.json`.
-- `data/analysis/<TICKER>.evidence.jsonl` with at least one relevant confirmed
+- `valuation/evidence/<TICKER>.jsonl` with at least one relevant confirmed
   record.
 
 Required generated outcomes:

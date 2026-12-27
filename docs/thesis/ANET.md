@@ -667,7 +667,7 @@ Each row below is per share at the sale date. Flow PV covers 24, 23, 22 or 20 an
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Machine-readable records: `data/analysis/ANET.evidence.jsonl`.
+Machine-readable records: `valuation/evidence/ANET.jsonl`.
 
 ### 8.1 Consolidated bear evidence (folded from retired `ANET-bear-evidence.md`)
 

@@ -1,4 +1,4 @@
-"""Reviewed ticker assumptions and their projection into dashboard configurations."""
+"""Reviewed valuation inputs and their projection into dashboard configurations."""
 
 from __future__ import annotations
 
@@ -30,14 +30,49 @@ FIELDS = {
 }
 
 
+def valuation_dir(analysis: Path) -> Path:
+    """Resolve inputs within the selected checkout or a standalone analysis directory."""
+    if analysis.parts[-2:] == ("data", "analysis"):
+        return analysis.parent.parent / "valuation"
+    return analysis
+
+
+def evidence_dir(analysis: Path) -> Path:
+    return valuation_dir(analysis) / "evidence"
+
+
 def source_path(output: Path) -> Path:
     """Standalone archives predating the split still use their single file."""
     if output.parent.parts[-2:] != ("data", "analysis"):
         return output
-    folder = output.parent.parent.parent / "valuation" / "assumptions"
+    folder = valuation_dir(output.parent) / "assumptions"
     if folder.is_dir() or output.parent.resolve() == ROOT / "data" / "analysis":
         return folder / output.name
     return output
+
+
+def event_plans(analysis: Path, symbols: set[str]) -> dict[str, Row]:
+    """Select only tracked, reviewed event exports for the dashboard."""
+    plans = {}
+    for path in (valuation_dir(analysis) / "events").glob("*.json"):
+        if path.stem in symbols:
+            plan = strict_json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(plan, dict) or plan.get("symbol") != path.stem:
+                raise ValueError(f"Invalid event plan in {path}")
+            plans[path.name] = plan
+    return plans
+
+
+def publish_events(analysis: Path, plans: dict[str, Row], scoped: str | None) -> None:
+    """Mirror reviewed events without changing other tickers during a scoped sync."""
+    folder = analysis / "events"
+    if plans:
+        folder.mkdir(exist_ok=True)
+        for name, plan in plans.items():
+            write_json(folder / name, plan)
+    for path in folder.glob("*.json"):
+        if path.name not in plans and (not scoped or path.stem == scoped):
+            path.unlink()
 
 
 def write_json(path: Path, data: Row) -> None:

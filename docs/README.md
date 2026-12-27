@@ -12,7 +12,7 @@ for setup, search and verification.
 `make docs-check` (`scripts/agents/doc_structure.py`) enforces the layout below:
 every top-level living doc and every guide under a living category directory
 must be linked here, all prose filenames use lowercase kebab-case (`README.md`
-and thesis ticker/evidence files excepted), and repo-local Markdown links must
+and thesis ticker files excepted), and repo-local Markdown links must
 resolve.
 
 ### Repo-root specifications
@@ -54,8 +54,10 @@ Not individually indexed here (not required by `docs-check`), separated into
 - `docs/thesis/` — **living current state**: one canonical thesis per tracked
   ticker (`<TICKER>.md`, edited in-place and verified against
   `data/analysis/<TICKER>.json` by `scripts/analysis/verify_thesis.py`) and
-  `docs/thesis/industry/` sector notes. Machine-readable evidence logs live in
-  `data/analysis/<TICKER>.evidence.jsonl`.
+  `docs/thesis/industry/` sector notes. [Valuation inputs](../valuation/) include
+  per-ticker assumptions, event plans and evidence logs
+  (`valuation/evidence/<TICKER>.jsonl`), plus the shared lessons ledger and
+  forecast registry.
 - `docs/research/` — **immutable point-in-time archive**: dated earnings
   reviews and deep-research dossiers (`docs/research/tickers/`), rejected or
   superseded designs, and archived work-order history.

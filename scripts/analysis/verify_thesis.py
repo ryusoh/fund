@@ -49,6 +49,7 @@ from scripts.analysis.provenance import (
 )
 from scripts.analysis.research_challenge import live_value
 from scripts.analysis.scenario_checkpoints import fiscal_ends
+from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -932,7 +933,7 @@ def check_scenario_edit_evidence(
                     "SCENARIO_EDIT_EVIDENCE",
                     "FAIL",
                     "HARD",
-                    "no active valid *.evidence.jsonl records present",
+                    "no active valid evidence records present",
                 )
             ]
         checks = [
@@ -970,7 +971,7 @@ def check_scenario_edit_evidence(
                 "SCENARIO_EDIT_EVIDENCE",
                 "FAIL",
                 "HARD",
-                "scenario probability, growth or valuation modified without a new active *.evidence.jsonl record",
+                "scenario probability, growth or valuation modified without a new active evidence record",
             )
         ]
 
@@ -2420,11 +2421,14 @@ def _resolve_baselines(
     if cfg is None:
         cfg = _load_git_json((rel_analysis / f"{sym}.json").as_posix(), base_ref, repo_root)
     if evid is None:
-        raw_evid = load_git_file(
-            (rel_analysis / f"{sym}.evidence.jsonl").as_posix(),
-            base_ref,
-            repo_root=repo_root,
-        )
+        path = evidence_dir(rel_analysis) / f"{sym}.jsonl"
+        raw_evid = load_git_file(path.as_posix(), base_ref, repo_root=repo_root)
+        if raw_evid is None:
+            # The comparison commit may predate the evidence migration.
+            legacy = rel_analysis / f"{sym}.evidence.jsonl"
+            raw_evid = load_git_file(legacy.as_posix(), base_ref, repo_root=repo_root)
+            if raw_evid is not None:
+                raw_evid = raw_evid.replace(legacy.as_posix(), path.as_posix())
         if raw_evid is not None:
             evid, _errs = parse_evidence_jsonl(raw_evid)
     if policy is None:
@@ -2483,7 +2487,7 @@ def verify_ticker(
             ],
         }
 
-    evid_path = analysis_dir / f"{sym}.evidence.jsonl"
+    evid_path = evidence_dir(analysis_dir) / f"{sym}.jsonl"
     raw_evid = evid_path.read_text(encoding="utf-8") if evid_path.is_file() else ""
     current_evidence, evid_parse_errors = parse_evidence_jsonl(raw_evid)
     risk_policy_path = analysis_dir / "risk_policy.json"

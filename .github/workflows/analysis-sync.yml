@@ -7,6 +7,9 @@ on:
         paths:
             - 'data/analysis/**'
             - 'valuation/assumptions/**'
+            - 'valuation/evidence/**'
+            - 'valuation/events/**'
+            - 'valuation/lessons.jsonl'
             - 'data/checkpoints/fetched_eps_cache.json'
             - 'data/holdings_details.json'
             - 'data/fund_data.json'

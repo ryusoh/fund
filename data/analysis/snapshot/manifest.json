@@ -1,20 +1,7 @@
 {
     "version": 1,
     "inputs": {
-        "data/analysis/AEHR.evidence.jsonl": "da144ceeacc033eb4ca20416374011aac1459bbe7567f07e431db64bcc40e2c5",
-        "data/analysis/ANET.evidence.jsonl": "644380d517d130e421051ea3cb3aca0b3c9e33da1f3ece484fd327195bd2dfb6",
-        "data/analysis/AVGO.evidence.jsonl": "bd0f08c27846673d0a54275bbf86c8fe5de2d801d3b2f137c5abdf383cefedeb",
-        "data/analysis/CBRS.evidence.jsonl": "c32b82c2b4dd8de77ea4212a15687bab5cd023490e843ca662424727481a815d",
-        "data/analysis/CLS.evidence.jsonl": "9fe223431acb8d38d02a199797ff30fed5f859921ef7067b29746bf480c93554",
-        "data/analysis/GOOG.evidence.jsonl": "bca4a3ee4e7492cb1caa51f40694bf673764f107112b7bcd5c70e6167f85436c",
-        "data/analysis/MRVL.evidence.jsonl": "990db13ed2dbe3640786d5dbaf39f1a554d709006751e53aa1171960ee09cd2f",
-        "data/analysis/NVDA.evidence.jsonl": "892e7c02a1fa36bbf5c88e0c7ff103547d0a5d095526978ff46af464903be404",
-        "data/analysis/PDD.evidence.jsonl": "e021b3572820755c31949291f0ba662d6b9c83fed1720e954ff4317e8a6cb4a2",
-        "data/analysis/PLAB.evidence.jsonl": "775813cff53a7e9cae78e06ab194016b73da440710ecb18e83719bb9bb0431ec",
-        "data/analysis/TSM.evidence.jsonl": "b1688260f2abf19334920ca38d6578b1286ec172be23120e5eee0dfedabed64f",
-        "data/analysis/VT.evidence.jsonl": "8953ae63705cee2595e0b46e301b179c61d5027b5f65660cfe363829bfff81c9",
         "data/analysis/event_flags.json": "7ce6672c659f0b0b4b8c9df014e0d9c8c96b087ab499d1e92535bcb7a5c4b6cb",
-        "data/analysis/events/MRVL.json": "54a00f733bea0c20c15a26f490a48a5335c7d4f43bafad1e76b4ffce425d7453",
         "data/analysis/risk_policy.json": "b5e5bf9d88db3e2b9c54100532d94f1c4613202d6875adeab6db61d268bdad6d",
         "data/analysis/screener_public.json": "5f9c79eecb22164d53ea8b2913c8774eebe27aaad2fbcfe7d9882b7e081155f0",
         "data/analysis/watchlist.json": "77a2d19c02eb05264f53a26bef7db99b81c2ae16767ab9adb9d0060955bdadee",
@@ -34,11 +21,24 @@
         "valuation/assumptions/GOOG.json": "8b0a8e32503ace010e3283cbe4b94a83953e78b6362290329eb25122f1f6da6e",
         "valuation/assumptions/MRVL.json": "301abb1600f926c4e82853752a0e9f8076ce1c929b6b3db58404206041f26afc",
         "valuation/assumptions/NVDA.json": "54e6db826d2827309c8f5f75aaf280bdd11e4c9e18e79a2378f7c3985d17a910",
-        "valuation/assumptions/PDD.json": "b54c46d9931393368f39fca376f971abc04463b52c562285ff352ef037abfb42",
+        "valuation/assumptions/PDD.json": "7a30f99b9a01b88e8f8078cec416b77335401c8d9766af8841ecac4b60d501a6",
         "valuation/assumptions/PLAB.json": "a1ac20607d42e9b1c8fc737e75a6bc74eeeae54f771adf1e667b91159a7ede66",
         "valuation/assumptions/TSM.json": "491e7d1f940551425f2472b3243df8ad4090c9fb0ef7be7797baa746d2f16dc7",
         "valuation/assumptions/VT.json": "444ce2295f69d403a07d2eeb58b3e8bf3bcf56e876954a3d109e786f055c1b42",
-        "engine": "f79d2f8c451ee944add984db731eaa48c59a6d7c6e8f9584eaf109dbfe5c6d6a"
+        "valuation/events/MRVL.json": "ff11f338d1a89c52a11e8ebce51c5dc0a5b877e26d218171bdb57eb5e0a12032",
+        "valuation/evidence/AEHR.jsonl": "da144ceeacc033eb4ca20416374011aac1459bbe7567f07e431db64bcc40e2c5",
+        "valuation/evidence/ANET.jsonl": "39277440a3106256ceaaee2086fc5c839c3079d9e704fe1a45bc747ceeafd50c",
+        "valuation/evidence/AVGO.jsonl": "bd0f08c27846673d0a54275bbf86c8fe5de2d801d3b2f137c5abdf383cefedeb",
+        "valuation/evidence/CBRS.jsonl": "c32b82c2b4dd8de77ea4212a15687bab5cd023490e843ca662424727481a815d",
+        "valuation/evidence/CLS.jsonl": "9fe223431acb8d38d02a199797ff30fed5f859921ef7067b29746bf480c93554",
+        "valuation/evidence/GOOG.jsonl": "bca4a3ee4e7492cb1caa51f40694bf673764f107112b7bcd5c70e6167f85436c",
+        "valuation/evidence/MRVL.jsonl": "990db13ed2dbe3640786d5dbaf39f1a554d709006751e53aa1171960ee09cd2f",
+        "valuation/evidence/NVDA.jsonl": "892e7c02a1fa36bbf5c88e0c7ff103547d0a5d095526978ff46af464903be404",
+        "valuation/evidence/PDD.jsonl": "e021b3572820755c31949291f0ba662d6b9c83fed1720e954ff4317e8a6cb4a2",
+        "valuation/evidence/PLAB.jsonl": "775813cff53a7e9cae78e06ab194016b73da440710ecb18e83719bb9bb0431ec",
+        "valuation/evidence/TSM.jsonl": "b1688260f2abf19334920ca38d6578b1286ec172be23120e5eee0dfedabed64f",
+        "valuation/evidence/VT.jsonl": "8953ae63705cee2595e0b46e301b179c61d5027b5f65660cfe363829bfff81c9",
+        "engine": "abe1f6615fc6d481de92a93c67dbc9cc700f74b083f4185580a983108556c99d"
     },
     "index": "5bf290bf3dbcec403e7574017c31f63511aaad313b27f732e6827964f0137210",
     "tickers": {
@@ -131,14 +131,14 @@
         "MRVL": {
             "observedAt": "2026-12-26T23:47:48.313636+00:00",
             "eligibility": "event_only",
-            "observations": "e74195cbffc52d3194f24267728c07e11445bb841e842718a6b8a7003cd73a81",
+            "observations": "b25c8a1ded5ed70ad6541d7c19b241d3fc4c2b7a661c49bb7ebb0465fb5b70d4",
             "stages": {
                 "valuation": "b88a106c9d6b5d014efcb0b7fe6ec3ce612779f0b3f9852f9e980ac64950a68e",
                 "peBands": "2b7c7c3edd7b2e72926302f45493f75e966d7669e8ded03cdc9f9a6f96c2de82",
                 "multiples": "f880fdb44e0457512886c1ac62e2378a756e9d3ffb1fde1c74ecd7666a714a68",
                 "rates": "04489c897b808d5b50c2cde772790ad36b4a1e6d50dcd73ae81292b7789460b3"
             },
-            "config": "64adce40e633826a826c61f572f55b1694d52f4546f517ba7a5a521b244d1e95",
+            "config": "0fcff4001604d2cf1695149e44c9ca83611de09bab10e97ca080dbd25df33684",
             "history": "683e13552389661a0bc68fcbb144472c6e60171d303881fd7400da03867fa6c8"
         },
         "NVDA": {
@@ -165,10 +165,9 @@
                 "peBands": "59b273f9ef657ba675c02faf4e517921e8540c44cc647c0bc629c46a5b56970d",
                 "multiples": "7c7a80b020ac352ce49a59b2415a89b3d491e5f61a8981c744680de18125d3d9",
                 "drivers": "9ac85dee35b65149a26944e549b354be06d8f934c49c59aacb3e432aa23f3c48",
-                "history": "9ac85dee35b65149a26944e549b354be06d8f934c49c59aacb3e432aa23f3c48",
-                "rates": "046bfaef2529c329ec1d804963a51f4aa219478994373506715806386bc9b10b"
+                "history": "9ac85dee35b65149a26944e549b354be06d8f934c49c59aacb3e432aa23f3c48"
             },
-            "config": "865e4cb0c8014a2093df582b665b733039b8e5651bf76eae0cec8a9236aba2b3",
+            "config": "c7dd8cfbb8f8e093f115ff2c86823a3d11dd28208a19330af0ae36054ee9ad54",
             "history": "5b9b33f16d855a94834d2ef281d276302564cac6bc48458e1fd8e233b8596ca3"
         },
         "PLAB": {
@@ -214,5 +213,5 @@
             "history": "e442b20cc3e4abd2bdf1074a2e5147c9f5ebf57562e4c7c9a387a84989c80a79"
         }
     },
-    "revision": "9c919201275ec04284c90bdfedd1cb150fcaf29133bd367c503c9200496f053b"
+    "revision": "fee4d232df07d08103e9bb4429c84cf460755d027634f1423dda4ab3dfc70fc3"
 }

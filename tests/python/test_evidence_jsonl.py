@@ -1,4 +1,4 @@
-"""Integrity tests for data/analysis/*.evidence.jsonl append-only logs."""
+"""Integrity tests for valuation/evidence/*.jsonl append-only logs."""
 
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ from scripts.analysis.provenance import (
     validate_artifact_path,
 )
 
-ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
+EVIDENCE_DIR = Path(__file__).resolve().parents[2] / "valuation" / "evidence"
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VALID_DIRECTIONS = {"bullish", "bearish", "neutral"}
 
 
 def test_evidence_jsonl_files_are_strict_jsonl() -> None:
-    files = sorted(ANALYSIS_DIR.glob("*.evidence.jsonl"))
-    assert files, f"No *.evidence.jsonl files found under {ANALYSIS_DIR}"
+    files = sorted(EVIDENCE_DIR.glob("*.jsonl"))
+    assert files, f"No *.jsonl files found under {EVIDENCE_DIR}"
 
     for path in files:
         raw = path.read_text(encoding="utf-8")
