@@ -91,11 +91,14 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
       starts the requests in `decisionData.js` in parallel. It initializes
       `#analysisSection` once and registers the symbols with
       `autocomplete.js` (`setAnalysisAutocompleteSymbols`).
-    - The terminal board skips hidden rows and needs no price histories.
-      A ticker chart waits for its own history. Desktop browsers warm the
-      remaining charts after the first result unless data saving is enabled.
-      The idle callback has a 250 ms timeout. Mobile preloads chartable histories
-      before registering the carousel. Both paths share each history request.
+    - The terminal board skips hidden rows and prints before price histories load.
+      Desktop starts fetching chartable histories immediately after the first
+      result unless data saving is enabled. A ticker switch shows the available
+      quote and forward valuation immediately. Prices, studies and the original
+      terminal message update when history arrives only if
+      that view is still active. A failed history retains the unverified warning.
+      Mobile preloads histories before registering the carousel. Both paths
+      share each history request.
     - Ticker terminal pane switches (`#runningAmountSection`, `#analysisSection`,
       `.table-responsive-container`) route through `showOnlyTerminalPane()` /
       `hideAllTerminalPanes()` in `js/transactions/paneVisibility.js` (gated by

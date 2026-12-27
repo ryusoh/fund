@@ -17,20 +17,18 @@ import { logger } from '../../../utils/logger.js';
 let paneInitialization = null;
 let warmingScheduled = false;
 
-function scheduleHistoryWarmup() {
+function warmRemainingHistories(lab) {
     if (warmingScheduled || window.navigator.connection?.saveData) {
         return;
     }
+    void warmHistories(lab);
+}
+
+async function warmHistories(lab) {
     warmingScheduled = true;
-    const warm = () => {
-        void prewarmAnalysis();
-    };
-    // Animated pages can go several seconds without an idle frame.
-    if (window.requestIdleCallback) {
-        window.requestIdleCallback(warm, { timeout: 250 });
-    } else {
-        window.setTimeout(warm, 250);
-    }
+    const symbols = lab.getValuationSymbols();
+    await Promise.all(symbols.map((symbol) => lab.prepareTickerDecision(symbol)));
+    return symbols;
 }
 
 const USAGE_LINE = `Usage: plot decision | plot decision <TICKER> [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: p dec)`;
@@ -100,9 +98,16 @@ function showFilteredTicker(lab, symbol, options, appendMessage, preserveHorizon
         updateContextYearFromRange(next);
     }
     updateCrosshairUI(null, null);
-    appendMessage(
-        range ? `${symbol} · ${formatDateRange(range)}\n${snapshot.text}` : snapshot.text
-    );
+    const format = (text) =>
+        range ? `${symbol} · ${formatDateRange(range)}\n${text}`.trimEnd() : text;
+    const replace = appendMessage(format(snapshot.text));
+    if (snapshot.historyReady) {
+        void snapshot.historyReady.then((complete) => {
+            if (complete) {
+                replace?.(format(complete.text));
+            }
+        });
+    }
     return true;
 }
 
@@ -143,10 +148,7 @@ export async function prewarmAnalysis() {
     if (!lab) {
         return [];
     }
-    warmingScheduled = true;
-    const symbols = lab.getValuationSymbols();
-    await Promise.all(symbols.map((symbol) => lab.prepareTickerDecision(symbol)));
-    return symbols;
+    return warmHistories(lab);
 }
 
 /**
@@ -330,7 +332,7 @@ async function handleBoardSubcommand(appendMessage) {
     const board = lab.showDecisionBoard();
     updateCrosshairUI(null, null);
     appendMessage(formatBoardMessage(board));
-    scheduleHistoryWarmup();
+    warmRemainingHistories(lab);
 }
 
 async function handleTickerSubcommand(rawSymbol, tokens, appendMessage) {
@@ -342,6 +344,9 @@ async function handleTickerSubcommand(rawSymbol, tokens, appendMessage) {
     const symbol = rawSymbol.toUpperCase();
     const isCurrent = beginPaneRequest();
     const lab = await initPane(symbol);
+    if (!isCurrent()) {
+        return;
+    }
     if (!lab) {
         appendMessage('Decision pane is not available on this page.');
         return;
@@ -367,18 +372,14 @@ async function handleTickerSubcommand(rawSymbol, tokens, appendMessage) {
         );
         return;
     }
-    const broken = await lab.prepareTickerDecision(symbol);
-    if (!isCurrent()) {
-        return;
-    }
-    if (broken) {
-        appendMessage(broken.text);
+    if (!lab.getValuationSymbols().includes(symbol)) {
+        appendMessage(lab.getTickerDecisionSnapshot(symbol).text);
         return;
     }
 
     showOnlyTerminalPane('analysis');
     showFilteredTicker(lab, symbol, options, appendMessage, Boolean(visibleSection));
-    scheduleHistoryWarmup();
+    warmRemainingHistories(lab);
 }
 
 export async function handleActiveValuationShortcut(cmdLower, args, { appendMessage }) {
