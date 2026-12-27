@@ -229,7 +229,9 @@ Present:
    `g_base ±3pp`), not point Kelly decimals.
 4. **Cross-quarter management claim check:** Whenever an earnings call or new
    filing updates prior-quarter commitments, update thesis §2.3's cross-quarter
-   claim tracker (`continued`, `strengthened`, `narrowed`, `pivoted`,
+   claim tracker. Use `venv/bin/python -m scripts.earnings_calls compare TOPIC --ticker SYMBOL --outcomes`
+   after registration. Verify numeric claims and quotes against primary
+   evidence before assigning a delta (`continued`, `strengthened`, `narrowed`, `pivoted`,
    `retracted`, `unverified`). Never backfill later outcomes into earlier
    quarters, distinguish _"not discussed"_ from _"transcript unavailable"_, and
    register falsifiable commitments in `predictions[]` and `valuation/evidence/*.jsonl`.

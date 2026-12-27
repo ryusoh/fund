@@ -129,6 +129,12 @@ def _load(root: Path, folder: Path, plan: Row) -> tuple[Row, Row]:
             if "registration" not in plan or not {"alpha", "downside"} <= results.keys():
                 continue
             packet.update(_registration(root, plan))
+            if "earningsCalls" in plan:
+                from scripts.earnings_calls.reader import packet as call_packet
+
+                packet["earningsCalls"] = call_packet(
+                    plan["symbol"], plan["earningsCalls"], _utc(plan["cutoff"])
+                )
         sources = spec["sources"]
         require(
             isinstance(sources, list) and (sources or role not in ANALYSTS[:4]),

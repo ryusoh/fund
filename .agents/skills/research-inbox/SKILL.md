@@ -106,7 +106,9 @@ research outside `RESEARCH_PENDING`. Pipeline repair has its own limit.
   For multi-role underwriting, follow “Resume a private research run” in
   `docs/operations/valuation-research.md`. Check
   `venv/bin/python -m scripts.analysis.research_inbox work "$PLAN" status`
-  before assigning work. Save each complete result with `submit`. Use
+  before assigning work. For quarterly follow-up use the plan's optional
+  `earningsCalls` topic on the internal packet after forecast registration.
+  Save each complete result with `submit`. Use
   `observe` for repeated retrievals and `note` after independent review.
   Pass the returned evidence filename unchanged to `record`. Choose the
   journal outcome separately. A decision to stop spending research time

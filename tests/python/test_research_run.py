@@ -268,3 +268,51 @@ def test_objection_resolution_and_decision_validation():
     ]:
         with pytest.raises(ValueError):
             review(DRAFT, bad)
+
+
+def test_call_evidence_follows_registration_and_observation_cutoff(work, monkeypatch, tmp_path):
+    from scripts.earnings_calls.archive import archive, store
+
+    root, plan, write, invoke, packet, submit = work
+    monkeypatch.setenv("FUND_CALLS_DIR", str(tmp_path / "calls"))
+    plan["earningsCalls"] = dict(through="2026Q1", topic="capacity")
+    plan["registration"] = "forecast.json"
+    assert "earningsCalls" not in packet("alpha")
+    submit("alpha")
+    assert invoke("status")["internal"] == "blocked"
+    submit("downside")
+    with archive(write=True) as db:
+        key = store(
+            db,
+            "ABC",
+            "2026Q1",
+            "third-party",
+            "https://example.org/call",
+            b"early",
+            [dict(text="Capacity up", speaker="Sam", section="prepared")],
+        )
+        db.execute("UPDATE calls SET observed=? WHERE id=?", ("2026-04-20T16:00:00+00:00", key))
+        db.commit()
+        internal = packet("internal")
+        evidence = internal["earningsCalls"]["quarters"][-1]
+        assert evidence["transcript"]["status"] == "UNVERIFIED"
+        assert evidence["excerpts"][0]["quote"] == "Capacity up"
+        submit("internal")
+        later = store(
+            db,
+            "ABC",
+            "2026Q1",
+            "issuer",
+            "https://example.org/new",
+            b"late",
+            [dict(text="Capacity changed", speaker="Sam", section="qa")],
+        )
+        db.execute("UPDATE calls SET observed=? WHERE id=?", ("2026-04-20T16:00:01+00:00", later))
+        db.commit()
+        assert packet("internal") == internal
+        db.execute("UPDATE calls SET observed=? WHERE id=?", ("2026-04-20T15:59:59+00:00", later))
+        db.commit()
+        assert invoke("status")["internal"] == "ready"
+        assert (
+            packet("internal")["earningsCalls"]["quarters"][-1]["transcript"]["status"] == "issuer"
+        )
