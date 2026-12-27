@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import worktrees as wt
+from scripts.agents.outcome_review import eligible as outcome_eligible
 from scripts.agents.review import needs_human, risk
 from scripts.agents.work_orders import GateItem, TaskState
 
@@ -133,10 +134,12 @@ def merge(
     subprocess.run(command, cwd=repo, check=True)
 
 
-def report(paths: list[str], head: str, number: int | None) -> None:
+def report(paths: list[str], head: str, number: int | None, base: str = "") -> None:
     tier = max(map(risk, paths), default=3)
     print(f"### Risk tier R{tier}\n")
-    if not paths or needs_human(paths):
+    if number is None and outcome_eligible(set(paths), base, head):
+        print("Prediction settlement requires independent evidence and current Codex review.")
+    elif not paths or needs_human(paths):
         print("Require human sign-off and independent review.")
         if number is not None and not approved(Path.cwd(), number, head):
             raise SystemExit("Current head requires independent human approval")
@@ -151,4 +154,5 @@ if __name__ == "__main__":
         changed_paths(Path.cwd(), sys.argv[1], sys.argv[2]),
         sys.argv[2],
         int(sys.argv[3]) if len(sys.argv) == 4 else None,
+        sys.argv[1],
     )

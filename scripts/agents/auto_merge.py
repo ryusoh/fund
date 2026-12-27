@@ -4,6 +4,7 @@ import json
 import subprocess
 from typing import Any
 
+from scripts.agents.outcome_review import eligible as outcome_eligible
 from scripts.agents.release import attributed_body
 from scripts.agents.review import needs_human, nonvisual, risk, skill_markdown
 
@@ -17,6 +18,7 @@ THREADS = """
 query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
   repository(owner:$owner,name:$name) {
     pullRequest(number:$number) {
+      body editor { login }
       reviewRequests(first:1) { totalCount }
       headRefOid
       headRef { target { oid } }
@@ -198,7 +200,7 @@ def current_and_clear(pr: Row, head: str) -> bool:
     )
 
 
-def resolved(repo: str, number: int, head: str) -> bool:
+def resolved(repo: str, number: int, head: str, outcome_body: str | None = None) -> bool:
     """Verify the live ref and complete owner history at selection and before squash."""
     owner, name = repo.split("/")
     args = (
@@ -223,6 +225,10 @@ def resolved(repo: str, number: int, head: str) -> bool:
             return False
         pr = result["data"]["repository"]["pullRequest"]
         if not pr or not current_and_clear(pr, head):
+            return False
+        if outcome_body is not None and (
+            pr.get("body") != outcome_body or (pr.get("editor") or {}).get("login") != owner
+        ):
             return False
         history = pr["history"]
         if count is None:
@@ -270,9 +276,18 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
     if not paths or len(files) != pr["changedFiles"]:
         return "incomplete changed file list"
-    if not all(map(nonvisual, paths)) or needs_human(list(paths)):
+    settlement = (
+        f"<!-- prediction-outcome: evidence-independently-verified {head} -->"
+        in pr["body"].splitlines()
+    )
+    if settlement:
+        if not outcome_eligible(paths, base, head):
+            return "unverified prediction change"
+    elif not all(map(nonvisual, paths)) or needs_human(list(paths)):
         return "file outside the nonvisual allowlist"
     reviews, comments = review_data(repo, number)
+    if settlement and codex_review(comments, head) is not True:
+        return "prediction outcomes require independent Codex review"
     level = max(map(risk, paths))
     if reason := review_hold(reviews, head, level, repo, comments):
         return reason
@@ -287,7 +302,7 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
         return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
-    if not resolved(repo, number, head):
+    if not resolved(repo, number, head, pr["body"] if settlement else None):
         return "could not verify owner history, current commit, checks, review requests and resolved threads"
     # The PR's recorded base can lag the branch. Pin the live tip used by integration CI.
     if gh("api", f"repos/{repo}/git/ref/heads/main")["object"]["sha"] != base:
