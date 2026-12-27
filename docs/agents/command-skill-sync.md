@@ -10,7 +10,7 @@ generated directory looks fine until the next sync **deletes it**.
   format: YAML frontmatter (`name`, `description`, optional `argument-hint`) +
   Markdown body, using `{{args}}` for interpolated arguments. Edit skills **here**.
 - **Generated:** `.claude/commands/<name>.md`, `.claude/agents/*.md`,
-  `.claude/rules/*.md`, and `.claude/settings.json` — consumed by Claude Code.
+  `.claude/rules/*.md`, `.claude/settings.json` and `.claude/launch.json`.
   **Never hand-edit.** `scripts/sync_commands.py` regenerates these from
   `.agents/`, so any manual edit is **silently lost**.
 

@@ -13,7 +13,7 @@ The `fund` CLI (`scripts/cli.py`) auto-discovers subcommands from
 | `./bin/holdings`                        | Holdings manager (`./bin/holdings buy <SYM> <SHARES> <PRICE>`)             |
 | `./bin/update-all`                      | Batch data update (`fund forex`, `fund fund-data`, `fund daily-pnl`)       |
 | `npm run fund:<task>`                   | NPM wrappers (`holdings`, `forex`, `data`, `pnl`, `history`, `update-all`) |
-| `./scripts/setup-aliases.sh`            | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)         |
+| `./scripts/dev/setup-aliases.sh`        | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)         |
 
 Holdings (`scripts/portfolio/manage_holdings.py`, `--file` / `--transactions`
 optional) persist `shares` and `average_price` as `Decimal`-encoded strings in

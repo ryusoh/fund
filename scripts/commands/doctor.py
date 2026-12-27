@@ -118,7 +118,7 @@ def _run(args) -> None:
     if _has_marker_block(rc):
         _ok("Found Fund alias block in rc")
     else:
-        _warn("Fund alias block not found; run: ./scripts/setup-aliases.sh --install")
+        _warn("Fund alias block not found; run: ./scripts/dev/setup-aliases.sh --install")
 
     if _has_completion_line(rc):
         _ok("Found register-python-argcomplete fund in rc")

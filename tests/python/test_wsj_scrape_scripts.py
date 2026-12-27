@@ -1,7 +1,7 @@
 import runpy
 from unittest.mock import MagicMock, patch
 
-import scripts.test_wsj_scrape as tws
+import scripts.diagnostics.probe_wsj_scrape as tws
 
 
 @patch('requests.get')
@@ -54,7 +54,7 @@ def test_main_block_success(mock_print, mock_get):
     mock_response = MagicMock()
     mock_response.text = 'P 500 Index "priceEarningsRatioEstimate": "18.5"'
     mock_get.return_value = mock_response
-    runpy.run_path('scripts/test_wsj_scrape.py', run_name='__main__')
+    runpy.run_path('scripts/diagnostics/probe_wsj_scrape.py', run_name='__main__')
     mock_print.assert_any_call('S&P 500 Forward PE: 18.5')
 
 
@@ -64,5 +64,5 @@ def test_main_block_failure(mock_print, mock_get):
     mock_response = MagicMock()
     mock_response.text = 'P 500 Index no data'
     mock_get.return_value = mock_response
-    runpy.run_path('scripts/test_wsj_scrape.py', run_name='__main__')
+    runpy.run_path('scripts/diagnostics/probe_wsj_scrape.py', run_name='__main__')
     mock_print.assert_any_call('S&P 500 Forward PE: None')

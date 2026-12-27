@@ -26,7 +26,7 @@
  * failure for runs that do have the fixtures.
  *
  * Usage:
- *   node scripts/check_chart_crosshair.mjs [--port N] [--only balance,pe]
+ *   node tests/browser/check_chart_crosshair.mjs [--port N] [--only balance,pe]
  *                                          [--measure] [--require-data]
  *   make chart-crosshair-check
  *   make chart-crosshair-check ARGS="--require-data"   # fixtures present
@@ -42,7 +42,7 @@ import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CHARTS = [
@@ -92,7 +92,7 @@ function parseArgs(argv) {
 
 function startDevServer(port) {
     let stderr = '';
-    const server = spawn('python3', ['scripts/dev_server.py', String(port)], {
+    const server = spawn('python3', ['scripts/dev/dev_server.py', String(port)], {
         cwd: repoRoot,
         stdio: ['ignore', 'ignore', 'pipe'],
     });

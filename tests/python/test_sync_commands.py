@@ -165,8 +165,8 @@ def test_ensure_skills_symlink(tmp_path: Path) -> None:
         assert claude_skills_link.is_symlink()
 
 
-def test_sync_rules_and_settings(tmp_path: Path) -> None:
-    """main() mirrors .agents/rules/*.md and .agents/settings.json into .claude/."""
+def test_sync_rules_and_configs(tmp_path: Path) -> None:
+    """main() mirrors .agents/rules/*.md and .agents JSON configs into .claude/."""
     agents_dir = tmp_path / ".agents"
     skills_dir = agents_dir / "skills"
     rules_dir = agents_dir / "rules"
@@ -177,6 +177,8 @@ def test_sync_rules_and_settings(tmp_path: Path) -> None:
         '---\npaths:\n  - "js/**"\n---\n\n# JS Rules\n',
         encoding="utf-8",
     )
+    launch = agents_dir / "launch.json"
+    launch.write_text('{"configurations": []}\n', encoding="utf-8")
     (agents_dir / "settings.json").write_text('{"permissions": {}}\n', encoding="utf-8")
 
     claude_dir = tmp_path / ".claude" / "commands"
@@ -184,6 +186,7 @@ def test_sync_rules_and_settings(tmp_path: Path) -> None:
 
     mirrored_rule = tmp_path / ".claude" / "rules" / "frontend-js.md"
     mirrored_settings = tmp_path / ".claude" / "settings.json"
+    assert (tmp_path / ".claude/launch.json").read_bytes() == launch.read_bytes()
     assert mirrored_rule.is_file()
     assert "# JS Rules" in mirrored_rule.read_text(encoding="utf-8")
     assert mirrored_settings.is_file()

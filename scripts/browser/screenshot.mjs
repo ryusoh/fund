@@ -7,7 +7,7 @@
  * so a single command is self-contained.
  *
  * Usage:
- *   node scripts/screenshot.mjs [URL_PATH] [--out FILE] [--port N]
+ *   node scripts/browser/screenshot.mjs [URL_PATH] [--out FILE] [--port N]
  *                               [--width N] [--height N] [--wait MS] [--full]
  *                               [--keys "TEXT"]... [--settle MS]
  *                               [--el SELECTOR] [--probe SELECTOR]...
@@ -23,7 +23,7 @@
  *       --settle 1500 --el "#analysisSection" --probe "#analysisSection" --wait 1800'
  *   # Capture multiple states in a single Chromium + dev-server session
  *   # (ideal for side-by-side comparisons like `plot composition` vs `plot valuation`):
- *   node scripts/screenshot.mjs /terminal/ --settle 1200 --wait 1000 \
+ *   node scripts/browser/screenshot.mjs /terminal/ --settle 1200 --wait 1000 \
  *       --shot "plot composition|#runningAmountSection|screenshots/ref-composition.png" \
  *       --shot "plot valuation goog|#analysisSection|screenshots/valuation-goog-after.png"
  *
@@ -51,7 +51,7 @@
  * console errors / uncaught exceptions are printed to stderr to disambiguate a
  * genuinely-broken page from one that just needs more wait.
  *
- * Side effects: spawns `scripts/dev_server.py` on --port, writes a PNG under
+ * Side effects: spawns `scripts/dev/dev_server.py` on --port, writes a PNG under
  * screenshots/ (gitignored). Exits non-zero on navigation/render failure.
  *
  * --gl selects the GPU backend: `swiftshader` (default) software-renders WebGL
@@ -66,7 +66,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 export function parseShotSpec(spec) {
     if (typeof spec !== 'string') {

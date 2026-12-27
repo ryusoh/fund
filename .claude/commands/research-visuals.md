@@ -91,7 +91,7 @@ plot box carrying outside bar labels. Render with the repo helper (checks
 viewport overflow and prints exact pixels, KB, and effective DPI):
 
 ```sh
-node scripts/render_research_visual.mjs scratch/research-visuals/<slug>.html docs/research/tickers/visuals/<slug>.png --dpi 300
+node scripts/browser/render_research_visual.mjs scratch/research-visuals/<slug>.html docs/research/tickers/visuals/<slug>.png --dpi 300
 ```
 
 Pass `--dpi 600` for pure B&W line art, `--width-in 3.5` for single-column IEEE

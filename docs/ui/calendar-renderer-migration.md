@@ -215,7 +215,7 @@ A working DOM/CSS spike (3 months, diverging colors, CSS-only glass) was built a
 screenshot-compared to the live page during Step 0. It was a throwaway and is not
 in the tree. To recreate: a self-contained `spike-calendar/index.html` at repo
 root (served by the screenshot tool) with a CSS `.grid` as above and a `colorFor()`
-lerp over the `CALENDAR_CONFIG.scale` stops. `node scripts/screenshot.mjs
+lerp over the `CALENDAR_CONFIG.scale` stops. `node scripts/browser/screenshot.mjs
 /spike-calendar/` to shoot.
 
 ## Verify

@@ -37,7 +37,7 @@
  * that re-renders the full canvas at animation rate shows up as chartRenders/s.
  *
  * Usage:
- *   node scripts/check_chart_mobile.mjs [--port N] [--only performance,beta]
+ *   node tests/browser/check_chart_mobile.mjs [--port N] [--only performance,beta]
  *                                       [--require-data] [--measure]
  *   make chart-mobile-check
  *   make chart-mobile-check ARGS="--require-data"
@@ -47,7 +47,7 @@ import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const VIEWPORT = { width: 390, height: 844 };
@@ -78,7 +78,7 @@ function parseArgs(argv) {
 
 function startDevServer(port) {
     let stderr = '';
-    const server = spawn('python3', ['scripts/dev_server.py', String(port)], {
+    const server = spawn('python3', ['scripts/dev/dev_server.py', String(port)], {
         cwd: repoRoot,
         stdio: ['ignore', 'ignore', 'pipe'],
     });

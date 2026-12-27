@@ -6,7 +6,7 @@
     "scripts": {
         "test:jest-shutdown": "node --test tests/jest_shutdown.test.mjs",
         "test": "TZ=UTC NODE_NO_WARNINGS=1 jest --coverage",
-        "dev": "python3 scripts/dev_server.py 8000",
+        "dev": "python3 scripts/dev/dev_server.py 8000",
         "lint:js": "eslint .",
         "lint:css": "stylelint \"**/*.css\"",
         "lint": "npm run lint:js && npm run lint:css",
@@ -22,7 +22,7 @@
         "vendor:verify": "node scripts/vendor/check_vendor.js",
         "vendor:clean": "node scripts/vendor/clean_vendor.js",
         "vendor:refresh": "npm run vendor:clean && npm run vendor:fetch",
-        "vendor:build-calendar": "node scripts/build-calendar.js",
+        "vendor:build-calendar": "node scripts/build/build-calendar.js",
         "fund": "python3 -m scripts.cli",
         "fund:holdings": "python3 -m scripts.cli holdings",
         "fund:forex": "python3 -m scripts.cli forex",

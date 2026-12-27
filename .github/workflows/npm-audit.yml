@@ -46,7 +46,7 @@ jobs:
               # these ignores once orjson ships a fixed release.
               # CVE-2026-137940: Pillow ImageMath DIV_I/MOD_I integer overflow on
               # crafted mode-I TIFFs (fixed in 13.1.0, not yet on PyPI; latest
-              # is 13.0.0). Pillow is only used in scripts/create_icons.py to
+              # is 13.0.0). Pillow is only used in scripts/build/create_icons.py to
               # resize local icon-src.png and never calls ImageMath. Revisit
               # and drop once Pillow 13.1.0 is published on PyPI.
               run: |

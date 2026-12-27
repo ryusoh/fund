@@ -210,7 +210,7 @@ no build" — the **least** urgent case for migration.
   edit time, not run time. The frontend ships JS either way.
 - **Zero build step is an architecture value, not laziness.** Pages are plain
   HTML loading ES modules via an import map. `.ts` files would require
-  transpile/bundle — `esbuild` here only serves `scripts/build-calendar.js`, not
+  transpile/bundle — `esbuild` here only serves `scripts/build/build-calendar.js`, not
   the frontend.
 - **Tests already absorb much of what types would catch.** ~44.5k LOC of tests +
   a 7-stage `verify:all` gate. The `undefined`/interface-drift class of bug is

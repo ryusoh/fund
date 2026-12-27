@@ -4,7 +4,7 @@
  * via Playwright Chromium and verify dimensions, DPI, and viewport overflow.
  *
  * Usage:
- *   node scripts/render_research_visual.mjs <input.html> <output.png|pdf>
+ *   node scripts/browser/render_research_visual.mjs <input.html> <output.png|pdf>
  *     [--width-in 7.16] [--height-in <auto>] [--dpi 300] [--allow-overflow]
  */
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ function parseArgs(argv) {
     }
     if (positional.length !== 2) {
         throw new Error(
-            'Usage: node scripts/render_research_visual.mjs <input.html> <output.png|pdf> [--width-in 7.16] [--height-in <auto>] [--dpi 300]'
+            'Usage: node scripts/browser/render_research_visual.mjs <input.html> <output.png|pdf> [--width-in 7.16] [--height-in <auto>] [--dpi 300]'
         );
     }
     if (!Number.isFinite(opts.dpi) || opts.dpi <= 0) {

@@ -1,6 +1,6 @@
 // Generates AVIF + WebP tiers for the large page-background JPEGs that CSS
 // serves via image-set() (css/base.css, css/main_index.css, css/calendar.css,
-// css/terminal/*.css, css/layout.css). Run via `make images`.
+// css/terminal/*.css, css/layout.css). Run `make images` from the repository root.
 //
 // The JPEGs stay on disk as the image-set() fallback (and, for mobile_bg.jpg,
 // as the <video> poster / service-worker precache entry). sharp strips all

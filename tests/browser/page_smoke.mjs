@@ -13,23 +13,23 @@
  * repo breakage. Localhost resource failures always fail the gate.
  *
  * Usage:
- *   node scripts/page_smoke.mjs            # all pages
- *   node scripts/page_smoke.mjs /terminal/ # one page
+ *   node tests/browser/page_smoke.mjs            # all pages
+ *   node tests/browser/page_smoke.mjs /terminal/ # one page
  *   make smoke
  *
  * Requires the Playwright Chromium binary: `make ensure-playwright`.
  * Exits non-zero if any page reports a non-allowlisted error.
  */
 import { chromium } from 'playwright';
-import { observePage, startDevServer } from './browser_runtime.mjs';
+import { observePage, startDevServer } from '../../scripts/browser/browser_runtime.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const ALL_PAGES = ['/', '/calendar/', '/data/output/figures/twrr.html', '/position/', '/terminal/'];
 
-// Longer wait for pages with an entrance fade-in (see scripts/screenshot.mjs).
+// Longer wait for pages with an entrance fade-in (see scripts/browser/screenshot.mjs).
 const WAIT_MS = { '/calendar/': 3000 };
 const DEFAULT_WAIT_MS = 1500;
 

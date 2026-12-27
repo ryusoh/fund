@@ -282,6 +282,91 @@ def test_rename_checks_the_destination_and_empty_files(repo: Path) -> None:
     assert any("placeholder change: empty.md" in v for v in violations)
 
 
+@pytest.mark.parametrize(
+    ("source", "destination"),
+    [
+        ("tests/python/test_old.py", "tests/python/test_new.py"),
+        ("tests/js/widget.test.js", "tests/js/ui/widget.test.js"),
+        ("tests/widget.test.mjs", "tests/browser/widget.test.mjs"),
+    ],
+)
+def test_move_within_suite_keeps_the_original_baseline(
+    repo: Path, source: str, destination: str
+) -> None:
+    python = source.endswith(".py")
+    content = (
+        "def test_widget():\n    assert 1\n    assert 2\n"
+        if python
+        else "test('widget', () => {\n    expect(1);\n    expect(2);\n});\n"
+    )
+    _seed_file_on_main(repo, source, content)
+    if destination.endswith(".mjs"):
+        (repo / "Makefile").write_text(f"smoke:\n\tnode --test {destination}\n")
+        _git(repo, "add", "Makefile")
+    _git(repo, "rm", source)
+    _write_and_commit(repo, destination, content + "\n", "move tests")
+    assert find_violations(repo, "main") == []
+    reduced = content.replace("    assert 2\n" if python else "    expect(2);\n", "")
+    _write_and_commit(repo, destination, reduced, "drop an assertion after moving")
+    assert "reduces assertions (2 -> 1)" in find_violations(repo, "main")[0]
+
+
+@pytest.mark.parametrize(
+    ("removed", "loss"),
+    [
+        ("    assert 2\n", "reduces assertions"),
+        ("def test_two():\n    assert 3\n", "reduces test cases"),
+    ],
+)
+def test_changed_rename_still_checks_losses(repo: Path, removed: str, loss: str) -> None:
+    content = "def test_one():\n    assert 1\n    assert 2\n\ndef test_two():\n    assert 3\n"
+    _seed_file_on_main(repo, "tests/python/test_old.py", content)
+    _git(repo, "rm", "tests/python/test_old.py")
+    _write_and_commit(repo, "tests/python/test_new.py", content.replace(removed, ""), "move")
+    assert loss in find_violations(repo, "main")[0]
+
+
+@pytest.mark.parametrize("destination", ["tests/python/hidden.py", "other/test_hidden.py"])
+def test_rename_must_keep_test_discoverable(repo: Path, destination: str) -> None:
+    content = "def test_one():\n    assert 1\n"
+    _seed_file_on_main(repo, "tests/python/test_old.py", content)
+    _git(repo, "rm", "tests/python/test_old.py")
+    _write_and_commit(repo, destination, content, "move out of pytest")
+    assert "test deletion" in find_violations(repo, "main")[0]
+
+
+def test_node_rename_requires_updating_the_runner(repo: Path) -> None:
+    content = "test('widget', () => expect(1));\n"
+    _seed_file_on_main(repo, "tests/widget.test.mjs", content)
+    _git(repo, "rm", "tests/widget.test.mjs")
+    _write_and_commit(repo, "tests/browser/widget.test.mjs", content, "move without runner")
+    assert "test deletion" in find_violations(repo, "main")[0]
+
+
+def test_unittest_rename_preserves_method_assertions(repo: Path) -> None:
+    content = "def test_probe(self):\n    self.assertTrue(1)\n    self.assertEqual(1, 1)\n"
+    _seed_file_on_main(repo, "tests/python/test_probe.py", content)
+    _git(repo, "rm", "tests/python/test_probe.py")
+    _write_and_commit(
+        repo, "tests/python/test_new.py", content.split("    self.assertEqual")[0], "move"
+    )
+    assert "reduces assertions" in find_violations(repo, "main")[0]
+
+
+def test_diagnostic_rename_preserves_the_cli_and_cannot_hide_tests(repo: Path) -> None:
+    cli = "if __name__ == '__main__':\n    print('probe')\n"
+    test = "def test_one():\n    assert 1\n"
+    for name, content in [("widget", cli), ("real", test), ("edited", cli)]:
+        _seed_file_on_main(repo, f"scripts/test_{name}.py", content)
+    for name, content in [("widget", cli), ("real", test), ("edited", cli + "print(1)\n")]:
+        _git(repo, "rm", f"scripts/test_{name}.py")
+        _write_and_commit(repo, f"scripts/diagnostics/probe_{name}.py", content, "move probe")
+    violations = find_violations(repo, "main")
+    assert len(violations) == 2
+    assert "test_real.py" in violations[0]
+    assert "test_edited.py" in violations[1]
+
+
 def test_rename_out_of_test_suite_is_a_deletion(repo: Path) -> None:
     _seed_file_on_main(repo, "tests/test_math.py", "def test_math():\n    assert True\n")
     _git(repo, "mv", "tests/test_math.py", "notes.txt")
