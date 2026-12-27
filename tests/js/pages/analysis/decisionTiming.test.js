@@ -113,17 +113,22 @@ describe('paper schedule on a decision chart', () => {
         });
     });
     it('draws complementary halves, four steps and a review marker with no words', () => {
+        /** @type {string[]} */
+        const fills = [];
         const ctx = {
+            fillStyle: '',
             save: jest.fn(),
             restore: jest.fn(),
             fillText: jest.fn(),
-            fill: jest.fn(),
+            fill: jest.fn(() => fills.push(ctx.fillStyle)),
             rect: jest.fn(),
             stroke: jest.fn(),
             arc: jest.fn(),
             beginPath: jest.fn(),
         };
         paintSchedule(ctx, 20, 45, 38, 0.5, {});
+        expect(fills.slice(0, 3)).toEqual(['rgba(0, 0, 0, 0.4)', '#05070d', '#fff']);
+        expect(fills.slice(-2)).toEqual(['#05070d', '#f0b90b']);
         expect(ctx.arc).toHaveBeenCalledWith(20, 45, 4.6, Math.PI / 2, 1.5 * Math.PI);
         expect(ctx.arc).toHaveBeenLastCalledWith(58, 45, 4.6, -Math.PI / 2, Math.PI / 2);
         expect(ctx.arc.mock.calls.filter((call) => call[2] === 0.9)).toHaveLength(4);
@@ -131,7 +136,9 @@ describe('paper schedule on a decision chart', () => {
         paintSchedule(ctx, 20, 45, 0, 1, {});
         expect(ctx.arc.mock.calls.every((call) => call[0] === 20)).toBe(true);
         ctx.arc.mockClear();
+        fills.length = 0;
         paintSchedule(ctx, 20, 45, 38, 0, {});
+        expect(fills.slice(0, 2)).toEqual(['rgba(0, 0, 0, 0.4)', '#05070d']);
         expect(ctx.arc.mock.calls.filter((call) => call[0] === 20)).toHaveLength(1);
         expect(ctx.fillText).not.toHaveBeenCalled();
     });

@@ -15,12 +15,17 @@ import {
 import { getSelectedCurrency, getShowChartLabels } from '../../transactions/state.js';
 
 import {
+    centeredLabelY,
     drawEndValue,
     generateYearBasedTicks,
     generateConcreteTicks,
     renderXAxis,
 } from '../../transactions/chart/core.js';
-import { BENCHMARK_GRADIENTS } from '../../transactions/chart/config.js';
+import {
+    BENCHMARK_GRADIENTS,
+    CHART_LABEL_BACKGROUND,
+    getChartPadding,
+} from '../../transactions/chart/config.js';
 import {
     colorWithAlpha,
     formatCrosshairDateLabel,
@@ -40,7 +45,6 @@ import {
     watchLevels,
 } from './decisionTechnicals.js';
 import { paintSchedule, timingCue } from './decisionTiming.js';
-import { getChartPadding } from '../../transactions/chart/config.js';
 
 export const CHART_FONT_SIZE = 11;
 export const CHART_FONT_FAMILY = `${CHART_FONT_SIZE}px ${getMonoFontFamily()}`;
@@ -54,6 +58,8 @@ const FORWARD_SAMPLE_COUNT = 25;
 const LABEL_MIN_GAP_PX = 12;
 const EPS_BASIS_MISMATCH_THRESHOLD = 0.15;
 const WATCH_COLOR = '#89d8ff';
+const HIGH_COLOR = '#ffae91';
+const LOW_COLOR = '#89d8ff';
 const PINCH_IN_RATIO = 1.2;
 const PINCH_OUT_RATIO = 0.8;
 
@@ -1549,7 +1555,7 @@ function paintStructure(ctx, geometry, point, hit) {
     const { side, price, dMs } = point.study.structure;
     const top = side === 'Top';
     const direction = top ? 1 : -1;
-    const color = top ? '#ffae91' : '#89d8ff';
+    const color = top ? HIGH_COLOR : LOW_COLOR;
     const { yScale, plotTop, plotBottom, plotLeft, xPastScale } = geometry;
     const x = point.x;
     // Keep the marker at the break week, clear of the incoming price segment.
@@ -1584,14 +1590,11 @@ function paintStructure(ctx, geometry, point, hit) {
     ctx.restore();
 }
 
-const RSI_HIGH = '#ffae91';
-const RSI_LOW = '#89d8ff';
-
 function rsiColor(value, neutral) {
     if (value >= 70) {
-        return RSI_HIGH;
+        return HIGH_COLOR;
     }
-    return value <= 30 ? RSI_LOW : neutral;
+    return value <= 30 ? LOW_COLOR : neutral;
 }
 
 function paintMomentum(ctx, geometry, colors, cue, hit) {
@@ -1626,9 +1629,10 @@ function paintMomentum(ctx, geometry, colors, cue, hit) {
             paintStructure(ctx, geometry, point, hit);
         }
         if (point.study?.setup) {
-            const cy = yScale(point.close);
+            const direction = point.study.setup;
+            const cy = clamp(yScale(point.close) - direction * 7, plotTop + 4, plotBottom - 4);
             ctx.lineWidth = 1.25;
-            ctx.strokeStyle = colors.current || '#fff';
+            ctx.strokeStyle = direction > 0 ? HIGH_COLOR : LOW_COLOR;
             ctx.fillStyle = '#05070d';
             ctx.beginPath();
             ctx.moveTo(point.x, cy - 3);
@@ -1753,7 +1757,7 @@ function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, c
     const boxHeight = fontSize + bgPadding * 2;
     const boxTop = centerY - boxHeight / 2;
 
-    ctx.fillStyle = 'rgba(5, 7, 13, 0.78)';
+    ctx.fillStyle = CHART_LABEL_BACKGROUND;
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(boxLeft, boxTop, boxWidth, boxHeight, 3);
@@ -1766,7 +1770,7 @@ function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, c
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
-    ctx.fillText(text, boxLeft + bgPadding, centerY);
+    ctx.fillText(text, boxLeft + bgPadding, centeredLabelY(centerY, ctx.measureText(text)));
 }
 
 function thresholdLabels(ctx, geometry, colors, height) {
@@ -1956,7 +1960,7 @@ function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width)
         series.push({
             key: 'structure',
             label: side,
-            color: side === 'Top' ? '#ffae91' : '#89d8ff',
+            color: side === 'Top' ? HIGH_COLOR : LOW_COLOR,
             formatted: (side === 'Top' ? '↓ ' : '↑ ') + formatPriceValue(price),
         });
     }
@@ -1994,7 +1998,7 @@ function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width)
         series.push({
             key: 'setup',
             label: 'Setup 9 · 1W',
-            color: lineColor,
+            color: study.setup > 0 ? HIGH_COLOR : LOW_COLOR,
             formatted: study.setup > 0 ? 'Up' : 'Down',
         });
     }
