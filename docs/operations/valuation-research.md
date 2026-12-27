@@ -495,6 +495,7 @@ time. A broken thesis exits even if sizing is unavailable.
 | B · Fixed             | Request half at that close and the balance five scheduled US sessions later.           |
 | C · Relative strength | Use B if the stock trailed its sector over the preceding 20 sessions. Otherwise use A. |
 | D · Valuation         | Use B in BUY and A in DEEP_VALUE.                                                      |
+| E · Adaptive          | Start from C. Use a learned schedule only if both cost assumptions agree.              |
 
 C uses 21 consecutive adjusted closes ending before the entry session. The
 sector comes from ticker metadata and the fixed ETF mapping in the runner.
@@ -511,7 +512,7 @@ and UTC registration date is immutable. A newer UTC day's pre-cutoff review
 supersedes a prior weekend plan. Settlement uses the latest eligible plan.
 No new decision uses an unsettled portfolio. A missing registration means
 hold, mark the portfolio and cancel outstanding purchases. Inspect `unplanned`.
-A missing adjusted mark blocks all four books and new plans until the gap
+A missing adjusted mark blocks all books and new plans until the gap
 is reconciled. A security that leaves the valuation universe remains marked
 and appears in `missingHoldings`. Never infer a historical sale from removal.
 
@@ -551,6 +552,55 @@ portfolio wealth. Check both `summary.base` and `summary.stress`.
   only for the linear VT exposure. Inspect `differentDays` because similar
   schedules can leave very few informative observations. No estimate or
   significance level authorizes a live change.
+
+#### Adaptive timing
+
+The [daily series](../../scripts/analysis/daily_bars.py) comes from the guarded
+analysis sync. It contains up to 840 calendar days of regular-session USD
+open, high, low and close prices on the same split basis as the chart.
+The window includes indicator warmup. A bar must be complete by the
+17:00 New York cutoff. Wrong symbols, currencies, exchanges' time zones,
+invalid ranges, duplicate dates and missing sessions disable the optional
+series. There is no forward fill. The manifest binds the series to the
+valuation publication. Total returns still use adjusted closes.
+
+The [learning study](../../scripts/analysis/timing_learning.py) starts E from
+C's holdings, cash and outstanding orders on the first new registration.
+An existing plan stays frozen. A missing sector comparison, stale series
+or fewer than 20 completed weeks leaves E on C's rule. The model reads
+the prior 20-session relative return, valuation depth, daily Wilder RSI(14),
+position and width of the 20-day Bollinger bands, daily and weekly setup
+nines and weekly RSI. A setup starts on a strict reversal of the comparison
+with four closes earlier. Weekly observations use the final session of each
+completed trading week. No intraday estimate trains this model.
+
+When idle, select the largest new approved base E increase with a complete
+signal, breaking ties by descending ticker. Clone the same portfolio for
+both schedules at each cost rate. Keep required sales, cash constraints,
+theme caps and fresh eligibility checks. Omit other purchases in these
+copies. Keep a cancelled second fill in the comparison. The next trial
+can start only after the fifth subsequent session settles. An unplanned
+session or identical initial fills at either rate disqualify that trial.
+A gap in required marks pauses settlement.
+
+Each accepted pair updates one Gaussian linear regression per fee assumption.
+The target is split minus immediate final wealth, divided by the approved
+increase, in basis points. Clip at ±2,000 for fitting. The prespecified
+noise scale is 400 basis points. Coefficient priors are independent and
+centered at zero with variance equal to the noise variance divided by 12.
+The shared precision starts at 12 times the identity in noise units.
+Each observation adds the outer product of its frozen feature vector and
+adds the vector times the outcome to each cost-specific right-hand side.
+These are research assumptions. The resulting intervals are conditional
+on them. A common market shock can still affect multiple trials.
+
+Require at least 12 informative pairs and the same sign throughout both
+95% posterior intervals for the mean before E can depart from C.
+Positive favors staging. Negative favors immediate execution. A forecast
+only affects a subsequent new purchase. Inspect `learning`, the frozen
+`signals` and `completedTrial` records. Compare E against all four controls
+in each lane's `adaptive` summary from their common start, including days
+with different fills. There is no automatic change to trading policy.
 
 ### Returns, fees and covariance
 

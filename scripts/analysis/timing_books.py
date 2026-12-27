@@ -26,7 +26,11 @@ def initial() -> Row:
     }
 
 
-def _stage(arm: str, decision: Row, signal: Row) -> bool:
+def _stage(key: str, decision: Row, signal: Row) -> bool:
+    arm = key[-1]
+    if arm == "E":
+        action = signal.get("adaptive", {}).get(key[:-1], {}).get("action")
+        return action == "split" if action else signal.get("weak") is True
     return (
         arm == "B"
         or (arm == "C" and signal.get("weak") is True)
@@ -59,7 +63,7 @@ def schedule(key: str, book: Row, rows: Row, signals: Row, entry: date) -> Row:
             if str(entry) < old["due"]:
                 pending[symbol] = {**old, "remaining": amount}
                 continue
-        elif buying and _stage(key[-1], decision, signals.get(symbol, {})):
+        elif buying and _stage(key, decision, signals.get(symbol, {})):
             due = entry
             for _ in range(5):
                 due = market._session(due + DAY)
@@ -188,5 +192,28 @@ def summary(scores: list[Row]) -> Row:
                 for a, b in (("C", "A"), ("C", "B"), ("C", "D"), ("B", "A"), ("D", "A"))
             },
         }
+        # E starts with C's book at the first adaptive registration, never before.
+        adaptive = [row for row in scores if lane + "E" in row["books"]]
+        if adaptive:
+            start = len(scores) - len(adaptive)
+            before = scores[start - 1]["books"] if start else {}
+
+            growth = {}
+            for arm in (*ARMS, "E"):
+                key = lane + arm
+                origin = lane + "C" if arm == "E" else key
+                growth[arm] = (
+                    scores[-1]["books"][key]["nav"] / before.get(origin, {"nav": 1.0})["nav"]
+                )
+            result[lane]["adaptive"] = {
+                "since": adaptive[0]["session"],
+                "netReturn": growth["E"] - 1,
+                "incrementBps": {"E-" + arm: (growth["E"] - growth[arm]) * 10000 for arm in ARMS},
+                "cost": math.fsum(r["books"][lane + "E"]["cost"] for r in adaptive),
+                "differentDays": sum(
+                    r["books"][lane + "E"]["fills"] != r["books"][lane + "C"]["fills"]
+                    for r in adaptive
+                ),
+            }
     result["vtReturn"] = math.prod(r["benchmark"] for r in scores) - 1
     return result

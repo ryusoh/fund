@@ -2206,6 +2206,10 @@ def main() -> None:
             valuation_history=valuation_history,
             stages=stages,
         )
+        if guarded and history_payload.get("priceBasisVerified") and yf is not None:
+            from scripts.analysis.daily_bars import attach
+
+            attach(history_payload, yf.Ticker)
         if config.get("valuation_restatements"):
             history_payload["restatedValuationHistory"] = build_valuation_history(
                 symbol, config, existing_history=history_payload, include_git=False, restated=True

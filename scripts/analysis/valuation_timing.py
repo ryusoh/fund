@@ -1,4 +1,4 @@
-"""Freeze and settle four private timing policies against the published valuation gates."""
+"""Freeze and settle control and adaptive timing policies against the published valuation gates."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ import subprocess
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
+from scripts.analysis import daily_bars
 from scripts.analysis import timing_books as books
+from scripts.analysis import timing_learning as learning
 from scripts.analysis import valuation_outcomes as market
 from scripts.analysis import valuation_snapshot as snapshot
 from scripts.analysis.valuation_cycle import _read, _save
@@ -49,7 +51,7 @@ def _universe(folder: Path) -> tuple[Row, Row, Row]:
     metadata = json.loads((folder.parent / "ticker_metadata.json").read_text())
     screen = json.loads((folder / "screener_public.json").read_text())
     themes = {r["symbol"]: r["themeBucket"] for r in screen["candidates"]}
-    configs, proxies = {}, {}
+    configs, proxies, histories = {}, {}, {}
     for symbol in record["tickers"]:
         cfg = json.loads((folder / f"{symbol}.json").read_text())
         if snapshot.digest(cfg) != record["tickers"][symbol]["config"]:
@@ -57,12 +59,18 @@ def _universe(folder: Path) -> tuple[Row, Row, Row]:
         event = folder / "events" / f"{symbol}.json"
         if event.exists():
             cfg["eventForecast"] = json.loads(event.read_text())
+        if "history" in record["tickers"][symbol]:
+            history = json.loads((folder / f"{symbol}.history.json").read_text())
+            if snapshot.digest(history) != record["tickers"][symbol]["history"]:
+                raise ValueError("History changed during capture")
+            histories[symbol] = history
         configs[symbol] = cfg
         sector = metadata.get(symbol, {}).get("sector")
         proxies[symbol] = PROXIES.get(sector)
         if not sector and themes.get(symbol) == "ai_networking_silicon":
             proxies[symbol] = "XLK"
     source = {
+        "histories": histories,
         "revision": snapshot.digest(record),
         "flags": json.loads((folder / "event_flags.json").read_text()),
         "clusters": json.loads((folder / "risk_policy.json").read_text())["thematicClusters"],
@@ -151,14 +159,19 @@ def _register(
     decision = _utc(clock)
     if decision < now or decision.date() != now.date() or _entry(decision) != entry:
         raise ValueError("Timing cutoff changed before registration")
-    positions = previous["snapshot"]["books"] if previous else books.initial()
-    rows = _decisions(configs, positions, source["flags"], decision)
+    prior = previous["snapshot"] if previous else None
+    positions = learning.positions(prior)
+    pairs = learning.paired_books(prior, positions)
+    rows = _decisions(configs, positions | pairs, source["flags"], decision)
     for symbol, decisions in rows.items():
         if not _available(configs[symbol], decision, entry):
             for d in decisions.values():
                 if d["code"] != "EXIT_BROKEN":
                     d["code"] = "BLOCKED"
     signals = _signals(rows, proxies, entry, provider)
+    for symbol, signal in signals.items():
+        signal["technicals"] = daily_bars.features(source["histories"].get(symbol, {}), entry)
+    experiment = learning.register(prior, entry, rows, signals, positions, pairs)
     schedules = {
         key: books.schedule(key, book, rows, signals, entry) for key, book in positions.items()
     }
@@ -180,6 +193,7 @@ def _register(
         "decisions": rows,
         "signals": signals,
         "schedules": schedules,
+        **experiment,
     }
 
 
@@ -187,7 +201,11 @@ def _settle(day: date, previous: Row | None, plan: Row | None, provider: market.
     prior = previous["snapshot"] if previous else None
     positions = prior["books"] if prior else books.initial()
     orders = plan["snapshot"] if plan else {}
-    names = {s for b in positions.values() for s in b["assets"]}
+    if "posterior" in orders:
+        positions = learning.positions(prior)
+    trial = orders.get("trial") or (prior or {}).get("trial", {})
+    names = {s for b in (positions | trial.get("books", {})).values() for s in b["assets"]}
+    names.update(s for t in trial.get("schedules", {}).values() for s in t["orders"])
     names.update(s for t in orders.get("schedules", {}).values() for s in t["orders"])
     start = date.fromisoformat(prior["session"]) if prior else day
     ratios = _ratios(names | {"VT"}, [start, day], provider)
@@ -209,6 +227,7 @@ def _settle(day: date, previous: Row | None, plan: Row | None, provider: market.
         "benchmark": ratios["VT"],
         "ratios": ratios,
         "books": updated,
+        **learning.settle(day, prior, orders, ratios),
     }
 
 
@@ -304,6 +323,7 @@ def run(root: Path, clock: Clock, provider: market.Provider = market.adjusted) -
         _check_parent(plan, previous)
     scores = [r["snapshot"] for r in history]
     current = plan["snapshot"] if plan else {}
+    active = current.get("trial") or (previous or {}).get("snapshot", {}).get("trial", {})
     stamp = _utc(clock)
     if stamp.date() != now.date():
         raise ValueError("Timing run crossed UTC day")
@@ -327,6 +347,15 @@ def run(root: Path, clock: Clock, provider: market.Provider = market.adjusted) -
         "unplanned": [r["session"] for r in scores if not r["plan"]],
         "through": scores[-1]["session"] if scores else None,
         "summary": books.summary(scores),
+        "learning": {
+            "posterior": (previous or {}).get("snapshot", {}).get("posterior")
+            or learning.initial(),
+            "registered": "posterior" in current,
+            "trialDue": active.get("due"),
+            "missingTechnicals": sorted(
+                s for s, v in current.get("signals", {}).items() if not v.get("technicals")
+            ),
+        },
         "livePromotion": False,
         "researchOnly": True,
     }
