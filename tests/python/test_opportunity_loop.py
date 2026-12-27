@@ -574,6 +574,29 @@ def test_unverified_control_still_blocks_and_is_reported(setup, change):
     assert r["gaps"]["missingControls"] == ["CCC"]
 
 
+def test_new_week_rechecks_controls_without_rewriting_prior_gap(setup):
+    root, state = setup
+    public = root / "data/analysis/screener_public.json"
+    payload = json.loads(public.read_text())
+    payload["candidates"].append(dict(symbol="DDD", screenBucket="PASS"))
+    save(public, payload)
+    feed = json.loads((state / "feed.json").read_text())
+    feed["quotes"]["CCC"]["info"]["exchange"] = "UNKNOWN"
+    save(state / "feed.json", feed)
+    assert run(setup)["gaps"]["missingControls"] == ["CCC"]
+    prior = next((state / "screens").glob("*.json"))
+    original = prior.read_bytes()
+    feed["quotes"]["CCC"]["info"]["exchange"] = "OQX"
+    save(state / "feed.json", feed)
+    assert run(setup, TOMORROW)["screen"]["missingControls"] == ["CCC"]
+    monday = NOW + timedelta(days=3)
+    current = run(setup, monday)
+    assert current["screen"]["missingControls"] == []
+    assert current["screen"]["venueExclusions"]["CCC"]["exchange"] == "OQX"
+    assert current["cohorts"]["original"]["status"] == "registered"
+    assert prior.read_bytes() == original
+
+
 def test_online_rollover_failure_and_offline_cli(setup, monkeypatch, capsys):
     root, state = setup
     save(state / "feed.json", {})

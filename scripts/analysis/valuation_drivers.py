@@ -11,6 +11,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import valuation_international as international
@@ -437,6 +439,70 @@ def comparisons(results: Row) -> Row:
     return report
 
 
+def _filing_history(data: Row, today: date) -> Row:
+    """Require a complete SEC submissions history with both tagging flags."""
+    filings = data["filings"]
+    recent = filings["recent"]
+    accessions = recent["accessionNumber"]
+    columns = [recent[k] for k in ("filingDate", "isXBRL", "isInlineXBRL")]
+    if (
+        filings["files"] != []
+        or not accessions
+        or any(type(c) is not list or len(c) != len(accessions) for c in [accessions, *columns])
+        or not all(isinstance(a, str) and a.strip() for a in accessions)
+        or len(set(accessions)) != len(accessions)
+        or any(type(flag) is not int or flag != 0 for col in columns[1:] for flag in col)
+    ):
+        raise ValueError("Incomplete submissions or tagged filings")
+    latest = max(date.fromisoformat(day) for day in columns[0])
+    if latest > today:
+        raise ValueError("Future filing")
+    return dict(
+        status="no XBRL filings",
+        cik=data["cik"],
+        filingCount=len(accessions),
+        latestFiled=latest.isoformat(),
+        submissionsDigest=_hash(data),
+    )
+
+
+async def _verify_absence(symbol: str, url: httpx.URL, today: date) -> Row:
+    downloader = sec.SecDownloader(sec._resolve_workspace(None))
+    try:
+        _, name, cik = await downloader.resolve_company(symbol)
+        if str(url) != sec.EDGAR_COMPANYFACTS_URL.format(cik10=cik):
+            raise ValueError("Unexpected Companyfacts URL")
+        data = await downloader.fetch_submissions(cik)
+    finally:
+        await downloader.close()
+    # Deregistered issuers can have an empty submissions ticker list.
+    tickers = data["tickers"]
+    if (
+        data["cik"] != cik
+        or not name
+        or data["name"] != name
+        or not isinstance(tickers, list)
+        or (tickers and symbol not in tickers)
+    ):
+        raise ValueError("Conflicting SEC identity")
+    return _filing_history(data, today)
+
+
+async def _failure(symbol: str, error: Exception, today: date, waiting: set[str]) -> Row:
+    result = dict(status="unavailable", error=type(error).__name__)
+    if symbol in waiting:
+        return result
+    if isinstance(error, RuntimeError) and "not found in the SEC ticker map" in str(error):
+        result["status"] = "unmapped"
+    cause = error.__cause__
+    if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code == 404:
+        try:
+            return await _verify_absence(symbol, cause.request.url, today)
+        except Exception as exc:
+            result["verificationError"] = type(exc).__name__
+    return result
+
+
 async def collect(root: Path, today: date) -> Row:
     if not os.environ.get(sec.SEC_USER_AGENT_ENV, "").strip():
         raise ValueError("SEC_USER_AGENT required")
@@ -454,13 +520,7 @@ async def collect(root: Path, today: date) -> Row:
         try:
             facts = await sec._fetch_companyfacts(symbol, sec._resolve_workspace(None))
         except Exception as error:
-            unmapped = isinstance(error, RuntimeError) and "not found in the SEC ticker map" in str(
-                error
-            )
-            results[symbol] = {
-                "status": "unmapped" if unmapped else "unavailable",
-                "error": type(error).__name__,
-            }
+            results[symbol] = await _failure(symbol, error, today, waiting)
             continue
         results[symbol] = research(symbol, facts, today)
         rows = international.statements(facts, today)
