@@ -101,10 +101,15 @@ def register(states: dict[str, TaskState], args: argparse.Namespace) -> TaskStat
             args.verify,
             args.task,
             acceptance=args.accept or [args.task],
+            protected=scope(args.protect or []),
         )
         task = TaskState(args.task, "the assignment", [order])
     task.task_id = args.task
     task.base_branch = args.base
+    for gate in task.gates:
+        if gate.protected:
+            gate.protected_base = wt.ref(args.repo, "refs/heads/" + args.base)
+            wt.verify_protected(args.repo, gate, gate.protected_base)
     states[args.task] = task
     return task
 
@@ -121,6 +126,10 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
     primary = wt.common(args.repo).parent
     g.worktree = str(primary.parent / (primary.name + "-worktrees") / name)
     g.base = wt.ref(args.repo, "refs/heads/" + task.base_branch)
+    wt.verify_protected(args.repo, g, g.base)
+    g.review = {}
+    g.check_history = []
+    g.approach = ""
     g.port = reserve_port(states)
     g.status = "IN_PROGRESS"
     g.started = g.started or int(time.time())
@@ -142,7 +151,7 @@ def start(args: argparse.Namespace) -> None:
         task = states.get(args.task)
         if task is None:
             task = register(states, args)
-        elif args.files or args.verify or args.accept:
+        elif args.files or args.verify or args.accept or args.protect:
             raise ValueError("Cannot replace an existing plan")
         candidate = task.gate(args.gate)
         reason = blocker(states, candidate, completed(args.repo, task, candidate.depends))
@@ -234,10 +243,11 @@ def handoff(args: argparse.Namespace) -> None:
         require_lease(g, args)
     review.agreed_check(g, args.check)
     patch = wt.snapshot(g)
+    wt.verify_protected(Path(g.worktree), g, "HEAD")
     if g.pending_check and review.patch_digest(patch) != g.pending_check:
         raise lifecycle.Stale("Patch changed since builder checkpoint")
     try:
-        isolated.verify(Path(g.worktree), g.files, g.checker, args.check)
+        isolated.verify(Path(g.worktree), g.files + g.protected, g.checker, args.check)
         review.replay(args.repo, g, patch)
         if wt.snapshot(g) != patch:
             raise ValueError("Check changed the patch. Review and rerun the handoff.")
@@ -267,6 +277,7 @@ def handoff(args: argparse.Namespace) -> None:
         current.screenshots = g.screenshots
         current.reviewer = current.verdict = current.approval = ""
         current.session = ""
+        current.review = {}
         current.pending_check = ""
         current.evidence = shlex.join(args.check) + " (exit 0)"
         report = review_report.report(args.repo, current)
@@ -406,6 +417,7 @@ def parser() -> argparse.ArgumentParser:
             proof.add_argument("--handoff", metavar="FULL_MAIN_SHA")
             cmd.add_argument("--apply", action="store_true")
         if name == "verdict":
+            cmd.add_argument("--review", type=json.loads)
             cmd.add_argument("--findings", type=json.loads, default=argparse.SUPPRESS)
             cmd.add_argument("--reviewer", required=True)
             cmd.add_argument("--result", choices=("pass", "repair"), required=True)
@@ -438,6 +450,11 @@ def parser() -> argparse.ArgumentParser:
                 help="Use comparable measured outcomes to choose the host profile and concurrency",
             )
         if name == "start":
+            cmd.add_argument(
+                "--protect",
+                nargs="+",
+                help="Tracked acceptance inputs kept outside the write scope",
+            )
             cmd.add_argument("--accept", action="append")
             cmd.add_argument("--files", nargs="+")
             cmd.add_argument("--verify", default="")

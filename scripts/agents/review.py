@@ -299,7 +299,7 @@ def replay(repo: Path, g: GateItem, patch: bytes) -> None:
                 (tree / directory).symlink_to(source, target_is_directory=True)
         untracked = ("ls-files", "--others", "--exclude-standard", "-z")
         before = wt.git(tree, *untracked)
-        isolated.verify(tree, g.files, g.checker, shlex.split(g.verification))
+        isolated.verify(tree, g.files + g.protected, g.checker, shlex.split(g.verification))
         if (
             wt.git(tree, *untracked) != before
             or wt.git(tree, "diff", *wt.DIFF, g.base) != patch
@@ -341,8 +341,12 @@ def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:
         raise ValueError("Worker cannot review itself")
     if g.reviewer:
         raise ValueError("Review already recorded")
+    summary = findings.review_summary(
+        getattr(args, "review", None), required=bool(g.protected) and args.result == "pass"
+    )
     if hasattr(args, "findings") or args.result == "pass":
         findings.record(g, patch, args.result, getattr(args, "findings", []))
+    g.review = summary
     g.session = getattr(args, "session", "")
     g.reviewer = args.reviewer
     g.verdict = args.reason
@@ -364,7 +368,9 @@ def ready(g: GateItem) -> None:
         raise ValueError("Current risk assessment required")
     if g.reviewer_image and not g.session:
         raise ValueError("Missing isolated review")
-    if g.risk >= 2 and not g.reviewer:
+    if g.protected:
+        findings.review_summary(g.review, required=True)
+    if (g.risk >= 2 or g.protected) and not g.reviewer:
         raise ValueError("Independent review required")
     if (
         needs_human(g.changed) or g.screenshots or g.tag in {"visual", "design"}
@@ -379,8 +385,10 @@ def brief(g: GateItem) -> str:
     return (
         f"Review {g.digest} independently against base {g.base}. "
         f"Test {g.acceptance} in {g.worktree}. Verify {g.changed}. "
+        f"Protected inputs: {g.protected}. "
         "Give a pass or repair verdict with observations and reproduction steps. "
-        "Do not modify the assignment or accept the builder's summary as evidence."
+        + findings.REVIEW_FORMAT
+        + "Do not modify the assignment or accept the builder's summary as evidence."
         + findings.reminder(g)
         + prior_regressions(g)
     )

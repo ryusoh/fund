@@ -138,6 +138,20 @@ def snapshot(g: GateItem) -> bytes:
         return patch
 
 
+def verify_protected(repo: Path, g: GateItem, revision: str) -> None:
+    """Only tracked regular files outside the write scope may supply pinned checks."""
+    if not g.protected:
+        return
+    if overlaps(g.protected, g.files):
+        raise ValueError("Protected inputs overlap the write scope")
+    for path in g.protected:
+        entry = git(repo, "ls-tree", g.protected_base, "--", path)
+        if not entry.startswith((b"100644 blob ", b"100755 blob ")):
+            raise ValueError(f"Protected input missing or not a regular file: {path}")
+    if git(repo, "diff", "--name-only", g.protected_base, revision, "--", *g.protected):
+        raise ValueError("Protected acceptance inputs changed. Register a new plan.")
+
+
 def verify_commit(repo: Path, g: GateItem, branch: str) -> None:
     """Require the exact reviewed delta on a descendant of the assigned base."""
     if not g.evidence.strip() or not re.fullmatch(r"[a-f0-9]{7,64}", g.commit):
@@ -145,6 +159,8 @@ def verify_commit(repo: Path, g: GateItem, branch: str) -> None:
     sha = ref(repo, g.commit)
     git(repo, "merge-base", "--is-ancestor", g.base, sha + "^")
     git(repo, "merge-base", "--is-ancestor", sha, "refs/heads/" + branch)
+    verify_protected(repo, g, sha)
+    verify_protected(repo, g, "refs/heads/" + branch)
     delta = git(repo, "diff", *DIFF, sha + "^", sha, "--", *g.files)
     if not delta or hashlib.sha256(delta).hexdigest() != g.digest:
         raise ValueError("Commit does not contain the reviewed change")
@@ -168,6 +184,7 @@ def integrate(repo: Path, g: GateItem, branch: str) -> None:
     git(repo, "merge-base", "--is-ancestor", "refs/heads/" + branch, "HEAD")
     if git(repo, "status", "--porcelain"):
         raise ValueError("Integration worktree must be clean")
+    verify_protected(repo, g, "HEAD")
     patch = patch_path(repo, g).read_bytes()
     if not patch or hashlib.sha256(patch).hexdigest() != g.digest or snapshot(g) != patch:
         raise ValueError("Worker changed after handoff")

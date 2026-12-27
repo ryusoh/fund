@@ -108,6 +108,18 @@ def report(repo: Path, g: GateItem) -> Path:
             "Human approval": g.approval or "None recorded",
         }
     )
+    if g.protected:
+        body += "<p>Protected checks: " + escape(", ".join(g.protected)) + "</p>"
+    if g.review:
+        body += cards(
+            {
+                "Counterexample": g.review["counterexample"],
+                "Observed": g.review.get("observed", "Missing observation"),
+                "Unchecked": g.review["unchecked"],
+                "Hardest to undo": g.review["rollback"],
+                "Decisions": g.review["decisions"],
+            }
+        )
     for finding in g.findings:
         body += cards(
             {
