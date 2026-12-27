@@ -976,6 +976,7 @@ assumptions, proposals and evidence outside tracked files.
 python -m scripts.analysis.valuation_anchors prepare --symbol "$TICKER" --drivers "$DRIVERS" --input "$SETTINGS" --feed "$EXPORT" --public
 python -m scripts.analysis.valuation_anchors rank --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors register --symbol "$TICKER" --input "$PROPOSAL"
+python -m scripts.analysis.valuation_anchors parameters --symbol "$TICKER" --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors review --symbol "$TICKER" --input "$PROPOSAL" --evidence "$EVIDENCE"
 python -m scripts.analysis.valuation_anchors score --drivers "$DRIVERS"
 ```
@@ -1268,6 +1269,55 @@ shares, fiscal years and decimal fractions throughout.
   (direct, proxy, weak or undisclosed). Quantify guidance errors across available quarters,
   serial dependence, concentration, mix and substitution. Distinguish
   judgment from disclosed facts. Explain why each material alternative lost.
+
+### From operating results to scenario parameters
+
+After registration, run `parameters` with the proposal under review.
+It overlays the current assumptions on the registered market snapshot
+in memory, so it can preview edits before a ticker sync. Compare `independent` (frozen build and original
+settings) and `reviewed` (current proposal and settings). Each shows
+`implied` operating levels and the corresponding `proposed` model values.
+Review the starting EPS, calendar and model structure independently.
+The calculation uses these as conversion inputs. It gives the old growth
+rates, probabilities, multiples and sigmas zero weight in the new levels.
+
+- Match operating sales to `drivers.revenueBuild` by exact ID and fiscal
+  horizon. Compare net margin and shares separately, even when EPS matches.
+  Check units and scope. Map renamed or split lines manually.
+  Test each material change in isolation. For example, holding other
+  segments, net margin and shares fixed, a USD 98M sales shortfall at
+  13.23% net margin on 60.6M shares costs about USD 0.21 of EPS. Identify
+  and source the offset if the retained forecast needs one.
+- To express already diluted EPS in the live growth convention multiply
+  each endpoint by `(1 + dilutionRate)^years`. Solve the compound rate
+  from starting EPS to the stage break, then from there to the exit.
+  A separate first-year observation leaves the stage endpoint intact.
+  For a rolling five-year model matched to five fiscal periods this is
+  a fiscal-period comparison. Report actual `elapsedYears` separately.
+  The existing dated checks still test the elapsed-time path.
+- Divide exit equity less separately credited cash by operating EPS.
+  Compare the case probabilities directly when the same states apply.
+  Reconcile any `unmatched` basis, losses, special projections or missing
+  coverage separately. Preserve the independent build and the sizing hold
+  when a comparison remains unsupported.
+
+Apply the reviewed estimates together and rerun `parameters` before
+regenerating the ticker. After syncing, check `marketChanged` in the
+preview. A changed quote or timestamp requires a fresh registration
+before live review. Keep sizing on hold and preserve the old archive.
+The preview cannot clear a hold.
+
+For each reviewed case with a nonempty
+`residual` or unmatched mapping, supply `parameters.<case>` in the private
+evidence file with the usual date, source, locator and reason. Include
+the exact `residual` object from the reviewed comparison. It measures
+proposed minus implied, rounded to four decimals for rates, probabilities
+and USD billions, six for shares in millions and two for per-share amounts
+and multiples. Explain
+each retained difference with a quantified mechanism. An unchanged
+aggregate value cannot resolve opposing discrepancies. Review recomputes
+these differences and checks the source fields. The independent reviewer
+checks the economic explanation and the mapping of unmatched items.
 
 ### Interim losses and fiscal transitions
 
@@ -1771,6 +1821,7 @@ and recent multiple ranges. The verifier also requests a `weightedExits`
 explanation when a scenario edit offsets strong one-way evidence or its
 effect cannot be calculated. Other requests cover new active
 evidence of strength ≥0.50 or carrying a parameter, newly journaled research,
+thesis journal entries with new active observations of any strength,
 and changes to the forecast inputs or thesis. A token probability edit
 or a structured likelihood never clears a separate evidence question.
 Static and universe diagnostics cannot release a hold.
@@ -1826,7 +1877,8 @@ that trails the flat control. Do not retune on the holdout.
 
 Only a passing joint check with `researchStatus=REVIEWED` releases shadow
 results. Preserve older archives for scoring. Repeat a blind registration
-in a fresh vintage if an old file lacks the investigations or baseline. At years 3, 4, 5 and 7,
+in a fresh vintage if an old file lacks investigations, the baseline or
+required parameter evidence. At years 3, 4, 5 and 7,
 discount all remaining operating flows and residual at calendar rates on the
 exit share count. Add exit net cash once. Report implied P/E, fair band at
 the portfolio benchmark, expected and geometric CAGR, full, scaled and

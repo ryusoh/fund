@@ -328,6 +328,9 @@ def test_review(tmp_path, monkeypatch, capsys):
     assert gate._handle_check(args) == 2
     assert "unresolved anchors" in capsys.readouterr().err
     evidence["outlook"] = outlook()
+    evidence["parameters.base"] = dict(
+        plan()["evidence"]["service"], residual=a.parameter_bridge(current)["base"]["residual"]
+    )
     (tmp_path / "review.json").write_text(json.dumps(data["review"]))
     assert gate._handle_check(args) == 1
     check = json.loads(capsys.readouterr().out)["underwriting"]

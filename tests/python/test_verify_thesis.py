@@ -1585,6 +1585,31 @@ def test_prior_sigma_coverage_and_unabsorbed_evidence_inertia() -> None:
     )
 
 
+def test_thesis_review_cannot_hide_behind_individually_weak_observations() -> None:
+    before = _base_config()
+    after = dict(before, decision_journal=[dict(artifact_path="docs/thesis/XYZ.md")])
+    rows = [
+        dict(
+            date="2026-12-22",
+            claim=f"Reported liquidity {index}",
+            source_url=f"https://example.com/filing/{index}",
+            direction=direction,
+            strength=0.4,
+            valid_to=None,
+        )
+        for index, direction in enumerate(("neutral", "bearish", "bullish", "neutral"))
+    ]
+
+    def check(current, old):
+        return verify_thesis.check_unabsorbed_evidence_inertia(
+            current, rows, baseline_config=before, baseline_evidence=old
+        )
+
+    assert "dossier" in check(after, [])["requests"]
+    assert check(before, [])["status"] == "PASS"
+    assert check(after, rows)["status"] == "PASS"
+
+
 def test_under_crediting_gates_rev_horizon_guide_and_exit_pe() -> None:
     # 1. REV_HORIZON_INVERSION
     inv_cfg: dict[str, Any] = {

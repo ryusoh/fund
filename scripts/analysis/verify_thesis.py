@@ -1890,7 +1890,9 @@ def check_prior_sigma_coverage(config: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str, Any]) -> bool:
+def _has_new_research_artifact(
+    config: dict[str, Any], baseline_config: dict[str, Any], *, new_evidence: bool
+) -> bool:
     curr_journal = config.get("decision_journal")
     base_journal = baseline_config.get("decision_journal")
     if not isinstance(curr_journal, list):
@@ -1899,7 +1901,9 @@ def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str
         if isinstance(base_journal, list) and entry in base_journal:
             continue
         rel = entry.get("artifact_path") if isinstance(entry, dict) else None
-        if isinstance(rel, str) and rel.startswith("docs/research/"):
+        if isinstance(rel, str) and (
+            rel.startswith("docs/research/") or (new_evidence and rel.startswith("docs/thesis/"))
+        ):
             return True
     return False
 
@@ -1970,7 +1974,7 @@ def check_unabsorbed_evidence_inertia(
         issue = _evidence_move_issue(new_active, config, baseline_config)
         if issue:
             requests["weightedExits"] = issue
-    if _has_new_research_artifact(config, baseline_config):
+    if _has_new_research_artifact(config, baseline_config, new_evidence=bool(new_active)):
         requests["dossier"] = "reconcile the new research with operating assumptions"
     return dict(
         _make_check(
@@ -1978,7 +1982,7 @@ def check_unabsorbed_evidence_inertia(
             "WARN" if requests else "PASS",
             "WARN",
             (
-                f"{len(requests)} evidence decisions required {requests.get('weightedExits','')}".strip()
+                f"Evidence decisions required: {len(requests)} {requests.get('weightedExits','')}".strip()
                 if requests
                 else "no new material evidence"
             ),
