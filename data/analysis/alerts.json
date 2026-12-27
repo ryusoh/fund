@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-27T07:50:27.225097+00:00",
+  "generatedAt": "2026-12-27T14:09:44.406404+00:00",
   "asOf": "2026-12-27",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "049b23d12253361909374553c501d9097bf2c474f15e899da18b22aa061a5383",
-  "dependencyDigest": "675e7dc42bf3a036accf0d48ab020f70fe66cd8e0fe1ab3326d6c8afdf2522cc",
+  "valuationDigest": "749eb663a56a0fcac0ce7613c8847215d3b3601a84972d4e8a52ce24a196b232",
+  "dependencyDigest": "55de1a1529551ba23c523fdcaa7045c02bab632eb88491e4b12fe8fc1a99a15d",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -124,7 +124,7 @@
       "category": "valuation",
       "ticker": "VT",
       "title": "VT valuation input review",
-      "detail": "forecasts need review (0 unscorable, 2 unsigned) · review paired sponsor portfolio P/E and fund price"
+      "detail": "forecasts need review (0 unscorable, 2 unsigned)"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_boom",
@@ -261,14 +261,6 @@
       "ticker": "TSM",
       "title": "TSM automatic valuation · odds",
       "detail": "Scenario weight gap 2.0%"
-    },
-    {
-      "id": "REFERENCE:VT:basis",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "VT",
-      "title": "VT automatic valuation · basis",
-      "detail": "Review paired sponsor portfolio P/E and fund price"
     },
     {
       "id": "INSIDER_CLUSTER:TSM",
