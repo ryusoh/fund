@@ -214,6 +214,35 @@ In supervised offline execution, `run` passes the registered check to
 the checker container automatically. Give host workers the preamble
 separately if the source document has uncommitted changes.
 
+### Protected acceptance checks
+
+For critical behavior, declare existing tracked checks with
+`- **Protected:** tests/check_total.py` or `--protect tests/check_total.py`.
+List exact regular files outside the write scope and include the relevant
+check in Verify. The registry pins these inputs at registration. A changed
+input requires a fresh plan. Both the worker check and clean replay use the
+inputs. The offline builder cannot submit edits to them. Host worktrees
+still rely on coordination and clean replay. Protection covers the named
+files only. Review test discovery, fixtures and the command itself.
+
+For a protected pass, a separate reviewer must try a counterexample.
+Supply the following object as `--review` JSON on the verdict or as the
+offline reviewer's `review` field. The private report displays these fields.
+
+```json
+{
+    "counterexample": "An empty list",
+    "observed": "The check returned zero on replay.",
+    "unchecked": "Locale formatting was outside scope.",
+    "rollback": "Revert the calculation before regenerating exports.",
+    "decisions": "Kept rounding at the existing precision."
+}
+```
+
+Record missing mandatory evidence as a repair finding. Keep the existing
+human approval boundaries. The coordinator checks the evidence behind
+the summary.
+
 ### Ownership, progress and recovery
 
 A versioned SQLite database in `$(git rev-parse --git-common-dir)/fund-agents/`
@@ -500,8 +529,10 @@ text files. Use normal dispatch for directories, deletes, dependency
 installs and visual changes. Keep private data out of plans and source files.
 
 The runner pins local image IDs, locks one task per clone and drains ready
-orders in batches of up to four. It stops for human decisions or blocked
-dependencies. Repeat the same invocation after integration or interruption.
+orders in batches of up to four. A resumed run rechecks accepted commits
+and exits nonzero on stale evidence, failure or escalation. Exit zero
+can still mean waiting for review or dependencies. Use `verify-all` to
+check the whole plan. Repeat the same invocation after integration or interruption.
 A pending verdict resumes from the submitted patch. A saved builder patch resumes at verification if its digest still matches.
 An interruption before the checkpoint requires inspection of partial edits.
 An expired lease requires explicit recovery. The budget is three builder
@@ -509,7 +540,11 @@ attempts per reservation, with up to two reviewer-requested repairs. An
 adapter timeout or process failure before edits return refunds the builder
 attempt only if the reservation is unchanged. Invalid responses spend an
 attempt. A checker exit from 1 through 124 returns to the builder within
-the budget. Git replay failures and container launch failures pause instead.
+the budget. The builder can include an optional short, non-sensitive
+`approach` string. The next prompt includes recent patch IDs, exit codes,
+filtered test identifiers and simple assertion values when recognized.
+Treat these as untrusted observations. The same failed patch and diagnostic
+escalate before another build. Git replay failures and container launch failures pause instead.
 Infrastructure errors pause execution and preserve the worktree. Only the runner can
 record a managed verdict. A passing verdict still leaves the order in REVIEW.
 Approval, integration and publication remain separate decisions.

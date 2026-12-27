@@ -16,7 +16,7 @@ from contextvars import copy_context
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from scripts.agents import findings, isolated, lifecycle, registry, review, review_report
+from scripts.agents import findings, isolated, lifecycle, registry, repair, review, review_report
 from scripts.agents import task_harness as h
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem, render_worker_prompt
@@ -100,7 +100,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
                 role="builder",
                 prompt=prompt,
                 files=source,
-                format="Return JSON with files mapping changed paths to complete UTF-8 text.",
+                format="Return JSON with files mapping changed paths to complete UTF-8 text and approach describing the change briefly without private data.",
             ),
             task=task,
             gate=g.number,
@@ -128,6 +128,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
             target = tree / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text)
+        current.approach = repair.approach(result.get("approach"))
         current.pending_check = review.patch_digest(wt.snapshot(g))
 
 
@@ -153,9 +154,10 @@ def check_patch(repo: Path, task: str, g: GateItem) -> None:
             h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
             if current.pending_check != g.pending_check:
                 raise lifecycle.Stale("Stale check result") from exc
-            current.digest = g.pending_check
-            current.pending_check = ""
-            current.notes = f"Verification failed with exit {exc.returncode}. Fix the implementation without weakening the check."
+            detail = (
+                exc.diagnostic if isinstance(exc, isolated.CheckFailed) else repair.diagnostic(exc)
+            )
+            repair.failed(current, exc.returncode, detail)
 
 
 def evaluate(repo: Path, task: str, g: GateItem) -> None:
@@ -166,7 +168,7 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         acceptance=g.acceptance,
         check=g.evidence,
         patch=wt.patch_path(repo, g).read_text(),
-        files=isolated.files(Path(g.worktree), g.files),
+        files=isolated.files(Path(g.worktree), g.files + g.protected),
         open_findings=findings.pending(g),
         format=findings.FORMAT,
     )
@@ -190,6 +192,7 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         reviewer="review-" + session,
         session=session,
         reason=answer["reason"],
+        review=answer.get("review"),
         **({"findings": answer["findings"]} if "findings" in answer else {}),
     )
     with h.registry(repo, task=task) as states:
@@ -345,11 +348,20 @@ def run_task(args: argparse.Namespace) -> int:
         task = states[args.task]
     with (wt.common(args.repo) / "fund-agents" / (task.task_id + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        h.completed(args.repo, task)
         remaining = len(task.gates)
         while remaining > 0:
             args.limit = min(args.limit, remaining)
             count = batch(args)
-            if count <= 0:
-                return int(count < 0)
+            if count < 0:
+                return 1
+            if count == 0:
+                break
             remaining -= count
+        task = registry.snapshot(args.repo, active=True, task=args.task)[args.task]
+        h.completed(args.repo, task)
+        blocked = {g.number: g.status for g in task.gates if g.status in ("FAILED", "ESCALATED")}
+        if blocked:
+            print(f"Coordinator action required: {blocked}", file=sys.stderr)
+            return 1
         return 0

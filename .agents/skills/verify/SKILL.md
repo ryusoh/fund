@@ -86,6 +86,9 @@ prerequisite, required check, decision-critical comparison or evidence is
 missing. VERIFIED requires a stable patch and all applicable checks passing.
 Document irrelevant skips separately with the reason they do not apply.
 
+For each critical claim, challenge it with a counterexample and record the
+observed outcome. Identify the hardest change to undo, unchecked behavior and
+decisions made without guidance. Keep protected tests outside the write scope.
 Start with the one question needing judgment, or “No decision requested”.
 Summarize the change, the strongest counterargument, comparable before/after
 values and citations. Link to the ignored report. Use the following pattern

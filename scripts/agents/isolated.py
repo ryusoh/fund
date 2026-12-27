@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from scripts.agents import findings
+from scripts.agents import findings, repair
 from scripts.agents import worktrees as wt
 
 LIMIT = 1_000_000
@@ -158,10 +158,15 @@ def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
                     command,
                     input=data,
                     stdout=out,
-                    stderr=subprocess.DEVNULL,
+                    stderr=out if check else subprocess.DEVNULL,
                     timeout=120,
                     check=True,
                 )
+        except subprocess.CalledProcessError as exc:
+            if check and 0 < exc.returncode < 125:
+                out.seek(max(0, out.tell() - 8192))
+                exc.output = out.read(8192)
+            raise
         except (KeyboardInterrupt, SystemExit):
             with suppress(OSError, subprocess.SubprocessError):
                 subprocess.run(
@@ -203,6 +208,8 @@ def files(tree: Path, paths: list[str]) -> dict[str, str]:
 class CheckFailed(subprocess.CalledProcessError):
     """A scoped verification command returned a failing exit status."""
 
+    diagnostic: str = ""
+
 
 def verify(tree: Path, paths: list[str], image: str, command: list[str]) -> None:
     if image:
@@ -211,7 +218,9 @@ def verify(tree: Path, paths: list[str], image: str, command: list[str]) -> None
         except subprocess.CalledProcessError as exc:
             if not 0 < exc.returncode < 125:
                 raise
-            raise CheckFailed(exc.returncode, exc.cmd) from exc
+            error = CheckFailed(exc.returncode, exc.cmd)
+            error.diagnostic = repair.diagnostic(exc)
+            raise error from exc
     else:
         subprocess.run(command, cwd=tree, stdout=2, check=True)
 

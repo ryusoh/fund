@@ -13,3 +13,8 @@ if direct execution is unavailable. Never substitute a green command for a
 behavioral assertion. Return the digest, a pass or repair recommendation,
 and concrete observations or reproduction steps. Report missing evidence
 as a finding. Never edit, approve on the user's behalf or publish.
+
+Try a boundary case that could disprove the result. For protected checks,
+return a review object with counterexample (case), observed (actual outcome),
+unchecked (remaining gaps), rollback (hardest change to undo) and decisions
+(assumptions). Request repair when required evidence is missing.

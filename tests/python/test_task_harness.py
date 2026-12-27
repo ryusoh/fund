@@ -439,3 +439,55 @@ def test_replay_rejects_check_side_effects(repo, capsys, change):
     (worker / "README").write_text("proposed\n")
     assert run(worker, "handoff", "demo", "--check", *cmd) == 1
     assert "Verification changed replayed files" in capsys.readouterr().err
+
+
+def test_guarded_inputs(repo, capsys):
+    args = ("--files", "out.txt", "--verify", "grep base README")
+    assert run(repo, "start", "absent", *args, "--protect", "missing") == 1
+    assert run(repo, "start", "conflict", *args, "--protect", "out.txt") == 1
+    job = start(repo, capsys, "safe", *args, "--protect", "README")
+    tree = Path(job["worktree"])
+    (tree / "out.txt").write_text("result")
+    (tree / "README").write_text("weakened")
+    assert run(tree, "handoff", "safe", "--check", "grep", "base", "README") == 1
+    (tree / "README").write_text("base\n")
+    assert run(tree, "handoff", "safe", "--check", "grep", "base", "README") == 0
+    with h.registry(repo) as states:
+        g = states["safe"].gate(1)
+        with pytest.raises(ValueError, match="review"):
+            h.review.ready(g)
+    verdict = (
+        "verdict",
+        "safe",
+        "--digest",
+        g.digest,
+        "--reviewer",
+        "qa",
+        "--result",
+        "pass",
+        "--reason",
+        "verified",
+    )
+    assert run(repo, *verdict) == 1
+    details = dict(counterexample="empty", unchecked="race", rollback="revert", decisions="none")
+    assert run(repo, *verdict, "--review", json.dumps(details)) == 1
+    details["observed"] = "not run"
+    assert run(repo, *verdict, "--review", json.dumps(details)) == 1
+    details["observed"] = "Empty input produced no match"
+    assert run(repo, *verdict, "--review", json.dumps(details)) == 0
+    (repo / "README").write_text("changed")
+    git(repo, "commit", "-am", "change acceptance")
+    with pytest.raises(ValueError, match="Protected"):
+        h.wt.verify_protected(repo, g, "HEAD")
+
+
+def test_protected_plan_pinned_before_claim(repo):
+    (repo / "safe.md").write_text(
+        "### Work Order 1: fix\n- **Files:** out.txt\n- **Protected:** README\n"
+        "- **Change:** fix\n- **Verify:** grep base README\n"
+    )
+    assert run(repo, "init", "safe", "safe.md") == 0
+    (repo / "README").write_text("weakened")
+    git(repo, "commit", "-am", "change check")
+    assert run(repo, "start", "safe") == 1
+    assert h.snapshot(repo)["safe"].gate(1).status == "PENDING"

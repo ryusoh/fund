@@ -61,6 +61,9 @@ Replace or extend the doc's action-items section with:
 
 Use a heading `### Work Order 1: Title [low]` and separate Markdown bullets
 `- **Files:**`, `- **Find:**`, `- **Change:**`, `- **Accept:**` and `- **Verify:**`.
+For critical behavior, name pre-existing acceptance tests under
+`- **Protected:**` outside Files. Include them in Verify. If the oracle needs
+to change, review that change separately before registering the implementation.
 State observable outcomes under Accept for each caller. For a CLI with a
 callable API, specify what the function returns or raises separately from the
 process exit status and the output allowed on stdout and stderr. Include

@@ -11,8 +11,15 @@ from typing import Any
 from scripts.agents.work_orders import GateItem
 
 FIELDS = {"severity", "category", "file", "line", "problem", "expected", "regression_test"}
+REVIEW_FORMAT = (
+    "Try to disprove the result with a counterexample. Include a review object with "
+    "counterexample (case), observed (actual outcome), unchecked (remaining gaps), "
+    "rollback (hardest change to undo) and decisions (assumptions made). "
+    "Use explicit 'none' for empty categories. Missing required evidence needs repair. "
+)
 FORMAT = (
-    "Independently compare the patch with acceptance and recheck all open findings. "
+    REVIEW_FORMAT
+    + "Independently compare the patch with acceptance and recheck all open findings. "
     "Return JSON digest, result (pass or repair), reason with concrete evidence, "
     "and findings (empty for pass). For repair include objects with exactly "
     "severity (low, medium, high or critical), category, file (changed path), "
@@ -23,6 +30,23 @@ FORMAT = (
 
 class InvalidOutput(ValueError):
     """The adapter needs to correct its response before a verdict can be recorded."""
+
+
+def review_summary(value: Any, *, required: bool) -> dict[str, str]:
+    if value is None and not required:
+        return {}
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"counterexample", "observed", "unchecked", "rollback", "decisions"}
+        or any(not isinstance(v, str) or not v.strip() or len(v) > 1000 for v in value.values())
+    ):
+        raise InvalidOutput("Expected complete review summary")
+    placeholders = {"none", "n/a", "untested", "not run", "unknown", "pending", "skipped"}
+    if required and any(
+        value[key].strip().casefold() in placeholders for key in ("counterexample", "observed")
+    ):
+        raise InvalidOutput("Protected review requires a counterexample and observation")
+    return {k: v.strip() for k, v in value.items()}
 
 
 def _ranges(patch: bytes) -> dict[str, list[range]]:
