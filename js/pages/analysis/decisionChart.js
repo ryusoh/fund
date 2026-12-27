@@ -17,6 +17,7 @@ import { getSelectedCurrency, getShowChartLabels } from '../../transactions/stat
 import {
     drawEndValue,
     generateYearBasedTicks,
+    generateConcreteTicks,
     renderXAxis,
 } from '../../transactions/chart/core.js';
 import { BENCHMARK_GRADIENTS } from '../../transactions/chart/config.js';
@@ -24,12 +25,21 @@ import {
     colorWithAlpha,
     formatCrosshairDateLabel,
     getMonoFontFamily,
+    parseLocalDate,
 } from '../../transactions/chart/helpers.js';
 import {
     drawCrosshairLine,
     drawCrosshairPoint,
     updateCrosshairUI,
 } from '../../transactions/chart/interaction.js';
+import {
+    availableDay,
+    logChannel,
+    weeklyStudies,
+    studyDescription,
+    watchLevels,
+} from './decisionTechnicals.js';
+import { paintSchedule, timingCue } from './decisionTiming.js';
 import { getChartPadding } from '../../transactions/chart/config.js';
 
 export const CHART_FONT_SIZE = 11;
@@ -43,9 +53,13 @@ const LOG_MULTIPLIERS = [1, 1.5, 2, 3, 5, 7];
 const FORWARD_SAMPLE_COUNT = 25;
 const LABEL_MIN_GAP_PX = 12;
 const EPS_BASIS_MISMATCH_THRESHOLD = 0.15;
-const MIN_PIT_SPAN_PX = 2;
+const WATCH_COLOR = '#89d8ff';
 const PINCH_IN_RATIO = 1.2;
 const PINCH_OUT_RATIO = 0.8;
+
+function isMobileLayout() {
+    return typeof window !== 'undefined' && window.innerWidth <= 768;
+}
 
 function isFinitePositive(value) {
     return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -154,7 +168,10 @@ export function computeLogTicks(
         addCandidate(anchors[i], 0, true);
     }
 
-    const niceValues = collectNiceLogCandidates(yMin, yMax);
+    let niceValues = collectNiceLogCandidates(yMin, yMax);
+    if (niceValues.length < 3) {
+        niceValues = generateConcreteTicks(yMin, yMax, false, 'USD').filter(isFinitePositive);
+    }
     if (niceValues.length > 0) {
         addCandidate(niceValues[0], 1);
         addCandidate(niceValues[niceValues.length - 1], 1);
@@ -207,19 +224,40 @@ function extractSortedEps(history, todayMs) {
     return parsed;
 }
 
-function extractSortedPositivePrices(history, minPastMs, todayMs) {
+function extractSortedPositivePrices(history, todayMs) {
     const raw = Array.isArray(history?.prices) ? history.prices : [];
     const parsed = [];
     for (let i = 0; i < raw.length; i++) {
         const entry = raw[i];
         const dMs = parseUtcDayMs(entry?.d);
         const c = Number(entry?.c);
-        if (dMs !== null && dMs >= minPastMs && dMs <= todayMs && isFinitePositive(c)) {
+        if (dMs !== null && dMs <= todayMs && isFinitePositive(c)) {
             parsed.push({ d: entry.d, dMs, close: c });
         }
     }
     parsed.sort((a, b) => a.dMs - b.dMs);
     return parsed;
+}
+
+function technicalHistory(history, todayMs, todayPrice) {
+    const prices = extractSortedPositivePrices(history, todayMs);
+    const latest =
+        history?.priceBasisVerified && history.priceBasis === 'rawClose'
+            ? weeklyStudies(prices, todayMs, todayPrice, parseUtcDayMs(history.asOf) ?? todayMs)
+            : null;
+    return { prices, latest };
+}
+
+export function technicalSummary(config) {
+    if (config.decision?.gate1Broken || !config.history?.priceBasisVerified) {
+        return '';
+    }
+    const todayMs = resolveTodayMs(config, config.history, config.decision);
+    const price = isFinitePositive(config.metrics?.price)
+        ? config.metrics.price
+        : getEffectivePrice(config);
+    const { latest } = technicalHistory(config.history, todayMs, price);
+    return studyDescription(latest, formatPriceValue);
 }
 
 function stepHoldEpsAt(epsPoints, dMs) {
@@ -362,7 +400,6 @@ function buildPastPointsAndBands({
     peRefPoints,
     bandToday,
     epsHistAtToday,
-    xPastScale,
 }) {
     let multiples = null;
     if (mode === 'eps-corridor' && bandToday && isFinitePositive(epsHistAtToday)) {
@@ -395,7 +432,6 @@ function buildPastPointsAndBands({
             mode === 'pit-valuation' && bands === null ? findPeRefAt(peRefPoints, pt.dMs) : null;
         return {
             ...pt,
-            x: xPastScale(pt.dMs),
             bands,
             peRef,
         };
@@ -404,10 +440,22 @@ function buildPastPointsAndBands({
     return { pastPoints, multiples };
 }
 
-function buildForwardCurvesAndRays({ todayPrice, futureYears, bandOpts, outcomes, xFutureScale }) {
+function buildForwardCurvesAndRays({
+    todayPrice,
+    startYears,
+    futureYears,
+    bandOpts,
+    outcomes,
+    xFutureScale,
+}) {
+    if (futureYears <= startYears) {
+        return { futureCurves: [], scenarioRays: [] };
+    }
+    const sampleTime = (index) =>
+        startYears + (index / (FORWARD_SAMPLE_COUNT - 1)) * (futureYears - startYears);
     const futureCurves = [];
     for (let i = 0; i < FORWARD_SAMPLE_COUNT; i++) {
-        const t = (i / (FORWARD_SAMPLE_COUNT - 1)) * futureYears;
+        const t = sampleTime(i);
         const bands = computeIsoCagrBands(
             bandOpts.expectedTerminalTotalValue,
             bandOpts.horizon,
@@ -429,7 +477,7 @@ function buildForwardCurvesAndRays({ todayPrice, futureYears, bandOpts, outcomes
         }
         const points = [];
         for (let s = 0; s < FORWARD_SAMPLE_COUNT; s++) {
-            const t = (s / (FORWARD_SAMPLE_COUNT - 1)) * futureYears;
+            const t = sampleTime(s);
             points.push({ t, x: xFutureScale(t), value: todayPrice * (1 + cagr) ** t });
         }
         const endValue = todayPrice * (1 + cagr) ** futureYears;
@@ -474,22 +522,16 @@ function computeYDomain(todayPrice, pastPoints, futureCurves, scenarioRays) {
     }
     const coreMin = Math.min(...coreValues);
     const coreMax = Math.max(...coreValues);
-    const clampLo = 0.35 * coreMin;
-    const clampHi = 3.0 * coreMax;
-
+    // Keep nearby valuation curves in view. A remote entry hurdle must not
+    // flatten the observed closes and in-window scenario paths.
+    const margin = (coreMax / coreMin) ** 0.3;
     const allValues = [...coreValues];
-    const pushClampedBands = (bands) => {
-        if (!bands) {
-            return;
+    for (const key of ['strongBuy', 'buy', 'fair', 'sell']) {
+        const values = futureCurves.map((pt) => pt.bands[key]).filter(isFinitePositive);
+        if (values.every((v) => v >= coreMin / margin && v <= coreMax * margin)) {
+            allValues.push(...values);
         }
-        [bands.strongBuy, bands.buy, bands.fair, bands.sell].forEach((val) => {
-            if (isFinitePositive(val)) {
-                allValues.push(clamp(val, clampLo, clampHi));
-            }
-        });
-    };
-    pastPoints.forEach((pt) => pushClampedBands(pt.bands));
-    futureCurves.forEach((pt) => pushClampedBands(pt.bands));
+    }
 
     const rawMin = Math.min(...allValues);
     const rawMax = Math.max(...allValues);
@@ -578,6 +620,110 @@ function resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight) {
     return { pastYears, futureYears, splitRatio, hasScaleBreak, xToday };
 }
 
+// Calendar filters are a viewport over the original price history and model.
+function chartWindow({
+    mode,
+    horizonMode,
+    horizon,
+    plotLeft,
+    plotRight,
+    todayMs,
+    dateRange,
+    prices,
+}) {
+    const split = resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight);
+    if (!dateRange) {
+        const { pastYears, futureYears, xToday } = split;
+        const minPastMs = todayMs - pastYears * YEAR_MS;
+        const maxFutureMs = todayMs + futureYears * YEAR_MS;
+        const xPastScale = (ms) =>
+            plotLeft + ((ms - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
+        const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
+        const xTimeScale = (ms) =>
+            ms <= todayMs ? xPastScale(ms) : xFutureScale((ms - todayMs) / YEAR_MS);
+        return {
+            ...split,
+            minPastMs,
+            maxFutureMs,
+            startYears: 0,
+            includesToday: true,
+            xPastScale,
+            xFutureScale,
+            xTimeScale,
+        };
+    }
+
+    const first = prices[0]?.dMs ?? todayMs;
+    const last = todayMs + horizon * YEAR_MS;
+    const minPastMs = Math.max(first, parseUtcDayMs(dateRange.from) ?? first);
+    const openEnd = minPastMs <= todayMs ? todayMs : last;
+    const maxFutureMs = Math.min(last, parseUtcDayMs(dateRange.to) ?? openEnd);
+    if (maxFutureMs <= minPastMs) {
+        return null;
+    }
+    const span = maxFutureMs - minPastMs;
+    const splitRatio = clamp((todayMs - minPastMs) / span, 0, 1);
+    const xTimeScale = (ms) => plotLeft + ((ms - minPastMs) / span) * (plotRight - plotLeft);
+    return {
+        minPastMs,
+        maxFutureMs,
+        splitRatio,
+        hasScaleBreak: false,
+        includesToday: minPastMs <= todayMs && maxFutureMs >= todayMs,
+        pastYears: Math.max(0, (todayMs - minPastMs) / YEAR_MS),
+        startYears: Math.max(0, (minPastMs - todayMs) / YEAR_MS),
+        futureYears: Math.max(0, (maxFutureMs - todayMs) / YEAR_MS),
+        xToday: plotLeft + (plotRight - plotLeft) * splitRatio,
+        xPastScale: xTimeScale,
+        xTimeScale,
+        xFutureScale: (t) => xTimeScale(todayMs + t * YEAR_MS),
+    };
+}
+
+function historyInView(prices, view, history, todayMs, filtered) {
+    // A Monday-stamped weekly close may become available in the next quarter.
+    const cutoff = Math.min(todayMs, view.maxFutureMs, parseUtcDayMs(history?.asOf) ?? todayMs);
+    const studyPoints = prices
+        .filter((pt) => !filtered || availableDay(pt.dMs) <= cutoff)
+        .map((pt) => ({ ...pt, x: view.xPastScale(pt.dMs) }));
+    return { studyPoints, pastPrices: studyPoints.filter((pt) => pt.dMs >= view.minPastMs) };
+}
+
+function priceAxis({
+    view,
+    todayPrice,
+    pastPoints,
+    futureCurves,
+    scenarioRays,
+    plotTop,
+    plotBottom,
+    plotRight,
+    filtered,
+}) {
+    const plotHeight = plotBottom - plotTop;
+    const visibleQuote = view.includesToday ? todayPrice : null;
+    const { yMin, yMax } = computeYDomain(visibleQuote, pastPoints, futureCurves, scenarioRays);
+    const logMin = Math.log(yMin);
+    const logSpan = Math.log(yMax) - logMin;
+    const yScale = (val) => {
+        if (!isFinitePositive(val) || !(logSpan > 0)) {
+            return plotBottom;
+        }
+        return plotBottom - ((Math.log(val) - logMin) / logSpan) * plotHeight;
+    };
+
+    const yTicks = computeLogTicks(yMin, yMax, yScale, {
+        fontSize: CHART_FONT_SIZE,
+        anchors: isFinitePositive(visibleQuote) ? [visibleQuote] : [],
+    });
+    const showForwardLabels = !filtered || plotRight - view.xToday >= 120;
+    const rightLabels = showForwardLabels
+        ? packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom)
+        : [];
+
+    return { yMin, yMax, yScale, yTicks, rightLabels, showForwardLabels };
+}
+
 function buildChartMetadata(history, decision, metrics, config, mode) {
     const dividendRate = getEffectiveDividendRate(config) ?? 0;
     const h = history || {};
@@ -603,6 +749,7 @@ function buildChartMetadata(history, decision, metrics, config, mode) {
  *   decision?: any,
  *   metrics?: any,
  *   horizonMode?: string,
+ *   dateRange?: {from?: string | null, to?: string | null} | null,
  *   width?: number,
  *   height?: number,
  *   padding?: { top: number, right: number, bottom: number, left: number },
@@ -614,6 +761,7 @@ export function buildDecisionChartGeometry({
     decision,
     metrics,
     horizonMode = '2y',
+    dateRange = null,
     width,
     height,
     padding,
@@ -621,7 +769,7 @@ export function buildDecisionChartGeometry({
     if (!isFinitePositive(width) || !isFinitePositive(height)) {
         return null;
     }
-    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const isMobile = isMobileLayout();
     const resolvedPadding = padding || getChartPadding(isMobile);
     const plotLeft = resolvedPadding.left;
     const plotRight = width - resolvedPadding.right;
@@ -645,25 +793,32 @@ export function buildDecisionChartGeometry({
     const peRefPoints = extractSortedPeReference(history, todayMs);
     const epsAll = extractSortedEps(history, todayMs);
     const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
-    const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
+    const { prices, latest } = technicalHistory(history, todayMs, todayPrice);
+    const view = chartWindow({
         mode,
         horizonMode,
-        bandOpts.horizon,
+        horizon: bandOpts.horizon,
         plotLeft,
-        plotRight
-    );
-
-    const minPastMs = todayMs - pastYears * YEAR_MS;
-    const maxFutureMs = todayMs + futureYears * YEAR_MS;
-    const xPastScale = (dMs) =>
-        plotLeft + ((dMs - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
-    const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
-    const xTimeScale = (timeMs) =>
-        timeMs <= todayMs ? xPastScale(timeMs) : xFutureScale((timeMs - todayMs) / YEAR_MS);
-
+        plotRight,
+        todayMs,
+        dateRange,
+        prices,
+    });
+    if (!view) {
+        return null;
+    }
+    const { futureYears, startYears, xFutureScale } = view;
     const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
-
-    const pastPrices = extractSortedPositivePrices(history, minPastMs, todayMs);
+    const { studyPoints, pastPrices } = historyInView(
+        prices,
+        view,
+        history,
+        todayMs,
+        Boolean(dateRange)
+    );
+    if (view.maxFutureMs < todayMs && !pastPrices.length) {
+        return null;
+    }
     const { pastPoints, multiples } = buildPastPointsAndBands({
         mode,
         pastPrices,
@@ -672,41 +827,35 @@ export function buildDecisionChartGeometry({
         peRefPoints,
         bandToday,
         epsHistAtToday,
-        xPastScale,
     });
 
     const { futureCurves, scenarioRays } = buildForwardCurvesAndRays({
         todayPrice,
+        startYears,
         futureYears,
         bandOpts,
         outcomes: metrics && metrics.outcomes,
         xFutureScale,
     });
 
-    const { yMin, yMax } = computeYDomain(todayPrice, pastPoints, futureCurves, scenarioRays);
-    const logMin = Math.log(yMin);
-    const logSpan = Math.log(yMax) - logMin;
-    const yScale = (val) => {
-        if (!isFinitePositive(val) || !(logSpan > 0)) {
-            return plotBottom;
-        }
-        return plotBottom - ((Math.log(val) - logMin) / logSpan) * plotHeight;
-    };
-
-    const yTicks = computeLogTicks(yMin, yMax, yScale, {
-        fontSize: CHART_FONT_SIZE,
-        anchors: isFinitePositive(todayPrice) ? [todayPrice] : [],
+    const axis = priceAxis({
+        view,
+        todayPrice,
+        pastPoints,
+        futureCurves,
+        scenarioRays,
+        plotTop,
+        plotBottom,
+        plotRight,
+        filtered: Boolean(dateRange),
     });
-    const rightLabels = packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom);
-
     return {
         mode,
         horizonMode,
         horizon: bandOpts.horizon,
-        pastYears,
-        futureYears,
-        splitRatio,
-        hasScaleBreak,
+        ...view,
+        dateRange,
+        ...axis,
         width,
         height,
         padding: resolvedPadding,
@@ -716,29 +865,24 @@ export function buildDecisionChartGeometry({
         plotBottom,
         plotWidth,
         plotHeight,
-        xToday,
-        minPastMs,
-        maxFutureMs,
         todayMs,
         todayPrice,
         bandOpts,
         bandToday,
         epsHistAtToday,
         epsMultiples: multiples,
+        latest,
+        watchRows: axis.showForwardLabels
+            ? layoutWatchLevels(latest, axis.yScale, plotTop, plotBottom)
+            : [],
         pitBands,
         peRefPoints,
         firstPitMs: pitBands.length > 0 ? pitBands[0].dMs : null,
-        xPastScale,
-        xFutureScale,
-        xTimeScale,
         pastPoints,
+        studyPoints,
         futureCurves,
         scenarioRays,
-        rightLabels,
-        yMin,
-        yMax,
-        yScale,
-        yTicks,
+
         ...buildChartMetadata(history, decision, metrics, config, mode),
     };
 }
@@ -804,7 +948,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
     if (pointerX < geometry.plotLeft || pointerX > geometry.plotRight) {
         return null;
     }
-    if (pointerX <= geometry.xToday) {
+    if (geometry.startYears === 0 && pointerX <= geometry.xToday) {
         const pt = findNearestPastPoint(geometry.pastPoints, pointerX);
         if (!pt) {
             return null;
@@ -821,6 +965,8 @@ export function resolveCrosshairHit(pointerX, geometry) {
             y: geometry.yScale(pt.close),
             date: pt.d,
             close: pt.close,
+            study: pt.study,
+            channel: pt.study ? logChannel(geometry.studyPoints, pt.x) : null,
             bands: pt.bands || null,
             priceBasis: geometry.priceBasis,
             priceBasisVerified: geometry.priceBasisVerified,
@@ -837,8 +983,10 @@ export function resolveCrosshairHit(pointerX, geometry) {
     const yearsAhead =
         futureSpan > 0
             ? clamp(
-                  ((pointerX - geometry.xToday) / futureSpan) * geometry.futureYears,
-                  0,
+                  geometry.startYears +
+                      ((pointerX - geometry.xToday) / futureSpan) *
+                          (geometry.futureYears - geometry.startYears),
+                  geometry.startYears,
                   geometry.futureYears
               )
             : 0;
@@ -859,6 +1007,9 @@ export function resolveCrosshairHit(pointerX, geometry) {
         side: 'future',
         x: pointerX,
         yearsAhead,
+        date: geometry.dateRange
+            ? new Date(geometry.todayMs + yearsAhead * YEAR_MS).toISOString().slice(0, 10)
+            : null,
         bullValue: rayValue('bull'),
         baseValue: rayValue('base'),
         bearValue: rayValue('bear'),
@@ -897,6 +1048,10 @@ function strokeSeriesPath(
         return;
     }
     ctx.save();
+    ctx.beginPath();
+    const left = pts[0].x;
+    ctx.rect(left, plotTop, pts[pts.length - 1].x - left, plotBottom - plotTop);
+    ctx.clip();
     ctx.strokeStyle = strokeStyle;
     ctx.lineWidth = lineWidth;
     if (dashed) {
@@ -909,7 +1064,7 @@ function strokeSeriesPath(
         if (!isFinitePositive(val)) {
             continue;
         }
-        const y = clamp(yScale(val), plotTop, plotBottom);
+        const y = yScale(val);
         if (!started) {
             ctx.moveTo(pts[i].x, y);
             started = true;
@@ -935,79 +1090,6 @@ function resolveHorizontalGradient(ctx, x0, x1, startColor, endColor) {
         return grad;
     }
     return null;
-}
-
-function buildPitPastBandSeries(geometry) {
-    const { pitBands, bandToday, plotLeft, xToday, minPastMs, todayMs, xPastScale } = geometry;
-    if (
-        xToday <= plotLeft ||
-        !Array.isArray(pitBands) ||
-        pitBands.length === 0 ||
-        typeof xPastScale !== 'function'
-    ) {
-        return [];
-    }
-    const startMs = Math.max(minPastMs, pitBands[0].dMs);
-    const xStart = clamp(xPastScale(startMs), plotLeft, xToday);
-    if (xToday - xStart < MIN_PIT_SPAN_PX) {
-        return [];
-    }
-    const initialBands = stepHoldBandsAt(pitBands, startMs);
-    if (!initialBands) {
-        return [];
-    }
-    const series = [{ x: xStart, bands: initialBands }];
-    for (let i = 0; i < pitBands.length; i++) {
-        const entry = pitBands[i];
-        if (entry.dMs <= startMs || entry.dMs >= todayMs) {
-            continue;
-        }
-        const ex = clamp(xPastScale(entry.dMs), plotLeft, xToday);
-        const prevBands = series[series.length - 1].bands;
-        series.push({ x: ex, bands: prevBands });
-        series.push({
-            x: ex,
-            bands: {
-                strongBuy: entry.strongBuy,
-                buy: entry.buy,
-                fair: entry.fair,
-                sell: entry.sell,
-            },
-        });
-    }
-    const tailBands = series[series.length - 1].bands;
-    const todayBands = bandToday || tailBands;
-    if (series[series.length - 1].x < xToday) {
-        series.push({ x: xToday, bands: todayBands });
-    }
-    return series;
-}
-
-function buildPastBandSeries(geometry) {
-    if (geometry.xToday <= geometry.plotLeft) {
-        return [];
-    }
-    if (geometry.mode === 'pit-valuation') {
-        return buildPitPastBandSeries(geometry);
-    }
-    const { pastPoints, bandToday, plotLeft, xToday } = geometry;
-    const valid = pastPoints.filter((p) => p.bands);
-    if (valid.length === 0) {
-        return bandToday
-            ? [
-                  { x: plotLeft, bands: bandToday },
-                  { x: xToday, bands: bandToday },
-              ]
-            : [];
-    }
-    const series = [...valid];
-    if (series[0].x > plotLeft) {
-        series.unshift({ x: plotLeft, bands: series[0].bands });
-    }
-    if (series[series.length - 1].x < xToday) {
-        series.push({ x: xToday, bands: bandToday || series[series.length - 1].bands });
-    }
-    return series;
 }
 
 function fillBandPolygon(ctx, pts, topKey, botKey, fillStyle, yScale, plotTop, plotBottom) {
@@ -1037,124 +1119,232 @@ function fillBandPolygon(ctx, pts, topKey, botKey, fillStyle, yScale, plotTop, p
     ctx.restore();
 }
 
-function paintUntrackedPeReference(ctx, geometry) {
-    const { mode, peRefPoints, firstPitMs, minPastMs, todayMs, plotLeft, plotTop, plotBottom } =
-        geometry;
-    const { xToday, xPastScale, yScale } = geometry;
-    if (mode !== 'pit-valuation' || typeof xPastScale !== 'function') {
-        return;
+// Keep each recorded valuation in effect until its successor. A new snapshot
+// changes the color at its own date, never on an earlier week.
+function historicalZones(geometry) {
+    const { pitBands, xPastScale, minPastMs, xToday } = geometry;
+    const end = Math.min(geometry.todayMs, geometry.maxFutureMs);
+    if (geometry.mode !== 'pit-valuation' || !pitBands.length) {
+        return [];
     }
-    if (Array.isArray(peRefPoints) && peRefPoints.length >= 2) {
-        const untrackedEndMs = firstPitMs !== null ? Math.min(firstPitMs, todayMs) : todayMs;
-        const untrackedPts = peRefPoints
-            .filter((pt) => pt.dMs >= minPastMs && pt.dMs <= untrackedEndMs)
-            .map((pt) => ({
-                x: clamp(xPastScale(pt.dMs), plotLeft, xToday),
-                bands: { p25: pt.p25, median: pt.median, p75: pt.p75 },
-            }));
-        if (untrackedPts.length >= 2) {
-            fillBandPolygon(
-                ctx,
-                untrackedPts,
-                'p75',
-                'p25',
-                'rgba(139, 148, 158, 0.10)',
-                yScale,
-                plotTop,
-                plotBottom
-            );
-            strokeSeriesPath(
-                ctx,
-                untrackedPts,
-                (pt) => pt.bands.p25,
-                yScale,
-                plotTop,
-                plotBottom,
-                'rgba(139, 148, 158, 0.30)',
-                1,
-                [2, 3]
-            );
-            strokeSeriesPath(
-                ctx,
-                untrackedPts,
-                (pt) => pt.bands.p75,
-                yScale,
-                plotTop,
-                plotBottom,
-                'rgba(139, 148, 158, 0.30)',
-                1,
-                [2, 3]
-            );
-            strokeSeriesPath(
-                ctx,
-                untrackedPts,
-                (pt) => pt.bands.median,
-                yScale,
-                plotTop,
-                plotBottom,
-                'rgba(139, 148, 158, 0.50)',
-                1,
-                [4, 3]
-            );
+    const start = Math.max(minPastMs, pitBands[0].dMs);
+    if (start >= end) {
+        return [];
+    }
+    let bands = stepHoldBandsAt(pitBands, start);
+    const series = [{ x: xPastScale(start), bands }];
+    for (const entry of pitBands) {
+        if (entry.dMs > start && entry.dMs < end) {
+            const x = xPastScale(entry.dMs);
+            series.push({ x, bands }, { x, bands: entry });
+            bands = entry;
         }
     }
-    if (firstPitMs !== null) {
-        const xPitStart = clamp(xPastScale(firstPitMs), plotLeft, xToday);
-        if (xPitStart > plotLeft + MIN_PIT_SPAN_PX && xToday - xPitStart >= MIN_PIT_SPAN_PX) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([2, 4]);
-            ctx.beginPath();
-            ctx.moveTo(xPitStart, plotTop);
-            ctx.lineTo(xPitStart, plotBottom);
-            ctx.stroke();
-            ctx.restore();
-        }
-    }
+    series.push({ x: xToday, bands });
+    return series;
 }
 
 function paintZoneBands(ctx, geometry, colors) {
-    const { futureCurves, yScale, plotTop, plotBottom } = geometry;
+    const history = historicalZones(geometry);
+    if (history.length) {
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        fillZones(ctx, history, geometry, colors);
+        ctx.restore();
+    }
+    fillZones(ctx, geometry.futureCurves, geometry, colors);
+}
 
-    paintUntrackedPeReference(ctx, geometry);
-
-    const pastBandSeries = buildPastBandSeries(geometry);
-
+function fillZones(ctx, series, geometry, colors) {
+    const { yScale, plotTop, plotBottom } = geometry;
     const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.50)';
     const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.36)';
     const fairNeutral = colors.fairFill || 'rgba(13, 18, 30, 0.26)';
     const goldRich = colors.goldFill || 'rgba(132, 102, 6, 0.34)';
     const redSell = colors.redFill || 'rgba(129, 37, 29, 0.46)';
 
-    [pastBandSeries, futureCurves].forEach((series) => {
-        fillBandPolygon(ctx, series, 'strongBuy', null, greenDeep, yScale, plotTop, plotBottom);
-        fillBandPolygon(ctx, series, 'buy', 'strongBuy', greenBuy, yScale, plotTop, plotBottom);
-        fillBandPolygon(ctx, series, 'fair', 'buy', fairNeutral, yScale, plotTop, plotBottom);
-        fillBandPolygon(ctx, series, 'sell', 'fair', goldRich, yScale, plotTop, plotBottom);
-        fillBandPolygon(ctx, series, null, 'sell', redSell, yScale, plotTop, plotBottom);
-    });
+    fillBandPolygon(ctx, series, 'strongBuy', null, greenDeep, yScale, plotTop, plotBottom);
+    fillBandPolygon(ctx, series, 'buy', 'strongBuy', greenBuy, yScale, plotTop, plotBottom);
+    fillBandPolygon(ctx, series, 'fair', 'buy', fairNeutral, yScale, plotTop, plotBottom);
+    fillBandPolygon(ctx, series, 'sell', 'fair', goldRich, yScale, plotTop, plotBottom);
+    fillBandPolygon(ctx, series, null, 'sell', redSell, yScale, plotTop, plotBottom);
+}
 
-    const pastBorderSpecs = [
-        { key: 'strongBuy', color: colors.greenDeep || '#81c995' },
-        { key: 'buy', color: colors.green || '#34a853' },
-        { key: 'fair', color: colors.gold || '#f0b90b' },
-        { key: 'sell', color: colors.red || '#ea4335' },
-    ];
-    const pastValidBands = pastBandSeries.filter((p) => p.bands);
-    pastBorderSpecs.forEach(({ key, color }) => {
+function paintRibbon(ctx, geometry, colors) {
+    const { pastPoints, yScale, plotTop, plotBottom } = geometry;
+    const silver = colors.line || '#c9d1d9';
+    let run = [];
+    function flush() {
+        const fill = colorWithAlpha(silver, 0.12);
+        const fade = resolveHorizontalGradient(
+            ctx,
+            run[0].x,
+            run[run.length - 1].x,
+            colorWithAlpha(silver, 0),
+            fill
+        );
+        if (fade) {
+            fade.addColorStop(0.14, fill);
+        }
+        fillBandPolygon(ctx, run, 'upper', 'lower', fade || fill, yScale, plotTop, plotBottom);
+        for (const key of ['upper', 'lower']) {
+            strokeSeriesPath(
+                ctx,
+                run,
+                (p) => p.bands[key],
+                yScale,
+                plotTop,
+                plotBottom,
+                colorWithAlpha(silver, 0.4),
+                0.9
+            );
+        }
         strokeSeriesPath(
             ctx,
-            pastValidBands,
-            (pt) => pt.bands[key],
+            run,
+            (p) => p.bands.mean,
             yScale,
             plotTop,
             plotBottom,
-            colorWithAlpha(color, 0.48),
+            colorWithAlpha(silver, 0.46),
             1,
-            false
+            [2, 3]
         );
-    });
+        run = [];
+    }
+    for (const pt of pastPoints) {
+        const bands = pt.study?.bands;
+        if (bands?.lower > 0) {
+            run.push({ x: pt.x, bands });
+        } else if (run.length) {
+            flush();
+        }
+    }
+    if (run.length) {
+        flush();
+    }
+}
+
+function paintLogChannel(ctx, geometry, colors, hit) {
+    if (!geometry.pastPoints.length) {
+        return;
+    }
+    const { studyPoints, xToday, yScale, plotLeft, plotTop, plotBottom } = geometry;
+    const inspecting = hit?.side === 'past';
+    const fit = inspecting ? hit.channel : logChannel(studyPoints, xToday);
+    if (!fit) {
+        return;
+    }
+    const blue = colors.blue || '#64b5f6';
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, xToday - plotLeft, plotBottom - plotTop);
+    ctx.clip();
+    // Keep the 1σ guides lighter than the outer rails and the dashed trend.
+    const opacity = inspecting ? 0.9 : 0.64;
+    for (const { sigma, start, end } of fit.levels) {
+        const inner = Math.abs(sigma) === 1;
+        ctx.lineWidth = inner ? 0.8 : 1;
+        ctx.strokeStyle = colorWithAlpha(blue, inner ? opacity * 0.68 : opacity);
+        ctx.setLineDash(sigma === 0 ? [6, 4] : []);
+        ctx.beginPath();
+        ctx.moveTo(fit.x1, yScale(start));
+        ctx.lineTo(fit.x2, yScale(end));
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function layoutWatchLevels(latest, yScale, plotTop, plotBottom) {
+    const rows = [];
+    for (const { anchor, turns, level } of watchLevels(latest)) {
+        const y = yScale(level);
+        if (y < plotTop + 5 || y > plotBottom - 5) {
+            continue;
+        }
+        const gap = Math.min(...rows.map((other) => Math.abs(other.y - y)));
+        if (gap >= 10) {
+            rows.push({ turns, level, y, gap, clockwise: level > anchor });
+        }
+    }
+    return rows;
+}
+
+// Draw the guides behind all price labels and only on the forward half.
+function paintWatchGuides(ctx, watchRows, startX, endX) {
+    ctx.save();
+    ctx.strokeStyle = colorWithAlpha(WATCH_COLOR, 0.5);
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([1, 4]);
+    for (const { y } of watchRows) {
+        ctx.beginPath();
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function paintTurnMarker(ctx, x, y, turns, clockwise) {
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = WATCH_COLOR;
+    ctx.fillStyle = '#05070d';
+    ctx.beginPath();
+    ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (!Number.isInteger(turns)) {
+        ctx.beginPath();
+        // Both half turns start at twelve o'clock.
+        ctx.arc(x, y, 3.6, -Math.PI / 2, Math.PI / 2, !clockwise);
+        ctx.fillStyle = WATCH_COLOR;
+        ctx.fill();
+    }
+}
+
+function paintWatchLevels(ctx, geometry, drawnBounds, todayBounds, isMobile) {
+    const { watchRows, plotRight, xToday } = geometry;
+    const size = isMobile ? 9 : CHART_FONT_SIZE;
+    const font = size + 'px ' + getMonoFontFamily();
+    // Reserve a single column inside the scenario labels. Never shift a level in price.
+    const edge = Math.min(plotRight - 5, ...drawnBounds.map((box) => box.x - 10));
+    const crowding = watchRows.some(({ y }) =>
+        todayBounds.some((box) => Math.abs(box.y - y) < size + 8 && box.right + 16 > edge)
+    );
+    const markerX = crowding || edge < xToday + 18 ? plotRight + 6 : edge - 8;
+    if (markerX > plotRight) {
+        paintWatchGuides(ctx, watchRows, plotRight, markerX);
+    }
+    ctx.save();
+    ctx.font = font;
+    for (const { turns, level, y, gap, clockwise } of watchRows) {
+        const label = isMobile ? formatEdgePrice(level) : formatPriceValue(level);
+        const width = ctx.measureText(label).width;
+        const left = markerX - width - 12;
+        const nearQuote = todayBounds.some(
+            (box) => Math.abs(box.y - y) < size + 8 && box.right + 4 > left
+        );
+        const nearScenario = drawnBounds.some(
+            (box) => Math.abs(box.y - y) < (box.height + size + 8) / 2 && markerX > box.x - 14
+        );
+        if (gap >= size + 10 && left > xToday + 5 && !nearQuote && !nearScenario) {
+            drawPricePill(ctx, label, left, y, width + 12, size, font, WATCH_COLOR);
+        }
+        paintTurnMarker(ctx, markerX, y, turns, clockwise);
+    }
+    ctx.restore();
+}
+
+function calendarTicks(start, end) {
+    // Shared tick generation works in local calendar days. Chart coordinates use UTC.
+    const local = (ms) => parseLocalDate(new Date(ms).toISOString().slice(0, 10)).getTime();
+    return generateYearBasedTicks(local(start), local(end))
+        .map((tick) => {
+            const d = new Date(tick.time);
+            return { ...tick, time: Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) };
+        })
+        .filter((tick) => tick.time >= start && tick.time <= end);
 }
 
 function paintAxesAndGrid(ctx, geometry, colors) {
@@ -1162,7 +1352,7 @@ function paintAxesAndGrid(ctx, geometry, colors) {
         geometry;
     const plotWidth = plotRight - plotLeft;
     const plotHeight = plotBottom - plotTop;
-    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const isMobile = isMobileLayout();
     const monoFont = getMonoFontFamily();
     const axisFontSize = isMobile ? 9 : CHART_FONT_SIZE;
     const axisFont = `${axisFontSize}px ${monoFont}`;
@@ -1176,6 +1366,9 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     yTicks.forEach((tick) => {
+        if (geometry.includesToday && getShowChartLabels() && tick.value === geometry.todayPrice) {
+            return;
+        }
         ctx.beginPath();
         ctx.moveTo(plotLeft, tick.y);
         ctx.lineTo(plotRight, tick.y);
@@ -1185,7 +1378,9 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     });
 
     const axisPadding = { left: plotLeft, top: plotTop };
-    const yearTicks = generateYearBasedTicks(minPastMs, maxFutureMs);
+    const yearTicks = geometry.dateRange
+        ? calendarTicks(minPastMs, maxFutureMs)
+        : generateYearBasedTicks(minPastMs, maxFutureMs);
     ctx.fillStyle = colors.muted || '#8b949e';
     renderXAxis(
         ctx,
@@ -1314,13 +1509,14 @@ function paintCurvesAndRays(ctx, geometry, colors) {
     });
 
     if (!getShowChartLabels()) {
-        return;
+        return [];
     }
 
+    paintWatchGuides(ctx, geometry.watchRows, xToday, plotRight);
     const axisPadding = { left: geometry.plotLeft, top: geometry.plotTop };
     const plotWidth = plotRight - geometry.plotLeft;
     const plotHeight = plotBottom - plotTop;
-    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const isMobile = isMobileLayout();
     const drawnBounds = [];
     const orderedLabels = [...rightLabels].sort((a, b) => Number(b.isBase) - Number(a.isBase));
 
@@ -1346,19 +1542,120 @@ function paintCurvesAndRays(ctx, geometry, colors) {
         }
     });
     ctx.restore();
+    return drawnBounds;
 }
 
-function paintTodayAndHistory(ctx, geometry, colors) {
-    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale } = geometry;
+function paintStructure(ctx, geometry, point, hit) {
+    const { side, price, dMs } = point.study.structure;
+    const top = side === 'Top';
+    const direction = top ? 1 : -1;
+    const color = top ? '#ffae91' : '#89d8ff';
+    const { yScale, plotTop, plotBottom, plotLeft, xPastScale } = geometry;
+    const x = point.x;
+    // Keep the marker at the break week, clear of the incoming price segment.
+    const level = yScale(price);
+    const nearby = geometry.pastPoints
+        .filter((p) => p.x <= x && x - p.x < 5)
+        .map((p) => yScale(p.close));
+    const edge = top ? Math.min(level, ...nearby) : Math.max(level, ...nearby);
+    const y = clamp(edge - direction * 7, plotTop + 4, plotBottom - 4);
     ctx.save();
-    ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
+    if (hit?.side === 'past' && hit.date === point.d) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(Math.max(plotLeft, xPastScale(dMs)), yScale(price));
+        ctx.lineTo(x, yScale(price));
+        ctx.lineTo(x, yScale(point.close));
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#05070d';
     ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(xToday, plotTop);
-    ctx.lineTo(xToday, plotBottom);
+    ctx.moveTo(x, y + direction * 3);
+    ctx.lineTo(x - 3.5, y - direction * 2.5);
+    ctx.lineTo(x + 3.5, y - direction * 2.5);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
+}
+
+const RSI_HIGH = '#ffae91';
+const RSI_LOW = '#89d8ff';
+
+function rsiColor(value, neutral) {
+    if (value >= 70) {
+        return RSI_HIGH;
+    }
+    return value <= 30 ? RSI_LOW : neutral;
+}
+
+function paintMomentum(ctx, geometry, colors, cue, hit) {
+    const { pastPoints, yScale, plotBottom, plotTop } = geometry;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let i = 1; i < pastPoints.length; i++) {
+        const point = pastPoints[i];
+        const prior = pastPoints[i - 1];
+        const rsi = point.study?.rsi;
+        const y = yScale(point.close);
+        if (Number.isFinite(rsi) && (rsi >= 70 || rsi <= 30)) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = rsiColor(rsi, colors.line);
+            ctx.beginPath();
+            ctx.moveTo(prior.x, yScale(prior.close));
+            ctx.lineTo(point.x, y);
+            ctx.stroke();
+        }
+    }
+    const comparison = cue?.comparison;
+    if (comparison && comparison.gap !== 0) {
+        const segment = pastPoints.filter(
+            (pt) => pt.study && pt.dMs >= comparison.start && pt.dMs <= comparison.through
+        );
+        const color = comparison.gap < 0 ? colors.gold || '#f0b90b' : colors.greenDeep || '#81c995';
+        strokeSeriesPath(ctx, segment, (pt) => pt.close, yScale, plotTop, plotBottom, color, 2.2);
+    }
+    for (const point of pastPoints) {
+        if (point.study?.structure) {
+            paintStructure(ctx, geometry, point, hit);
+        }
+        if (point.study?.setup) {
+            const cy = yScale(point.close);
+            ctx.lineWidth = 1.25;
+            ctx.strokeStyle = colors.current || '#fff';
+            ctx.fillStyle = '#05070d';
+            ctx.beginPath();
+            ctx.moveTo(point.x, cy - 3);
+            ctx.lineTo(point.x + 3, cy);
+            ctx.lineTo(point.x, cy + 3);
+            ctx.lineTo(point.x - 3, cy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
+function paintTodayAndHistory(ctx, geometry, colors, cue, hit) {
+    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale } = geometry;
+    if (geometry.includesToday) {
+        ctx.save();
+        ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xToday, plotTop);
+        ctx.lineTo(xToday, plotBottom);
+        ctx.stroke();
+        ctx.restore();
+    }
 
     if (pastPoints.length > 0) {
         const lineColor = colors.line || '#c9d1d9';
@@ -1382,14 +1679,15 @@ function paintTodayAndHistory(ctx, geometry, colors) {
                 ctx.lineTo(pastPoints[i].x, y);
             }
         }
-        if (isFinitePositive(todayPrice)) {
+        if (geometry.includesToday && isFinitePositive(todayPrice)) {
             ctx.lineTo(xToday, clamp(yScale(todayPrice), plotTop, plotBottom));
         }
         ctx.stroke();
         ctx.restore();
     }
 
-    if (isFinitePositive(todayPrice)) {
+    paintMomentum(ctx, geometry, colors, cue, hit);
+    if (geometry.includesToday && isFinitePositive(todayPrice)) {
         ctx.save();
         ctx.fillStyle = colors.current || '#ffffff';
         ctx.beginPath();
@@ -1426,13 +1724,36 @@ function packColumnPillY(items, plotTop, plotBottom, pillHeight) {
     return packed;
 }
 
+// Reserve the actual quote's row before packing the four valuation labels around it.
+function packThresholds(items, geometry, height) {
+    const { plotTop, plotBottom, yScale, todayPrice } = geometry;
+    const center = yScale(todayPrice);
+    const gap = height / 2 + 2;
+    const above = items.filter((item) => item.targetY < center).length;
+    const space = (count) => count * (height + 2) + height / 2;
+    if (
+        !isFinitePositive(todayPrice) ||
+        center - plotTop < space(above) ||
+        plotBottom - center < space(items.length - above)
+    ) {
+        return { rows: packColumnPillY(items, plotTop, plotBottom, height), separate: true };
+    }
+    return {
+        rows: [
+            ...packColumnPillY(items.slice(0, above), plotTop, center - gap, height),
+            ...packColumnPillY(items.slice(above), center + gap, plotBottom, height),
+        ],
+        separate: false,
+    };
+}
+
 function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, color) {
     const bgPadding = 4;
     const boxWidth = textWidth + bgPadding * 2;
     const boxHeight = fontSize + bgPadding * 2;
     const boxTop = centerY - boxHeight / 2;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillStyle = 'rgba(5, 7, 13, 0.78)';
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(boxLeft, boxTop, boxWidth, boxHeight, 3);
@@ -1448,8 +1769,55 @@ function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, c
     ctx.fillText(text, boxLeft + bgPadding, centerY);
 }
 
-function paintTodayPriceTags(ctx, geometry, colors) {
+function thresholdLabels(ctx, geometry, colors, height) {
+    const { bandToday, yScale } = geometry;
+    if (!bandToday || !geometry.showForwardLabels) {
+        return { rows: [], separate: false };
+    }
+    const items = [
+        [bandToday.sell, colors.red || '#ea4335'],
+        [bandToday.fair, colors.gold || '#f0b90b'],
+        [bandToday.buy, colors.green || '#34a853'],
+        [bandToday.strongBuy, colors.greenDeep || '#81c995'],
+    ]
+        .filter(
+            ([value]) => isFinitePositive(value) && value >= geometry.yMin && value <= geometry.yMax
+        )
+        .map(([value, color]) => {
+            const label = formatEdgePrice(value);
+            return {
+                label,
+                color,
+                textWidth: ctx.measureText(label).width,
+                targetY: yScale(value),
+            };
+        });
+    return packThresholds(items, geometry, height);
+}
+
+function paintTodayPriceTags(ctx, geometry, colors, cue, drawnBounds) {
     if (!getShowChartLabels()) {
+        return;
+    }
+    if (!geometry.includesToday) {
+        const last = geometry.pastPoints[geometry.pastPoints.length - 1];
+        if (last) {
+            drawEndValue(
+                ctx,
+                last.x,
+                geometry.yScale(last.close),
+                last.close,
+                colors.line || '#c9d1d9',
+                isMobileLayout(),
+                geometry.padding,
+                geometry.plotWidth,
+                geometry.plotHeight,
+                formatEdgePrice,
+                true
+            );
+        } else {
+            paintWatchLevels(ctx, geometry, drawnBounds, [], isMobileLayout());
+        }
         return;
     }
     const { bandToday, todayPrice, yScale, plotLeft, plotRight, plotTop, plotBottom, xToday } =
@@ -1457,7 +1825,7 @@ function paintTodayPriceTags(ctx, geometry, colors) {
     if (!bandToday && !isFinitePositive(todayPrice)) {
         return;
     }
-    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const isMobile = isMobileLayout();
     const fontSize = isMobile ? 9 : CHART_FONT_SIZE;
     const font = `${fontSize}px ${getMonoFontFamily()}`;
     const bgPadding = 4;
@@ -1466,47 +1834,14 @@ function paintTodayPriceTags(ctx, geometry, colors) {
     ctx.save();
     ctx.font = font;
 
-    if (bandToday) {
-        const specs = [
-            { val: bandToday.sell, color: colors.red || '#ea4335' },
-            { val: bandToday.fair, color: colors.gold || '#f0b90b' },
-            { val: bandToday.buy, color: colors.green || '#34a853' },
-            { val: bandToday.strongBuy, color: colors.greenDeep || '#81c995' },
-        ];
-        const rawItems = [];
-        for (let i = 0; i < specs.length; i++) {
-            const spec = specs[i];
-            if (!isFinitePositive(spec.val)) {
-                continue;
-            }
-            const label = formatEdgePrice(spec.val);
-            const textWidth = ctx.measureText(label).width;
-            rawItems.push({
-                label,
-                textWidth,
-                color: spec.color,
-                targetY: yScale(spec.val),
-            });
-        }
-        const packed = packColumnPillY(rawItems, plotTop, plotBottom, pillHeight);
-        for (let i = 0; i < packed.length; i++) {
-            const item = packed[i];
-            const pillWidth = item.textWidth + bgPadding * 2;
-            const boxRight = Math.min(xToday - 6, plotRight - 2);
-            const boxLeft = Math.max(plotLeft + 2, boxRight - pillWidth);
-            drawPricePill(
-                ctx,
-                item.label,
-                boxLeft,
-                item.y,
-                item.textWidth,
-                fontSize,
-                font,
-                item.color
-            );
-        }
+    const todayBounds = [];
+    const { rows, separate: separateQuote } = thresholdLabels(ctx, geometry, colors, pillHeight);
+    for (const item of rows) {
+        const pillWidth = item.textWidth + bgPadding * 2;
+        const boxLeft = Math.min(xToday + 6, plotRight - pillWidth - 2);
+        todayBounds.push({ right: boxLeft + pillWidth, y: item.y });
+        drawPricePill(ctx, item.label, boxLeft, item.y, item.textWidth, fontSize, font, item.color);
     }
-
     if (isFinitePositive(todayPrice)) {
         const label = formatEdgePrice(todayPrice);
         const textWidth = ctx.measureText(label).width;
@@ -1514,7 +1849,22 @@ function paintTodayPriceTags(ctx, geometry, colors) {
         const minY = plotTop + pillHeight / 2;
         const maxY = Math.max(minY, plotBottom - pillHeight / 2);
         const centerY = clamp(yScale(todayPrice), minY, maxY);
-        const boxLeft = Math.max(plotLeft + 2, Math.min(xToday + 6, plotRight - pillWidth - 2));
+        const space = plotRight - xToday - pillWidth - 10;
+        const span = cue && cue.portion !== 1 ? clamp(space - 36, 19, 28) : 0;
+        const offset = cue ? span + 8 : 6;
+        const quoteX = separateQuote ? xToday - pillWidth - offset : xToday + offset;
+        const boxLeft = clamp(quoteX, plotLeft + 2, plotRight - pillWidth - 2);
+        if (cue) {
+            paintSchedule(
+                ctx,
+                separateQuote ? xToday - span : xToday,
+                centerY,
+                span,
+                cue.portion,
+                colors
+            );
+        }
+        todayBounds.push({ right: boxLeft + pillWidth, y: centerY });
         drawPricePill(
             ctx,
             label,
@@ -1527,6 +1877,7 @@ function paintTodayPriceTags(ctx, geometry, colors) {
         );
     }
 
+    paintWatchLevels(ctx, geometry, drawnBounds, todayBounds, isMobile);
     ctx.restore();
 }
 
@@ -1539,9 +1890,9 @@ const ZONE_COLOR_KEYS = {
 };
 
 function resolvePastDateLabel(dateStr) {
-    const ms = parseUtcDayMs(dateStr);
-    if (ms !== null) {
-        return formatCrosshairDateLabel(ms) || dateStr;
+    const date = parseLocalDate(dateStr);
+    if (date) {
+        return formatCrosshairDateLabel(date.getTime()) || dateStr;
     }
     return dateStr || '';
 }
@@ -1549,18 +1900,18 @@ function resolvePastDateLabel(dateStr) {
 function formatPeRefPosition(close, peRef) {
     const medStr = formatCompactPriceValue(peRef.median);
     if (!isFinitePositive(close)) {
-        return `Med ${medStr}`;
+        return `P50 ${medStr}`;
     }
     if (close < peRef.p25) {
-        return `Below P25 (Med ${medStr})`;
+        return `<P25 · P50 ${medStr}`;
     }
     if (close <= peRef.median) {
-        return `P25–Med (${medStr})`;
+        return `P25–50 · P50 ${medStr}`;
     }
     if (close <= peRef.p75) {
-        return `Med–P75 (${medStr})`;
+        return `P50–75 · P50 ${medStr}`;
     }
-    return `Above P75 (Med ${medStr})`;
+    return `>P75 · P50 ${medStr}`;
 }
 
 function appendBandCrosshairSeries(series, bands, colors) {
@@ -1576,8 +1927,76 @@ function appendBandCrosshairSeries(series, bands, colors) {
     for (let i = 0; i < specs.length; i++) {
         const [key, label, color, value] = specs[i];
         if (isFinitePositive(value)) {
-            series.push({ key, label, color, formatted: formatEdgePrice(value) });
+            series.push({
+                key,
+                label,
+                color,
+                group: 'Valuation',
+                formatted: formatEdgePrice(value),
+            });
         }
+    }
+}
+
+function formatChannelPrices(prices, width = Infinity) {
+    const labels = prices.map(formatEdgePrice);
+    const full = labels.join(' / ');
+    // Estimate the 12px monospace row without forcing DOM layout on every pointer move.
+    // The QSTDD key, dot and gap take 64px. Use formatted lengths to account for currency.
+    if (labels.length === 5 && 64 + full.length * 7.2 > width) {
+        return [labels[0], labels[2], labels[4]].join(' / ');
+    }
+    return full;
+}
+
+function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width) {
+    const study = crosshairHit.study;
+    if (study?.structure) {
+        const { side, price } = study.structure;
+        series.push({
+            key: 'structure',
+            label: side,
+            color: side === 'Top' ? '#ffae91' : '#89d8ff',
+            formatted: (side === 'Top' ? '↓ ' : '↑ ') + formatPriceValue(price),
+        });
+    }
+    if (crosshairHit.channel) {
+        // The panel has 42px less space than the plot. A second column needs about 120px.
+        const columnWidth = width - 42 - (crosshairHit.bands ? 120 : 0);
+        series.push({
+            key: 'log',
+            label: 'QSTDD',
+            color: colors.blue || '#64b5f6',
+            formatted: formatChannelPrices(
+                crosshairHit.channel.levels.map((level) => level.end),
+                columnWidth
+            ),
+        });
+    }
+    if (study?.bands) {
+        const { lower, mean, upper } = study.bands;
+        series.push({
+            key: 'bands',
+            label: 'BB 20',
+            color: lineColor,
+            formatted: formatChannelPrices([lower, mean, upper]),
+        });
+    }
+    if (Number.isFinite(study?.rsi)) {
+        series.push({
+            key: 'rsi',
+            label: 'RSI 14',
+            color: rsiColor(study.rsi, lineColor),
+            formatted: study.rsi.toFixed(1),
+        });
+    }
+    if (study?.setup) {
+        series.push({
+            key: 'setup',
+            label: 'Setup 9 · 1W',
+            color: lineColor,
+            formatted: study.setup > 0 ? 'Up' : 'Down',
+        });
     }
 }
 
@@ -1585,25 +2004,33 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     const lineColor = colors.line || '#c9d1d9';
     const zoneColorKey = ZONE_COLOR_KEYS[crosshairHit.zoneLabel] || 'muted';
     const zoneColor = colors[zoneColorKey] || colors.muted || '#8b949e';
+    const technical = [];
+    appendTechnicalReadings(technical, crosshairHit, lineColor, colors, geometry.width);
     const series = [
         {
             key: 'price',
             label: symbol,
+            group: 'Technical',
             color: lineColor,
             formatted: formatPriceValue(crosshairHit.close),
         },
-        {
+        ...technical.map((reading) => ({ ...reading, group: 'Technical' })),
+    ];
+    if (crosshairHit.bands) {
+        series.push({
             key: 'zone',
             label: 'Zone',
+            group: 'Valuation',
             color: zoneColor,
-            formatted: crosshairHit.zoneLabel || 'n/a',
-        },
-    ];
-    appendBandCrosshairSeries(series, crosshairHit.bands, colors);
+            formatted: crosshairHit.zoneLabel,
+        });
+        appendBandCrosshairSeries(series, crosshairHit.bands, colors);
+    }
     if (crosshairHit.peRef) {
         series.push({
             key: 'peRef',
             label: 'Hist P/E',
+            group: 'Valuation',
             color: colors.muted || '#8b949e',
             formatted: formatPeRefPosition(crosshairHit.close, crosshairHit.peRef),
         });
@@ -1616,7 +2043,10 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
 }
 
 function buildFutureCrosshairSnapshot(crosshairHit, colors) {
-    const futureLabel = `+${crosshairHit.yearsAhead.toFixed(1)}Y${crosshairHit.hasDividends ? ' · TR' : ''}`;
+    const dateLabel = crosshairHit.date
+        ? resolvePastDateLabel(crosshairHit.date)
+        : `+${crosshairHit.yearsAhead.toFixed(1)}Y`;
+    const futureLabel = dateLabel + (crosshairHit.hasDividends ? ' · TR' : '');
     const series = [];
     const specs = [
         ['bull', 'Bull', colors.line || '#c9d1d9', crosshairHit.bullValue],
@@ -1625,7 +2055,13 @@ function buildFutureCrosshairSnapshot(crosshairHit, colors) {
     ];
     for (const [key, label, color, value] of specs) {
         if (isFinitePositive(value)) {
-            series.push({ key, label, color, formatted: formatPriceValue(value) });
+            series.push({
+                key,
+                label,
+                color,
+                group: 'Scenarios',
+                formatted: formatPriceValue(value),
+            });
         }
     }
     if (crosshairHit.bands) {
@@ -1634,6 +2070,7 @@ function buildFutureCrosshairSnapshot(crosshairHit, colors) {
         series.push({
             key: 'buy',
             label: 'Buy',
+            group: 'Valuation',
             color: colors.green || '#34a853',
             formatted: formatEdgePrice(crosshairHit.buyEntryValue),
         });
@@ -1688,8 +2125,47 @@ function paintCrosshair(ctx, geometry, crosshairHit, colors) {
     ctx.restore();
 }
 
-function buildChartAriaLabel(config, decision, metrics, geometry) {
+export function decisionRangeSummary(geometry) {
+    if (!geometry) {
+        return 'No data in selected range';
+    }
+    const start = new Date(geometry.minPastMs).toISOString().slice(0, 10);
+    const end = new Date(geometry.maxFutureMs).toISOString().slice(0, 10);
+    const last = geometry.pastPoints[geometry.pastPoints.length - 1];
+    const fields = [start + ' to ' + end];
+    if (last) {
+        fields.push('Week of ' + last.d + ' ' + formatPriceValue(last.close));
+    }
+    if (geometry.scenarioRays.length) {
+        const values = geometry.scenarioRays.map(
+            (ray) => ray.name + ' ' + formatPriceValue(ray.endValue)
+        );
+        fields.push(
+            (geometry.hasDividends ? 'Projected total return · ' : 'Projected ') +
+                values.join(' / ')
+        );
+    }
+    return fields.join(' · ');
+}
+
+function selectedStudyLabel(hit) {
+    if (hit?.side !== 'past') {
+        return '';
+    }
+    const rsi = hit.study?.rsi;
+    const offset = hit.channel?.position;
+    return (
+        (Number.isFinite(rsi) ? '. Selected RSI ' + rsi.toFixed(1) : '') +
+        (Number.isFinite(offset) ? '. QSTDD 52w ' + offset.toFixed(2) + 'σ' : '')
+    );
+}
+
+function buildChartAriaLabel(config, decision, metrics, geometry, hit) {
     const symbol = config?.symbol || '';
+    const selected = selectedStudyLabel(hit);
+    if (geometry.dateRange) {
+        return symbol + ' decision chart, ' + decisionRangeSummary(geometry) + selected;
+    }
     const verdict = decision?.verdictDisplay || decision?.verdictLabel || 'HOLD';
     const priceStr = formatPriceValue(geometry.todayPrice);
     const buyVal = geometry.bandToday ? formatPriceValue(geometry.bandToday.buy) : 'n/a';
@@ -1699,7 +2175,30 @@ function buildChartAriaLabel(config, decision, metrics, geometry) {
     const trig = decision?.nextTrigger
         ? `${decision.nextTrigger.label} ${formatPriceValue(decision.nextTrigger.price)}`
         : 'n/a';
-    return `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy boundary ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}`;
+    const study = studyDescription(geometry.latest, formatPriceValue);
+    return (
+        `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy boundary ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}` +
+        (study ? '. ' + study : '') +
+        selected
+    );
+}
+
+function paperLabel(payload, geometry) {
+    return geometry.includesToday &&
+        geometry.showForwardLabels &&
+        geometry.priceBasisVerified &&
+        getShowChartLabels()
+        ? timingCue(payload.paper, payload.config?.symbol, payload.decision)
+        : null;
+}
+
+function paintEmptyRange(ctx, canvas, rect, colors) {
+    const message = decisionRangeSummary(null);
+    ctx.fillStyle = colors.muted || '#8b949e';
+    ctx.font = CHART_FONT_FAMILY;
+    ctx.textAlign = 'center';
+    ctx.fillText(message, rect.width / 2, rect.height / 2);
+    canvas.setAttribute('aria-label', message);
 }
 
 export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit = null) {
@@ -1734,28 +2233,41 @@ export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit =
         height: rect.height,
     });
     if (!geometry) {
+        if (payload.dateRange) {
+            paintEmptyRange(ctx, canvas, rect, colors);
+        }
         return null;
     }
 
     paintZoneBands(ctx, geometry, colors);
+    paintRibbon(ctx, geometry, colors);
+    paintLogChannel(ctx, geometry, colors, crosshairHit);
     paintAxesAndGrid(ctx, geometry, colors);
     paintStatusNotice(ctx, geometry, colors);
-    paintCurvesAndRays(ctx, geometry, colors);
-    paintTodayAndHistory(ctx, geometry, colors);
-    paintTodayPriceTags(ctx, geometry, colors);
+    const drawnBounds = geometry.futureYears > 0 ? paintCurvesAndRays(ctx, geometry, colors) : [];
+    const cue = paperLabel(payload, geometry);
+    paintTodayAndHistory(ctx, geometry, colors, cue, crosshairHit);
+    paintTodayPriceTags(ctx, geometry, colors, cue, drawnBounds);
     paintCrosshair(ctx, geometry, crosshairHit, colors);
 
     if (typeof canvas.setAttribute === 'function') {
         canvas.setAttribute(
             'aria-label',
-            buildChartAriaLabel(payload?.config, payload?.decision, payload?.metrics, geometry)
+            buildChartAriaLabel(
+                payload.config,
+                payload.decision,
+                payload.metrics,
+                geometry,
+                crosshairHit
+            ) + (cue ? '. ' + cue.description : '')
         );
     }
     return geometry;
 }
 
 function buildPayloadKey(args, rect) {
-    return `${args?.payload?.config?.symbol || ''}|${args?.payload?.horizonMode || ''}|${rect?.width || 0}x${rect?.height || 0}`;
+    const range = args?.payload?.dateRange;
+    return `${range?.from || ''}|${range?.to || ''}|${args?.payload?.config?.symbol || ''}|${args?.payload?.horizonMode || ''}|${rect?.width || 0}x${rect?.height || 0}`;
 }
 
 export function attachDecisionChartInteractions(canvas, getRenderArgs) {
@@ -1784,7 +2296,13 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         if (!args || !args.payload) {
             return null;
         }
+        const key = buildPayloadKey(args, canvas.getBoundingClientRect());
+        if (key !== lastPayloadKey && hit === activeHit) {
+            hit = null;
+            activeHit = null;
+        }
         lastGeometry = renderDecisionChart(canvas, args.payload, args.colors || {}, hit);
+        lastPayloadKey = key;
         return args;
     };
     const syncGeometry = () => {
@@ -1797,17 +2315,18 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         }
         return lastGeometry;
     };
-    const clearTouchCrosshair = () => {
-        activeHit = null;
-        updateCrosshairUI(null, null);
-    };
     const getPinchDistance = (touches) =>
         Math.hypot(
             touches[0].clientX - touches[1].clientX,
             touches[0].clientY - touches[1].clientY
         );
     const onPointerMove = (event) => {
-        if (rafId !== null || (pinchStartDistance !== null && event?.pointerType === 'touch')) {
+        if (
+            rafId !== null ||
+            pinchStartDistance !== null ||
+            event?.pointerType === 'touch' ||
+            isMobileLayout()
+        ) {
             return;
         }
         const clientX = event?.clientX;
@@ -1815,6 +2334,9 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         rafId = requestAnimationFrame(() => {
             flushed = true;
             rafId = null;
+            if (isMobileLayout()) {
+                return;
+            }
             const rect = canvas.getBoundingClientRect();
             const pointerX = Number.isFinite(clientX) ? clientX - rect.left : NaN;
             const geometry = syncGeometry();
@@ -1844,14 +2366,17 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             cancelAnimationFrame(rafId);
             rafId = null;
         }
-        activeHit = null;
-        redraw(null);
-        updateCrosshairUI(null, null);
+        if (activeHit) {
+            activeHit = null;
+            redraw(null);
+            updateCrosshairUI(null, null);
+        }
     };
 
     const onTouchStart = (event) => {
+        onPointerLeave();
         const touches = event?.touches;
-        if (!syncGeometry() || !touches || touches.length < 2) {
+        if (!touches || touches.length < 2 || (!syncGeometry() && !getArgs()?.payload?.dateRange)) {
             return;
         }
         const distance = getPinchDistance(touches);
@@ -1860,7 +2385,6 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         }
         pinchStartDistance = distance;
         pinchHandled = false;
-        clearTouchCrosshair();
         preventTouchDefault(event);
     };
 
@@ -1885,7 +2409,7 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         }
         pinchHandled = true;
         const args = getArgs();
-        if (args?.payload?.horizonMode === nextHorizon) {
+        if (!args?.payload?.dateRange && args?.payload?.horizonMode === nextHorizon) {
             return;
         }
         if (typeof args?.onHorizonChange === 'function') {
@@ -1932,6 +2456,10 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
     let resizeObserver = null;
     if (typeof ResizeObserver === 'function') {
         resizeObserver = new ResizeObserver(() => {
+            if (activeHit && isMobileLayout()) {
+                onPointerLeave();
+                return;
+            }
             redraw(activeHit);
         });
         resizeObserver.observe(canvas);

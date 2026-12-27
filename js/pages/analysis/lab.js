@@ -8,7 +8,13 @@ import {
     getEffectivePrice,
     getEffectiveVolatility,
 } from './decision.js';
-import { attachDecisionChartInteractions, renderDecisionChart } from './decisionChart.js';
+import { fetchPaperTiming, timingCue } from './decisionTiming.js';
+import {
+    attachDecisionChartInteractions,
+    decisionRangeSummary,
+    renderDecisionChart,
+    technicalSummary,
+} from './decisionChart.js';
 import { fetchBenchmarkQuotes as fetchMarketQuotes } from '../../services/dataService.js';
 import { fetchRealTimeData } from '../../transactions/realtimeData.js';
 import { isLocalhost } from '../../utils/host.js';
@@ -19,7 +25,13 @@ import {
     formatCurrency as formatInSelectedCurrency,
     formatCurrencyCompact as formatCompactInSelectedCurrency,
 } from '../../transactions/utils.js';
-import { getSelectedCurrency, whenTransactionDataReady } from '../../transactions/state.js';
+import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
+import { updateContextYearFromRange } from '../../transactions/terminal/dateUtils.js';
+import {
+    getSelectedCurrency,
+    setChartDateRange,
+    whenTransactionDataReady,
+} from '../../transactions/state.js';
 
 let paneRoot = null;
 let decisionBoardEl = null;
@@ -28,12 +40,15 @@ let decisionChartWrap = null;
 let decisionChartLegend = null;
 let decisionChartNote = null;
 let detachChartInteractions = null;
+let paperExpiryTimer = null;
 
 const state = {
     configs: [],
+    paper: null,
     activeSymbol: 'PORT',
     activeSection: 'board',
     horizonMode: '2y',
+    dateRange: null,
     eventFlags: null,
     riskPolicy: null,
     portfolioTotalValue: 0,
@@ -66,11 +81,11 @@ const PANE_MARKUP = `
                         id="decisionChartCanvas"
                         class="pane-canvas"
                         role="img"
-                        aria-label="Ticker valuation corridor and decision chart"
+                        aria-label="Price history, weekly technicals and forward valuation"
                     ></canvas>
                 </div>
                 <div
-                    class="chart-legend decision-chart-legend"
+                    class="decision-chart-legend sr-only"
                     id="decisionChartLegend"
                     aria-label="Decision chart legend"
                 ></div>
@@ -396,10 +411,29 @@ function groupFlagsBySymbol(eventFlags) {
     return map;
 }
 
+function setPaperPlan(plan) {
+    state.paper = plan;
+    clearTimeout(paperExpiryTimer);
+    const remaining = Date.parse(plan?.expires) - Date.now();
+    if (!(remaining > 0)) {
+        return;
+    }
+    paperExpiryTimer = setTimeout(() => {
+        state.paper = null;
+        if (state.activeSection === 'ticker') {
+            const current = getActiveAnalysisConfig();
+            if (current && !current.decision?.gate1Broken) {
+                renderTickerDecision(current);
+            }
+        }
+    }, remaining);
+}
+
 /**
  * @returns {Promise<void>}
  */
 async function buildConfigs() {
+    const paper = fetchPaperTiming();
     /** @type {[import('@js/types/data-contracts').AnalysisIndexPayload, import('@js/types/data-contracts').HoldingsDetailsPayload, import('@js/types/data-contracts').EventFlagsPayload | null, import('@js/types/data-contracts').RiskPolicyPayload | null, any]} */
     const [analysisIndex, holdingsData, eventFlags, riskPolicy, realTimeData] = await Promise.all([
         fetchJson('../data/analysis/index.json'),
@@ -458,6 +492,7 @@ async function buildConfigs() {
     validConfigs.forEach((cfg) => {
         cfg.weight = resolveNormalizedWeight(cfg, realTimeData, compWeightMap, fallbackTotalValue);
     });
+    setPaperPlan(await paper);
     state.configs = validConfigs;
     state.eventFlags = eventFlags;
     state.riskPolicy = riskPolicy;
@@ -705,7 +740,9 @@ function currentChartPayload() {
         history: config.history || unavailableHistory(config.symbol),
         decision: config.decision,
         metrics: config.metrics,
+        paper: state.paper,
         horizonMode: state.horizonMode,
+        dateRange: state.dateRange,
     };
 }
 
@@ -767,23 +804,37 @@ function renderTickerDecision(config, snapshot) {
     if (thesisBroken || !decisionChartCanvas) {
         return;
     }
-    renderDecisionChart(
+    const geometry = renderDecisionChart(
         decisionChartCanvas,
         {
             config,
             history: config.history || unavailableHistory(config.symbol),
             decision: config.decision,
             metrics: config.metrics,
+            paper: state.paper,
             horizonMode: state.horizonMode,
+            dateRange: state.dateRange,
         },
         PANE_CHART_COLORS
     );
+    if (state.dateRange && snapshot) {
+        snapshot.text = decisionRangeSummary(geometry);
+    }
     if (!detachChartInteractions) {
         detachChartInteractions = attachDecisionChartInteractions(decisionChartCanvas, () => ({
             payload: currentChartPayload(),
             colors: PANE_CHART_COLORS,
             onHorizonChange: (horizonMode) => {
                 state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
+                if (state.dateRange) {
+                    const next =
+                        state.horizonMode === 'full'
+                            ? { from: null, to: null }
+                            : INITIAL_CHART_DATE_RANGE;
+                    state.dateRange = null;
+                    setChartDateRange(next);
+                    updateContextYearFromRange(next);
+                }
             },
         }));
     }
@@ -849,6 +900,16 @@ function buildConfigSnapshot(config) {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
+    const technical = technicalSummary(config);
+    if (technical) {
+        snapshot.text += '\n' + technical;
+    }
+    const timing =
+        config.history?.priceBasisVerified &&
+        timingCue(state.paper, config.symbol, config.decision);
+    if (timing) {
+        snapshot.text += '\n' + timing.description;
+    }
     if (showRateComparison(config)) {
         snapshot.text += '\n' + rateComparison(readRateSnapshot(config.derived));
     }
@@ -866,7 +927,7 @@ export function getTickerDecisionSnapshot(symbol) {
     return buildConfigSnapshot(config);
 }
 
-export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
+export function showTickerDecision(symbol, { horizonMode = '2y', dateRange = null } = {}) {
     const norm = String(symbol || '')
         .trim()
         .toUpperCase();
@@ -875,6 +936,7 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
         return null;
     }
     state.activeSymbol = config.symbol;
+    state.dateRange = dateRange;
     state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
     toggleSectionVisibility('ticker');
     const snapshot = buildConfigSnapshot(config);

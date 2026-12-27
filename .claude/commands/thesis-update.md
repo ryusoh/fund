@@ -408,7 +408,7 @@ Suggest `/anki-capture` to convert the new thesis insights into 金融 deck flas
 
 ## Gap-audit mode (`/thesis-update <TICKER> gap`)
 
-Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
+Use when `plot decision` shows a sharp valuation or Kelly sizing divergence
 (`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
 `WATCH` journal conflict). Pull at least one fresh primary earnings-call
 transcript / IR PDF / peer filing and run `guidance_calibration --ticker <TICKER>`

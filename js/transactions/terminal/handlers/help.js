@@ -12,8 +12,8 @@ export function handleHelpCommand(args, { appendMessage }) {
             '                       Examples: stats lifespan, s cagr, stats concentration, s screen, stats rates, s rates ANET\n' +
             '  plot (p)           - Chart commands\n' +
             '                       Use "plot" or "p" for subcommands\n' +
-            '                       Subcommands: balance, performance, drawdown, rolling, volatility, beta, yield, composition, composition-abs, sectors, sectors-abs, geography, geography-abs, marketcap, marketcap-abs, concentration, pe, fx, valuation (val)\n' +
-            '                       Examples: plot balance, p performance, plot drawdown, plot rolling, plot volatility, plot beta, plot yield, plot composition 2023, plot composition abs 2023, plot sectors, plot sectors abs, plot geography, plot geography abs, plot marketcap, plot marketcap abs, plot concentration, plot pe, plot fx, plot valuation, p val GOOG, p val GOOG all, p val GOOG default\n' +
+            '                       Subcommands: balance, performance, drawdown, rolling, volatility, beta, yield, composition, composition-abs, sectors, sectors-abs, geography, geography-abs, marketcap, marketcap-abs, concentration, pe, fx, decision (dec)\n' +
+            '                       Examples: plot balance, p performance, plot drawdown, plot rolling, plot volatility, plot beta, plot yield, plot composition 2023, plot composition abs 2023, plot sectors, plot sectors abs, plot geography, plot geography abs, plot marketcap, plot marketcap abs, plot concentration, plot pe, plot fx, plot decision, p dec GOOG, p dec GOOG all, p dec GOOG default\n' +
             '  transaction (t)    - Toggle the transaction table visibility\n' +
             '  zoom (z)           - Toggle terminal zoom (expand to take over chart area)\n' +
             '  summary            - Show summary of the currently active chart\n' +

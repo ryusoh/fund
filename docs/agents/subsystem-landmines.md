@@ -66,9 +66,9 @@ expired claim require inspection. These stops consume no builder attempt.
 
 See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
 
-- The terminal `plot valuation` (`p val`) command prints the portfolio Decision
+- The terminal `plot decision` (`p dec`) command prints the portfolio Decision
   Board as terminal text without revealing a portfolio pane;
-  `plot valuation <ticker> [all]` opens the Decision Chart (repeat to hide;
+  `plot decision <ticker> [all]` opens the Decision Chart (repeat to hide;
   while open, `<ticker>` switches tickers and `all` expands the active ticker's
   time span).
 - Mobile appends one per-ticker Decision Chart per tracked non-broken symbol

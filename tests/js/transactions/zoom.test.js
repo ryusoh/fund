@@ -362,6 +362,17 @@ describe('zoom CSS classes', () => {
         expect(chart.classList.contains('chart-zoomed-out')).toBe(true);
     });
 
+    test('returns the visible decision canvas to an interactive state after zoom', async () => {
+        document.getElementById('runningAmountSection').classList.add('is-hidden');
+        const pane = document.createElement('section');
+        pane.id = 'analysisSection';
+        document.body.appendChild(pane);
+        await toggleZoom();
+        expect(pane.classList.contains('chart-zoomed-out')).toBe(true);
+        await toggleZoom();
+        expect(pane.classList.contains('chart-zoomed-out')).toBe(false);
+    });
+
     test('removes terminal-zoomed class when zooming out', async () => {
         const terminal = document.getElementById('terminal');
         terminal.classList.add('terminal-zoomed');

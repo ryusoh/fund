@@ -1,6 +1,6 @@
-# Terminal Valuation UI (`plot valuation`)
+# Terminal Decision UI (`plot decision`)
 
-Canonical specification of valuation terminal output and the ticker chart pane
+Canonical specification of decision terminal output and the ticker chart pane
 (`#analysisSection`) inside `/terminal/`, covering
 `js/transactions/terminal/handlers/analysis.js`, `js/pages/analysis/lab.js`, and
 `js/pages/analysis/decisionChart.js`.
@@ -16,24 +16,38 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
 ## 1. Command Grammar & Pane Lifecycle
 
 - **Commands (`js/transactions/terminal/handlers/analysis.js` and `stats.js`):**
-    - `plot valuation` (alias `p val`) — prints the full Portfolio Decision
+    - `plot decision` (alias `p dec`) — prints the full Portfolio Decision
       Board (`PORT`) as a dynamically sized monospace table in
       `#terminalOutput`, including per-ticker warning details and the budget
       line (`Σw_curr`, `Σw_rec`, `Residual Target Cash`). It does not reveal a
       portfolio pane; repeating the command reprints the table. If a ticker
       chart is open, the command hides it.
-    - `plot valuation <TICKER> [all|default]` (alias `p val <TICKER> [all|default]`) —
+    - `plot decision <TICKER> [all|default|date]` (alias `p dec <TICKER>`) —
       opens or toggles that ticker's Decision Chart (`2y` forward cone by
       default; `all` for full horizon $T$; `default` to return to `2y`) and
       prints the ticker's decision snapshot line. While the pane stays open,
       switching tickers without an explicit flag preserves the current horizon;
-      reopening from closed resets to `2y`.
+      reopening from closed resets to `2y` unless a calendar filter is active.
+    - Use the existing terminal date syntax with a ticker, or enter a date
+      on its own while the chart is open. Examples include `p dec NVDA 2026q3`,
+      `ANET 2027`, `q1`, `from 2025q2`, `to:2026`, `2025q2:2026q1` and
+      `2026q4 to 2027q1`. A quarter token has no internal space. The date
+      selection travels with the shared plot range across ticker and pane
+      switches. The terminal boot preset retains the usual decision split.
+    - A filtered chart shows the intersection of the selected dates with
+      recorded prices and the full forecast horizon. A historical start
+      without an end runs through today. A future start without an end runs
+      through the model horizon. Dates wholly outside the data yield an
+      empty state. The `summary` command follows the visible ticker and range.
+      Its filtered output dates the last completed week and identifies any
+      projected values at the right edge. Current decisions remain available
+      through `default` or `all`.
 - **Contextual shortcuts while a ticker chart in `#analysisSection` is visible
   (`handleActiveValuationShortcut`):**
-    - `<TICKER> [all|default]` switches directly to that ticker's Decision Chart
+    - `<TICKER> [all|default|date]` switches directly to that ticker's Decision Chart
       (preserving the current horizon when omitted).
-    - `all` expands the currently active ticker chart to its full horizon $T$;
-      `default` switches it back to the `2y` default window.
+    - `all` and `alltime` clear the date filter and expand the active ticker
+      to its full horizon $T$. Use `default` for the `2y` window.
 - **Mobile carousel (chart-first layout, below `768px`):**
     - `js/pages/terminal/mobileControls.js` appends one per-ticker Decision
       Chart per tracked symbol **after** the 19 plot charts, in
@@ -54,8 +68,10 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       valuation from an all-time/full plot explicitly selects the full
       valuation horizon, even when valuation was previously `2y`; entering from
       a default, YTD, or custom plot range preserves the existing valuation
-      horizon. The plot range remains unchanged during the valuation visit and
-      is restored exactly on return. `make chart-mobile-check` enumerates all
+      horizon. YTD and custom dates take precedence over this horizon when
+      rendering. Swiping back retains the selection. Pinching or spreading
+      inside a filtered decision chart exits the calendar filter for the full
+      or default view respectively. `make chart-mobile-check` enumerates all
       eight plot range × prior valuation horizon pairings with real two-way
       swipes and separately reproduces full → valuation full → full using only
       real pinch/swipe gestures, comparing the plot's rendered time layout
@@ -104,7 +120,7 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
   `.tone-gold`, `.tone-red`, and `.tone-muted` (`DESIGN.md`), always paired with
   text labels or numeric signs.
 - **Keyboard-first & debiasing rules:**
-    - Navigation is keyboard-driven (`plot valuation` / `p val`, ticker
+    - Navigation is keyboard-driven (`plot decision` / `p dec`, ticker
       shortcuts, autocomplete); interactive pointer hover is limited to the
       chart crosshair on `#decisionChartCanvas`.
     - Historical cost basis (`average_price`) and past trade markers are omitted
@@ -149,13 +165,25 @@ row-count viewport.
 Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
 `js/pages/analysis/decisionChart.js`, paired with an accessible `aria-label`
 (`buildChartAriaLabel`) and a terminal text snapshot (`buildDecisionSnapshot`).
-Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
+Gate 1 tickers print the snapshot in the terminal and skip the chart.
 
 - **Logarithmic USD Y-axis & plot frame:** Reuses the strict no-overlap tick
   collision pipeline (`docs/ui/y-axis-tick-algorithm.md`,
   `CHART_FONT_SIZE = 11` desktop / `9px` mobile, FX conversion via
   `LATEST_FX_DATE = '9999-12-31'`) inside a `1px` `rgba(128, 128, 128, 0.5)`
   4-sided outer plot rectangle matching `plot composition`.
+    - Visible weekly closes, the quote when in range, and scenario values
+      over the visible period set the core log-price span. Include a valuation
+      curve in the scale calculation only if its entire visible segment stays
+      within an extra 30% of that span on each side. Apply 8% padding to each
+      end. Clip lines at the frame and omit out-of-frame price labels.
+      The crosshair retains all boundaries. A discounted entry hurdle and
+      a bear-case projected account value answer different questions.
+    - A calendar filter uses a continuous time scale. It removes the today
+      marker when the date lies outside the selection. Weekly studies retain
+      pre-window history and omit Monday-stamped closes unavailable by the
+      selected end. Forecast values use elapsed time since the snapshot,
+      including when the window opens in a later forecast year.
 - **X-axis split at `TODAY`:**
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
       yielding `50% / 50%` in default `2y` `pit-valuation` / `eps-corridor`
@@ -168,46 +196,78 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       `plot composition` and other terminal charts.
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
   `auto_adjust=False`):**
-    - _Mode 0 (`pit-valuation`, default when `valuationHistory` exists):_ Renders
-      recorded daily iso-CAGR bands (`strongBuy`, `buy`, `fair`,
-      `sell`) backfilled by `scripts/analysis/sync_configs.py` from git history
-      of `data/analysis/<SYM>.json` plus live sync snapshots. Legacy backfills
-      use current formulas and cannot certify old decisions. Sync keeps the first
-      daily snapshot once frozen and writes corrections separately under
-      `restatedValuationHistory`. The chart uses `valuationHistory`. Step-holds each
-      recorded valuation starting at the first tracked thesis date (never
-      fabricating bands before tracking began; crosshair reports `Untracked`
-      prior to `valuationHistory[0].d`, and omits past band polygons when
-      tracking starts within 2 px of `TODAY`). On untracked dates prior to
-      `valuationHistory[0].d`, when `peReferenceHistory` (strictly
-      backward-looking rolling 5Y P/E `P25 / Median / P75 × PIT EPS` computed
-      by `compute_pit_pe_reference_bands()` from fresh split-adjusted XBRL EPS
-      with `3.0 <= P/E <= 200.0` and `min_samples = 26`) is present, paints a
-      muted slate envelope (`P25..P75` dotted borders, dashed `Median`, excluded
-      from Y-domain) separated from tracked PIT bands by a subtle vertical
-      dashed seam and surfaces `Hist P/E` in the untracked crosshair readout.
-    - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached` fallback):_ When
-      `valuationHistory` is absent and `history.eps` has at least two positive
-      points overlapping the past window, scales step-held TTM EPS (certified
-      filing-date PIT via `scripts/analysis/xbrl_fundamentals.py` when
-      `epsPointInTimeCertified: true`, or cached legacy EPS otherwise) by
-      today's model multiples normalized to the latest EPS at `TODAY` —
-      **unless** `model.preferences.overrides.eps` diverges from
-      `epsHistAtToday` by more than 15% (accounting-basis mismatch guard), in
-      which case it refuses the corridor and falls back to Mode 2. Legacy cached
-      EPS is disclosed in crosshair/details as not strictly point-in-time
-      (`docs/data/pe-forward-pe-pipeline.md`).
-    - _Mode 2 (`horizontal-bands`):_ When neither PIT bands nor a consistent
-      positive EPS history is available (or when a Gate 1 broken ticker renders
-      without forward curves), plots 1Y closes against horizontal current-thesis
-      bands clamped across `[plotLeft, xToday]`.
+    - The weekly price line uses verified raw closes for display-only studies
+      (`decisionTechnicals.js`). Unverified series retain the price trace.
+      A missing week resets the studies. Values use only samples through each
+      bar. The summary skips samples older than ten days.
+    - The silver Bollinger envelope spans two population standard deviations
+      around the 20-week simple average. A dotted line marks the average.
+      A log axis cannot display a nonpositive lower edge, so those bars have
+      no envelope. The band starts after 20 observations.
+    - The blue logarithmic linear regression channel (QSTDD) fits 52
+      consecutive completed weeks. Regress natural log price on bar number.
+      The dashed trend sits between lighter ±1σ guides and stronger ±2σ
+      boundaries. Each step is one population standard deviation of the log
+      residuals. The `QSTDD` row shows the five prices from low to high in
+      the same slash-separated format as `BB 20`. When the full row would
+      wrap, keep the outer ±2σ prices and the trend price. The chart still
+      draws all five lines. The accessible chart description includes the
+      close's signed distance in σ. An exact fit shows just the
+      trend and its price. The channel has no fill and ends at
+      the last completed week. Moving the crosshair over history refits it
+      through that week. It disappears when fewer than 52 bars qualify.
+    - The weekly data uses Monday labels. A Monday-stamped bar contributes
+      to technicals from Saturday UTC, subject to both the history capture
+      date and the decision date. The price trace can show the partial week.
+    - Two higher swing highs and two higher swing lows establish a rising
+      trend. A close below the latest confirmed swing low marks a top with
+      a peach downward triangle. Two lower highs and lower lows followed by
+      a close above the last swing high mark a bottom with a blue upward
+      triangle. Swings require two closes on each side. The break week
+      receives the mark and hovering reveals the crossed price. These
+      describe changes in price structure, with no claim about future returns.
+    - The weekly price line turns peach when Wilder RSI(14) reaches 70
+      or above and ice blue at 30 or below. Read the value in the desktop
+      crosshair or weekly summary. Price uses the full height of the chart.
+    - A hollow diamond marks the ninth consecutive close above or below
+      the close four weeks earlier, following a strict reversal of that
+      comparison. Only the weekly setup is counted. The panel labels
+      it `Setup 9 · 1W` with the direction.
+    - A single column beside the scenario prices shows up to four Square
+      of Nine references, the next half and whole turns above and below the
+      quote. Starting at twelve o'clock, fill the right half clockwise
+      for an upward half turn and the left half counterclockwise for a
+      downward half turn. An open ring marks a whole turn. A weekly
+      close strictly below (above) its two neighbors on each side becomes
+      the upward (downward) anchor after the second later close. A lower
+      (higher) close invalidates it.
+      For positive integer steps `k` of 180°, square the positive roots
+      `sqrt(low) + k` and `sqrt(high) − k` in USD. Skip reached levels.
+      Convert only for display. The weekly summary lists each angle,
+      price and anchor. Dotted horizontal guides run from today through
+      each marker to the right edge at its actual price. Crowded labels
+      and out-of-range levels are omitted. These references
+      have no target dates and do not affect eligibility, sizing, execution,
+      the vertical scale or forward curves.
+    - Historical valuation appears as a borderless backdrop at 55% of
+      the forward bands' opacity. In `pit-valuation` mode each daily
+      `valuationHistory` entry applies until the next snapshot. Dates before
+      the first entry stay unshaded. Hover shows historical rolling
+      five-year P/E quartiles where available and omits missing zones. Sync preserves the first frozen
+      daily snapshot. Legacy backfills use current formulas and cannot certify
+      past decisions. Restated snapshots are kept separately.
+    - Without recorded history, `eps-corridor` uses current multiples against
+      historical EPS when the bases agree within 15%. Otherwise
+      `horizontal-bands` uses today's thresholds for comparison. These
+      reconstructions and P/E references appear on hover only. They are
+      unsuitable for backtesting. Historical valuations never set the price range.
     - _Snapshot `Quality:` line (`buildDecisionSnapshot`):_ When `market` carries
       `fcfConversion`, `netShareChange3y`, `historicalMultiples`,
       `consensusEpsCagr2y`, or `model.preferences.preferredMetric`, emits a
       compact `Quality:` line in terminal text and populates `qualitySummary`
       (omitted when absent).
     - Gate 1 (`THESIS BROKEN`) is **not** a chart mode and has **no chart**:
-      terminal commands (`plot valuation <TICKER>` / `p val <TICKER>` and the
+      terminal commands (`plot decision <TICKER>` / `p dec <TICKER>` and the
       `<TICKER>` shortcut) treat it like a `stats` command — printing
       `buildDecisionSnapshot().text` to `#terminalOutput` without opening or
       altering `#analysisSection`; mobile omits these tickers from the carousel
@@ -219,21 +279,50 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$
       over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
       greedily packed right-edge end-value labels.
-- **Today price pills & bottom `.chart-legend` (`#decisionChartLegend`):**
-    - `TODAY` (`xToday`) displays color-coded formatted prices inside dark rounded
-      pills (`rgba(0, 0, 0, 0.45)`, matching right-edge scenario labels): the
-      four valuation thresholds (`Sell`, `Rich`, `Buy`, `Deep`) are
-      collision-packed just left of `xToday`, and the current price (`Current`,
-      white) is anchored just right of `xToday` beside the white dot.
-    - `#decisionChartLegend` renders the semantic swatches (`Current`, `Sell`,
-      `Rich`, `Buy`, `Deep`) in the 36px footer slot below `#decisionChartWrap` on
-      desktop (matching `#runningAmountSection`, hidden below 768px and hidden
-      for Gate 1 broken notes).
-- **Hover crosshair (`attachDecisionChartInteractions`):** rAF-throttled pointer
-  tracking renders past (`Date · Raw/Legacy Close · Zone · Sell/Rich/Buy/Deep` on
-  tracked dates, or `Hist P/E` on untracked dates) or future (`Date (+X.Xy) ·
-Bull/Base/Bear · Sell/Rich/Buy/Deep`) readouts via `updateCrosshairUI`
-  (`js/transactions/chart/interaction.js`).
+- **Today price pills & accessible legend (`#decisionChartLegend`):**
+    - The four valuation thresholds (`Sell`, `Rich`, `Buy`, `Deep`) use
+      collision-packed labels just right of `xToday`. The white quote retains
+      its price position and moves into a separate column on crowded charts.
+    - The decision chart keeps the color legend available to assistive
+      technology. The visible plot uses prices and bands without a legend row.
+- **Desktop crosshair (`attachDecisionChartInteractions`)** — Hover over
+  history for weekly prices and indicators on the left and available valuation
+  data on the right. Collapse to one column when either group has just one
+  row, such as a historical P/E reference. On narrow desktops, use the
+  available side margins, then stack whole groups if the remaining three
+  prices cannot fit alongside valuation. Keep each price sequence on one
+  line at the normal text size. Forward dates replace indicators
+  with scenario values. Align the last reading in each column above the
+  shared terminal panel's bottom rule. Group names are accessible labels only.
+  Touch gestures and layouts at or below 768 px never show a crosshair or
+  floating panel.
+
+### Private paper timing
+
+Run `make serve` in the checkout with the
+[private research ledger](../operations/valuation-research.md#tier-2-timing-portfolios).
+Open `http://127.0.0.1:8000/terminal/` and enter `p dec <TICKER>`. Reload after
+a new registration. Timing uses a single symbol beside the current price.
+A full white dot with a mint rim means the whole paper order is scheduled.
+Two halves show a split. The white half is scheduled for the first close.
+The gold half awaits approval. A hollow first circle means wait. The dotted
+connector sits inside the price label and has no calendar or price scale.
+The terminal summary gives the dates, review and 20-session comparison with
+the sector ETF. When the signal includes dates, the corresponding stretch
+of the price line uses gold for trailing the ETF or mint for leading it.
+The tint summarizes one comparison for that window and takes precedence over
+RSI accents. A staged order retains its original review date.
+Paper amounts belong to portfolio C at the base cost. The terminal's weights,
+valuation verdict, scenario curves and portfolio table remain independent.
+
+Only a local same-origin request to the loopback dev server can load the
+current paper cue. The server verifies the private report and plan digests
+and sends only the dates, schedule type, ETF and relative return. The public
+site makes no timing request. A missing plan, blocked settlement, missing
+signal for a new purchase, unverified price history, hidden chart labels or a
+current verdict other than initiate or add suppresses the cue. The cue expires at the noon New York
+registration cutoff on the entry date, including early closes. The date describes
+the registered plan. It does not confirm a fill.
 
 ## Daily rate sensitivity
 
@@ -246,7 +335,7 @@ Bull/Base/Bear · Sell/Rich/Buy/Deep`) readouts via `updateCrosshairUI`
 - `stats rates <ticker>` (alias `s rates <ticker>`) shows all six benchmark
   shocks for an eligible USD ticker. `s rates ANET` also shows the
   operating curve, parallel shocks and break-even shift.
-- `p val <ticker>` prints the same dated USD comparison alongside the live
+- `p dec <ticker>` prints the same dated USD comparison alongside the live
   decision. Hover over a board valuation to see the comparison. The live
   quote, trading verdict, portfolio caps and recorded history retain their
   existing rules.

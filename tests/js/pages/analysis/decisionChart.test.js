@@ -33,6 +33,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
     let currentPathXs = [];
     const stateStack = [];
     const ctx = {
+        globalAlpha: 1,
         strokeStyle: '#000',
         fillStyle: '#000',
         lineWidth: 1,
@@ -40,6 +41,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
         clearRect: jest.fn(),
         save: jest.fn(() => {
             stateStack.push({
+                globalAlpha: ctx.globalAlpha,
                 dash: [...currentDash],
                 strokeStyle: ctx.strokeStyle,
                 fillStyle: ctx.fillStyle,
@@ -52,6 +54,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
                 currentDash = prev.dash;
                 ctx.strokeStyle = prev.strokeStyle;
                 ctx.fillStyle = prev.fillStyle;
+                ctx.globalAlpha = prev.globalAlpha;
                 ctx.lineWidth = prev.lineWidth;
             }
         }),
@@ -73,6 +76,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
         arc: jest.fn(),
         fill: jest.fn(() => {
             fillCalls.push({
+                globalAlpha: ctx.globalAlpha,
                 fillStyle: ctx.fillStyle,
                 minX: currentPathXs.length > 0 ? Math.min(...currentPathXs) : null,
                 maxX: currentPathXs.length > 0 ? Math.max(...currentPathXs) : null,
@@ -262,7 +266,432 @@ describe('decisionChart (WO4)', () => {
         expect(cbrsGeo.mode).toBe('horizontal-bands');
         expect(cbrsGeo.futureCurves).toEqual([]);
         expect(cbrsGeo.scenarioRays).toEqual([]);
+
+        const paper = {
+            entry: '2026-11-23',
+            expires: '2026-11-23T16:00:00-05:00',
+            cues: { PDD: { kind: 'split', due: '2026-12-01', sector: 'ETF', gap: -3 } },
+        };
+        const payload = {
+            config: pdd,
+            history: pddHistory,
+            metrics: pddMetrics,
+            decision: {
+                ...pddDecision,
+                verdictCode: 'ADD',
+                gate1Broken: false,
+                kellyUnavailable: false,
+            },
+            paper,
+        };
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+        try {
+            const screen = makeStubCanvas();
+            const withPaper = renderDecisionChart(screen, payload);
+            expect(screen.attrs['aria-label']).toContain('Paper · Half on Nov 23, review on Dec 1');
+            const baseline = renderDecisionChart(screen, { ...payload, paper: null });
+            expect(screen.attrs['aria-label']).not.toContain('Paper ·');
+            expect(withPaper.xToday).toBe(baseline.xToday);
+            expect(withPaper.rightLabels).toEqual(baseline.rightLabels);
+            renderDecisionChart(screen, {
+                ...payload,
+                history: { ...pddHistory, priceBasisVerified: false },
+            });
+            expect(screen.attrs['aria-label']).not.toContain('Paper ·');
+        } finally {
+            clock.mockRestore();
+        }
     });
+
+    it('places Gann levels on the right without changing the price scale or forecasts', () => {
+        const d = (weeks) => new Date(NOW_MS + weeks * 7 * 86400000).toISOString().slice(0, 10);
+        const closes = [
+            105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117,
+            118, 119, 196, 110, 100, 115, 130, 999,
+        ];
+        const history = {
+            prices: closes.map((c, i) => ({ d: d(i - 23), c })),
+            priceBasisVerified: true,
+            priceBasis: 'rawClose',
+        };
+        const bands = { strongBuy: 150, buy: 160, fair: 190, sell: 210 };
+        const payload = {
+            config: { symbol: 'XYZ', market: { price: 130 } },
+            decision: { bands, snapshotDate: d(0), verdictCode: 'ADD' },
+            metrics: {
+                price: 130,
+                expectedTerminalTotalValue: 240,
+                horizon: 5,
+                outcomes: [{ id: 'bear', totalReturnCagr: Math.sqrt(144 / 130) - 1 }],
+            },
+            history,
+        };
+        const screen = makeStubCanvas(684, 350);
+        const paper = {
+            entry: d(1),
+            expires: d(2),
+            cues: { XYZ: { kind: 'full', sector: 'ETF', gap: 2, start: d(-4), through: d(0) } },
+        };
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+        try {
+            const geo = renderDecisionChart(screen, { ...payload, paper });
+            expect(geo.pastPoints).toHaveLength(24);
+            expect(geo.latest.up[0]).toEqual({ anchor: 100, level: 144, turns: 1 });
+            expect(screen.attrs['aria-label']).toContain(
+                'Gann ↑ 360° $144.00 · 540° $169.00 from $100.00'
+            );
+            expect(
+                screen.ops.some(
+                    (op) => op[0] === 'fillText' && op[1] === '$144.00' && op[2] > geo.xToday
+                )
+            ).toBe(true);
+            expect(screen.ops.some((op) => op[1] === '$121.00' && op[2] > geo.xToday)).toBe(true);
+            const tags = screen.ops.filter(
+                (op) =>
+                    op[0] === 'fillText' &&
+                    ['$144.00', '$169.00', '$121.00', '$100.00'].includes(op[1])
+            );
+            expect(tags).toHaveLength(4);
+            const guides = screen.strokeCalls.filter((c) => c.dash[0] === 1 && c.dash[1] === 4);
+            expect(guides.map((c) => c.xs)).toEqual(tags.map(() => [geo.xToday, geo.plotRight]));
+            expect(new Set(tags.map((op) => op[2])).size).toBe(1);
+            for (const [, label, x, y] of tags) {
+                expect(y).toBeCloseTo(geo.yScale(Number(label.slice(1))));
+                expect(screen.ctx.moveTo).toHaveBeenCalledWith(geo.xToday, y);
+                expect(screen.ctx.lineTo).toHaveBeenCalledWith(geo.plotRight, y);
+                expect(screen.ctx.arc).toHaveBeenCalledWith(
+                    x + screen.ctx.measureText(label).width + 8,
+                    y,
+                    3.6,
+                    0,
+                    Math.PI * 2
+                );
+            }
+            const halves = screen.ctx.arc.mock.calls.filter((args) => args.length === 6);
+            const markerX = tags[0][2] + screen.ctx.measureText(tags[0][1]).width + 8;
+            expect(halves).toEqual([
+                [markerX, geo.yScale(169), 3.6, -Math.PI / 2, Math.PI / 2, false],
+                [markerX, geo.yScale(121), 3.6, -Math.PI / 2, Math.PI / 2, true],
+            ]);
+            expect(geo.yScale(geo.yMin)).toBeCloseTo(geo.plotBottom);
+            expect(geo.yScale(geo.yMax)).toBeCloseTo(geo.plotTop);
+            const tint = screen.strokeCalls.find((call) => call.lineWidth === 2.2);
+            expect(tint.xs).toEqual(geo.pastPoints.slice(-5).map((point) => point.x));
+            const hit = resolveCrosshairHit(geo.pastPoints[13].x, geo);
+            expect(buildValuationCrosshairSnapshot(hit, geo, payload.config).series).toContainEqual(
+                expect.objectContaining({
+                    label: 'Setup 9 · 1W',
+                    formatted: 'Up',
+                    group: 'Technical',
+                })
+            );
+            const narrow = makeStubCanvas(156, 350);
+            const small = renderDecisionChart(narrow, payload);
+            expect(small.watchRows).toHaveLength(4);
+            for (const { y } of small.watchRows) {
+                expect(narrow.ctx.arc).toHaveBeenCalledWith(
+                    small.plotRight + 6,
+                    y,
+                    3.6,
+                    0,
+                    Math.PI * 2
+                );
+                expect(narrow.ctx.lineTo).toHaveBeenCalledWith(small.plotRight + 6, y);
+            }
+            const raw = makeStubCanvas();
+            const legacy = renderDecisionChart(raw, {
+                ...payload,
+                history: { ...history, priceBasisVerified: false },
+            });
+            expect(legacy.latest).toBeNull();
+            expect(legacy.watchRows).toEqual([]);
+            expect(raw.attrs['aria-label']).not.toContain('Gann');
+            expect(raw.strokeCalls.some((call) => call.lineWidth === 2.2)).toBe(false);
+            expect(legacy.yMin).toBe(geo.yMin);
+            expect(legacy.yMax).toBe(geo.yMax);
+            expect(legacy.futureCurves.map((pt) => pt.bands)).toEqual(
+                geo.futureCurves.map((pt) => pt.bands)
+            );
+            expect(legacy.pastPoints[10].study).toBeUndefined();
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    describe('calendar filters and visible price scale', () => {
+        const payload = {
+            config: { symbol: 'XYZ' },
+            history: {
+                priceBasis: 'rawClose',
+                priceBasisVerified: true,
+                prices: Array.from({ length: 105 }, (_, i) => ({
+                    d: new Date(Date.UTC(2024, 11, 23 + 7 * i)).toISOString().slice(0, 10),
+                    c: 106 + i / 2,
+                })),
+            },
+            decision: { snapshotDate: '2026-12-27', verdictLabel: 'CURRENT' },
+            metrics: {
+                price: 151,
+                horizon: 10,
+                targetCagr: 0.08,
+                benchmark: 0.05,
+                riskFreeRate: 0.04,
+                expectedTerminalTotalValue: 260.62,
+                outcomes: [
+                    { id: 'bull', totalReturnCagr: 0.105 },
+                    { id: 'base', totalReturnCagr: 0.054 },
+                    { id: 'bear', totalReturnCagr: -0.024 },
+                ],
+            },
+        };
+
+        it('keeps extreme entry hurdles available on hover without compressing the two year price path', () => {
+            const canvas = makeStubCanvas(684, 350);
+            const geo = renderDecisionChart(canvas, payload);
+            expect(geo.bandToday.strongBuy).toBeCloseTo(76.78, 2);
+            expect(geo.yMin).toBeGreaterThan(geo.bandToday.strongBuy);
+            expect(geo.yMin).toBeLessThan(geo.pastPoints[0].close);
+            expect(geo.yMax).toBeGreaterThan(geo.scenarioRays[0].endValue);
+            expect(geo.yMax).toBeLessThan(geo.scenarioRays[0].terminalTotalValue);
+            expect((geo.yScale(106.5) - geo.yScale(158)) / geo.plotHeight).toBeGreaterThan(0.55);
+            expect(resolveCrosshairHit(geo.xToday + 1, geo).bands.strongBuy).toBeCloseTo(
+                geo.bandToday.strongBuy,
+                0
+            );
+            expect(canvas.ops.some((op) => op[1] === '$76.78')).toBe(false);
+            expect(geo.yTicks.length).toBeGreaterThan(2);
+            const full = renderDecisionChart(canvas, { ...payload, horizonMode: 'full' });
+            expect(full.yMax).toBeGreaterThan(full.scenarioRays[0].terminalTotalValue);
+        });
+
+        it('keeps warm-up weeks, excludes later closes and current signals from historical quarters', () => {
+            const canvas = makeStubCanvas(684, 350);
+            const dateRange = { from: '2026-07-01', to: '2026-09-30' };
+            const geo = renderDecisionChart(canvas, { ...payload, dateRange });
+            expect(geo.xToday).toBe(geo.plotRight);
+            expect(geo.futureCurves).toEqual([]);
+            expect(geo.watchRows).toEqual([]);
+            expect(geo.scenarioRays).toEqual([]);
+            expect(geo.pastPoints[0].study.bands.mean).toBeGreaterThan(100);
+            expect(resolveCrosshairHit(geo.plotLeft, geo).channel.x1).toBeLessThan(geo.plotLeft);
+            expect(resolveCrosshairHit(geo.plotRight, geo).date).toBe('2026-09-21');
+            expect(canvas.attrs['aria-label']).toContain('2026-07-01 to 2026-09-30');
+            expect(canvas.attrs['aria-label']).not.toContain('CURRENT');
+            expect(canvas.ops.some((op) => op[1] === 'Jul')).toBe(true);
+            expect(canvas.ops.some((op) => op[1] === 'Oct')).toBe(false);
+            const moved = renderDecisionChart(canvas, {
+                ...payload,
+                dateRange,
+                metrics: { ...payload.metrics, price: 2000 },
+            });
+            expect(moved.yMax).toBe(geo.yMax);
+            expect(moved.yMin).toBe(geo.yMin);
+        });
+
+        it('projects from the snapshot even in a later quarter beyond the default cone', () => {
+            const canvas = makeStubCanvas(684, 350);
+            const dateRange = { from: '2029-04-01', to: '2029-06-30' };
+            const geo = renderDecisionChart(canvas, { ...payload, dateRange });
+            expect(geo.xToday).toBe(geo.plotLeft);
+            expect(geo.pastPoints).toEqual([]);
+            const first = resolveCrosshairHit(geo.plotLeft, geo);
+            const last = resolveCrosshairHit(geo.plotRight, geo);
+            expect(first.date).toBe(dateRange.from);
+            expect(last.date).toBe(dateRange.to);
+            expect(first.yearsAhead).toBeGreaterThan(2);
+            expect(first.baseValue).toBeCloseTo(151 * 1.054 ** first.yearsAhead);
+            expect(first.bands.buy).toBeCloseTo(geo.futureCurves[0].bands.buy);
+            expect(last.baseValue).toBeCloseTo(geo.scenarioRays[1].endValue);
+            expect(buildValuationCrosshairSnapshot(first, geo, payload.config).dateLabel).toContain(
+                'Apr 01, 2029'
+            );
+            expect(canvas.attrs['aria-label']).toContain('Projected');
+            expect(canvas.attrs['aria-label']).not.toContain('Week of');
+        });
+
+        it('omits provisional week closes and identifies projected dividend reinvestment', () => {
+            const canvas = makeStubCanvas(684, 350);
+            const config = { symbol: 'XYZ', market: { dividendYield: 1.6 } };
+            const geo = renderDecisionChart(canvas, {
+                ...payload,
+                config,
+                history: { ...payload.history, asOf: '2026-12-24' },
+                dateRange: { from: '2026-10-01', to: '2027-04-01' },
+            });
+            expect(canvas.attrs['aria-label']).toContain('Week of 2026-12-14');
+            expect(canvas.attrs['aria-label']).toContain('Projected total return');
+            const hit = resolveCrosshairHit(geo.plotRight, geo);
+            expect(buildValuationCrosshairSnapshot(hit, geo, config).dateLabel).toBe(
+                'Apr 01, 2027 · TR'
+            );
+        });
+
+        it('clips to the data and model horizon and renders empty dates without stale values', () => {
+            const canvas = makeStubCanvas(684, 350);
+            const render = (from, to) =>
+                renderDecisionChart(canvas, { ...payload, dateRange: { from, to } });
+            const both = render('2026-10-01', '2027-03-31');
+            expect(both.includesToday).toBe(true);
+            expect(both.xTimeScale(both.todayMs)).toBeCloseTo(both.xToday);
+            expect(both.futureCurves[0].t).toBe(0);
+            expect(render(null, '2025-03-31').minPastMs).toBe(Date.parse('2024-12-23'));
+            expect(render('2026-01-01', null).maxFutureMs).toBe(both.todayMs);
+            expect(render('2029-01-01', null).futureYears).toBe(10);
+            expect(render('2020-01-01', '2020-12-31')).toBeNull();
+            expect(render('2026-07-01', '2026-07-02')).toBeNull();
+            expect(render('2038-01-01', '2038-12-31')).toBeNull();
+            expect(canvas.attrs['aria-label']).toBe('No data in selected range');
+        });
+    });
+
+    it('fits through the last completed week using history before the one-year viewport', () => {
+        const prices = Array.from({ length: 105 }, (_, i) => ({
+            d: new Date(Date.UTC(2024, 11, 23 + i * 7)).toISOString().slice(0, 10),
+            c: 100 + i,
+        }));
+        const payload = {
+            config: { symbol: 'XYZ', market: { price: 204 } },
+            decision: {
+                snapshotDate: '2026-12-24',
+                bands: { strongBuy: 80, buy: 120, fair: 190, sell: 240 },
+            },
+            metrics: { price: 204 },
+            history: { priceBasis: 'rawClose', priceBasisVerified: true, prices },
+        };
+        const canvas = makeStubCanvas(684, 350);
+        const geo = renderDecisionChart(canvas, payload);
+        expect(geo.pastPoints).toHaveLength(52);
+        const center = canvas.strokeCalls.find((call) => call.dash[0] === 6);
+        expect(center.xs[0]).toBeLessThan(geo.plotLeft);
+        expect(center.xs[1]).toBe(geo.pastPoints[50].x);
+        const first = resolveCrosshairHit(geo.pastPoints[0].x, geo);
+        expect(first.channel.x2).toBe(first.x);
+        expect(first.channel.x1).toBeLessThan(geo.plotLeft);
+        const partial = resolveCrosshairHit(geo.xToday, geo);
+        expect(partial.date).toBe('2026-12-21');
+        expect(partial.channel).toBeNull();
+        const snap = buildValuationCrosshairSnapshot(partial, geo, payload.config);
+        expect(snap.series.map((s) => s.label)).not.toContain('QSTDD');
+    });
+
+    it('keeps the outer rails and trend price when five QSTDD prices would wrap', () => {
+        const channel = { levels: [157, 173, 190, 209, 230].map((end) => ({ end })) };
+        const bands = { strongBuy: 125, buy: 156, fair: 200, sell: 226 };
+        const hit = {
+            side: 'past',
+            close: 207.35,
+            date: '2026-09-28',
+            channel,
+            study: { bands: { lower: 145, mean: 180, upper: 216 } },
+        };
+        const read = (width, tracked) =>
+            buildValuationCrosshairSnapshot(
+                {
+                    ...hit,
+                    bands: tracked ? bands : null,
+                    zoneLabel: tracked ? 'RICH' : 'Untracked',
+                },
+                { width },
+                { symbol: 'XYZ' }
+            )
+                .series.filter((s) => s.key === 'log' || s.key === 'bands')
+                .map((s) => s.formatted);
+        const full = ['$157 / $173 / $190 / $209 / $230', '$145 / $180 / $216'];
+        const compact = ['$157 / $190 / $230', '$145 / $180 / $216'];
+        expect(read(624, true)).toEqual(full);
+        expect(read(400, true)).toEqual(compact);
+        expect(read(400, false)).toEqual(full);
+        expect(read(290, false)).toEqual(compact);
+        expect(read(624, true)).toEqual(full);
+        expect(channel.levels).toHaveLength(5);
+    });
+
+    it.each(['Top', 'Bottom'])(
+        'explains a %s on its confirmation week and refits to that week',
+        (side) => {
+            const flip = side === 'Bottom';
+            const values = [
+                ...new Array(52).fill(100),
+                100,
+                110,
+                120,
+                110,
+                100,
+                105,
+                110,
+                120,
+                130,
+                120,
+                110,
+                115,
+                121,
+                105,
+                111,
+                108,
+            ];
+            const rows = values.map((price, i) => ({
+                d: new Date(NOW_MS + (i - values.length + 1) * 7 * 86400000)
+                    .toISOString()
+                    .slice(0, 10),
+                c: flip ? 210 - price : price,
+            }));
+            const bands = { strongBuy: 80, buy: 94, fair: 105, sell: 138 };
+            const payload = {
+                config: { symbol: 'XYZ', market: { price: 100 } },
+                decision: { bands, snapshotDate: rows[rows.length - 1].d },
+                metrics: { price: 100 },
+                history: {
+                    priceBasis: 'rawClose',
+                    priceBasisVerified: true,
+                    prices: rows,
+                    valuationHistory: [{ d: rows[0].d, ...bands }],
+                },
+            };
+            const canvas = makeStubCanvas(684, 350);
+            const geo = renderDecisionChart(canvas, payload);
+            const signal = geo.pastPoints[65];
+            const hit = resolveCrosshairHit(signal.x, geo);
+            expect(hit.channel.x2).toBe(signal.x);
+            expect(hit.channel.x1).toBe(geo.pastPoints[14].x);
+            expect(hit.study.structure.side).toBe(side);
+            expect(resolveCrosshairHit(geo.pastPoints[50].x, geo).channel).toBeNull();
+            const flatHit = resolveCrosshairHit(geo.pastPoints[51].x, geo);
+            const flatSnap = buildValuationCrosshairSnapshot(flatHit, geo, payload.config);
+            expect(flatSnap.series.find((s) => s.key === 'log').formatted).toMatch(/^\$[\d.]+$/);
+            const snap = buildValuationCrosshairSnapshot(hit, geo, payload.config);
+            expect(snap.dateLabel).toMatch(/^[A-Z][a-z]{2} \d{2}, 2026$/);
+            const logReading = snap.series.find((s) => s.key === 'log');
+            expect(logReading.label).toBe('QSTDD');
+            expect(logReading.formatted).toMatch(/^\$[\d.]+( \/ \$[\d.]+){4}$/);
+            const bollinger = snap.series.find((s) => s.key === 'bands');
+            expect(bollinger.formatted).toMatch(/^\$[\d.]+( \/ \$[\d.]+){2}$/);
+            expect(snap.series).toContainEqual(
+                expect.objectContaining({
+                    label: side,
+                    formatted: flip ? '↑ $100.00' : '↓ $110.00',
+                })
+            );
+            const hover = makeStubCanvas(684, 350);
+            renderDecisionChart(hover, payload, {}, hit);
+            expect(hover.attrs['aria-label']).toContain(
+                'QSTDD 52w ' + hit.channel.position.toFixed(2) + 'σ'
+            );
+            const center = hover.strokeCalls.find((c) => c.dash[0] === 6);
+            expect(center.xs).toEqual([hit.channel.x1, signal.x]);
+            const rails = hover.strokeCalls.filter(
+                (call) =>
+                    call.xs.length === 2 && call.xs[0] === center.xs[0] && call.xs[1] === signal.x
+            );
+            expect(rails.map((call) => call.lineWidth)).toEqual([1, 0.8, 1, 0.8, 1]);
+            expect(rails.map((call) => call.dash)).toEqual([[], [], [6, 4], [], []]);
+            expect(
+                hover.strokeCalls.some(
+                    (c) =>
+                        c.dash[0] === 3 && c.xs[0] === geo.pastPoints[62].x && c.xs[1] === signal.x
+                )
+            ).toBe(true);
+        }
+    );
 
     it('handles full horizon scale break, valid t=T samples, log-ratio symmetry, and yMax_full >= terminalBullTotalValue', () => {
         const goog = loadJson('data/analysis/GOOG.json');
@@ -488,15 +917,16 @@ describe('decisionChart (WO4)', () => {
         const untrackedPastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
         const untrackedPastSnap = buildValuationCrosshairSnapshot(untrackedPastHit, geo, goog, {});
         expect(untrackedPastSnap.chartKey).toBe('valuation');
-        const expectedUntrackedLabels = untrackedPastHit.peRef
-            ? ['GOOG', 'Zone', 'Hist P/E']
-            : ['GOOG', 'Zone'];
+        const expectedUntrackedLabels = untrackedPastHit.peRef ? ['GOOG', 'Hist P/E'] : ['GOOG'];
         expect(untrackedPastSnap.series.map((s) => s.label)).toEqual(expectedUntrackedLabels);
 
         const trackedPastHit = resolveCrosshairHit(geo.xToday - 15, geo);
         const trackedPastSnap = buildValuationCrosshairSnapshot(trackedPastHit, geo, goog, {});
         expect(trackedPastSnap.series.map((s) => s.label)).toEqual([
             'GOOG',
+            'QSTDD',
+            'BB 20',
+            'RSI 14',
             'Zone',
             'Sell',
             'Rich',
@@ -504,9 +934,19 @@ describe('decisionChart (WO4)', () => {
             'Deep',
         ]);
 
+        expect(
+            trackedPastSnap.series.filter((s) => s.group === 'Technical').map((s) => s.key)
+        ).toEqual(['price', 'log', 'bands', 'rsi']);
+        expect(
+            trackedPastSnap.series.filter((s) => s.group === 'Valuation').map((s) => s.key)
+        ).toEqual(['zone', 'sell', 'rich', 'buy', 'deep']);
         const futureHit = resolveCrosshairHit(geo.xToday + 40, geo);
         const futureSnap = buildValuationCrosshairSnapshot(futureHit, geo, goog, {});
         expect(futureSnap.dateLabel).toContain('Y');
+        expect([...new Set(futureSnap.series.map((s) => s.group))]).toEqual([
+            'Scenarios',
+            'Valuation',
+        ]);
         expect(futureSnap.series.map((s) => s.label)).toEqual([
             'Bull',
             'Base',
@@ -575,6 +1015,23 @@ describe('decisionChart (WO4)', () => {
 
             onLeave();
             expect(externalUpdates[externalUpdates.length - 1]).toBeNull();
+            const onTouch = Array.from(canvas.listeners.get('touchstart'))[0];
+            const viewport = jest.replaceProperty(window, 'innerWidth', 390);
+            try {
+                const count = externalUpdates.length;
+                onTouch({ touches: [{ clientX: geo.xToday - 20 }] });
+                onMove({ pointerType: 'touch', clientX: geo.xToday - 20 });
+                onMove({ pointerType: 'mouse', clientX: geo.xToday - 20 });
+                viewport.replaceValue(1024);
+                onMove({ pointerType: 'touch', clientX: geo.xToday - 20 });
+                expect(externalUpdates).toHaveLength(count);
+                onMove({ pointerType: 'mouse', clientX: geo.xToday - 20 });
+                expect(externalUpdates[externalUpdates.length - 1].chartKey).toBe('valuation');
+                onTouch({ touches: [{ clientX: geo.xToday - 20 }] });
+                expect(externalUpdates[externalUpdates.length - 1]).toBeNull();
+            } finally {
+                viewport.restore();
+            }
             detach();
         } finally {
             setCrosshairExternalUpdate(null);
@@ -582,7 +1039,7 @@ describe('decisionChart (WO4)', () => {
         }
     });
 
-    it('harmonizes past zone seams, attenuated future dashed bands, white-alpha TODAY divider, and gradients', () => {
+    it('keeps historical zones borderless under the silver technical band', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
@@ -603,7 +1060,7 @@ describe('decisionChart (WO4)', () => {
             {}
         );
 
-        // Past valuation zone boundaries are stroked as solid 1px semi-transparent seams
+        // No historical valuation seams. The ribbon stops at the last measured close.
         const pastZoneBorders = fallbackCanvas.strokeCalls.filter(
             (c) =>
                 c.lineWidth === 1 &&
@@ -611,7 +1068,15 @@ describe('decisionChart (WO4)', () => {
                 typeof c.strokeStyle === 'string' &&
                 c.strokeStyle.includes('0.48)')
         );
-        expect(pastZoneBorders.length).toBe(4);
+        expect(pastZoneBorders).toHaveLength(0);
+        const ribbon = fallbackCanvas.fillCalls.find((c) => String(c.fillStyle).endsWith('0.12)'));
+        expect(ribbon.minX).toBeGreaterThan(fallbackGeo.plotLeft);
+        expect(ribbon.maxX).toBeLessThanOrEqual(fallbackGeo.xToday);
+        expect(
+            fallbackCanvas.fillCalls.filter(
+                (c) => c.minX === fallbackGeo.xToday && c.maxX === fallbackGeo.plotRight
+            )
+        ).toHaveLength(6);
 
         // Future dashed iso-CAGR curves use attenuated alpha (not opaque #34a853/#f0b90b/#ea4335)
         const futureDashedBands = fallbackCanvas.strokeCalls.filter(
@@ -662,16 +1127,70 @@ describe('decisionChart (WO4)', () => {
         expect(historyFallback).toBeDefined();
 
         // 2. With createLinearGradient (Canvas gradient path)
-        const gradCanvas = makeStubCanvas(672, 226, { withGradients: true });
-        renderDecisionChart(gradCanvas, { config: goog, history, decision, metrics }, {});
-        expect(gradCanvas.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
+        const gradCanvas = makeStubCanvas(672, 350, { withGradients: true });
+        const geo = renderDecisionChart(
+            gradCanvas,
+            { config: goog, history, decision, metrics },
+            {}
+        );
+        expect(gradCanvas.ctx.createLinearGradient).toHaveBeenCalledTimes(4);
+        const point = geo.pastPoints[60];
+        const inspection = resolveCrosshairHit(point.x, geo);
+        const inspected = makeStubCanvas(672, 350);
+        renderDecisionChart(
+            inspected,
+            { config: goog, history, decision, metrics },
+            {},
+            inspection
+        );
+        for (const canvas of [gradCanvas, inspected]) {
+            const labels = canvas.ops.filter((op) => op[0] === 'fillText').map((op) => op[1]);
+            expect(labels).not.toContain('30');
+            expect(labels).not.toContain('70');
+            expect(labels).not.toContain('RSI 14');
+            expect(labels).not.toContain(geo.latest.rsi.toFixed(1));
+            expect(labels).not.toContain(point.study.rsi.toFixed(1));
+        }
+        expect(inspected.attrs['aria-label']).toContain(
+            'Selected RSI ' + point.study.rsi.toFixed(1)
+        );
+        expect(buildValuationCrosshairSnapshot(inspection, geo, goog).series).toContainEqual(
+            expect.objectContaining({
+                group: 'Technical',
+                label: 'RSI 14',
+                formatted: point.study.rsi.toFixed(1),
+            })
+        );
         const gradStrokes = gradCanvas.strokeCalls.filter(
             (c) => c.lineWidth === 1.5 && c.strokeStyle?.type === 'linearGradient'
         );
         expect(gradStrokes.length).toBe(2);
     });
 
-    it('clamps past valuation band fills flush to plotLeft and xToday when weekly prices start after minPastMs', () => {
+    it.each([
+        [1, '#ffae91'],
+        [-1, '#89d8ff'],
+    ])('tints weekly price segments only after RSI warms up (%i)', (direction, color) => {
+        const prices = Array.from({ length: 17 }, (_, i) => ({
+            d: new Date(Date.UTC(2026, 6, 3 + i * 7)).toISOString().slice(0, 10),
+            c: 100 + direction * i,
+        }));
+        const canvas = makeStubCanvas(684, 350);
+        const geo = renderDecisionChart(canvas, {
+            config: { symbol: 'XYZ', market: { price: 100 } },
+            decision: { snapshotDate: '2026-10-24' },
+            metrics: { price: 100 },
+            history: { priceBasis: 'rawClose', priceBasisVerified: true, prices },
+        });
+        const tints = canvas.strokeCalls.filter(
+            (call) => call.lineWidth === 2 && call.strokeStyle === color
+        );
+        expect(tints).toHaveLength(3);
+        expect(tints[0].xs).toEqual(geo.pastPoints.slice(13, 15).map((pt) => pt.x));
+        expect(geo.yScale(geo.yMin)).toBeCloseTo(geo.plotBottom);
+    });
+
+    it('leaves sparse history unshaded even when an EPS valuation is available', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = {
             symbol: 'GOOG',
@@ -709,7 +1228,7 @@ describe('decisionChart (WO4)', () => {
         const pastBandFills = canvas.fillCalls.filter(
             (f) => f.minX === rendered.plotLeft && f.maxX === rendered.xToday
         );
-        expect(pastBandFills.length).toBe(5);
+        expect(pastBandFills).toHaveLength(0);
     });
 
     it('uses true PIT valuationHistory without fabricating untracked history or clobbering on EPS basis mismatch', () => {
@@ -804,7 +1323,19 @@ describe('decisionChart (WO4)', () => {
         const alignedPastFills = pitCanvas.fillCalls.filter(
             (f) => Math.abs((f.minX ?? -1) - pitStartX) < 1e-6 && f.maxX === pitGeo.xToday
         );
-        expect(alignedPastFills.length).toBe(5);
+        expect(alignedPastFills).toHaveLength(5);
+        expect(alignedPastFills.every((fill) => fill.globalAlpha === 0.55)).toBe(true);
+        expect(
+            pitCanvas.fillCalls
+                .filter((f) => f.minX === pitGeo.xToday)
+                .every((f) => f.globalAlpha === 1)
+        ).toBe(true);
+        const changeX = pitGeo.xPastScale(Date.parse('2026-08-04T00:00:00Z'));
+        expect(pitCanvas.ctx.lineTo).toHaveBeenCalledWith(changeX, pitGeo.yScale(192));
+        expect(pitCanvas.ctx.lineTo).toHaveBeenCalledWith(
+            pitGeo.xToday,
+            Math.max(pitGeo.plotTop, pitGeo.yScale(378))
+        );
 
         // 3. Brand-new ticker (firstPitMs at TODAY) renders zero fake historical band polygons
         const brandNewHistory = {
@@ -826,7 +1357,7 @@ describe('decisionChart (WO4)', () => {
         expect(anyPastFills.length).toBe(0);
     });
 
-    it('renders muted peReferenceHistory strictly on untracked dates without altering Y-domain', () => {
+    it('keeps historical P/E available only on hover without altering the Y-domain', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
@@ -889,28 +1420,14 @@ describe('decisionChart (WO4)', () => {
         expect(geoWithRef.yMax).toBeCloseTo(geoWithoutRef.yMax, 6);
 
         const mutedFill = canvas.fillCalls.find((f) => f.fillStyle === 'rgba(139, 148, 158, 0.10)');
-        expect(mutedFill).toBeDefined();
-        expect(mutedFill.maxX).toBeLessThan(
-            geoWithRef.xPastScale(Date.parse('2025-11-14T00:00:00Z'))
-        );
-
-        const dottedPeEdges = canvas.strokeCalls.filter(
-            (c) => c.dash.length === 2 && c.dash[0] === 2 && c.dash[1] === 3
-        );
-        expect(dottedPeEdges.length).toBe(2);
-        const dashedPeMedian = canvas.strokeCalls.filter(
-            (c) => c.dash.length === 2 && c.dash[0] === 4 && c.dash[1] === 3
-        );
-        expect(dashedPeMedian.length).toBe(1);
-        const trackedSeam = canvas.strokeCalls.find(
-            (c) => c.dash.length === 2 && c.dash[0] === 2 && c.dash[1] === 4
-        );
-        expect(trackedSeam).toBeDefined();
+        expect(mutedFill).toBeUndefined();
+        const firstTrackedX = geoWithRef.xPastScale(geoWithRef.firstPitMs);
+        expect(canvas.fillCalls.some((f) => f.minX !== null && f.minX < firstTrackedX)).toBe(false);
 
         const untrackedHit = resolveCrosshairHit(geoWithRef.pastPoints[0].x, geoWithRef);
         const untrackedSnap = buildValuationCrosshairSnapshot(untrackedHit, geoWithRef, goog, {});
-        expect(untrackedSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone', 'Hist P/E']);
-        expect(untrackedSnap.series[2].formatted).toContain('Med–P75');
+        expect(untrackedSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Hist P/E']);
+        expect(untrackedSnap.series[1].formatted).toContain('P50–75');
 
         const trackedHit = resolveCrosshairHit(geoWithRef.pastPoints[2].x, geoWithRef);
         const trackedSnap = buildValuationCrosshairSnapshot(trackedHit, geoWithRef, goog, {});
@@ -951,19 +1468,19 @@ describe('decisionChart (WO4)', () => {
         expect(drawnTexts).not.toContain('BUY');
         expect(drawnTexts).not.toContain('DEEP');
 
-        const leftBandTexts = drawnTextOps.filter(
-            (op) => op[2] > geo.plotLeft && op[2] < geo.xToday && String(op[1]).startsWith('$')
-        );
-        expect(leftBandTexts.length).toBe(4);
-        const sortedLeftY = leftBandTexts.map((op) => op[3]).sort((a, b) => a - b);
-        for (let i = 1; i < sortedLeftY.length; i++) {
-            expect(sortedLeftY[i] - sortedLeftY[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);
-        }
-
-        const currentPriceTexts = drawnTextOps.filter(
+        const centerPrices = drawnTextOps.filter(
             (op) => op[2] >= geo.xToday && op[2] < geo.xToday + 30 && String(op[1]).startsWith('$')
         );
-        expect(currentPriceTexts.length).toBe(1);
+        expect(centerPrices).toHaveLength(5);
+        const rows = centerPrices.map((op) => op[3]).sort((a, b) => a - b);
+        for (let i = 1; i < rows.length; i++) {
+            expect(rows[i] - rows[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);
+        }
+        expect(
+            drawnTextOps.some(
+                (op) => op[2] > geo.plotLeft && op[2] < geo.xToday && String(op[1]).startsWith('$')
+            )
+        ).toBe(false);
         const pillBoxes = canvas.ops.filter(
             (op) => op[0] === 'roundRect' && op[2] >= geo.plotTop && op[4] >= CHART_FONT_SIZE + 8
         );
@@ -983,11 +1500,20 @@ describe('decisionChart (WO4)', () => {
         const tightBandOps = tightCanvas.ops.filter(
             (op) =>
                 op[0] === 'fillText' &&
-                op[2] > tightGeo.plotLeft &&
-                op[2] < tightGeo.xToday &&
+                op[2] > tightGeo.xToday &&
+                op[2] < tightGeo.xToday + 30 &&
                 String(op[1]).startsWith('$')
         );
         expect(tightBandOps.length).toBe(4);
+        expect(
+            tightCanvas.ops.some(
+                (op) =>
+                    op[0] === 'fillText' &&
+                    op[2] > tightGeo.plotLeft &&
+                    op[2] < tightGeo.xToday &&
+                    String(op[1]).startsWith('$')
+            )
+        ).toBe(true);
         const tightY = tightBandOps.map((op) => op[3]).sort((a, b) => a - b);
         for (let i = 1; i < tightY.length; i++) {
             expect(tightY[i] - tightY[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);

@@ -77,11 +77,11 @@ export async function executeCommand(command, context) {
         ? commandMap[cmdLower]
         : undefined;
     if (
-        cmdLower === 'all' &&
+        ['all', 'alltime', 'summary'].includes(cmdLower) &&
         args.length === 0 &&
         (await handleActiveValuationShortcut(cmdLower, args, enhancedContext))
     ) {
-        // Handled as valuation horizon expansion while a ticker chart is active.
+        // The active decision chart owns its date range and summary.
     } else if (handler) {
         await handler(args, enhancedContext);
     } else if (await handleActiveValuationShortcut(cmdLower, args, enhancedContext)) {

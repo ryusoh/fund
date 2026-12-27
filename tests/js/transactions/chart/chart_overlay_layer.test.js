@@ -94,7 +94,11 @@ describe('crosshair overlay layer', () => {
     }
 
     /** Point the chart manager at a stubbed contribution renderer. */
-    function createManager({ chartModule, stateModule, drawChart = () => {} }) {
+    function createManager({
+        chartModule,
+        stateModule,
+        drawChart = /** @type {(ctx: CanvasRenderingContext2D) => void} */ (() => {}),
+    }) {
         chartModule.__chartTestables.rendererCache.contribution = {
             drawContributionChart: drawChart,
         };
@@ -363,6 +367,8 @@ describe('crosshair overlay layer', () => {
         overlayCtx.clearRect.mockClear();
 
         Object.defineProperty(base, 'offsetWidth', { value: 0, configurable: true });
+        manager.paintGlow(1001);
+        expect(overlayCtx.clearRect).not.toHaveBeenCalled();
         manager.redraw();
         await animation.frame(1001);
 

@@ -2,6 +2,7 @@ import {
     COMMAND_ALIASES,
     STATS_SUBCOMMANDS,
     PLOT_SUBCOMMANDS,
+    DECISION_COMMANDS,
     HELP_SUBCOMMANDS,
     VALUATION_HORIZON_FLAGS,
 } from './constants.js';
@@ -96,16 +97,16 @@ function isStandaloneValuationTicker(token) {
     return analysisTickerSymbols.some((sym) => sym.toLowerCase() === lower);
 }
 
-function isPlotValuationSubcommand(parts) {
+function isDecisionCommand(parts) {
     return (
         (parts[0] === 'plot' || parts[0] === 'p') &&
-        (parts[1] === 'valuation' || parts[1] === 'val') &&
+        DECISION_COMMANDS.includes(parts[1]) &&
         parts.length >= 3
     );
 }
 
 function getPlotMatches(parts) {
-    if (isPlotValuationSubcommand(parts)) {
+    if (isDecisionCommand(parts)) {
         if (parts.length >= 4) {
             const flagPrefix = parts[3] ? parts[3].toLowerCase() : '';
             return flagPrefix
@@ -189,9 +190,9 @@ function applyAutocomplete(input, matches, hasSpace, parts) {
     const completed = autocompleteState.matches[autocompleteState.index];
     const suffix = matches.length === 1 ? ' ' : '';
 
-    if (hasSpace && isPlotValuationSubcommand(parts) && parts.length >= 4) {
+    if (hasSpace && isDecisionCommand(parts) && parts.length >= 4) {
         input.value = `${parts[0]} ${parts[1]} ${resolveCanonicalTicker(parts[2])} ${completed}${suffix}`;
-    } else if (hasSpace && (isPlotValuationSubcommand(parts) || isRatesTicker(parts))) {
+    } else if (hasSpace && (isDecisionCommand(parts) || isRatesTicker(parts))) {
         input.value = `${parts[0]} ${parts[1]} ${completed}${suffix}`;
     } else if (hasSpace && isValuationPaneVisible() && isStandaloneValuationTicker(parts[0])) {
         input.value = `${resolveCanonicalTicker(parts[0])} ${completed}${suffix}`;
@@ -220,7 +221,13 @@ export function autocompleteCommand(input) {
 
     const hasSpace = searchPrefix.includes(' ');
     const parts = searchPrefix.split(' ');
-    if (/^(stats|s) rates $/i.test(val)) {
+    if (
+        /^(stats|s) rates $/i.test(val) ||
+        (val.endsWith(' ') &&
+            (parts.length === 2 || (parts.length === 3 && isStandaloneValuationTicker(parts[2]))) &&
+            ['plot', 'p'].includes(parts[0]) &&
+            DECISION_COMMANDS.includes(parts[1]))
+    ) {
         parts.push('');
     }
     let matches = [];

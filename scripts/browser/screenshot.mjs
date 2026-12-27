@@ -22,10 +22,10 @@
  *   make screenshot URL=/terminal/ ARGS='--keys analysis --keys "analysis ANET"
  *       --settle 1500 --el "#analysisSection" --probe "#analysisSection" --wait 1800'
  *   # Capture multiple states in a single Chromium + dev-server session
- *   # (ideal for side-by-side comparisons like `plot composition` vs `plot valuation`):
+ *   # (ideal for side-by-side comparisons like `plot composition` vs `plot decision`):
  *   node scripts/browser/screenshot.mjs /terminal/ --settle 1200 --wait 1000 \
  *       --shot "plot composition|#runningAmountSection|screenshots/ref-composition.png" \
- *       --shot "plot valuation goog|#analysisSection|screenshots/valuation-goog-after.png"
+ *       --shot "plot decision goog|#analysisSection|screenshots/decision-goog-after.png"
  *
  * --keys is repeatable: each command is dispatched into the terminal input and
  * executed in order, with --settle MS (default 1000) between them. Dispatch is

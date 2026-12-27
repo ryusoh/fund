@@ -69,6 +69,46 @@ describe('terminal crosshair tooltip reuse', () => {
         expect(secondRows[1].querySelector('.terminal-crosshair-value').textContent).toBe('$45');
     });
 
+    it('reuses grouped rows and rebuilds when a reading changes groups', () => {
+        const quote = { key: 'price', label: 'NVDA', formatted: '$100' };
+        const frame = {
+            chartKey: 'valuation',
+            series: [
+                quote,
+                { key: 'rsi', label: 'RSI 14', group: 'Technical', formatted: '54' },
+                { key: 'bb', label: 'BB 20', group: 'Technical', formatted: '$92 / $100 / $108' },
+                { key: 'zone', label: 'Zone', group: 'Valuation', formatted: 'FAIR' },
+            ],
+        };
+        updateTerminalCrosshair(frame, null);
+        const overlay = document.getElementById('terminalCrosshairOverlay');
+        const groups = overlay.querySelectorAll('[role="group"]');
+        expect(Array.from(groups, (group) => group.getAttribute('aria-label'))).toEqual([
+            'Technical',
+            'Valuation',
+        ]);
+        expect(overlay.textContent).not.toMatch(/Technical|Valuation/);
+        expect(groups[0].querySelectorAll('.terminal-crosshair-row')).toHaveLength(2);
+        const rsi = groups[0].querySelector('.terminal-crosshair-row');
+        frame.series[1].formatted = '48';
+        updateTerminalCrosshair(frame, null);
+        expect(overlay.querySelector('.terminal-crosshair-group .terminal-crosshair-row')).toBe(
+            rsi
+        );
+        expect(rsi.textContent).toContain('48');
+        frame.series[2].group = 'Valuation';
+        updateTerminalCrosshair(frame, null);
+        expect(
+            overlay.querySelectorAll('[aria-label="Valuation"] .terminal-crosshair-row')
+        ).toHaveLength(2);
+        frame.series[1].group = 'Scenarios';
+        updateTerminalCrosshair(frame, null);
+        expect(overlay.querySelector('[aria-label="Scenarios"]')).not.toBeNull();
+        expect(overlay.textContent).not.toMatch(/Scenarios|Valuation/);
+        updateTerminalCrosshair(snapshot([quote]), null);
+        expect(overlay.querySelector('.terminal-crosshair-group')).toBeNull();
+    });
+
     it('does not request an animation frame while the tooltip is already showing', () => {
         const values = [{ key: 'balance', label: 'Balance', color: '#ff0', formatted: '$100' }];
         updateTerminalCrosshair(snapshot(values), null);
