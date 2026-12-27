@@ -1,6 +1,6 @@
 {
     "symbol": "TSM",
-    "asOf": "2026-12-26T18:37:56.915388+00:00",
+    "asOf": "2026-12-27T01:54:12.012584+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -471,6 +471,14 @@
         },
         {
             "d": "2026-12-26",
+            "strongBuy": 260.0867,
+            "buy": 323.5619,
+            "fair": 416.1975,
+            "sell": 468.6848,
+            "eps": 17.1381
+        },
+        {
+            "d": "2026-12-27",
             "strongBuy": 260.0867,
             "buy": 323.5619,
             "fair": 416.1975,

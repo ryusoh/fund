@@ -1,6 +1,6 @@
 {
     "symbol": "ANET",
-    "asOf": "2026-12-26T18:32:43.051793+00:00",
+    "asOf": "2026-12-27T01:50:02.001508+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -2912,6 +2912,14 @@
         },
         {
             "d": "2026-12-26",
+            "strongBuy": 128.348,
+            "buy": 174.2465,
+            "fair": 247.8808,
+            "sell": 292.7229,
+            "eps": 4.04
+        },
+        {
+            "d": "2026-12-27",
             "strongBuy": 128.348,
             "buy": 174.2465,
             "fair": 247.8808,

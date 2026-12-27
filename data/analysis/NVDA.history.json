@@ -1,6 +1,6 @@
 {
     "symbol": "NVDA",
-    "asOf": "2026-12-26T18:35:39.619704+00:00",
+    "asOf": "2026-12-27T01:52:39.720728+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -800,6 +800,14 @@
         },
         {
             "d": "2026-12-26",
+            "strongBuy": 198.6853,
+            "buy": 247.1753,
+            "fair": 317.9414,
+            "sell": 358.0374,
+            "eps": 9.2716
+        },
+        {
+            "d": "2026-12-27",
             "strongBuy": 198.6853,
             "buy": 247.1753,
             "fair": 317.9414,
