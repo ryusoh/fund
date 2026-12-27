@@ -9,7 +9,7 @@ assets/logo/.DS_Store
 node_modules/
 # Test coverage reports
 coverage/
-# Headless screenshot output (visual verification, scripts/screenshot.mjs)
+# Headless screenshot output (visual verification, scripts/browser/screenshot.mjs)
 screenshots/
 .DS_Store
 

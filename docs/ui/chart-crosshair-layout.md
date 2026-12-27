@@ -68,7 +68,7 @@ Rules that follow from the cost model:
 
 ## Verify the layer with `make chart-crosshair-check`
 
-`scripts/check_chart_crosshair.mjs` opens every `plot <chart>` in headless Chromium,
+`tests/browser/check_chart_crosshair.mjs` opens every `plot <chart>` in headless Chromium,
 hovers it, and fails unless the overlay exists, is box-aligned over the chart canvas,
 `position: absolute`, `pointer-events: none`, has painted pixels, the DOM tooltip listed
 series rows, and a chart that is render-free at rest started zero chart renders while
@@ -101,7 +101,7 @@ the "plot broke before drawing" case.
 
 Below 768px the terminal is hidden and charts switch by touch swipe
 (`js/pages/terminal/mobileControls.js`), so the `plot` handler — and anything it loads
-on the way in — is bypassed. `scripts/check_chart_mobile.mjs` (`make chart-mobile-check`)
+on the way in — is bypassed. `tests/browser/check_chart_mobile.mjs` (`make chart-mobile-check`)
 runs at 390x844 with touch enabled, swipes through all 19 plot charts and every valuation
 chart, then uses real CDP gestures to check discrete valuation horizon switching,
 long-press labels at both horizons, every plot-range/valuation-horizon pairing, and

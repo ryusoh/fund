@@ -99,7 +99,7 @@ setup half-failed is a **vacuous pass** — prefer asserting the precondition
 ## Why `js/ui/cal-heatmap-src/**` is NOT in jest coverage (decided, don't re-add)
 
 It's a maintained fork of the cal-heatmap library, but it's **build source**:
-`scripts/build-calendar.js` esbuild-bundles it to `js/vendor/cal-heatmap.js`, which
+`scripts/build/build-calendar.js` esbuild-bundles it to `js/vendor/cal-heatmap.js`, which
 the page loads via `<script>`. Jest **mocks** `global.CalHeatmap` and never imports
 the `.ts` source or the bundle, and there's no TS transform configured. So adding
 `cal-heatmap-src/**/*.ts` to `collectCoverageFrom` would report ~0% across the whole
@@ -136,15 +136,15 @@ migration doc 3×. Fix: dedent the stray paragraph to the marker's text column
 ## Visual changes aren't testable here — observe the page (it rendered ≠ it looks good)
 
 Unit tests can't see colour/layout/glass. Use `make screenshot URL=/<page>/` and
-read the PNG. `scripts/screenshot.mjs` prints page console errors/exceptions to
+read the PNG. `scripts/browser/screenshot.mjs` prints page console errors/exceptions to
 stderr; pages with an entrance fade-in (e.g. `/calendar/`) need `--wait 2500` or
 they shoot blank. (`timeout` is not on macOS — don't wrap commands in it.)
 
 ## Page-smoke navigation timeouts: reproduce the single page
 
-`make smoke` loads every page, but `scripts/page_smoke.mjs` also accepts one page.
+`make smoke` loads every page, but `tests/browser/page_smoke.mjs` also accepts one page.
 For a page-specific navigation timeout, reproduce it with a command such as
-`node scripts/page_smoke.mjs /terminal/` before blaming product code or changing
+`node tests/browser/page_smoke.mjs /terminal/` before blaming product code or changing
 the timeout. A scoped pass does not erase the failed full run: report both results,
 and don't rerun the unchanged full gate or raise the timeout merely to force green.
 A persistent scoped failure needs diagnosis of the page or its environment.

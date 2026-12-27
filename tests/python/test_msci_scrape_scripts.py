@@ -1,7 +1,7 @@
 import runpy
 from unittest.mock import MagicMock, patch
 
-import scripts.test_msci_scrape as tms
+import scripts.diagnostics.probe_msci_scrape as tms
 
 
 @patch('requests.get')
@@ -47,7 +47,7 @@ def test_main_block_success(mock_print, mock_get):
     mock_response = MagicMock()
     mock_response.text = '<td>P/E Fwd</td><td>15.5</td><td>P/E</td><td>16.5</td>'
     mock_get.return_value = mock_response
-    runpy.run_path('scripts/test_msci_scrape.py', run_name='__main__')
+    runpy.run_path('scripts/diagnostics/probe_msci_scrape.py', run_name='__main__')
 
 
 @patch('requests.get')
@@ -56,4 +56,4 @@ def test_main_block_failure(mock_print, mock_get):
     mock_response = MagicMock()
     mock_response.text = 'some content without pe data'
     mock_get.return_value = mock_response
-    runpy.run_path('scripts/test_msci_scrape.py', run_name='__main__')
+    runpy.run_path('scripts/diagnostics/probe_msci_scrape.py', run_name='__main__')

@@ -1,6 +1,6 @@
 """Local dev server with cache-busting headers.
 
-Usage:  python3 scripts/dev_server.py [port]   (default 8000)
+Usage:  python3 scripts/dev/dev_server.py [port]   (default 8000)
 
 Serves the repo root with Cache-Control: no-store so the browser
 always fetches fresh files — no stale disk-cache surprises.

@@ -399,7 +399,7 @@ controls the vars.
     </section>
     ```
 
-- **Verify:** `node scripts/page_smoke.mjs /terminal/` (needs
+- **Verify:** `node tests/browser/page_smoke.mjs /terminal/` (needs
   `make ensure-playwright` once)
 - **Guardrail:** do NOT copy card markup from `analysis/index.html` — the pane
   blocks are built by `initAnalysisPane` (item 1). Keep `is-hidden`.
@@ -760,7 +760,7 @@ controls the vars.
             },
     ```
 
-- **Verify:** `node scripts/page_smoke.mjs /terminal/`
+- **Verify:** `node tests/browser/page_smoke.mjs /terminal/`
 - **Guardrail:** `TableGlassEffect` uses `document.querySelector`
   (first match only — `js/ui/tableGlassEffect.js:43`), so the existing
   `.chart-card` entry does NOT cover the new pane; this explicit entry is
@@ -785,10 +785,10 @@ controls the vars.
 
 - **Files:** `analysis/index.html`, `css/analysis-proto.css`,
   `js/pages/analysis/visuals.js`, `tests/js/pages/analysis/visuals.test.js`,
-  `scripts/page_smoke.mjs`
+  `tests/browser/page_smoke.mjs`
 - **Change:**
   `git rm analysis/index.html css/analysis-proto.css js/pages/analysis/visuals.js tests/js/pages/analysis/visuals.test.js`
-- **File:** `scripts/page_smoke.mjs`
+- **File:** `tests/browser/page_smoke.mjs`
 - **Find:**
 
     ```js
@@ -809,7 +809,7 @@ controls the vars.
     ```
 
 - **Verify:** `npx jest tests/js/pages/analysis` and
-  `node scripts/page_smoke.mjs`
+  `node tests/browser/page_smoke.mjs`
 - **Guardrail:** run this LAST, only after the terminal pane works. Keep
   `js/pages/analysis/lab.js`, `bayes.js`, `monte_carlo.worker.js` and their
   tests (`bayes.test.js`, `lab*.test.js`, `monte_carlo.worker.test.js`).

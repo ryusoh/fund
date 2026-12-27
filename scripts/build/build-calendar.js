@@ -1,3 +1,4 @@
+// Run npm run vendor:build-calendar from the repository root.
 const esbuild = require('esbuild');
 
 // Default writes the shipped bundle; set CALHEATMAP_OUT to build elsewhere

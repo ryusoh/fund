@@ -7,8 +7,8 @@ class TestCreateIcons(unittest.TestCase):
 
     def setUp(self):
         # Clear module cache to ensure fresh imports
-        if 'scripts.create_icons' in sys.modules:
-            del sys.modules['scripts.create_icons']
+        if 'scripts.build.create_icons' in sys.modules:
+            del sys.modules['scripts.build.create_icons']
 
     @patch('pathlib.Path.exists')
     def test_generate_icons_from_source_not_exists(self, mock_exists):
@@ -19,7 +19,7 @@ class TestCreateIcons(unittest.TestCase):
         mock_pil.Image = MagicMock()
 
         with patch.dict(sys.modules, {'PIL': mock_pil, 'PIL.Image': mock_pil.Image}):
-            import scripts.create_icons as create_icons
+            import scripts.build.create_icons as create_icons
 
             result = create_icons.generate_icons_from_source()
 
@@ -43,7 +43,7 @@ class TestCreateIcons(unittest.TestCase):
         mock_pil.Image.Resampling.LANCZOS = MagicMock()
 
         with patch.dict(sys.modules, {'PIL': mock_pil, 'PIL.Image': mock_image}):
-            import scripts.create_icons as create_icons
+            import scripts.build.create_icons as create_icons
 
             result = create_icons.generate_icons_from_source()
 

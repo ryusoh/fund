@@ -256,10 +256,14 @@ def save_runtime(files: set[Path], route: str, dest: Path) -> None:
 
 def capture(tree: Path, route: str, port: int, dest: Path) -> None:
     before = runtime_files(tree)
+    script = "scripts/browser/screenshot.mjs"
+    if not (tree / script).is_file():
+        # The before checkout can predate the browser directory.
+        script = "scripts/screenshot.mjs"
     subprocess.run(
         [
             "node",
-            "scripts/screenshot.mjs",
+            script,
             route,
             "--port",
             str(port),

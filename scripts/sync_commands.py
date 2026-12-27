@@ -10,6 +10,7 @@ from pathlib import Path
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = ("commands", "agents", "rules")
+CONFIGS = ("settings.json", "launch.json")
 LINK = Path("../.agents/skills")
 
 
@@ -94,15 +95,16 @@ def render(root: Path) -> None:
     for directory in ("agents", "rules"):
         for path in (source / directory).glob("*.md"):
             shutil.copyfile(path, out / directory / path.name)
-    if (source / "settings.json").exists():
-        shutil.copyfile(source / "settings.json", out / "settings.json")
+    for filename in CONFIGS:
+        if (source / filename).exists():
+            shutil.copyfile(source / filename, out / filename)
     for agent in (source / "agents").glob("*.md"):
         (reviewers / f"{agent.stem}.toml").write_text(codex_agent(agent), encoding="utf-8")
     format_generated_commands(out)
 
 
 def generated(root: Path) -> dict[Path, bytes]:
-    paths = [root / ".claude/settings.json"]
+    paths = [root / ".claude" / filename for filename in CONFIGS]
     paths.extend((root / ".codex/agents").glob("*.toml"))
     for directory in DIRECTORIES:
         paths.extend((root / ".claude" / directory).rglob("*"))

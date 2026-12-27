@@ -7,11 +7,11 @@ from unittest.mock import MagicMock, patch
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from scripts.test_wsj_scrape import scrape_wsj_forward_pe  # noqa: E402
+from scripts.diagnostics.probe_wsj_scrape import scrape_wsj_forward_pe  # noqa: E402
 
 
 class TestWSJScrape(unittest.TestCase):
-    @patch('scripts.test_wsj_scrape.requests.get')
+    @patch('scripts.diagnostics.probe_wsj_scrape.requests.get')
     def test_scrape_wsj_forward_pe_direct_regex(self, mock_get):
         mock_response = MagicMock()
         mock_response.text = 'P 500 Index "priceEarningsRatioEstimate": "20.5"'
@@ -20,7 +20,7 @@ class TestWSJScrape(unittest.TestCase):
         result = scrape_wsj_forward_pe()
         self.assertEqual(result, 20.5)
 
-    @patch('scripts.test_wsj_scrape.requests.get')
+    @patch('scripts.diagnostics.probe_wsj_scrape.requests.get')
     def test_scrape_wsj_forward_pe_block_search(self, mock_get):
         mock_response = MagicMock()
         # Padding content so direct regex match fails on distance
@@ -34,7 +34,7 @@ class TestWSJScrape(unittest.TestCase):
         result = scrape_wsj_forward_pe()
         self.assertEqual(result, 21.5)
 
-    @patch('scripts.test_wsj_scrape.requests.get')
+    @patch('scripts.diagnostics.probe_wsj_scrape.requests.get')
     def test_scrape_wsj_forward_pe_no_match(self, mock_get):
         mock_response = MagicMock()
         mock_response.text = 'No data here'
@@ -43,7 +43,7 @@ class TestWSJScrape(unittest.TestCase):
         result = scrape_wsj_forward_pe()
         self.assertIsNone(result)
 
-    @patch('scripts.test_wsj_scrape.requests.get')
+    @patch('scripts.diagnostics.probe_wsj_scrape.requests.get')
     def test_scrape_wsj_forward_pe_exception(self, mock_get):
         mock_get.side_effect = Exception("Test exception")
 

@@ -114,8 +114,8 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `appendMessage()` (`js/transactions/terminal.js`): `screenerSummary.js` emits
   borderless space-aligned table rows and `geography_summary.txt` mixes aligned
   columns with `█` bars, which prose wrapping would break.
-- **Perf measurement** → `make latency` (`scripts/probe_latency.mjs`). The local
-  dev server (`make serve`, `scripts/dev_server.py`) sends
+- **Perf measurement** → `make latency` (`scripts/diagnostics/probe_latency.mjs`). The local
+  dev server (`make serve`, `scripts/dev/dev_server.py`) sends
   `Cache-Control: no-store` (bare `python -m http.server` omits it, causing
   Chrome to cache stale ES modules and CSS across reloads) and serves no gzip
   and no `Range`, while GitHub Pages gzips JSON/CSV 5–13× and supports `Range`
@@ -124,8 +124,8 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   In-browser paint work is a CDP `Performance.getMetrics` `TaskDuration` share,
   not headless fps (noisy), with hover driven by a synthetic `PointerEvent`
   (`page.mouse.move` round-trips ~170ms here);
-  `scripts/check_chart_crosshair.mjs --measure` is the worked example, and
-  `scripts/check_chart_mobile.mjs --measure` reports the mobile swipe path
+  `tests/browser/check_chart_crosshair.mjs --measure` is the worked example, and
+  `tests/browser/check_chart_mobile.mjs --measure` reports the mobile swipe path
   (chart renders/s, overlay repaints/s, `TaskDuration` share).
 - **Skill sync** → `docs/agents/command-skill-sync.md`. Author skills in
   `.agents/skills/<name>/SKILL.md` and keep helper scripts and assets inside the

@@ -73,7 +73,9 @@ Not individually indexed here (not required by `docs-check`), separated into
 | `scripts/analysis/`, `scripts/filings/`                             | Kelly sizing, screener, Anki prior, belief-gap, thesis verification, and vendored SEC filings engine |
 | `scripts/portfolio/`, `scripts/commands/`, `bin/`                   | Holdings/transaction ledger, `fund` CLI subcommands, and local launchers                             |
 | `scripts/agents/`                                                   | Worktree coordination, patch review, agent evaluations, quality gates and documentation checks       |
+| `scripts/build/`, `scripts/dev/`                                    | Asset builds, local server and shell aliases                                                         |
+| `scripts/browser/`, `scripts/diagnostics/`                          | Browser tools, live data probes and latency measurements                                             |
 | `schemas/`                                                          | JSON Schemas for `data/` artifacts (`make schema-check`, `make schema-types`)                        |
 | `data/`                                                             | Pipeline-generated JSON/CSV read by the frontend (never hand-edit)                                   |
 | `worker/`                                                           | Cloudflare Worker (`api.lyeutsaon.com`)                                                              |
-| `tests/js/`, `tests/python/`                                        | Jest and Pytest suites (`AGENTS.md` / `Makefile` list verification targets)                          |
+| `tests/js/`, `tests/python/`, `tests/browser/`                      | Jest, pytest and browser checks (`AGENTS.md` / `Makefile` list verification targets)                 |

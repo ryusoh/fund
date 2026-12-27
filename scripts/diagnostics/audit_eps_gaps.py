@@ -1,3 +1,5 @@
+"""Report gaps between portfolio holding dates and live Yahoo Finance EPS coverage."""
+
 import atexit
 import shutil
 import tempfile

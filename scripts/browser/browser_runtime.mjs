@@ -15,7 +15,7 @@ const routes = new Set([
 
 // A successful fetch on a fixed port can come from a different worktree.
 export async function startDevServer(root, port = 0) {
-    const server = spawn('python3', ['-u', 'scripts/dev_server.py', String(port)], {
+    const server = spawn('python3', ['-u', 'scripts/dev/dev_server.py', String(port)], {
         cwd: root,
         stdio: ['ignore', 'pipe', 'ignore'],
     });

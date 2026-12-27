@@ -184,9 +184,9 @@ Use the existing agent merge workflow for eligible PRs.
   kept as belt-and-braces for any future sandbox flake.
 - mutmut 3.x needs explicit config: `source_paths = ["scripts"]`, and
   `also_copy` must include `pytest.ini` — otherwise pytest inside `mutants/`
-  loses `testpaths`/`pythonpath`, collects `scripts/test_*.py`, and the
-  trampoline's sys.path side effects break collection
-  (`test_twrr_acceptance.py` import chain). `also_copy` also lists the root
+  loses `testpaths` and `pythonpath`. The live scraper probes in
+  `scripts/diagnostics/` are excluded from mutation runs. Their offline tests
+  live in `tests/python/`. `also_copy` also lists the root
   files/dirs tests read relative to the copied sandbox root (`AGENTS.md`,
   `Makefile`, `package.json`, `.github/`, `data/`, `js/`, `schemas/` — the
   latter two for `test_analysis_math_parity.py` and `test_data_schemas.py`).
@@ -423,11 +423,15 @@ The following inventory describes the original audit revision. The retired\nJule
   (`python3 -m scripts.agents.check_bot_pr_hygiene`, in `make verify`,
   `precommit-fix`, and a dedicated PR step in `.github/workflows/ci.yml`)
   deterministically fails bot-authored commits in `origin/main..HEAD` that are
-  empty, add zero-content placeholder files, delete lines from test files
-  (AGENTS.md non-negotiable #10), commit stray bot artifacts (`pr_body.txt`,
+  empty, add zero-content placeholder files, remove tests or assertions,
+  commit stray bot artifacts (`pr_body.txt`,
   `pr_description.txt`, scratch files), or touch `eslint-suppressions.json`
   from a non-refactor lane or increase suppressions (complexity ratchet
-  violation). Human commits are skipped — interactive agents may legitimately
+  violation). For Git-detected renames, the check compares the destination
+  with the original tests and follows that baseline through later commits.
+  Keep pytest and Jest files in their discovery paths and update explicit
+  `node --test` commands when moving Node tests.
+  Human commits are skipped — interactive agents may legitimately
   rewrite tests on request. The gate is **per-commit, not net-diff**: a
   violation reverted by a later commit still fails (PR #673, 2026-09 — a
   phantom reformat of `eslint-suppressions.json` touched-then-reverted kept

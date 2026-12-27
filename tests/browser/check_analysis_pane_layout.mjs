@@ -8,7 +8,7 @@
  * or fails to render.
  *
  * Usage:
- *   node scripts/check_analysis_pane_layout.mjs [--port N]
+ *   node tests/browser/check_analysis_pane_layout.mjs [--port N]
  *   make analysis-layout-check
  */
 import { chromium } from 'playwright';
@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const VIEWPORT = { width: 1280, height: 580 };
 const PORT = Number(process.argv[process.argv.indexOf('--port') + 1]) || 8124;
 
@@ -78,7 +78,7 @@ async function main() {
     const base = `http://localhost:${PORT}`;
     let serverErr = '';
     let serverExited = false;
-    const server = spawn('python3', ['scripts/dev_server.py', String(PORT)], {
+    const server = spawn('python3', ['scripts/dev/dev_server.py', String(PORT)], {
         cwd: repoRoot,
         stdio: ['ignore', 'ignore', 'pipe'],
     });

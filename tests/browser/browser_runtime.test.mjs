@@ -4,7 +4,7 @@ import { readFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { observePage, startDevServer } from '../scripts/browser_runtime.mjs';
+import { observePage, startDevServer } from '../../scripts/browser/browser_runtime.mjs';
 
 test('parallel sessions cannot attach to an existing development server', async (t) => {
     const first = await startDevServer(process.cwd());

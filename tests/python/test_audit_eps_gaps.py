@@ -3,13 +3,13 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-import scripts.audit_eps_gaps as audit_eps_gaps
+import scripts.diagnostics.audit_eps_gaps as audit_eps_gaps
 
 
 def test_main_wide_format(capsys):
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         # Mock wide format DataFrame
@@ -36,8 +36,8 @@ def test_main_wide_format(capsys):
 
 def test_main_long_format(capsys):
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         # Mock long format DataFrame
@@ -59,7 +59,7 @@ def test_main_long_format(capsys):
 
 
 def test_main_unknown_format():
-    with patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet:
+    with patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet:
         # Mock unknown format
         df = pd.DataFrame({'col1': [1, 2], 'col2': [3, 4]})
         mock_read_parquet.return_value = df
@@ -70,8 +70,8 @@ def test_main_unknown_format():
 
 def test_main_ticker_error(capsys):
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         dates = pd.date_range(start='2020-01-01', periods=1)
@@ -85,8 +85,8 @@ def test_main_ticker_error(capsys):
 
 def test_main_not_held():
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         dates = pd.date_range(start='2020-01-01', periods=1)
@@ -104,8 +104,8 @@ def test_main_not_held():
 
 def test_main_held_after_coverage(capsys):
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         dates = pd.date_range(start='2022-01-01', periods=1)
@@ -124,8 +124,8 @@ def test_main_held_after_coverage(capsys):
 def test_main_wide_format_missing_col():
     # Test `if t not in df.columns: continue` block
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         # We need a custom DataFrame that returns a list containing an extra ticker from .columns.tolist()
@@ -158,8 +158,8 @@ def test_main_wide_format_missing_col():
 def test_main_currency_skipped():
     """Test that currency tickers (USD, CNY, JPY, HKD) are skipped in EPS fetch."""
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
         dates = pd.date_range(start='2020-01-01', periods=2)
         df = pd.DataFrame({'USD': [100, 100], 'CNY': [50, 50]}, index=dates)
@@ -174,8 +174,8 @@ def test_main_currency_skipped():
 def test_main_wide_format_held_after_coverage():
     """Test wide format where holding dates are after EPS coverage start."""
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
         dates = pd.date_range(start='2022-01-01', periods=3)
         df = pd.DataFrame({'AAPL': [10, 20, 30]}, index=dates)
@@ -193,8 +193,8 @@ def test_main_wide_format_held_after_coverage():
 def test_main_exception_during_fetch():
     """Test that exceptions during EPS fetch are handled gracefully."""
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
         dates = pd.date_range(start='2020-01-01', periods=1)
         df = pd.DataFrame({'ERR': [10]}, index=dates)
@@ -208,8 +208,8 @@ def test_main_exception_during_fetch():
 
 def test_main_long_format_empty_holding_dates(capsys):
     with (
-        patch('scripts.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
-        patch('scripts.audit_eps_gaps.yf.Ticker') as mock_ticker,
+        patch('scripts.diagnostics.audit_eps_gaps.pd.read_parquet') as mock_read_parquet,
+        patch('scripts.diagnostics.audit_eps_gaps.yf.Ticker') as mock_ticker,
     ):
 
         # We need a custom mock for df[df['ticker'] == t]['date'] to be empty

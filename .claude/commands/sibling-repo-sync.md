@@ -56,7 +56,7 @@ gate needs a matching package layout. Stop if none qualify.
 - This skill exists in all four repos with perspective flipped to the home
   repo; adapt skill changes only for selected targets in the originating run.
 - **`research-visuals` (all 4 repos):** IEEE-default HTML/SVG renderer lives
-  solely at `~/dev/fund/scripts/render_research_visual.mjs` (no `playwright`
+  solely at `~/dev/fund/scripts/browser/render_research_visual.mjs` (no `playwright`
   devDep in any sibling); all three siblings call it locally for interactive
   doc figures.
 

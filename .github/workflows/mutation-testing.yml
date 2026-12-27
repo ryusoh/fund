@@ -157,7 +157,7 @@ jobs:
                   BASE=$(git rev-list -1 --before='7 days ago' HEAD)
                   echo "Diffing $BASE..HEAD"
                   PY=$(git diff --name-only "$BASE" HEAD -- 'scripts/*.py' 'scripts/**/*.py' \
-                      | grep -v '^scripts/test_' | grep -v '^scripts/vendor/' || true)
+                      | grep -v '^scripts/diagnostics/probe_.*_scrape\.py$' | grep -v '^scripts/vendor/' || true)
                   # mutmut filters match dotted mutant names: scripts/foo/bar.py -> scripts.foo.bar.*
                   PY_SCOPE=$(echo "$PY" | sed '/^$/d; s|/|.|g; s|\.py$|.*|' | paste -sd' ' - || true)
                   echo "py_scope=$PY_SCOPE" >> "$GITHUB_OUTPUT"

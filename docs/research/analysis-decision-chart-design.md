@@ -748,7 +748,7 @@ beyond the UI renderer itself:
       workflow, regenerate configs, and only then enable Gate 1's probability
       threshold. Display `Bull/Base/Bear` + `Conf %` separately.
 4. **Update layout & visual gates:** Keep the `320px` viewport-fit contract in
-   `scripts/check_analysis_pane_layout.mjs` (`make analysis-layout-check`) and
+   `tests/browser/check_analysis_pane_layout.mjs` (`make analysis-layout-check`) and
    verify live glass legibility in Chrome (`make screenshot URL=/terminal/`)
    before finalizing band fill opacities.
 
@@ -1493,7 +1493,7 @@ flagsGeneratedAt: eventFlags?.generatedAt, nowMs }`.
 
 ### WO7 `[visual]` — Style the 2-view Decision pane, update layout gate, and visually verify over liquid glass
 
-- **File:** `css/terminal/analysis.css` and `scripts/check_analysis_pane_layout.mjs`
+- **File:** `css/terminal/analysis.css` and `tests/browser/check_analysis_pane_layout.mjs`
 - **Status (2026-11-23):** **Complete** in local commit on `main` (**visual —
   human review required**). Styled the 2-view Decision pane under
   `.analysis-pane`, updated `check_analysis_pane_layout.mjs` (`248/248px`,
@@ -1512,7 +1512,7 @@ flagsGeneratedAt: eventFlags?.generatedAt, nowMs }`.
        (css/terminal/base.css); the pane owns no parallel palette. */
     ```
 
-- **Find (2, `scripts/check_analysis_pane_layout.mjs:165-180`):**
+- **Find (2, `tests/browser/check_analysis_pane_layout.mjs:165-180`):**
 
     ```text
             await visit('overview', 'analysis');
@@ -1542,7 +1542,7 @@ flagsGeneratedAt: eventFlags?.generatedAt, nowMs }`.
 min-height: 160px`, `#sizingBullet` `22px`, `#riskFooter` `20px`, and
        Decision Board table (6 rows + header + `#boardBudgetFooter` inside
        `320px`) — using only existing `css/terminal/base.css` tokens.
-    2. Update `scripts/check_analysis_pane_layout.mjs` to remove the 9 legacy
+    2. Update `tests/browser/check_analysis_pane_layout.mjs` to remove the 9 legacy
        visits + `waitForMonteCarlo` and instead gate viewport fit
        (`overflow <= 1px`) and non-empty render (`#verdictStrip` /
        `#sizingBullet` visible, `canvas.width > 0 && canvas.height > 0` on

@@ -87,6 +87,20 @@ def test_policy_and_capture(tmp_path, monkeypatch):
         review.capture(tmp_path, "/", 1234, tmp_path / "missing")
 
 
+@pytest.mark.parametrize("folder", ["scripts", "scripts/browser"])
+def test_capture_uses_screenshot_from_target_checkout(tmp_path, folder):
+    checkout = tmp_path / "checkout"
+    script = checkout / folder / "screenshot.mjs"
+    script.parent.mkdir(parents=True)
+    script.write_text(
+        "import { writeFileSync } from 'node:fs';\n"
+        "writeFileSync(process.argv[process.argv.indexOf('--out') + 1], process.argv[2]);\n"
+    )
+    dest = tmp_path / "before.png"
+    review.capture(checkout, "/calendar/", 8125, dest)
+    assert dest.read_text() == "/calendar/"
+
+
 def test_release_is_opt_in(tmp_path, monkeypatch):
     patch = tmp_path / "review.patch"
     patch.write_bytes(b"reviewed")

@@ -61,6 +61,7 @@ TEST_PATTERNS = (
 ASSERT_PATTERNS = (
     re.compile(r"\bexpect\s*\(", re.MULTILINE),
     re.compile(r"^\s*assert\b", re.MULTILINE),
+    re.compile(r"\bself\.assert[A-Z]\w*\s*\("),
 )
 
 
@@ -236,12 +237,81 @@ def _numstat(repo: Path, sha: str) -> list[tuple[str, str, str]]:
     return rows
 
 
+def _renames(repo: Path, sha: str) -> dict[str, str]:
+    """Read Git's NUL-separated status, source, destination triples."""
+    fields = _git(
+        repo, "show", "--find-renames", "--diff-filter=R", "--name-status", "-z", "--format=", sha
+    ).split("\0")
+    return dict(zip(fields[1::3], fields[2::3], strict=True))
+
+
+def _same_suite(
+    repo: Path, sha: str, source: str, destination: str, before: str, after: str
+) -> bool:
+    """A rename must preserve the test runner's collection pattern."""
+    for pattern in (
+        r"tests/python/(?:.*/)?test_[^/]+\.py",
+        r"tests/js/.+\.test\.js",
+    ):
+        if re.fullmatch(pattern, source) and re.fullmatch(pattern, destination):
+            return True
+
+    # Node test files are named explicitly by the runner.
+    node_test = r"tests/(?:browser/)?[^/]+\.test\.mjs"
+    if re.fullmatch(node_test, source) and re.fullmatch(node_test, destination):
+        return any(
+            destination in line.partition("node --test ")[2].split('"')[0].split()
+            for config in ("Makefile", "package.json")
+            for line in (_file_content(repo, sha, config) or "").splitlines()
+            if not line.lstrip().startswith("#")
+        )
+
+    # Legacy command-line probes shared pytest's filename prefix outside its testpaths.
+    return (
+        source.startswith("scripts/test_")
+        and destination == "scripts/diagnostics/probe_" + source.removeprefix("scripts/test_")
+        and source.endswith(".py")
+        and before == after
+        and "__main__" in before
+        and _count_tests_and_asserts(before) == (0, 0)
+    )
+
+
+def _test_change(
+    repo: Path,
+    sha: str,
+    base: str,
+    original: str,
+    path: str,
+    destination: str | None,
+    source: str | None,
+) -> str | None:
+    baseline = _file_content(repo, base, original)
+    if baseline is None:
+        return None
+    parent = _file_content(repo, sha + "^", path)
+    current = _file_content(repo, sha, destination or path)
+    if not destination and source and _removed_code(repo, sha, source, current is None):
+        return None
+    if current is None or (
+        destination and not _same_suite(repo, sha, path, destination, parent or "", current)
+    ):
+        return "was deleted"
+    return _test_loss(baseline, parent if parent is not None else baseline, current)
+
+
 def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
     """Inspect bot-authored commits in ``base..head``; return violation strings."""
     revs = _git(repo, "rev-list", "--no-merges", f"{base}..{head}").split()
     merge_base = _git(repo, "merge-base", base, head).strip()
+    origins: dict[str, str] = {}
     violations = []
     for sha in reversed(revs):
+        renames = _renames(repo, sha)
+        # Follow the merge-base test through later commits, including human renames.
+        origins.update(
+            {new: origins.get(old, old) for old, new in renames.items() if _is_test_path(old)}
+        )
         if not _automated(repo, sha):
             continue
         subject = _git(repo, "show", "-s", "--format=%s", sha).strip()
@@ -253,26 +323,13 @@ def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
         for added, deleted, path in rows:
             if added == "0" and deleted == "0":
                 violations.append(f"{sha[:8]} placeholder change: {path} has zero content lines")
-            if _is_test_path(path) and deleted not in ("0", "-"):
-                base_content = _file_content(repo, merge_base, path)
-                after_content = _file_content(repo, sha, path)
-
-                if path in related and _removed_code(
-                    repo, sha, related[path], after_content is None
-                ):
-                    continue
-                if after_content is None:
-                    if base_content is not None:
-                        violations.append(f"{sha[:8]} test deletion: {path} was deleted")
-                    continue
-
-                if base_content is not None:
-                    parent = _file_content(repo, sha + "^", path)
-                    loss = _test_loss(
-                        base_content, parent if parent is not None else base_content, after_content
-                    )
-                    if loss:
-                        violations.append(f"{sha[:8]} test deletion: {path} {loss}")
+            original = origins.get(path, path)
+            if _is_test_path(original) and deleted not in ("0", "-"):
+                loss = _test_change(
+                    repo, sha, merge_base, original, path, renames.get(path), related.get(path)
+                )
+                if loss:
+                    violations.append(f"{sha[:8]} test deletion: {path} {loss}")
             if _is_stray_artifact(path):
                 violations.append(f"{sha[:8]} stray artifact: {path} must not be committed")
             if path == "eslint-suppressions.json" or path.endswith("/eslint-suppressions.json"):

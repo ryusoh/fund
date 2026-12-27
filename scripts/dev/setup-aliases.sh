@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-FUND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FUND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 generate_alias_block() {
   cat << 'EOF'

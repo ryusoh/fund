@@ -186,10 +186,10 @@ If using a custom dev server (such as Python's `SimpleHTTPRequestHandler`), we c
 
 ```bash
 # Old dev command:
-python3 scripts/dev_server.py 8000  # served root (included terminal/ at root)
+python3 scripts/dev/dev_server.py 8000  # served root (included terminal/ at root)
 
 # New dev command:
-cd frontend && python3 ../scripts/dev_server.py 8000  # serves frontend/ at root
+cd frontend && python3 ../scripts/dev/dev_server.py 8000  # serves frontend/ at root
 ```
 
 This preserves `localhost:8000/terminal/` locally just as it is in production.
@@ -227,7 +227,7 @@ graph TD
 - **Stage 2: Frontend Migration**
     - Create `/frontend` and move `js/`, `css/`, `package.json`, and page entrypoints.
     - Update the GitHub Pages workflow publish path from `.` to `frontend`.
-    - Update `scripts/dev_server.py` to serve the `frontend/` directory.
+    - Update `scripts/dev/dev_server.py` to serve the `frontend/` directory.
     - Run JS Jest tests and verify local UI.
 - **Stage 3: Backend Migration**
     - Create `/backend` and move `scripts/analysis/`, `pyproject.toml`, and python tests.
@@ -337,7 +337,7 @@ Agents are vulnerable to model hallucinations (generating incorrect imports) and
 
 ### Browser checkout trial (2026-12-23)
 
-Three fresh agents independently received the Python dev server and both browser clients from `92946bc8c`. Each worked in a separate fixture and had to isolate simultaneous runs, report the assigned port immediately and preserve no-cache responses and explicit port handling. They did not see the [four integration tests](../../tests/browser_checkout.test.mjs) before submitting.
+Three fresh agents independently received the Python dev server and both browser clients from `92946bc8c`. Each worked in a separate fixture and had to isolate simultaneous runs, report the assigned port immediately and preserve no-cache responses and explicit port handling. They did not see the [four integration tests](../../tests/browser/browser_checkout.test.mjs) before submitting.
 
 In one run the original passed 0/4 checks. All three submissions passed 4/4. The implementation merged in `b85fb114e` passed 3/4. Its clients started Python unbuffered, masking a five-second timeout when a direct caller read the server address through a pipe. Flushing the readiness line brought the merged implementation to 4/4. `make smoke` now checks that pipe, concurrent smoke results, concurrent screenshots and rejection of an occupied port. Only the regression checks run in CI. Three attempts on one task cannot establish general agent reliability or compare labs.
 

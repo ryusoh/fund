@@ -498,11 +498,11 @@ final legibility is a human-review item.
   `make screenshot URL=/terminal/ ARGS='--keys "analysis kelly" --gl plain --wait 1800 --settle 2000 --probe "#analysisSection" --probe "#kellyCurveCanvas"'`
   (probe output: pane visible 672×450, canvas visible 584×195). Two findings
   from that run: (1) the flag is `--keys`, repeatable — the `--type` examples
-  in `docs/ui/liquid-glass.md:118-126` are stale against `scripts/screenshot.mjs`;
+  in `docs/ui/liquid-glass.md:118-126` are stale against `scripts/browser/screenshot.mjs`;
   (2) at 1440×900 the pane lands directly over the photo's bright face region,
   so the worst case in the contrast table is the operative one, not a corner
   case. `--gl plain` was required — the default SwiftShader backend wedged
-  `page.goto` on this machine (the workaround `scripts/screenshot.mjs`'s own
+  `page.goto` on this machine (the workaround `scripts/browser/screenshot.mjs`'s own
   header documents for macOS).
 - **Whether the two-canvas MC split reads better than the overlay** — proposed
   on information-design grounds (two unrelated encodings share one coordinate
@@ -961,7 +961,7 @@ trusted.
 - **Behavior tests**: `checkPaneViewportFit` branches — hidden pane →
   `null`; overflowing stage → `{ overflow }` + warning; fitting stage →
   `overflow: 0`.
-- **Layout gate** (`scripts/check_analysis_pane_layout.mjs`, wired as
+- **Layout gate** (`tests/browser/check_analysis_pane_layout.mjs`, wired as
   `make analysis-layout-check`): drives a real headless Chromium through
   every function view (`analysis` overview/scenarios/value/kelly on PORT,
   then belief/evidence/predictions/journal, then `analysis anet` +

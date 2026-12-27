@@ -93,7 +93,7 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
 
 - **Pane shell & viewport gate:** `#analysisSection` lives inside `.chart-card`
   (`320px–480px` desktop height; `DESIGN.md`). `checkPaneViewportFit()` and
-  `make analysis-layout-check` (`scripts/check_analysis_pane_layout.mjs`) gate
+  `make analysis-layout-check` (`tests/browser/check_analysis_pane_layout.mjs`) gate
   `scrollHeight - clientHeight <= 1px` across ticker chart views at `1280×580`
   (`320px` pane floor). The same check verifies that the portfolio table prints
   to the terminal while `#analysisSection` stays hidden.

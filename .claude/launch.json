@@ -4,7 +4,7 @@
         {
             "name": "fund-dev",
             "runtimeExecutable": "python3",
-            "runtimeArgs": ["scripts/dev_server.py", "8000"],
+            "runtimeArgs": ["scripts/dev/dev_server.py", "8000"],
             "port": 8000
         }
     ]

@@ -8,7 +8,7 @@
  * pattern) for a site whose problem turned out to be latency, not DNS.
  *
  * Usage:
- *   node scripts/probe_latency.mjs [--host H] [--path P] [--runs N]
+ *   node scripts/diagnostics/probe_latency.mjs [--host H] [--path P] [--runs N]
  *                                  [--globalping] [--limit N]
  *
  *   --runs N          cold-connection samples (default 3)

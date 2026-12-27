@@ -454,7 +454,7 @@ vendor-clean:
 	npm run vendor:clean
 
 serve:
-	python3 scripts/dev_server.py $(or $(PORT),8000)
+	python3 scripts/dev/dev_server.py $(or $(PORT),8000)
 
 # Measure deployed-origin latency (DNS/TCP/TLS/TTFB + warm throughput), because
 # the local dev server does not gzip or honour Range, so localhost byte/timing
@@ -463,7 +463,7 @@ serve:
 #   make latency ARGS="--globalping --limit 5"
 #   make latency ARGS="--host some-cdn.example.com --path /terminal/"
 latency:
-	node scripts/probe_latency.mjs $(ARGS)
+	node scripts/diagnostics/probe_latency.mjs $(ARGS)
 
 # Headless screenshot for visual verification (Chromium-only effects render).
 # Writes a PNG under screenshots/ and prints its path. Run `make ensure-playwright`
@@ -471,22 +471,22 @@ latency:
 #   make screenshot URL=/terminal/
 #   make screenshot URL=/terminal/ ARGS="--full --wait 1500"
 screenshot:
-	node scripts/screenshot.mjs $(URL) $(ARGS)
+	node scripts/browser/screenshot.mjs $(URL) $(ARGS)
 
 # Headless smoke test: load every page in Chromium and fail on uncaught
 # exceptions or non-allowlisted console errors (CSP violations included — they
 # surface only as console text while the effect they power silently dies).
 # Requires the Chromium binary: run `make ensure-playwright` once.
 smoke:
-	node --test tests/browser_runtime.test.mjs tests/browser_checkout.test.mjs
-	node scripts/page_smoke.mjs
+	node --test tests/browser/browser_runtime.test.mjs tests/browser/browser_checkout.test.mjs
+	node tests/browser/page_smoke.mjs
 
 # Deterministic analysis-pane viewport-fit gate: drives every function view
 # at the minimum desktop viewport (pane at its 320px worst case) and fails if
 # any active section overflows the .analysis-stage viewport. Requires the
 # Chromium binary: run `make ensure-playwright` once.
 analysis-layout-check:
-	node scripts/check_analysis_pane_layout.mjs
+	node tests/browser/check_analysis_pane_layout.mjs
 
 # Headless gate for the terminal chart crosshair layer: opens every `plot <chart>`,
 # hovers it, and fails unless the crosshair painted on #runningAmountOverlay, the
@@ -497,7 +497,7 @@ analysis-layout-check:
 #   make chart-crosshair-check
 #   make chart-crosshair-check ARGS="--only balance,pe --measure"
 chart-crosshair-check:
-	node scripts/check_chart_crosshair.mjs $(ARGS)
+	node tests/browser/check_chart_crosshair.mjs $(ARGS)
 
 # Headless mobile chart gate: below 768px the terminal is hidden and charts switch
 # by touch swipe (js/pages/terminal/mobileControls.js) — a second activation path
@@ -513,7 +513,7 @@ chart-crosshair-check:
 #   make chart-mobile-check
 #   make chart-mobile-check ARGS="--only performance,beta --measure"
 chart-mobile-check:
-	node scripts/check_chart_mobile.mjs $(ARGS)
+	node tests/browser/check_chart_mobile.mjs $(ARGS)
 
 # Generate the offline chart fixtures the browser gates need: the composition,
 # sectors and marketcap JSON under data/output/figures/ are gitignored pipeline
@@ -538,7 +538,7 @@ ensure-playwright:
 # Requires the sharp devDependency; scrubs GPS/serial EXIF from the source
 # JPEGs when exiftool is installed. Re-run after replacing a background.
 images:
-	node scripts/build-images.mjs
+	node scripts/build/build-images.mjs
 
 .PHONY: agent-preflight
 agent-preflight:

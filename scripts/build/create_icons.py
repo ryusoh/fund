@@ -16,7 +16,7 @@ def generate_icons_from_source():
         sys.exit(1)
 
     """Create different sized icons using the local source image."""
-    repo_root = Path(__file__).resolve().parents[1]
+    repo_root = Path(__file__).resolve().parents[2]
     source_path = repo_root / "assets" / "icons" / "icon-src.png"
 
     if not source_path.exists():
