@@ -32,9 +32,11 @@ STEPS = (
     "filing_returns",
     "quarterly",
     "interim",
+    "opportunities",
     "risk",
 )
 ARGS = {
+    "opportunities": ("run", "--discover"),
     "cycle": ("--round-trip-bps", "25"),
     "risk": ("--one-way-bps", "12.5"),
     "risk_forward": ("--one-way-bps", "12.5"),
