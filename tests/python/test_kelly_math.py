@@ -127,13 +127,24 @@ def test_brb_drawdown_bound_inverts_solve_brb_kelly_and_matches_thorp_limit() ->
         {"drawdown_tolerance": 1.0},
         {"sigma": None},
         {"sigma": 1000.0},
+        {"sigma": -0.2},
+        {"risk_free_rate": -1.0},
     ],
 )
 def test_brb_invalid_inputs_fail_closed(kwargs: dict) -> None:
+    # mutmut runs pytest repeatedly with the same parameter objects.
+    kwargs = kwargs.copy()
     sigma = kwargs.pop("sigma", 0.2)
     assert solve_brb_kelly([(1.0, 0.1)], sigma, **kwargs) is None
     if "drawdown_tolerance" not in kwargs:
         assert compute_brb_drawdown_bound([(1.0, 0.1)], sigma, 0.5, **kwargs) is None
+
+
+def test_brb_cap_for_a_certain_return_above_the_default_rate() -> None:
+    scenarios = [(1.0, 0.1)]
+    assert solve_brb_kelly(scenarios, 0.0, cap=-0.1) is None
+    assert solve_brb_kelly(scenarios, 0.0, cap=0.0) == 0.0
+    assert solve_brb_kelly(scenarios, 0.0, cap=1.0) == 1.0
 
 
 def test_brb_zero_rf_gh7_and_negative_rf_and_flat_return_edge_cases() -> None:
