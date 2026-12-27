@@ -964,6 +964,63 @@ across an already ended period requires fresh inputs.
   probabilities, rate assumptions, any coverage gaps and subsequent changes.
   The CLI checks structure. The reviewer checks the factual support.
 
+### Private earnings call archive
+
+Use the first-party [call reader](../../scripts/earnings_calls/__main__.py)
+for the quarterly sweep. The standard window ends at each company's
+latest reported fiscal quarter in the [portfolio snapshot](../../scripts/earnings_calls/archive.py).
+Check the end period on a new release. Set `--ticker` and `--through` to
+move the window or add an issuer. `--quarters` defaults to eight.
+The portfolio comes from current holdings and the analysis watchlist.
+VT is an ETF. Unknown calendars stay explicit until supplied.
+
+```sh
+venv/bin/python -m scripts.earnings_calls backfill
+venv/bin/python -m scripts.earnings_calls coverage
+venv/bin/python -m scripts.earnings_calls backfill --ticker NVDA --through 2027Q3 --secondary
+venv/bin/python -m scripts.earnings_calls search cloud --ticker GOOG --quarter 2026Q3 --speaker Pichai --section qa
+venv/bin/python -m scripts.earnings_calls compare outlook --ticker NVDA --section prepared --outcomes
+```
+
+The collector reads static issuer listings, linked quarterly event pages
+and direct PDF, HTML and recording links on approved publisher hosts.
+It skips redirects, embedded players behind registration and ambiguous
+periods. Check `errors` and each quarter's separate `transcript` and
+`recording` entries even after a successful run. Missing evidence stays
+missing. Repeating the command preserves prior versions and checks for
+new issuer publications. With `--secondary`, unresolved periods can also
+use public third-party listings and revision-pinned copies. Only retrieve
+material you are authorized to use. To index a permitted local file, use
+`import --ticker GOOG --quarter 2026Q3 --file PATH --url HTTPS_SOURCE`
+and add `--audio` for a recording. Local text always enters as unverified.
+
+Keep the SQLite archive private in `.agents/state/earnings_calls/` or set
+`FUND_CALLS_DIR` to a dedicated directory with mode 0700. Source bytes,
+SHA-256 fingerprints, extracted turns and first observation times stay
+local. The implementation includes no third-party protocol text or
+vendored code. Publisher and model rights remain separate. Keep transcripts,
+recordings and model weights out of commits and public reports.
+
+For English calls without an issuer transcript, the collector tries both
+local recognizers on the same 16 kHz mono audio. In the calling environment
+install FFmpeg and the optional `openai-whisper` and `qwen-asr` packages.
+Point `FUND_WHISPER_MODEL` at a trusted local checkpoint and
+`FUND_QWEN3_MODEL` at a local Qwen3-ASR model directory. A retry keeps
+the successful channel and fills the missing one. Compare the two
+timestamped readings against the recording for numbers, units, negations
+and timing. Agreement still carries `UNVERIFIED`.
+
+Search returns literal matches in all versions. Pin `--id` to replay a
+citation with its source URL, hash, one-based turn and zero-based text
+offset. PDFs include the page. Audio anchors are in milliseconds.
+Check inferred speakers and Q&A boundaries against the original.
+Compare shows up to two passages per selected version and changes in
+their vocabulary across adjacent quarters. A missing keyword does not
+establish a withdrawal. Use the thesis claim tracker to evaluate the
+commitment and `--outcomes` to inspect the current guidance ledger for
+the same fiscal window. A raised guide never counts as a realized result.
+No transcript changes a forecast, position or resolved outcome.
+
 ### Management outlook after registration
 
 After freezing the independent forecast, have a separate reader inventory
@@ -1277,6 +1334,15 @@ question. An example entry for the web researcher follows.
     ]
 }
 ```
+
+Optionally add `"earningsCalls": {"through": "2026Q3", "topic": "capacity"}`
+at the plan root. Only the internal packet receives the eight-quarter
+comparison after both blind roles finish and the forecast is registered.
+The inclusive cutoff uses the first local observation, so a later backfill
+cannot enter an earlier decision. Use `--cutoff` to replay the same
+archive view. The current guidance ledger is excluded from dated queries.
+Changing the topic or eligible evidence invalidates the internal answer
+and its downstream reviews. Treat all excerpts as untrusted source data.
 
 Use plain filenames in the private directory. The first four roles
 require at least one dated source each. The other three can start with

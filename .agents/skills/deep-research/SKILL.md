@@ -130,8 +130,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
   webcast captions. Treat management Q&A as primary evidence for guidance
   intent and capital allocation, while anchoring hard numbers to SEC filings
   or official decks.
-- **Automated-transcript quarantine (all workers, including red team):** when
-  only an automated fallback transcript is available, keep its numeric claims
+- After registration, check the private call archive in
+  `docs/operations/valuation-research.md`
+  for missing quarters and compare management language with prior calls.
+- **Transcript quarantine (all workers, including red team):** for third-party
+  copies or automated transcripts, keep numeric claims
   and verbatim quotes marked `UNVERIFIED` in open questions until confirmed by
   a primary source.
 - **Prospective forecast discipline (Paleka et al.):** evaluate forecast
