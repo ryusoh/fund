@@ -81,7 +81,7 @@ jobs:
                   fi
                   BASE=$(git rev-list -1 --before='7 days ago' HEAD)
                   echo "Diffing $BASE..HEAD"
-                  JS=$(python scripts/mutation_diff_scope.py --base "$BASE" --head HEAD)
+                  JS=$(python scripts/agents/mutation_diff_scope.py --base "$BASE" --head HEAD)
                   echo "js_scope=$JS" >> "$GITHUB_OUTPUT"
 
             - name: Run Stryker (JS)
@@ -96,7 +96,7 @@ jobs:
 
             - name: Ratchet check (report-only until floors are seeded)
               if: steps.scope.outputs.js_scope != ''
-              run: python scripts/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
+              run: python scripts/agents/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
 
             - name: Upload JS mutation reports
               if: always() && steps.scope.outputs.js_scope != ''
@@ -174,7 +174,7 @@ jobs:
 
             - name: Ratchet check (report-only until floors are seeded)
               if: steps.scope.outputs.py_scope != ''
-              run: python scripts/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
+              run: python scripts/agents/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
 
             - name: Upload Python mutation reports
               if: always() && steps.scope.outputs.py_scope != ''

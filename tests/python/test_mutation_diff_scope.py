@@ -1,10 +1,10 @@
-"""Unit tests for scripts/mutation_diff_scope.py."""
+"""Unit tests for scripts/agents/mutation_diff_scope.py."""
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
-from scripts import mutation_diff_scope
+from scripts.agents import mutation_diff_scope
 
 
 def test_parse_js_diff_ranges_extracts_added_and_modified_lines() -> None:

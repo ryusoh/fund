@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stream-of-consciousness gate (AGENTS.md non-negotiable #9).
+"""Check tracked source comments and test bodies for make thinking-check.
 
 Deterministic scan of ALL git-tracked sources (Python, JS/TS, CSS — not just
 tests; unattended agents write both languages) for:

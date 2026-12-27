@@ -4,7 +4,7 @@
     {
       "url": "https://cdn.jsdelivr.net/npm/d3@7/+esm",
       "file": "js/vendor/d3.v7.mjs",
-      "sha256": "c86957133e5dd5f1ccd99dd65b8f18e76619d8b0cd670c5382039d88a64e3e0e"
+      "sha256": "8fdfd455f304aa99064635ae7067b6d25aa46f145c12fcb543ac1a8329676074"
     },
     {
       "url": "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js",
@@ -19,12 +19,12 @@
     {
       "url": "https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css",
       "file": "assets/vendor/css/font-awesome-4.7.0.min.css",
-      "sha256": "799aeb25cc0373fdee0e1b1db7ad6c2f6a0e058dfadaa3379689f583213190bd"
+      "sha256": "6f14101998fff51d94efe7f1946d812be542fc3f97b7306ddc116eaeca8fcf7f"
     },
     {
       "url": "https://cdn.jsdelivr.net/npm/cal-heatmap@4.2.4/dist/cal-heatmap.css",
       "file": "assets/vendor/css/cal-heatmap-4.2.4.css",
-      "sha256": "2d70c33309b23ec708d1667cbb4bc1c4763b096154ec1d012eddcdca3850f76e"
+      "sha256": "b8741ead53a3242dedf4f8edfdc66b715bd80c883661110b4ff1198741eb875f"
     },
     {
       "url": "https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/fonts/fontawesome-webfont.woff2?v=4.7.0",
@@ -49,7 +49,7 @@
     {
       "url": "https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/fonts/fontawesome-webfont.svg?v=4.7.0",
       "file": "assets/vendor/fonts/fontawesome-webfont.svg",
-      "sha256": "ad6157926c1622ba4e1d03d478f1541368524bfc46f51e42fe0d945f7ef323e4"
+      "sha256": "171ea4f22b4e5f84c148af33b40eda3ff407d8e8c7033c6fd2412456b4facd6a"
     }
   ]
 }

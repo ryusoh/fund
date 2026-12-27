@@ -7,11 +7,11 @@ floor ("don't get worse"). A null floor means report-only — seed it once real
 scheduled runs exist (`make mutate-ratchet-update`).
 
 Usage:
-    venv/bin/python scripts/check_mutation_ratchet.py mutmut \
+    venv/bin/python scripts/agents/check_mutation_ratchet.py mutmut \
         --score-file mutants/mutmut-cicd-stats.json
-    venv/bin/python scripts/check_mutation_ratchet.py stryker \
+    venv/bin/python scripts/agents/check_mutation_ratchet.py stryker \
         --score-file reports/mutation/mutation.json
-    venv/bin/python scripts/check_mutation_ratchet.py mutmut \
+    venv/bin/python scripts/agents/check_mutation_ratchet.py mutmut \
         --score-file mutants/mutmut-cicd-stats.json --update
 """
 
@@ -24,7 +24,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
 
-RATCHET_PATH = Path(__file__).resolve().parent.parent / 'mutation-ratchet.json'
+RATCHET_PATH = Path(__file__).resolve().parents[2] / 'mutation-ratchet.json'
 
 
 def _score_mutmut(score_file: Path) -> Optional[float]:

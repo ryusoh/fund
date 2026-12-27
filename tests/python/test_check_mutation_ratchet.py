@@ -1,10 +1,10 @@
-"""Tests for scripts/check_mutation_ratchet.py (mutation score floor, §2)."""
+"""Tests for scripts/agents/check_mutation_ratchet.py (mutation score floor, §2)."""
 
 import json
 
 import pytest
 
-from scripts.check_mutation_ratchet import main
+from scripts.agents.check_mutation_ratchet import main
 
 
 @pytest.fixture()

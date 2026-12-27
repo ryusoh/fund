@@ -119,9 +119,9 @@ Wired as `make mutate-js MUTATE=js/utils/host.js` /
 (`.github/workflows/mutation-testing.yml`, Sunday 04:42 UTC) split into
 independent `mutation-js` and `mutation-py` jobs so a failure or timeout in one
 ecosystem never blocks or freezes the other's cache. JS scopes to changed line
-ranges via `scripts/mutation_diff_scope.py` (7-day `git diff -U0`), uploads
+ranges via `scripts/agents/mutation_diff_scope.py` (7-day `git diff -U0`), uploads
 `mutation-reports-js` / `mutation-reports-py` artifacts, and never gates PRs.
-Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.py`
+Ratchet: `mutation-ratchet.json` floors + `scripts/agents/check_mutation_ratchet.py`
 (covered by `tests/python/test_check_mutation_ratchet.py`); floors are `null`
 (report-only) until seeded from real scheduled runs via
 `make mutate-ratchet-update`.
@@ -172,7 +172,7 @@ Use the existing agent merge workflow for eligible PRs.
   `@jest-environment` docblocks).
 - Whole-file diff scoping expanded active 7-day JS diffs (40–52 files) to
   24k–28k mutants and hit the 120-minute timeout under `'off'`.
-  `scripts/mutation_diff_scope.py` emits Stryker `file.js:start-end` hunks from
+  `scripts/agents/mutation_diff_scope.py` emits Stryker `file.js:start-end` hunks from
   `git diff -U0` (24,702 → 3,171 mutants on the same window; `perTest` runs
   ~1.3 tests/mutant vs the full suite).
 - Stryker's sandbox dry run used to flake on
@@ -410,7 +410,7 @@ The following inventory describes the original audit revision. The retired\nJule
   `sync-check` (generated-file drift detection — a gate the agent cannot talk
   its way past), `thinking-check` (deterministic stream-of-consciousness scan:
   thinking-out-loud comments + abandoned test bodies over all tracked
-  py/js/ts/css — `scripts/check_thinking_comments.py`; AGENTS.md
+  py/js/ts/css — `scripts/agents/check_thinking_comments.py`; AGENTS.md
   non-negotiable #9).
 - `.jules/` personas — Typist (strict JSDoc), Testpilot (coverage → 100%),
   Architect (complexity), Sentinel (security/error-handling), Janitor (dead

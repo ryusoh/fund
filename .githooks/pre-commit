@@ -7,7 +7,7 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
-node scripts/check_vendor.js || {
+node scripts/vendor/check_vendor.js || {
   echo "\nVendor assets missing. Run: npm run vendor:fetch" >&2
   exit 1
 }
