@@ -1,5 +1,6 @@
 import { INITIAL_CHART_DATE_RANGE } from '../../../config.js';
 import { transactionState, setChartDateRange } from '../../state.js';
+import { currentPlotHorizon } from '../../chart/mobileTimeline.js';
 import {
     formatDateRange,
     parseDateRange,
@@ -136,7 +137,7 @@ export async function prewarmAnalysis() {
  * renders the chart without printing a terminal snapshot. Returns the snapshot,
  * or null when the pane or symbol is unavailable.
  * @param {string} symbol
- * @param {{ horizonMode?: '2y' | 'full' }} [options]
+ * @param {{ horizonMode?: '1y' | '2y' | 'full' }} [options]
  */
 export async function openTickerValuation(symbol, { horizonMode } = {}) {
     const lab = await loadLabModule();
@@ -144,12 +145,9 @@ export async function openTickerValuation(symbol, { horizonMode } = {}) {
     if (!section) {
         return null;
     }
-    const explicitHorizon = horizonMode === 'full' || horizonMode === '2y' ? horizonMode : null;
-    const preservedHorizon = lab.getActiveAnalysisHorizonMode() === 'full' ? 'full' : '2y';
-    const resolvedHorizon = explicitHorizon || preservedHorizon;
     const range = selectedRange();
     return lab.showTickerDecision(symbol, {
-        horizonMode: resolvedHorizon,
+        horizonMode: horizonMode || currentPlotHorizon() || lab.getActiveAnalysisHorizonMode(),
         ...(range && { dateRange: range }),
     });
 }

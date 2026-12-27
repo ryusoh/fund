@@ -800,12 +800,13 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.getActiveAnalysisHorizonMode()).toBe('full');
         expect(
             require('../../../../js/transactions/state.js').setChartDateRange
-        ).toHaveBeenCalledWith({ from: null, to: null });
+        ).toHaveBeenCalledWith({ from: null, to: null }, { preset: true });
     });
 
     it('switches and preserves the discrete valuation horizon through canvas gestures', async () => {
         const { root } = await setupLab();
         lab.showTickerDecision('GOOG');
+        const { setChartDateRange } = require('../../../../js/transactions/state.js');
         const canvas = root.querySelector('#decisionChartCanvas');
         const dispatchPinch = (type, touches) => {
             const event = /** @type {any} */ (new Event(type, { cancelable: true }));
@@ -826,6 +827,10 @@ describe('analysis lab 2-view controller (WO5)', () => {
         dispatchPinch('touchmove', inward);
         dispatchPinch('touchend', []);
         expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
+        expect(setChartDateRange).toHaveBeenLastCalledWith(
+            { from: null, to: null },
+            { preset: true }
+        );
 
         lab.showTickerDecision('ANET', { horizonMode: lab.getActiveAnalysisHorizonMode() });
         expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
@@ -834,6 +839,28 @@ describe('analysis lab 2-view controller (WO5)', () => {
         dispatchPinch('touchmove', outward);
         dispatchPinch('touchend', []);
         expect(lab.__analysisLabTesting.state.horizonMode).toBe('2y');
+        const { INITIAL_CHART_DATE_RANGE } = require('../../../../js/config.js');
+        expect(setChartDateRange).toHaveBeenLastCalledWith(INITIAL_CHART_DATE_RANGE, {
+            preset: true,
+        });
+
+        dispatchPinch('touchstart', inward);
+        dispatchPinch('touchmove', outward);
+        dispatchPinch('touchend', []);
+        expect(lab.getActiveAnalysisHorizonMode()).toBe('1y');
+        expect(setChartDateRange).toHaveBeenLastCalledWith(
+            { from: `${new Date().getFullYear()}-01-01`, to: null },
+            { preset: true }
+        );
+        lab.showTickerDecision('GOOG', { horizonMode: lab.getActiveAnalysisHorizonMode() });
+        expect(lab.getActiveAnalysisHorizonMode()).toBe('1y');
+        dispatchPinch('touchstart', outward);
+        dispatchPinch('touchmove', inward);
+        dispatchPinch('touchend', []);
+        expect(lab.getActiveAnalysisHorizonMode()).toBe('2y');
+        expect(setChartDateRange).toHaveBeenLastCalledWith(INITIAL_CHART_DATE_RANGE, {
+            preset: true,
+        });
     });
 
     it('shows the summary text instead of a chart for a Gate 1 ticker, and restores the chart after', async () => {

@@ -1,7 +1,6 @@
 import {
     getShowChartLabels,
     setActiveChart,
-    setChartDateRange,
     setShowChartLabels,
     transactionState,
     whenTransactionDataReady,
@@ -12,10 +11,13 @@ import {
     updateCrosshairUI,
 } from '@js/transactions/chart/interaction.js';
 import { adjustMobilePanels } from '@js/transactions/layout.js';
-import { updateContextYearFromRange } from '@js/transactions/terminal/dateUtils.js';
+import {
+    currentPlotHorizon,
+    pinchHorizon,
+    selectMobileHorizon,
+} from '@js/transactions/chart/mobileTimeline.js';
 import { showOnlyTerminalPane } from '@js/transactions/paneVisibility.js';
 import { ensureChartData } from '@js/transactions/chart/dataRequirements.js';
-import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
 
 // Full set of 19 available charts for mobile swipe navigation (js/transactions/chart.js).
 // Per-ticker valuation charts are appended after these by setValuationCharts().
@@ -44,13 +46,13 @@ const ALL_CHARTS = [
 const LONG_PRESS_DELAY_MS = 500;
 const LONG_PRESS_MOVE_SLOP_PX = 10;
 
-async function openValuationView(symbol, horizonMode) {
+async function openValuationView(symbol) {
     const { openTickerValuation } = await import('@js/transactions/terminal/handlers/analysis.js');
-    return openTickerValuation(symbol, horizonMode ? { horizonMode } : {});
+    return openTickerValuation(symbol);
 }
 
 /**
- * @param {{ chartManager?: any; openValuation?: (symbol: string, horizonMode?: 'full') => Promise<any> }} [options]
+ * @param {{ chartManager?: any; openValuation?: (symbol: string) => Promise<any> }} [options]
  */
 export function initMobileControls({ chartManager, openValuation } = {}) {
     const container = document.querySelector('.transaction-container');
@@ -201,12 +203,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
                 // The plot canvas is not the active surface: stop its glow loop
                 // and let the valuation pane (DOM + its own canvas) take over.
                 setActiveChart(null);
-                const range = transactionState.chartDateRange;
-                if (!range?.from && !range?.to) {
-                    await renderValuation(chart.symbol, 'full');
-                } else {
-                    await renderValuation(chart.symbol);
-                }
+                await renderValuation(chart.symbol);
                 if (sequence !== switchSequence) {
                     return;
                 }
@@ -317,51 +314,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         );
     }
 
-    function getYtdDateRange() {
-        return { from: `${new Date().getFullYear()}-01-01`, to: null };
-    }
-
-    function isSameDateRange(a, b) {
-        return (a?.from || null) === (b?.from || null) && (a?.to || null) === (b?.to || null);
-    }
-
-    function resolvePinchTimelineRange(direction) {
-        const current = transactionState.chartDateRange;
-        const ytd = getYtdDateRange();
-        const isAllTime = !current?.from && !current?.to;
-        const isDefault = isSameDateRange(current, INITIAL_CHART_DATE_RANGE);
-        const isYtd = isSameDateRange(current, ytd);
-
-        if (direction === 'in') {
-            if (isYtd) {
-                return null;
-            }
-            if (isDefault) {
-                return ytd;
-            }
-            return isAllTime ? INITIAL_CHART_DATE_RANGE : ytd;
-        }
-
-        if (isAllTime) {
-            return null;
-        }
-        if (isYtd && !isDefault) {
-            return INITIAL_CHART_DATE_RANGE;
-        }
-        return { from: null, to: null };
-    }
-
-    function setTimelineRange(range) {
-        setChartDateRange(range);
-        updateContextYearFromRange(range);
-        whenTransactionDataReady().then(() => {
-            chartManager.update();
-            adjustMobilePanels();
-        });
-    }
-
-    // Which pane the gesture started on. The plot pane owns stepped timeline
-    // zoom; the valuation canvas handles its own stepped 2-year/full horizon.
+    // The valuation canvas consumes its own pinch events before they bubble here.
     let gestureSource = 'plot';
 
     function handleTouchStart(e) {
@@ -446,20 +399,20 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
             return;
         }
 
-        const scale = pinchDistance / pinchStartDistance;
-        if (scale >= 1.2) {
-            pinchHandled = true;
-            const nextRange = resolvePinchTimelineRange('in');
-            if (nextRange) {
-                setTimelineRange(nextRange);
-            }
-        } else if (scale <= 0.8) {
-            pinchHandled = true;
-            const nextRange = resolvePinchTimelineRange('out');
-            if (nextRange) {
-                setTimelineRange(nextRange);
-            }
+        const current = currentPlotHorizon();
+        const next = pinchHorizon(current, pinchDistance / pinchStartDistance);
+        if (!next) {
+            return;
         }
+        pinchHandled = true;
+        if (next === current) {
+            return;
+        }
+        selectMobileHorizon(next);
+        whenTransactionDataReady().then(() => {
+            chartManager.update();
+            adjustMobilePanels();
+        });
     }
 
     function handleTouchEnd(e) {

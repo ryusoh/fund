@@ -1601,14 +1601,47 @@ describe('decisionChart (WO4)', () => {
     });
 
     it.each([
+        ['2026-06-15', '2025-06-15', '2027-06-15'],
+        ['2024-02-29', '2023-02-28', '2025-02-28'],
+        ['2027-12-31', '2026-12-31', '2028-12-31'],
+    ])('centers the short window on %s and projects one year', (snapshotDate, start, end) => {
+        const canvas = makeStubCanvas(318, 676);
+        const geo = renderDecisionChart(canvas, {
+            config: { symbol: 'XYZ' },
+            decision: { snapshotDate },
+            metrics: { price: 100, horizon: 5, outcomes: [{ name: 'Base', totalReturnCagr: 0.1 }] },
+            history: {
+                prices: [
+                    { d: '2022-01-03', c: 60 },
+                    { d: start, c: 90 },
+                ],
+            },
+            horizonMode: '1y',
+        });
+        expect(geo.minPastMs).toBe(Date.parse(start));
+        expect(geo.maxFutureMs).toBe(Date.parse(end));
+        expect(geo.pastPoints.map((point) => point.d)).toEqual([start]);
+        expect(geo.xToday).toBe((geo.plotLeft + geo.plotRight) / 2);
+        expect(geo.xTimeScale(geo.minPastMs)).toBe(geo.plotLeft);
+        expect(geo.xTimeScale(geo.maxFutureMs)).toBe(geo.plotRight);
+        expect(geo.xFutureScale(1)).toBe(geo.plotRight);
+        expect(geo.scenarioRays[0].endValue).toBeCloseTo(110);
+        expect(geo.horizon).toBe(5);
+        expect(canvas.attrs['aria-label']).toContain(`${start} to ${end}`);
+    });
+
+    it.each([
+        ['1y', 'pinch', 80, '2y', 1],
+        ['1y', 'spread', 120, '1y', 0],
+        ['1y', 'neutral', 100, '1y', 0],
         ['2y', 'pinch', 80, 'full', 1],
-        ['2y', 'spread', 120, '2y', 0],
+        ['2y', 'spread', 120, '1y', 1],
         ['2y', 'neutral', 100, '2y', 0],
         ['full', 'pinch', 80, 'full', 0],
         ['full', 'spread', 120, '2y', 1],
         ['full', 'neutral', 100, 'full', 0],
     ])(
-        '%s + %s gesture produces %s with %i horizon callback(s)',
+        '%s + %s gesture at %i%% produces %s with %i horizon callback(s)',
         (initialHorizon, _gesture, endDistance, expectedHorizon, expectedCallbacks) => {
             const goog = loadJson('data/analysis/GOOG.json');
             const history = loadJson('data/analysis/GOOG.history.json');
