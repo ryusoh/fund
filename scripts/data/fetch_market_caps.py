@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refresh market caps for current holdings in data/market_caps.json.
 
-market_caps.json is read by scripts/generate_marketcap_from_composition.py to
+market_caps.json is read by scripts/figures/generate_marketcap_from_composition.py to
 classify each stock into Mega/Large/Mid/Small Cap; without a fetcher the
 snapshot drifts as companies' market caps move. Refreshes at most once every
 REFRESH_INTERVAL_DAYS days (tracked in the "_meta" key) so the daily TWRR

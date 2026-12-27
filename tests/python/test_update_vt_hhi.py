@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 
-from scripts.update_vt_hhi import fetch_vt_hhi_from_etfrc, main, update_etf_hhi_json
+from scripts.data.update_vt_hhi import fetch_vt_hhi_from_etfrc, main, update_etf_hhi_json
 
 CURRENT_PAGE_ROW = (
     '<tr><td>Herfindahl-Hirschman Index '
@@ -105,8 +105,8 @@ def test_update_etf_hhi_json_file_not_found(mock_exists):
     assert result is False
 
 
-@patch('scripts.update_vt_hhi.fetch_vt_hhi_from_etfrc')
-@patch('scripts.update_vt_hhi.update_etf_hhi_json')
+@patch('scripts.data.update_vt_hhi.fetch_vt_hhi_from_etfrc')
+@patch('scripts.data.update_vt_hhi.update_etf_hhi_json')
 def test_main_success_reasonable_hhi(mock_update, mock_fetch):
     mock_fetch.return_value = 62
     mock_update.return_value = True
@@ -115,8 +115,8 @@ def test_main_success_reasonable_hhi(mock_update, mock_fetch):
     mock_update.assert_called_once_with(62)
 
 
-@patch('scripts.update_vt_hhi.fetch_vt_hhi_from_etfrc')
-@patch('scripts.update_vt_hhi.update_etf_hhi_json')
+@patch('scripts.data.update_vt_hhi.fetch_vt_hhi_from_etfrc')
+@patch('scripts.data.update_vt_hhi.update_etf_hhi_json')
 def test_main_success_high_hhi(mock_update, mock_fetch):
     mock_fetch.return_value = 600
     mock_update.return_value = True
@@ -127,8 +127,8 @@ def test_main_success_high_hhi(mock_update, mock_fetch):
     mock_update.assert_not_called()
 
 
-@patch('scripts.update_vt_hhi.fetch_vt_hhi_from_etfrc')
-@patch('scripts.update_vt_hhi.update_etf_hhi_json')
+@patch('scripts.data.update_vt_hhi.fetch_vt_hhi_from_etfrc')
+@patch('scripts.data.update_vt_hhi.update_etf_hhi_json')
 def test_main_fetch_failure(mock_update, mock_fetch):
     mock_fetch.return_value = None
 
@@ -138,8 +138,8 @@ def test_main_fetch_failure(mock_update, mock_fetch):
     mock_update.assert_not_called()
 
 
-@patch('scripts.update_vt_hhi.fetch_vt_hhi_from_etfrc')
-@patch('scripts.update_vt_hhi.update_etf_hhi_json')
+@patch('scripts.data.update_vt_hhi.fetch_vt_hhi_from_etfrc')
+@patch('scripts.data.update_vt_hhi.update_etf_hhi_json')
 def test_main_update_failure(mock_update, mock_fetch):
     mock_fetch.return_value = 62
     mock_update.return_value = False
@@ -151,13 +151,13 @@ def test_main_update_failure(mock_update, mock_fetch):
 
 
 def test_main_block_actual():
-    with patch('scripts.update_vt_hhi.main'):
+    with patch('scripts.data.update_vt_hhi.main'):
         with patch('sys.argv', ['update_vt_hhi.py']):
-            with open('scripts/update_vt_hhi.py') as f:
+            with open('scripts/data/update_vt_hhi.py') as f:
                 code = f.read()
             import re
 
             code = re.sub(
                 r"if __name__ == '__main__':\s+main\(\)", "if __name__ == '__main__': pass", code
             )
-            exec(code, {'__name__': '__main__', '__file__': 'scripts/update_vt_hhi.py'})
+            exec(code, {'__name__': '__main__', '__file__': 'scripts/data/update_vt_hhi.py'})

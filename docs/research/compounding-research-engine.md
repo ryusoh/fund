@@ -777,7 +777,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 - **Verified anchors & baseline (2026-12-08):**
     - Trades are recorded manually via `./bin/holdings buy/sell`
-      (`scripts/portfolio/manage_holdings.py`), with `scripts/watch_transactions.py` polling
+      (`scripts/portfolio/manage_holdings.py`), with `scripts/twrr/watch_transactions.py` polling
       `data/transactions.csv` and `data/split_history.csv` to rerun `make twrr-refresh`.
       `manage_holdings.py` uses moving weighted-average cost, keeps the remaining average unchanged
       on sells, supports fractional shares with `Decimal`, and rounds persisted average prices to

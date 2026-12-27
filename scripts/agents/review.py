@@ -109,8 +109,8 @@ PROTECTED = POLICY | {
     "scripts/agents/coordinator.py",
     "scripts/agents/registry.py",
     "scripts/agents/retire.py",
-    "scripts/prepare_historical_price_shards.py",
-    "scripts/validate_frontend_figures.py",
+    "scripts/frontend/prepare_historical_price_shards.py",
+    "scripts/figures/validate_frontend_figures.py",
     "tests/python/test_agent_auto_merge.py",
     "tests/python/test_merge_sweep.py",
     "tests/python/test_review_policy.py",
@@ -119,8 +119,8 @@ PROTECTED = POLICY | {
     "tests/python/test_ci_parity.py",
     "scripts/agents/validate_harness.py",
     "scripts/agents/deploy_check.py",
-    "scripts/generate_deploy_figures.py",
-    "scripts/prepare_frontend_data.py",
+    "scripts/figures/generate_deploy_figures.py",
+    "scripts/frontend/prepare_frontend_data.py",
 }
 
 

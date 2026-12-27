@@ -1,12 +1,8 @@
 import json
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-# Add scripts directory to path to import update_vt_marketcap
-sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
-import scripts.update_vt_marketcap as update_vt_marketcap
+import scripts.data.update_vt_marketcap as update_vt_marketcap
 
 ETFRC_PAGE = """
 <table><tbody>
@@ -34,23 +30,23 @@ EXISTING = {
 
 
 class TestFetchVTCapBands(unittest.TestCase):
-    @patch('scripts.update_vt_marketcap._fetch')
+    @patch('scripts.data.update_vt_marketcap._fetch')
     def test_parse_success(self, mock_fetch):
         mock_fetch.return_value = ETFRC_PAGE
         bands = update_vt_marketcap.fetch_vt_cap_bands()
         self.assertEqual(bands, {'large': 86.9, 'mid': 7.1, 'small': 1.1})
 
-    @patch('scripts.update_vt_marketcap._fetch')
+    @patch('scripts.data.update_vt_marketcap._fetch')
     def test_fetch_failure(self, mock_fetch):
         mock_fetch.return_value = None
         self.assertIsNone(update_vt_marketcap.fetch_vt_cap_bands())
 
-    @patch('scripts.update_vt_marketcap._fetch')
+    @patch('scripts.data.update_vt_marketcap._fetch')
     def test_missing_band(self, mock_fetch):
         mock_fetch.return_value = '<tr><td>Large cap (&gt;$10bn)</td><td>86.9%</td></tr>'
         self.assertIsNone(update_vt_marketcap.fetch_vt_cap_bands())
 
-    @patch('scripts.update_vt_marketcap._fetch')
+    @patch('scripts.data.update_vt_marketcap._fetch')
     def test_sanity_bounds(self, mock_fetch):
         page = ETFRC_PAGE.replace('86.9%', '30.0%')
         mock_fetch.return_value = page
@@ -85,29 +81,29 @@ class TestBuildBreakdown(unittest.TestCase):
 
 
 class TestMain:
-    @patch('scripts.update_vt_marketcap.fetch_vt_cap_bands')
+    @patch('scripts.data.update_vt_marketcap.fetch_vt_cap_bands')
     def test_main_fetch_failure_exits_1(self, mock_bands):
         mock_bands.return_value = None
         assert update_vt_marketcap.main() == 1
 
-    @patch('scripts.update_vt_marketcap.fetch_vt_cap_bands')
+    @patch('scripts.data.update_vt_marketcap.fetch_vt_cap_bands')
     def test_main_unchanged_no_write(self, mock_bands, tmp_path):
         out = tmp_path / 'fund_marketcap_breakdown.json'
         # Bands that reproduce EXISTING exactly: 84 * 52/84 -> Mega 52, Large 32
         bands = {'large': 84.0, 'mid': 11.0, 'small': 4.0}
         out.write_text(json.dumps(EXISTING))
         mock_bands.return_value = bands
-        with patch('scripts.update_vt_marketcap.BREAKDOWN_PATH', out):
+        with patch('scripts.data.update_vt_marketcap.BREAKDOWN_PATH', out):
             assert update_vt_marketcap.main() == 0
         # No write: no metadata stamp added
         assert '_last_updated' not in json.loads(out.read_text())['VT']
 
-    @patch('scripts.update_vt_marketcap.fetch_vt_cap_bands')
+    @patch('scripts.data.update_vt_marketcap.fetch_vt_cap_bands')
     def test_main_changed_writes(self, mock_bands, tmp_path):
         out = tmp_path / 'fund_marketcap_breakdown.json'
         out.write_text(json.dumps(EXISTING))
         mock_bands.return_value = {'large': 86.9, 'mid': 7.1, 'small': 1.1}
-        with patch('scripts.update_vt_marketcap.BREAKDOWN_PATH', out):
+        with patch('scripts.data.update_vt_marketcap.BREAKDOWN_PATH', out):
             assert update_vt_marketcap.main() == 0
         vt = json.loads(out.read_text())['VT']
         assert vt['Mid Cap'] == 7

@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pandas as pd
 
-from scripts.generate_pe_data import (
+from scripts.figures.generate_pe_data import (
     _build_etf_pe_series,
     _fetch_fallback_trailing_pe,
     _update_benchmark_history,
@@ -20,7 +20,7 @@ from scripts.generate_pe_data import (
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from scripts.generate_pe_data import (  # noqa: E402
+from scripts.figures.generate_pe_data import (  # noqa: E402
     ETF_TICKERS,
     EXEMPT_TICKERS,
     build_point_in_time_eps_series,
@@ -160,11 +160,11 @@ class TestGeneratePEData(unittest.TestCase):
         """Verify SOXX is in the ETF list."""
         self.assertIn("SOXX", ETF_TICKERS)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
-    @patch("scripts.generate_pe_data.get_fx_history")
-    @patch("scripts.generate_pe_data.load_eps_cache")
-    @patch("scripts.generate_pe_data.load_manual_patch")
-    @patch("scripts.generate_pe_data.save_eps_cache")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.get_fx_history")
+    @patch("scripts.figures.generate_pe_data.load_eps_cache")
+    @patch("scripts.figures.generate_pe_data.load_manual_patch")
+    @patch("scripts.figures.generate_pe_data.save_eps_cache")
     def test_fetch_eps_currency_conversion(
         self, mock_save, mock_patch, mock_cache, mock_fx, mock_ticker
     ) -> None:
@@ -204,10 +204,10 @@ class TestGeneratePEData(unittest.TestCase):
         # Expected: 10.0 CNY * 0.15 = 1.5 USD
         self.assertAlmostEqual(point["eps"], 1.5)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
-    @patch("scripts.generate_pe_data.load_eps_cache")
-    @patch("scripts.generate_pe_data.load_manual_patch")
-    @patch("scripts.generate_pe_data.save_eps_cache")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.load_eps_cache")
+    @patch("scripts.figures.generate_pe_data.load_manual_patch")
+    @patch("scripts.figures.generate_pe_data.save_eps_cache")
     def test_fetch_eps_annual_anchor_skipped_when_quarterly_coverage(
         self, mock_save, mock_patch, mock_cache, mock_ticker
     ) -> None:
@@ -257,10 +257,10 @@ class TestGeneratePEData(unittest.TestCase):
         # Deep-history annual anchor (no quarterly coverage) kept as fallback.
         self.assertAlmostEqual(points["2010-12-31"], 3.0)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
-    @patch("scripts.generate_pe_data.load_eps_cache")
-    @patch("scripts.generate_pe_data.load_manual_patch")
-    @patch("scripts.generate_pe_data.save_eps_cache")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.load_eps_cache")
+    @patch("scripts.figures.generate_pe_data.load_manual_patch")
+    @patch("scripts.figures.generate_pe_data.save_eps_cache")
     def test_fetch_eps_earnings_dates_divergence_prefers_gaap_quarterly(
         self, mock_save, mock_patch, mock_cache, mock_ticker
     ) -> None:
@@ -300,7 +300,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertAlmostEqual(points["2026-07-22"], 2.87 + 2.82 + 5.11 + 9.11)
 
     def test_reconcile_ttm_with_quarterly(self) -> None:
-        from scripts.generate_pe_data import reconcile_ttm_with_quarterly
+        from scripts.figures.generate_pe_data import reconcile_ttm_with_quarterly
 
         qmap = {pd.Timestamp("2026-06-30"): 20.0}
         # Within tolerance (diluted-vs-basic noise) → keep the earnings-dates value.
@@ -319,10 +319,10 @@ class TestGeneratePEData(unittest.TestCase):
             reconcile_ttm_with_quarterly("X", pd.Timestamp("2026-07-22"), 11.3, qmap), 20.0
         )
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
-    @patch("scripts.generate_pe_data.load_eps_cache")
-    @patch("scripts.generate_pe_data.load_manual_patch")
-    @patch("scripts.generate_pe_data.save_eps_cache")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.load_eps_cache")
+    @patch("scripts.figures.generate_pe_data.load_manual_patch")
+    @patch("scripts.figures.generate_pe_data.save_eps_cache")
     def test_fetch_eps_manual_patch(self, mock_save, mock_patch, mock_cache, mock_ticker) -> None:
         """Test that manual patch overrides/augments fetched data."""
         # Setup Mocks
@@ -349,11 +349,11 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(data["points"][0]["eps"], 9.99)
         self.assertEqual(data["points"][0]["date"], pd.Timestamp("2020-12-31"))
 
-    @patch("scripts.generate_pe_data.requests.get")
+    @patch("scripts.figures.generate_pe_data.requests.get")
     @patch.dict("os.environ", {"SCRAPER_API_KEY": "test_key"})
     def test_scrape_wsj_forward_pe_https(self, mock_get) -> None:
         """Test that scrape_wsj_forward_pe uses HTTPS when API key is present."""
-        from scripts.generate_pe_data import scrape_wsj_forward_pe
+        from scripts.figures.generate_pe_data import scrape_wsj_forward_pe
 
         # Setup mock to return dummy content to avoid parsing errors if possible
         mock_response = MagicMock()
@@ -373,9 +373,9 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertIn("api_key=test_key", url)
         self.assertNotIn("http://api.scraperapi.com", url)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_get_fx_history_success(self, mock_ticker):
-        from scripts.generate_pe_data import FX_CACHE, get_fx_history
+        from scripts.figures.generate_pe_data import FX_CACHE, get_fx_history
 
         FX_CACHE.clear()
 
@@ -399,9 +399,9 @@ class TestGeneratePEData(unittest.TestCase):
         get_fx_history("EURUSD=X")
         mock_ticker.assert_not_called()
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_get_fx_history_exception(self, mock_ticker):
-        from scripts.generate_pe_data import FX_CACHE, get_fx_history
+        from scripts.figures.generate_pe_data import FX_CACHE, get_fx_history
 
         FX_CACHE.clear()
 
@@ -412,7 +412,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertIsNone(result)
 
     def test_get_closest_fx(self):
-        from scripts.generate_pe_data import get_closest_fx
+        from scripts.figures.generate_pe_data import get_closest_fx
 
         fx_series = pd.Series([1.2, 1.3], index=pd.to_datetime(["2023-01-01", "2023-01-05"]))
 
@@ -428,10 +428,10 @@ class TestGeneratePEData(unittest.TestCase):
         # Exception handling
         self.assertEqual(get_closest_fx(pd.Series(dtype=float), pd.Timestamp("2023-01-01")), 1.0)
 
-    @patch("scripts.generate_pe_data.EPS_CACHE_PATH")
+    @patch("scripts.figures.generate_pe_data.EPS_CACHE_PATH")
     def test_load_eps_cache_exists(self, mock_path):
 
-        from scripts.generate_pe_data import load_eps_cache
+        from scripts.figures.generate_pe_data import load_eps_cache
 
         mock_path.exists.return_value = True
 
@@ -441,18 +441,18 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertEqual(result, {"A": 1})
             mock_file.assert_called_once_with(mock_path, "r")
 
-    @patch("scripts.generate_pe_data.EPS_CACHE_PATH")
+    @patch("scripts.figures.generate_pe_data.EPS_CACHE_PATH")
     def test_load_eps_cache_not_exists(self, mock_path):
-        from scripts.generate_pe_data import load_eps_cache
+        from scripts.figures.generate_pe_data import load_eps_cache
 
         mock_path.exists.return_value = False
 
         result = load_eps_cache()
         self.assertEqual(result, {})
 
-    @patch("scripts.generate_pe_data.EPS_CACHE_PATH")
+    @patch("scripts.figures.generate_pe_data.EPS_CACHE_PATH")
     def test_load_eps_cache_error(self, mock_path):
-        from scripts.generate_pe_data import load_eps_cache
+        from scripts.figures.generate_pe_data import load_eps_cache
 
         mock_path.exists.return_value = True
 
@@ -460,9 +460,9 @@ class TestGeneratePEData(unittest.TestCase):
             result = load_eps_cache()
             self.assertEqual(result, {})
 
-    @patch("scripts.generate_pe_data.EPS_CACHE_PATH")
+    @patch("scripts.figures.generate_pe_data.EPS_CACHE_PATH")
     def test_save_eps_cache_success(self, mock_path):
-        from scripts.generate_pe_data import save_eps_cache
+        from scripts.figures.generate_pe_data import save_eps_cache
 
         mock_parent = MagicMock()
         mock_path.parent = mock_parent
@@ -476,9 +476,9 @@ class TestGeneratePEData(unittest.TestCase):
             handle = mock_file()
             handle.write.assert_called()
 
-    @patch("scripts.generate_pe_data.EPS_CACHE_PATH")
+    @patch("scripts.figures.generate_pe_data.EPS_CACHE_PATH")
     def test_save_eps_cache_error(self, mock_path):
-        from scripts.generate_pe_data import save_eps_cache
+        from scripts.figures.generate_pe_data import save_eps_cache
 
         mock_parent = MagicMock()
         mock_parent.mkdir.side_effect = Exception("Failed")
@@ -487,9 +487,9 @@ class TestGeneratePEData(unittest.TestCase):
         # Should catch exception and not raise
         save_eps_cache({"A": 1})
 
-    @patch("scripts.generate_pe_data.MANUAL_PATCH_PATH")
+    @patch("scripts.figures.generate_pe_data.MANUAL_PATCH_PATH")
     def test_load_manual_patch_exists(self, mock_path):
-        from scripts.generate_pe_data import load_manual_patch
+        from scripts.figures.generate_pe_data import load_manual_patch
 
         mock_path.exists.return_value = True
 
@@ -499,18 +499,18 @@ class TestGeneratePEData(unittest.TestCase):
             result = load_manual_patch()
             self.assertEqual(result, {"A": {"2020-01-01": 1.0}})
 
-    @patch("scripts.generate_pe_data.MANUAL_PATCH_PATH")
+    @patch("scripts.figures.generate_pe_data.MANUAL_PATCH_PATH")
     def test_load_manual_patch_not_exists(self, mock_path):
-        from scripts.generate_pe_data import load_manual_patch
+        from scripts.figures.generate_pe_data import load_manual_patch
 
         mock_path.exists.return_value = False
 
         result = load_manual_patch()
         self.assertEqual(result, {})
 
-    @patch("scripts.generate_pe_data.MANUAL_PATCH_PATH")
+    @patch("scripts.figures.generate_pe_data.MANUAL_PATCH_PATH")
     def test_load_manual_patch_error(self, mock_path):
-        from scripts.generate_pe_data import load_manual_patch
+        from scripts.figures.generate_pe_data import load_manual_patch
 
         mock_path.exists.return_value = True
 
@@ -518,9 +518,9 @@ class TestGeneratePEData(unittest.TestCase):
             result = load_manual_patch()
             self.assertEqual(result, {})
 
-    @patch("scripts.generate_pe_data.SPLIT_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.SPLIT_HISTORY_PATH")
     def test_load_split_history_exists(self, mock_path):
-        from scripts.generate_pe_data import load_split_history
+        from scripts.figures.generate_pe_data import load_split_history
 
         mock_path.exists.return_value = True
 
@@ -532,18 +532,18 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertTrue(pd.api.types.is_datetime64_any_dtype(result["Split Date"]))
             mock_read_csv.assert_called_once_with(mock_path)
 
-    @patch("scripts.generate_pe_data.SPLIT_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.SPLIT_HISTORY_PATH")
     def test_load_split_history_not_exists(self, mock_path):
-        from scripts.generate_pe_data import load_split_history
+        from scripts.figures.generate_pe_data import load_split_history
 
         mock_path.exists.return_value = False
 
         result = load_split_history()
         self.assertTrue(result.empty)
 
-    @patch("scripts.generate_pe_data.SPLIT_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.SPLIT_HISTORY_PATH")
     def test_load_split_history_error(self, mock_path):
-        from scripts.generate_pe_data import load_split_history
+        from scripts.figures.generate_pe_data import load_split_history
 
         mock_path.exists.return_value = True
 
@@ -552,45 +552,45 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertTrue(result.empty)
 
     def test_calculate_harmonic_pe_missing_pe(self):
-        from scripts.generate_pe_data import calculate_harmonic_pe
+        from scripts.figures.generate_pe_data import calculate_harmonic_pe
 
         self.assertIsNone(calculate_harmonic_pe({"A": 100}, {}))
 
     def test_calculate_harmonic_pe_zero_total_mv(self):
-        from scripts.generate_pe_data import calculate_harmonic_pe
+        from scripts.figures.generate_pe_data import calculate_harmonic_pe
 
         self.assertIsNone(calculate_harmonic_pe({"A": 0}, {"A": 10}))
 
     def test_calculate_harmonic_pe_zero_pe(self):
-        from scripts.generate_pe_data import calculate_harmonic_pe
+        from scripts.figures.generate_pe_data import calculate_harmonic_pe
 
         self.assertIsNone(calculate_harmonic_pe({"A": 100}, {"A": 0}))
 
     def test_get_closest_fx_exception(self):
-        from scripts.generate_pe_data import get_closest_fx
+        from scripts.figures.generate_pe_data import get_closest_fx
 
         fx_series = pd.Series([1.2], index=pd.to_datetime(["2023-01-01"]))
         with patch.object(pd.Index, 'get_indexer', side_effect=Exception("Failed")):
             self.assertEqual(get_closest_fx(fx_series, pd.Timestamp("2023-01-01")), 1.0)
 
-    @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
+    @patch("scripts.figures.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_no_holdings_file(self, mock_path):
-        from scripts.generate_pe_data import fetch_forward_pe
+        from scripts.figures.generate_pe_data import fetch_forward_pe
 
         mock_path.exists.return_value = False
         self.assertIsNone(fetch_forward_pe())
 
-    @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
+    @patch("scripts.figures.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_empty_holdings(self, mock_path):
-        from scripts.generate_pe_data import fetch_forward_pe
+        from scripts.figures.generate_pe_data import fetch_forward_pe
 
         mock_path.exists.return_value = True
         with patch("builtins.open", unittest.mock.mock_open(read_data="{}")):
             self.assertIsNone(fetch_forward_pe())
 
-    @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
+    @patch("scripts.figures.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_with_holdings(self, mock_path):
-        from scripts.generate_pe_data import fetch_forward_pe
+        from scripts.figures.generate_pe_data import fetch_forward_pe
 
         mock_path.exists.return_value = True
         with patch(
@@ -600,8 +600,8 @@ class TestGeneratePEData(unittest.TestCase):
             ),
         ):
             with (
-                patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker,
-                patch("scripts.generate_pe_data.scrape_msci_pe_data", return_value=None),
+                patch("scripts.figures.generate_pe_data.yf.Ticker") as mock_ticker,
+                patch("scripts.figures.generate_pe_data.scrape_msci_pe_data", return_value=None),
             ):
                 mock_stock = unittest.mock.MagicMock()
                 mock_stock.info = {"currentPrice": 150.0, "forwardPE": 20.0}
@@ -611,18 +611,18 @@ class TestGeneratePEData(unittest.TestCase):
                 self.assertIn("AAPL", res["ticker_forward_pe"])
                 self.assertEqual(res["ticker_forward_pe"]["AAPL"], 20.0)
 
-    @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
+    @patch("scripts.figures.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_vt_fallback(self, mock_path):
-        from scripts.generate_pe_data import fetch_forward_pe
+        from scripts.figures.generate_pe_data import fetch_forward_pe
 
         mock_path.exists.return_value = True
         with patch("builtins.open", unittest.mock.mock_open(read_data='{"VT": {"shares": 10}}')):
-            with patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker:
+            with patch("scripts.figures.generate_pe_data.yf.Ticker") as mock_ticker:
                 mock_stock = unittest.mock.MagicMock()
                 mock_stock.info = {"currentPrice": 150.0, "forwardPE": None}
                 mock_ticker.return_value = mock_stock
                 with patch(
-                    "scripts.generate_pe_data.scrape_msci_pe_data",
+                    "scripts.figures.generate_pe_data.scrape_msci_pe_data",
                     return_value={"forward_pe": 15.0, "trailing_pe": 20.0, "ratio": 1.33},
                 ):
                     res = fetch_forward_pe()
@@ -632,7 +632,7 @@ class TestGeneratePEData(unittest.TestCase):
     def test_msci_ratio_age_days(self):
         from datetime import date
 
-        from scripts.generate_pe_data import msci_ratio_age_days
+        from scripts.figures.generate_pe_data import msci_ratio_age_days
 
         today = date(2026, 6, 25)
         self.assertEqual(msci_ratio_age_days({"last_updated": "2026-06-18"}, today=today), 7)
@@ -645,7 +645,7 @@ class TestGeneratePEData(unittest.TestCase):
     def test_warn_if_msci_ratio_stale(self):
         from datetime import date
 
-        from scripts.generate_pe_data import warn_if_msci_ratio_stale
+        from scripts.figures.generate_pe_data import warn_if_msci_ratio_stale
 
         today = date(2026, 6, 25)
         # Fresh enough → no warning.
@@ -671,7 +671,7 @@ class TestGeneratePEData(unittest.TestCase):
         # msci_pe_ratio.ratio. When the flaky MSCI scrape fails, the fresh
         # forward_pe block omits msci_pe_ratio; without fail-open the table's
         # VT forward P/E silently vanishes. Carry the last good ratio forward.
-        from scripts.generate_pe_data import carry_forward_msci_pe_ratio
+        from scripts.figures.generate_pe_data import carry_forward_msci_pe_ratio
 
         fresh = {"portfolio_forward_pe": 21.0, "ticker_forward_pe": {"ANET": 30.0}}
         existing = {
@@ -683,7 +683,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["msci_pe_ratio"]["ratio"], 1.2622)
 
     def test_carry_forward_msci_pe_ratio_keeps_fresh(self):
-        from scripts.generate_pe_data import carry_forward_msci_pe_ratio
+        from scripts.figures.generate_pe_data import carry_forward_msci_pe_ratio
 
         fresh = {"msci_pe_ratio": {"ratio": 1.30}}
         existing = {"forward_pe": {"msci_pe_ratio": {"ratio": 1.2622}}}
@@ -691,7 +691,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["msci_pe_ratio"]["ratio"], 1.30)
 
     def test_carry_forward_msci_pe_ratio_noop_when_none(self):
-        from scripts.generate_pe_data import carry_forward_msci_pe_ratio
+        from scripts.figures.generate_pe_data import carry_forward_msci_pe_ratio
 
         self.assertIsNone(carry_forward_msci_pe_ratio(None, {}))
         fresh = {"portfolio_forward_pe": 21.0}
@@ -703,7 +703,7 @@ class TestGeneratePEData(unittest.TestCase):
         # General fail-open: if a run fails to produce a top-level block that the
         # previous file had (e.g. benchmark_pe when every benchmark fetch fails),
         # restore the old value instead of writing the dashboard blank.
-        from scripts.generate_pe_data import apply_fail_open_backstop
+        from scripts.figures.generate_pe_data import apply_fail_open_backstop
 
         fresh = {"dates": ["2026-06-25"], "portfolio_pe": [21.0]}
         existing = {"benchmark_pe": {"^GSPC": [25.0]}, "portfolio_pe": [99.0]}
@@ -711,7 +711,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["benchmark_pe"], {"^GSPC": [25.0]})
 
     def test_apply_fail_open_backstop_keeps_fresh_data(self):
-        from scripts.generate_pe_data import apply_fail_open_backstop
+        from scripts.figures.generate_pe_data import apply_fail_open_backstop
 
         fresh = {"portfolio_pe": [21.0], "benchmark_pe": {"^GSPC": [26.0]}}
         existing = {"portfolio_pe": [99.0], "benchmark_pe": {"^GSPC": [25.0]}}
@@ -721,7 +721,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["benchmark_pe"], {"^GSPC": [26.0]})
 
     def test_apply_fail_open_backstop_restores_empty_container(self):
-        from scripts.generate_pe_data import apply_fail_open_backstop
+        from scripts.figures.generate_pe_data import apply_fail_open_backstop
 
         # An empty {} produced this run is treated as "nothing fetched".
         fresh = {"benchmark_pe": {}}
@@ -730,7 +730,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["benchmark_pe"], {"^GSPC": [25.0]})
 
     def test_apply_fail_open_backstop_ignores_empty_existing(self):
-        from scripts.generate_pe_data import apply_fail_open_backstop
+        from scripts.figures.generate_pe_data import apply_fail_open_backstop
 
         fresh = {"portfolio_pe": [21.0]}
         # Nothing useful to fall back to; no spurious keys added.
@@ -745,7 +745,7 @@ class TestGeneratePEData(unittest.TestCase):
         # from the file — silently recomputing the whole historical curve
         # without a ~29%-weight holding. Carry the previous series forward,
         # date-aligned, forward-filling dates added since the last good run.
-        from scripts.generate_pe_data import carry_forward_ticker_series
+        from scripts.figures.generate_pe_data import carry_forward_ticker_series
 
         fresh = {
             "dates": ["2026-06-01", "2026-06-02", "2026-06-03"],
@@ -767,7 +767,7 @@ class TestGeneratePEData(unittest.TestCase):
     def test_carry_forward_ticker_series_restores_all_none_series(self):
         # An all-None series this run counts as "nothing fetched", same as a
         # dropped key.
-        from scripts.generate_pe_data import carry_forward_ticker_series
+        from scripts.figures.generate_pe_data import carry_forward_ticker_series
 
         fresh = {
             "dates": ["2026-06-01"],
@@ -781,7 +781,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["ticker_pe"]["VT"], [22.3])
 
     def test_carry_forward_ticker_series_noop_without_existing(self):
-        from scripts.generate_pe_data import carry_forward_ticker_series
+        from scripts.figures.generate_pe_data import carry_forward_ticker_series
 
         fresh = {"dates": ["2026-06-01"], "ticker_pe": {"GOOG": [22.1]}}
         self.assertEqual(carry_forward_ticker_series(fresh, None), fresh)
@@ -794,7 +794,7 @@ class TestGeneratePEData(unittest.TestCase):
         # A carried ticker needs its anchor price: the frontend scales the last
         # historical PE by live/anchor, and a missing anchor falls back to a
         # different EPS basis. Fresh prices are never overwritten.
-        from scripts.generate_pe_data import carry_forward_ticker_series
+        from scripts.figures.generate_pe_data import carry_forward_ticker_series
 
         fresh = {
             "dates": ["2026-06-01", "2026-06-02"],
@@ -818,7 +818,7 @@ class TestGeneratePEData(unittest.TestCase):
         # file disagreed with its own per-ticker series (VT — ~29% weight —
         # silently excluded from the harmonic mean). After the fail-open
         # repairs, portfolio_pe must be recomputed from the written series.
-        from scripts.generate_pe_data import (
+        from scripts.figures.generate_pe_data import (
             carry_forward_ticker_series,
             recompute_portfolio_pe_from_ticker_series,
         )
@@ -845,7 +845,7 @@ class TestGeneratePEData(unittest.TestCase):
     def test_recompute_portfolio_pe_keeps_value_without_ticker_data(self):
         # A date with no per-ticker data has nothing to recompute from — keep
         # this run's value rather than blanking it.
-        from scripts.generate_pe_data import recompute_portfolio_pe_from_ticker_series
+        from scripts.figures.generate_pe_data import recompute_portfolio_pe_from_ticker_series
 
         fresh = {
             "dates": ["2026-06-01", "2026-06-02"],
@@ -857,14 +857,14 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["portfolio_pe"], [21.0, 20.0])
 
     def test_recompute_portfolio_pe_noop_on_malformed(self):
-        from scripts.generate_pe_data import recompute_portfolio_pe_from_ticker_series
+        from scripts.figures.generate_pe_data import recompute_portfolio_pe_from_ticker_series
 
         fresh = {"dates": ["2026-06-01"], "portfolio_pe": [21.0]}
         self.assertEqual(recompute_portfolio_pe_from_ticker_series(fresh), fresh)
         self.assertEqual(recompute_portfolio_pe_from_ticker_series({"dates": []}), {"dates": []})
 
     def test_carry_forward_ticker_series_does_not_smear_closed_position_after_none(self):
-        from scripts.generate_pe_data import carry_forward_ticker_series
+        from scripts.figures.generate_pe_data import carry_forward_ticker_series
 
         fresh = {
             "dates": ["2023-07-31", "2023-08-01", "2023-09-13", "2023-09-14"],
@@ -881,7 +881,7 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(result["ticker_weights"]["CBZ"], [0.1, 0.1, None, None])
 
     def test_carry_forward_ticker_series_heals_smeared_closed_position_with_holdings(self):
-        from scripts.generate_pe_data import (
+        from scripts.figures.generate_pe_data import (
             carry_forward_ticker_series,
             recompute_portfolio_pe_from_ticker_series,
         )
@@ -910,23 +910,25 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertAlmostEqual(recomputed["portfolio_pe"][-1], 20.0, places=2)
         self.assertAlmostEqual(recomputed["portfolio_pe"][-2], 20.0, places=2)
 
-    @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
+    @patch("scripts.figures.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_exception(self, mock_path):
-        from scripts.generate_pe_data import fetch_forward_pe
+        from scripts.figures.generate_pe_data import fetch_forward_pe
 
         mock_path.exists.return_value = True
         with patch("builtins.open", unittest.mock.mock_open(read_data='{"AAPL": {"shares": 10}}')):
             with (
-                patch("scripts.generate_pe_data.yf.Ticker", side_effect=Exception("Failed")),
-                patch("scripts.generate_pe_data.scrape_msci_pe_data", return_value=None),
+                patch(
+                    "scripts.figures.generate_pe_data.yf.Ticker", side_effect=Exception("Failed")
+                ),
+                patch("scripts.figures.generate_pe_data.scrape_msci_pe_data", return_value=None),
             ):
                 res = fetch_forward_pe()
                 self.assertIsNone(res)
 
     def test_scrape_msci_forward_pe_success(self):
-        from scripts.generate_pe_data import scrape_msci_forward_pe
+        from scripts.figures.generate_pe_data import scrape_msci_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_response = unittest.mock.MagicMock()
             mock_response.text = "<html><body>P/E Fwd 15.5</body></html>"
             mock_get.return_value = mock_response
@@ -934,9 +936,9 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertEqual(res, 15.5)
 
     def test_scrape_msci_forward_pe_no_match(self):
-        from scripts.generate_pe_data import scrape_msci_forward_pe
+        from scripts.figures.generate_pe_data import scrape_msci_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_response = unittest.mock.MagicMock()
             mock_response.text = "<html><body>No data</body></html>"
             mock_get.return_value = mock_response
@@ -944,17 +946,17 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertIsNone(res)
 
     def test_scrape_msci_forward_pe_exception(self):
-        from scripts.generate_pe_data import scrape_msci_forward_pe
+        from scripts.figures.generate_pe_data import scrape_msci_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_get.side_effect = Exception("Failed")
             res = scrape_msci_forward_pe()
             self.assertIsNone(res)
 
     def test_scrape_wsj_forward_pe_success(self):
-        from scripts.generate_pe_data import scrape_wsj_forward_pe
+        from scripts.figures.generate_pe_data import scrape_wsj_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_response = unittest.mock.MagicMock()
             mock_response.text = 'P 500 Index "priceEarningsRatioEstimate": 20.5'
             mock_get.return_value = mock_response
@@ -962,9 +964,9 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertEqual(res, 20.5)
 
     def test_scrape_wsj_forward_pe_no_match(self):
-        from scripts.generate_pe_data import scrape_wsj_forward_pe
+        from scripts.figures.generate_pe_data import scrape_wsj_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_response = unittest.mock.MagicMock()
             mock_response.text = 'P 500 Index xyz'
             mock_get.return_value = mock_response
@@ -972,17 +974,17 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertIsNone(res)
 
     def test_scrape_wsj_forward_pe_exception(self):
-        from scripts.generate_pe_data import scrape_wsj_forward_pe
+        from scripts.figures.generate_pe_data import scrape_wsj_forward_pe
 
-        with patch("scripts.generate_pe_data.requests.get") as mock_get:
+        with patch("scripts.figures.generate_pe_data.requests.get") as mock_get:
             mock_get.side_effect = Exception("Failed")
             res = scrape_wsj_forward_pe()
             self.assertIsNone(res)
 
     def test_fetch_etf_pe_yf(self):
-        from scripts.generate_pe_data import fetch_etf_pe
+        from scripts.figures.generate_pe_data import fetch_etf_pe
 
-        with patch('scripts.generate_pe_data.yf.Ticker') as mock_ticker:
+        with patch('scripts.figures.generate_pe_data.yf.Ticker') as mock_ticker:
             mock_stock = MagicMock()
             mock_stock.info = {"trailingPE": 20.0}
             mock_ticker.return_value = mock_stock
@@ -991,9 +993,9 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertEqual(result.iloc[0], 20.0)
 
     def test_fetch_etf_pe_yf_none(self):
-        from scripts.generate_pe_data import fetch_etf_pe
+        from scripts.figures.generate_pe_data import fetch_etf_pe
 
-        with patch('scripts.generate_pe_data.yf.Ticker') as mock_ticker:
+        with patch('scripts.figures.generate_pe_data.yf.Ticker') as mock_ticker:
             mock_stock = MagicMock()
             mock_stock.info = None
             mock_ticker.return_value = mock_stock
@@ -1002,30 +1004,30 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertIsNone(result)
 
     def test_fetch_etf_pe_yf_exception(self):
-        from scripts.generate_pe_data import fetch_etf_pe
+        from scripts.figures.generate_pe_data import fetch_etf_pe
 
-        with patch('scripts.generate_pe_data.yf.Ticker') as mock_ticker:
+        with patch('scripts.figures.generate_pe_data.yf.Ticker') as mock_ticker:
             mock_ticker.side_effect = Exception("Failed")
             dates = pd.DatetimeIndex([pd.Timestamp("2020-01-01")])
             result = fetch_etf_pe("AAPL", dates)
             self.assertIsNone(result)
 
     def test_fetch_stock_eps_data_exception(self):
-        from scripts.generate_pe_data import fetch_stock_eps_data
+        from scripts.figures.generate_pe_data import fetch_stock_eps_data
 
-        with patch('scripts.generate_pe_data.yf.Ticker') as mock_ticker:
+        with patch('scripts.figures.generate_pe_data.yf.Ticker') as mock_ticker:
             mock_ticker.side_effect = Exception("Failed")
-            with patch('scripts.generate_pe_data.load_eps_cache', return_value={}):
-                with patch('scripts.generate_pe_data.load_manual_patch', return_value={}):
-                    with patch('scripts.generate_pe_data.save_eps_cache'):
+            with patch('scripts.figures.generate_pe_data.load_eps_cache', return_value={}):
+                with patch('scripts.figures.generate_pe_data.load_manual_patch', return_value={}):
+                    with patch('scripts.figures.generate_pe_data.save_eps_cache'):
                         result = fetch_stock_eps_data(["AAPL"])
                         self.assertNotIn("AAPL", result)
 
     def test_fetch_etf_pe_manual(self):
-        from scripts.generate_pe_data import fetch_etf_pe
+        from scripts.figures.generate_pe_data import fetch_etf_pe
 
         with patch.dict(
-            'scripts.generate_pe_data.MANUAL_TICKER_PE_CURVES',
+            'scripts.figures.generate_pe_data.MANUAL_TICKER_PE_CURVES',
             {"TEST": {pd.Timestamp("2020-01-01"): 15.0}},
         ):
             dates = pd.DatetimeIndex([pd.Timestamp("2020-01-01")])
@@ -1033,7 +1035,7 @@ class TestGeneratePEData(unittest.TestCase):
             self.assertEqual(result.iloc[0], 15.0)
 
     def test_build_point_in_time_eps_series_exception(self):
-        from scripts.generate_pe_data import build_point_in_time_eps_series
+        from scripts.figures.generate_pe_data import build_point_in_time_eps_series
 
         stock_data = {
             "points": [{"date": pd.Timestamp("2023-01-01"), "eps": 1.0}],
@@ -1049,10 +1051,10 @@ class TestFetchBenchmarkPEDaily(unittest.TestCase):
     """Tests for fetch_benchmark_pe_daily — the orchestrator that fetches
     proxy price/EPS and calls compute_benchmark_pe_from_proxy."""
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_produces_daily_granularity(self, mock_ticker) -> None:
         """End-to-end: fetched proxy data produces daily PE variation."""
-        from scripts.generate_pe_data import fetch_benchmark_pe_daily
+        from scripts.figures.generate_pe_data import fetch_benchmark_pe_daily
 
         dates = pd.date_range("2024-06-01", "2024-06-10")
 
@@ -1078,10 +1080,10 @@ class TestFetchBenchmarkPEDaily(unittest.TestCase):
         # Should have daily variation (not flat stretches)
         self.assertGreater(result.nunique(), 5)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_fallback_to_manual_when_no_history(self, mock_ticker) -> None:
         """When yfinance history fails, falls back to manual anchors."""
-        from scripts.generate_pe_data import fetch_benchmark_pe_daily
+        from scripts.figures.generate_pe_data import fetch_benchmark_pe_daily
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
 
@@ -1102,10 +1104,10 @@ class TestFetchBenchmarkPEDaily(unittest.TestCase):
         self.assertAlmostEqual(result.iloc[0], 24.0, places=1)
         self.assertAlmostEqual(result.iloc[4], 25.0, places=1)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_returns_none_on_total_failure(self, mock_ticker) -> None:
         """Returns None when both proxy fetch and manual anchors fail."""
-        from scripts.generate_pe_data import fetch_benchmark_pe_daily
+        from scripts.figures.generate_pe_data import fetch_benchmark_pe_daily
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         mock_ticker.side_effect = Exception("Network error")
@@ -1121,7 +1123,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_basic_daily_pe_from_price_and_eps(self) -> None:
         """Given daily prices and EPS anchors, PE = price / interpolated TTM EPS."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         prices = pd.Series([500.0, 510.0, 505.0, 515.0, 520.0], index=dates)
@@ -1140,7 +1142,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_eps_interpolation_between_anchors(self) -> None:
         """EPS should be linearly interpolated between anchor points."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         prices = pd.Series([500.0] * 5, index=dates)
@@ -1163,7 +1165,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_daily_granularity_not_flat(self) -> None:
         """Result should show daily price-driven variation, not flat stretches."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-10")
         # Simulate realistic daily price movement
@@ -1184,7 +1186,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_manual_anchors_used_as_fallback(self) -> None:
         """When no price data exists for early dates, manual anchors fill in."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         # Prices only available for last 3 days
@@ -1209,7 +1211,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_returns_none_for_no_data(self) -> None:
         """Should return None when no prices and no anchors are available."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         prices = pd.Series([None] * 5, index=dates)
@@ -1221,7 +1223,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_zero_or_negative_eps_excluded(self) -> None:
         """PE should be NaN/skipped for dates where EPS <= 0."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-03")
         prices = pd.Series([500.0, 500.0, 500.0], index=dates)
@@ -1240,7 +1242,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_derive_eps_from_anchors_and_prices(self) -> None:
         """When no EPS points given, derive EPS from manual_anchors + prices."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-10")
         # Prices vary daily
@@ -1265,7 +1267,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_derive_eps_from_multiple_anchors(self) -> None:
         """EPS derived from anchors should interpolate between anchor dates."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2024-01-01", "2024-01-05")
         prices = pd.Series([500.0] * 5, index=dates)
@@ -1287,7 +1289,7 @@ class TestComputeBenchmarkPEFromProxy(unittest.TestCase):
 
     def test_result_length_matches_dates(self) -> None:
         """Output series length must match input dates index."""
-        from scripts.generate_pe_data import compute_benchmark_pe_from_proxy
+        from scripts.figures.generate_pe_data import compute_benchmark_pe_from_proxy
 
         dates = pd.date_range("2023-06-01", "2024-06-01")
         prices = pd.Series(500.0, index=dates)
@@ -1329,8 +1331,8 @@ if __name__ == "__main__":
 
 
 class TestFetchEtfPeExtract(unittest.TestCase):
-    @patch("scripts.generate_pe_data.BENCHMARK_HISTORY_PATH")
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.BENCHMARK_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_update_benchmark_history(self, mock_ticker, mock_path):
         mock_path.exists.return_value = True
         mock_info = {"trailingPE": 15.5}
@@ -1338,7 +1340,7 @@ class TestFetchEtfPeExtract(unittest.TestCase):
 
         m_open = mock_open(read_data='{"TEST": {"2023-01-01": 10.0}}')
 
-        with patch("scripts.generate_pe_data.open", m_open):
+        with patch("scripts.figures.generate_pe_data.open", m_open):
             points = {}
             _update_benchmark_history("TEST", "PROXY", points)
 
@@ -1355,7 +1357,7 @@ class TestFetchEtfPeExtract(unittest.TestCase):
         self.assertEqual(s.loc["2023-01-05"], 20.0)
         self.assertEqual(s.loc["2023-01-03"], 15.0)  # check interpolation
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_fetch_fallback_trailing_pe(self, mock_ticker):
         dates = pd.date_range("2023-01-01", "2023-01-02")
         mock_info = {"trailingPE": 25.0}
@@ -1366,8 +1368,8 @@ class TestFetchEtfPeExtract(unittest.TestCase):
         self.assertEqual(len(s), 2)
         self.assertEqual(s.loc["2023-01-01"], 25.0)
 
-    @patch("scripts.generate_pe_data.BENCHMARK_HISTORY_PATH")
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.BENCHMARK_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_update_benchmark_history_invalid_json(self, mock_ticker, mock_path):
         mock_path.exists.return_value = True
         mock_info = {"trailingPE": 15.5}
@@ -1375,14 +1377,14 @@ class TestFetchEtfPeExtract(unittest.TestCase):
 
         m_open = mock_open(read_data='INVALID JSON')
 
-        with patch("scripts.generate_pe_data.open", m_open):
+        with patch("scripts.figures.generate_pe_data.open", m_open):
             points = {}
             _update_benchmark_history("TEST", "PROXY", points)
 
             today_str = datetime.now().strftime("%Y-%m-%d")
             self.assertEqual(points[today_str], 15.5)
 
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_fetch_fallback_trailing_pe_exception(self, mock_ticker):
         dates = pd.date_range("2023-01-01", "2023-01-02")
         mock_ticker.return_value.info = property(lambda self: Exception("Test"))
@@ -1400,8 +1402,8 @@ class TestFetchEtfPeExtract(unittest.TestCase):
 
         self.assertEqual(s.loc["2023-01-01"], 10.0)
 
-    @patch("scripts.generate_pe_data.BENCHMARK_HISTORY_PATH")
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.BENCHMARK_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_update_benchmark_history_no_file(self, mock_ticker, mock_path):
         mock_path.exists.return_value = False
         mock_info = {"trailingPE": 15.5}
@@ -1409,42 +1411,46 @@ class TestFetchEtfPeExtract(unittest.TestCase):
 
         m_open = mock_open()
 
-        with patch("scripts.generate_pe_data.open", m_open):
+        with patch("scripts.figures.generate_pe_data.open", m_open):
             points = {}
             _update_benchmark_history("TEST", "PROXY", points)
 
             today_str = datetime.now().strftime("%Y-%m-%d")
             self.assertEqual(points[today_str], 15.5)
 
-    @patch("scripts.generate_pe_data.BENCHMARK_HISTORY_PATH")
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.BENCHMARK_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_update_benchmark_history_exception(self, mock_ticker, mock_path):
         mock_path.exists.return_value = True
         mock_ticker.return_value.info = property(lambda self: Exception("Test"))
 
         m_open = mock_open(read_data='{"TEST": {"2023-01-01": 10.0}}')
 
-        with patch("scripts.generate_pe_data.open", m_open):
+        with patch("scripts.figures.generate_pe_data.open", m_open):
             with patch('builtins.print') as mock_print:
                 points = {}
                 _update_benchmark_history("TEST", "PROXY", points)
 
                 mock_print.assert_called()
 
-    @patch("scripts.generate_pe_data.BENCHMARK_HISTORY_PATH")
-    @patch("scripts.generate_pe_data.yf.Ticker")
+    @patch("scripts.figures.generate_pe_data.BENCHMARK_HISTORY_PATH")
+    @patch("scripts.figures.generate_pe_data.yf.Ticker")
     def test_fetch_etf_pe(self, mock_ticker, mock_path):
         dates = pd.date_range("2023-01-01", "2023-01-02")
         mock_path.exists.return_value = False
 
-        with patch("scripts.generate_pe_data.BENCHMARK_PE_TICKERS", {"TEST_TICKER": "PROXY"}):
-            with patch("scripts.generate_pe_data.MANUAL_TICKER_PE_CURVES", {"TEST_TICKER": {}}):
+        with patch(
+            "scripts.figures.generate_pe_data.BENCHMARK_PE_TICKERS", {"TEST_TICKER": "PROXY"}
+        ):
+            with patch(
+                "scripts.figures.generate_pe_data.MANUAL_TICKER_PE_CURVES", {"TEST_TICKER": {}}
+            ):
                 s = fetch_etf_pe("TEST_TICKER", dates)
 
         self.assertIsNotNone(s)
 
     def test_fetch_stock_eps_data_uses_cache_for_closed_tickers(self) -> None:
-        from scripts.generate_pe_data import fetch_stock_eps_data
+        from scripts.figures.generate_pe_data import fetch_stock_eps_data
 
         cached = {
             "CLOSED": {
@@ -1459,10 +1465,10 @@ class TestFetchEtfPeExtract(unittest.TestCase):
             },
         }
         with (
-            patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker,
-            patch("scripts.generate_pe_data.load_eps_cache", return_value=cached),
-            patch("scripts.generate_pe_data.load_manual_patch", return_value={}),
-            patch("scripts.generate_pe_data.save_eps_cache"),
+            patch("scripts.figures.generate_pe_data.yf.Ticker") as mock_ticker,
+            patch("scripts.figures.generate_pe_data.load_eps_cache", return_value=cached),
+            patch("scripts.figures.generate_pe_data.load_manual_patch", return_value={}),
+            patch("scripts.figures.generate_pe_data.save_eps_cache"),
         ):
             mock_ticker.side_effect = RuntimeError("transient error")
             res = fetch_stock_eps_data(
@@ -1479,7 +1485,7 @@ class TestFetchEtfPeExtract(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from scripts.generate_pe_data import _series_from_existing_pe, load_delisted_tickers
+        from scripts.figures.generate_pe_data import _series_from_existing_pe, load_delisted_tickers
 
         existing = {
             "dates": ["2023-01-01", "2023-01-02"],
@@ -1500,13 +1506,13 @@ class TestFetchEtfPeExtract(unittest.TestCase):
             assert {"CBZ", "BKI"}.issubset(delisted)
 
     def test_vt_in_manual_ticker_pe_curves(self) -> None:
-        from scripts.generate_pe_data import MANUAL_TICKER_PE_CURVES
+        from scripts.figures.generate_pe_data import MANUAL_TICKER_PE_CURVES
 
         assert "VT" in MANUAL_TICKER_PE_CURVES
         assert len(MANUAL_TICKER_PE_CURVES["VT"]) >= 10
 
     def test_freeze_etf_pe_history_preserves_past_and_updates_tail(self) -> None:
-        from scripts.generate_pe_data import _freeze_etf_pe_history
+        from scripts.figures.generate_pe_data import _freeze_etf_pe_history
 
         dates = pd.date_range("2026-12-13", "2026-12-17", freq="D")
         fresh = pd.Series([20.0] * len(dates), index=dates)
@@ -1527,7 +1533,7 @@ class TestFetchEtfPeExtract(unittest.TestCase):
         assert _freeze_etf_pe_history("VTI", fresh, {}, dates).tolist() == [20.0] * 5
 
     def test_resolve_etf_pe_series_freezes_held_fallback_etf_history(self) -> None:
-        from scripts.generate_pe_data import _resolve_etf_pe_series
+        from scripts.figures.generate_pe_data import _resolve_etf_pe_series
 
         dates = pd.date_range("2026-12-14", "2026-12-16", freq="D")
         existing = {
@@ -1535,7 +1541,7 @@ class TestFetchEtfPeExtract(unittest.TestCase):
             "ticker_pe": {"VFFSX": [22.4, 22.5]},
         }
 
-        with patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker:
+        with patch("scripts.figures.generate_pe_data.yf.Ticker") as mock_ticker:
             mock_stock = MagicMock()
             mock_stock.info = {"trailingPE": 21.0}
             mock_ticker.return_value = mock_stock

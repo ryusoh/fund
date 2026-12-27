@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, mock_open, patch
 
-import scripts.fetch_etf_country_allocations as fec
+import scripts.data.fetch_etf_country_allocations as fec
 
 
 @patch('os.environ.get')
@@ -97,7 +97,7 @@ def test_normalize_country_name():
     assert fec.normalize_country_name("") == "Other"
 
 
-@patch('scripts.fetch_etf_country_allocations.fetch_etf_country_allocation')
+@patch('scripts.data.fetch_etf_country_allocations.fetch_etf_country_allocation')
 def test_main(mock_fetch):
     mock_fetch.return_value = {"United States": 60.5, "USA": 10.2}
 
@@ -107,7 +107,7 @@ def test_main(mock_fetch):
             mock_file.assert_called_with(Path('data/fund_country_allocations.json'), 'w')
 
 
-@patch('scripts.fetch_etf_country_allocations.fetch_etf_country_allocation')
+@patch('scripts.data.fetch_etf_country_allocations.fetch_etf_country_allocation')
 def test_main_no_data(mock_fetch):
     mock_fetch.return_value = {}
 
@@ -119,11 +119,14 @@ def test_main_no_data(mock_fetch):
 
 def test_main_block_actual():
     with patch('sys.argv', ['fetch_etf_country_allocations.py']):
-        with open('scripts/fetch_etf_country_allocations.py') as f:
+        with open('scripts/data/fetch_etf_country_allocations.py') as f:
             code = f.read()
         import re
 
         code = re.sub(
             r"if __name__ == '__main__':\s+main\(\)", "if __name__ == '__main__': pass", code
         )
-        exec(code, {'__name__': '__main__', '__file__': 'scripts/fetch_etf_country_allocations.py'})
+        exec(
+            code,
+            {'__name__': '__main__', '__file__': 'scripts/data/fetch_etf_country_allocations.py'},
+        )

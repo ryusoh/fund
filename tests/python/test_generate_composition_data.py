@@ -1,23 +1,19 @@
 import json
 import subprocess
-import sys
 from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
-# generate_deploy_figures retains its direct-script import of the validator.
-sys.path.append(str(Path(__file__).parent.parent.parent / "scripts"))
-from scripts.generate_composition_data import calculate_daily_composition, save_json_data
-from scripts.generate_deploy_figures import generate_deploy_figures  # noqa: E402
-from scripts.validate_frontend_figures import (  # noqa: E402
+from scripts.figures.generate_composition_data import calculate_daily_composition, save_json_data
+from scripts.figures.generate_deploy_figures import generate_deploy_figures
+from scripts.figures.validate_frontend_figures import (
     FIGURE_FILENAMES,
     compare_figures,
     validate_figure,
     validate_figure_directory,
 )
-from scripts.validate_frontend_figures import (
+from scripts.figures.validate_frontend_figures import (
     main as validate_main,
 )
 
@@ -369,7 +365,7 @@ def test_deploy_figures_propagates_validator_failure(figure_tree, monkeypatch):
     def broken_validate(payload, filename="figure.json"):
         raise ValueError(f"{filename}: injected failure")
 
-    monkeypatch.setattr("scripts.generate_deploy_figures.validate_figure", broken_validate)
+    monkeypatch.setattr("scripts.figures.generate_deploy_figures.validate_figure", broken_validate)
     with pytest.raises(ValueError, match="injected failure"):
         generate_deploy_figures(root=figure_tree)
 
@@ -379,7 +375,7 @@ def test_load_data_reads_parquet_single_threaded_via_pyarrow(figure_tree, monkey
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    from scripts.generate_composition_data import load_data
+    from scripts.figures.generate_composition_data import load_data
 
     pa.set_io_thread_count(2)
     read_calls = []

@@ -13,12 +13,12 @@ import pandas as pd
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from scripts import prepare_frontend_data, prepare_historical_price_shards  # noqa: E402
+from scripts.frontend import prepare_frontend_data, prepare_historical_price_shards  # noqa: E402
 
 
 class TestPrepareFrontendData(unittest.TestCase):
 
-    @patch('scripts.prepare_frontend_data.os.path.exists')
+    @patch('scripts.frontend.prepare_frontend_data.os.path.exists')
     def test_prepare_historical_prices_missing_parquet(self, mock_exists):
         # mock_exists returns False so it should exit early
         mock_exists.return_value = False
@@ -26,9 +26,12 @@ class TestPrepareFrontendData(unittest.TestCase):
             prepare_frontend_data.prepare_historical_prices()
             mock_print.assert_called_once()
             self.assertIn("not found", mock_print.call_args[0][0])
+            self.assertEqual(
+                Path(mock_exists.call_args.args[0]), project_root / 'data/historical_prices.parquet'
+            )
 
-    @patch('scripts.prepare_frontend_data.os.path.exists')
-    @patch('scripts.prepare_frontend_data.os.environ.get')
+    @patch('scripts.frontend.prepare_frontend_data.os.path.exists')
+    @patch('scripts.frontend.prepare_frontend_data.os.environ.get')
     def test_prepare_historical_prices_skip_rebuild(self, mock_env_get, mock_exists):
         # exists logic:
         # 1. prices_path exists
@@ -41,9 +44,9 @@ class TestPrepareFrontendData(unittest.TestCase):
             mock_print.assert_called_once()
             self.assertIn("already exists; skipping rebuild", mock_print.call_args[0][0])
 
-    @patch('scripts.prepare_frontend_data.os.path.exists')
-    @patch('scripts.prepare_frontend_data.os.environ.get')
-    @patch('scripts.prepare_frontend_data.pd.read_parquet')
+    @patch('scripts.frontend.prepare_frontend_data.os.path.exists')
+    @patch('scripts.frontend.prepare_frontend_data.os.environ.get')
+    @patch('scripts.frontend.prepare_frontend_data.pd.read_parquet')
     @patch('builtins.open', new_callable=unittest.mock.mock_open)
     def test_prepare_historical_prices_success(
         self, mock_file, mock_read_parquet, mock_env_get, mock_exists
@@ -88,9 +91,9 @@ class TestPrepareFrontendData(unittest.TestCase):
         # MISSING
         self.assertNotIn('MISSING', parsed)
 
-    @patch('scripts.prepare_frontend_data.os.path.exists')
-    @patch('scripts.prepare_frontend_data.os.environ.get')
-    @patch('scripts.prepare_frontend_data.pd.read_parquet')
+    @patch('scripts.frontend.prepare_frontend_data.os.path.exists')
+    @patch('scripts.frontend.prepare_frontend_data.os.environ.get')
+    @patch('scripts.frontend.prepare_frontend_data.pd.read_parquet')
     @patch('builtins.open', new_callable=unittest.mock.mock_open)
     def test_overrides_path_exists(self, mock_file, mock_read_parquet, mock_env_get, mock_exists):
         mock_exists.side_effect = lambda x: 'historical_prices.json' not in str(x)

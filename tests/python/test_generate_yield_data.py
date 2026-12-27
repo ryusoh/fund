@@ -5,29 +5,36 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import scripts.generate_yield_data as generate_yield_data
+import scripts.figures.generate_yield_data as generate_yield_data
 
 
 @pytest.fixture
 def mock_dirs(tmp_path):
     with (
-        patch('scripts.generate_yield_data.PROJECT_ROOT', tmp_path),
-        patch('scripts.generate_yield_data.DATA_DIR', tmp_path / "data"),
-        patch('scripts.generate_yield_data.OUTPUT_DIR', tmp_path / "data" / "output" / "figures"),
-        patch('scripts.generate_yield_data.CHECKPOINT_DIR', tmp_path / "data" / "checkpoints"),
+        patch('scripts.figures.generate_yield_data.PROJECT_ROOT', tmp_path),
+        patch('scripts.figures.generate_yield_data.DATA_DIR', tmp_path / "data"),
         patch(
-            'scripts.generate_yield_data.HOLDINGS_PATH',
+            'scripts.figures.generate_yield_data.OUTPUT_DIR',
+            tmp_path / "data" / "output" / "figures",
+        ),
+        patch(
+            'scripts.figures.generate_yield_data.CHECKPOINT_DIR', tmp_path / "data" / "checkpoints"
+        ),
+        patch(
+            'scripts.figures.generate_yield_data.HOLDINGS_PATH',
             tmp_path / "data" / "checkpoints" / "holdings_daily.parquet",
         ),
         patch(
-            'scripts.generate_yield_data.PRICES_PATH',
+            'scripts.figures.generate_yield_data.PRICES_PATH',
             tmp_path / "data" / "historical_prices.parquet",
         ),
         patch(
-            'scripts.generate_yield_data.DIVIDEND_CACHE_PATH',
+            'scripts.figures.generate_yield_data.DIVIDEND_CACHE_PATH',
             tmp_path / "data" / "checkpoints" / "dividend_cache.json",
         ),
-        patch('scripts.generate_yield_data.OUTPUT_FILE', tmp_path / "data" / "yield_data.json"),
+        patch(
+            'scripts.figures.generate_yield_data.OUTPUT_FILE', tmp_path / "data" / "yield_data.json"
+        ),
     ):
         yield tmp_path
 
@@ -69,8 +76,8 @@ def test_save_dividend_cache_error(mock_dirs):
 
 def test_fetch_dividends():
     with (
-        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
+        patch('scripts.figures.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.figures.generate_yield_data.save_dividend_cache') as mock_save,
     ):
 
         # Test already in cache
@@ -124,8 +131,8 @@ def test_calculate_yield_data(mock_dirs):
     prices_df.to_parquet(generate_yield_data.PRICES_PATH)
 
     with (
-        patch('scripts.generate_yield_data.load_dividend_cache') as mock_load,
-        patch('scripts.generate_yield_data.fetch_dividends') as mock_fetch,
+        patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
+        patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
 
         mock_load.return_value = {}
@@ -163,8 +170,8 @@ def test_calculate_yield_data_empty_shares(mock_dirs):
     prices_df.to_parquet(generate_yield_data.PRICES_PATH)
 
     with (
-        patch('scripts.generate_yield_data.load_dividend_cache') as mock_load,
-        patch('scripts.generate_yield_data.fetch_dividends') as mock_fetch,
+        patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
+        patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
 
         mock_load.return_value = {}
@@ -191,8 +198,8 @@ def test_calculate_yield_data_missing_price(mock_dirs):
     prices_df.to_parquet(generate_yield_data.PRICES_PATH)
 
     with (
-        patch('scripts.generate_yield_data.load_dividend_cache') as mock_load,
-        patch('scripts.generate_yield_data.fetch_dividends') as mock_fetch,
+        patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
+        patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
 
         mock_load.return_value = {}
@@ -207,11 +214,13 @@ def test_calculate_yield_data_missing_price(mock_dirs):
 
 
 def test_load_dividend_cache_exception(tmp_path):
-    with patch('scripts.generate_yield_data.DIVIDEND_CACHE_PATH', tmp_path / "dividend_cache.json"):
+    with patch(
+        'scripts.figures.generate_yield_data.DIVIDEND_CACHE_PATH', tmp_path / "dividend_cache.json"
+    ):
         with open(tmp_path / "dividend_cache.json", "w") as f:
             f.write("{invalid json")
 
-        with patch('scripts.generate_yield_data.logging.warning') as mock_warning:
+        with patch('scripts.figures.generate_yield_data.logging.warning') as mock_warning:
             res = generate_yield_data.load_dividend_cache()
             assert res == {}
             mock_warning.assert_called_once()
@@ -230,8 +239,8 @@ def test_daily_dividend_on_ex_date(mock_dirs):
     prices_df.to_parquet(generate_yield_data.PRICES_PATH)
 
     with (
-        patch('scripts.generate_yield_data.load_dividend_cache') as mock_load,
-        patch('scripts.generate_yield_data.fetch_dividends') as mock_fetch,
+        patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
+        patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
         mock_load.return_value = {}
         mock_fetch.return_value = {'AAPL': [['2020-01-02', 1.0]]}
@@ -258,8 +267,8 @@ def test_daily_dividend_multiple_tickers(mock_dirs):
     prices_df.to_parquet(generate_yield_data.PRICES_PATH)
 
     with (
-        patch('scripts.generate_yield_data.load_dividend_cache') as mock_load,
-        patch('scripts.generate_yield_data.fetch_dividends') as mock_fetch,
+        patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
+        patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
         mock_load.return_value = {}
         mock_fetch.return_value = {
@@ -287,11 +296,11 @@ def test_fetch_dividends_updates_stale():
 
     with (
         patch('yfinance.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+        patch('scripts.figures.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
     ):
         mock_ticker.return_value.dividends = mock_div_series
 
-        with patch('scripts.generate_yield_data.save_dividend_cache') as mock_save:
+        with patch('scripts.figures.generate_yield_data.save_dividend_cache') as mock_save:
             updated_cache = generate_yield_data.fetch_dividends(['VT'], cache)
 
             mock_ticker.assert_called_once_with('VT')
@@ -307,9 +316,9 @@ def test_fetch_dividends_skips_delisted_and_cached_closed_tickers() -> None:
     mock_div_series = pd.Series([2.0], index=pd.to_datetime(['2026-03-20']))
 
     with (
-        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
-        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+        patch('scripts.figures.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.figures.generate_yield_data.save_dividend_cache') as mock_save,
+        patch('scripts.figures.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
     ):
         mock_ticker.return_value.dividends = mock_div_series
         updated = generate_yield_data.fetch_dividends(
@@ -331,9 +340,9 @@ def test_fetch_dividends_preserves_nonempty_cache_on_empty_or_error() -> None:
         'GOOG': [['2026-01-01', 0.2]],
     }
     with (
-        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
-        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+        patch('scripts.figures.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.figures.generate_yield_data.save_dividend_cache') as mock_save,
+        patch('scripts.figures.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
     ):
         empty_ticker = MagicMock()
         empty_ticker.dividends = pd.Series(dtype=float)
@@ -354,9 +363,9 @@ def test_fetch_dividends_issuer_fallback_fills_stale_yahoo_without_losing_histor
     issuer = [['2026-09-18', 0.4084], ['2026-12-18', 1.1642]]
 
     with (
-        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=issuer),
-        patch('scripts.generate_yield_data.save_dividend_cache'),
+        patch('scripts.figures.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.figures.generate_yield_data.fetch_vanguard_dividends', return_value=issuer),
+        patch('scripts.figures.generate_yield_data.save_dividend_cache'),
     ):
         mock_ticker.return_value.dividends = yahoo
         updated = generate_yield_data.fetch_dividends(['VT'], cache, held_tickers=frozenset({'VT'}))
@@ -373,9 +382,9 @@ def test_fetch_dividends_stale_yahoo_cannot_erase_newer_cached_event() -> None:
     yahoo = pd.Series([0.408], index=pd.to_datetime(['2026-09-18']))
 
     with (
-        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
-        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
-        patch('scripts.generate_yield_data.save_dividend_cache'),
+        patch('scripts.figures.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.figures.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+        patch('scripts.figures.generate_yield_data.save_dividend_cache'),
     ):
         mock_ticker.return_value.dividends = yahoo
         updated = generate_yield_data.fetch_dividends(['VT'], cache, held_tickers=frozenset({'VT'}))

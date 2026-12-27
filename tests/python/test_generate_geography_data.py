@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from scripts.generate_geography_data import calculate_daily_geography, save_chart_json
+from scripts.figures.generate_geography_data import calculate_daily_geography, save_chart_json
 
 
 def test_calculate_daily_geography_fail_open_allocations():
@@ -32,7 +32,7 @@ def test_calculate_daily_geography_fail_open_allocations():
     # We patch load_country_allocations to return empty dictionary to simulate missing or empty file
     from unittest.mock import patch
 
-    import scripts.generate_geography_data as ggd
+    import scripts.figures.generate_geography_data as ggd
 
     original_load = ggd.load_country_allocations
     ggd.load_country_allocations = lambda: {}
@@ -68,7 +68,7 @@ def test_save_chart_json_writes_compact_json(tmp_path):
 def test_get_country_for_ticker_uses_cached_country_and_skips_delisted(tmp_path) -> None:
     from unittest.mock import patch
 
-    import scripts.generate_geography_data as ggd
+    import scripts.figures.generate_geography_data as ggd
 
     metadata = {'ASML': {'quoteType': 'EQUITY', 'country': 'Netherlands'}}
     with patch.object(ggd.yf, 'Ticker') as mock_ticker:

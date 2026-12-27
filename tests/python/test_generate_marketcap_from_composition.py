@@ -1,17 +1,21 @@
 import unittest
 from unittest.mock import mock_open, patch
 
-from scripts.generate_marketcap_from_composition import main
+from scripts.figures.generate_marketcap_from_composition import main
 
 
 class TestGenerateMarketcapFromComposition(unittest.TestCase):
     def test_missing_composition_file(self):
-        with patch('scripts.generate_marketcap_from_composition.Path.exists', return_value=False):
+        with patch(
+            'scripts.figures.generate_marketcap_from_composition.Path.exists', return_value=False
+        ):
             with self.assertRaises(FileNotFoundError):
                 main()
 
     def test_missing_fund_mc_file(self):
-        with patch('scripts.generate_marketcap_from_composition.Path.exists') as mock_exists:
+        with patch(
+            'scripts.figures.generate_marketcap_from_composition.Path.exists'
+        ) as mock_exists:
             # First call for composition.json returns True, second for fund_marketcap_breakdown.json returns False
             mock_exists.side_effect = [True, False, False]
             with patch(
@@ -21,8 +25,8 @@ class TestGenerateMarketcapFromComposition(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     main()
 
-    @patch('scripts.generate_marketcap_from_composition.Path.exists')
-    @patch('scripts.generate_marketcap_from_composition.Path.mkdir')
+    @patch('scripts.figures.generate_marketcap_from_composition.Path.exists')
+    @patch('scripts.figures.generate_marketcap_from_composition.Path.mkdir')
     def test_main_processing(self, mock_mkdir, mock_exists):
         mock_exists.return_value = True
 
@@ -81,8 +85,8 @@ class TestGenerateMarketcapFromComposition(unittest.TestCase):
                         self.assertEqual(output_data['series']['Mid Cap'], [10.0, 10.0])
                         self.assertEqual(output_data['series']['Cash/Other'], [10.0, 20.0])
 
-    @patch('scripts.generate_marketcap_from_composition.Path.exists')
-    @patch('scripts.generate_marketcap_from_composition.Path.mkdir')
+    @patch('scripts.figures.generate_marketcap_from_composition.Path.exists')
+    @patch('scripts.figures.generate_marketcap_from_composition.Path.mkdir')
     def test_market_cap_tiers(self, mock_mkdir, mock_exists):
         mock_exists.return_value = True
 
@@ -123,14 +127,16 @@ class TestGenerateMarketcapFromComposition(unittest.TestCase):
                         self.assertEqual(output_data['series']['Cash/Other'], [10.0])
 
     def test_exec_main(self):
-        with open('scripts/generate_marketcap_from_composition.py', 'r') as f:
+        with open('scripts/figures/generate_marketcap_from_composition.py', 'r') as f:
             code = f.read()
 
         namespace = {'__name__': '__main__'}
 
         # Missing inputs now fail closed: the exception propagates out of
         # __main__ instead of exiting 0 and preserving stale output.
-        with patch('scripts.generate_marketcap_from_composition.Path.exists', return_value=False):
+        with patch(
+            'scripts.figures.generate_marketcap_from_composition.Path.exists', return_value=False
+        ):
             with self.assertRaises(FileNotFoundError):
                 exec(code, namespace)
 

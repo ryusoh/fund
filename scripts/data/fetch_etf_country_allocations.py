@@ -14,8 +14,9 @@ from pathlib import Path
 
 import requests
 
-sys.path.append(str(Path(__file__).resolve().parent))
-from utils.security_utils import scrub_secrets
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.utils.security_utils import scrub_secrets
 
 
 def _build_request_url(target_url: str, scraper_api_key: str | None, etf_ticker: str) -> str:

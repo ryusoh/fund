@@ -6,7 +6,8 @@ so it cannot reproduce them). This script splits the monolith into one compact
 JSON shard per symbol, named by the SHA-256 of its exact bytes, plus an
 ``index.json`` manifest written last so clients can discover shards.
 
-Standard library only; no pandas, no Parquet.
+Run python scripts/frontend/prepare_historical_price_shards.py from the repo root.
+Uses only the standard library.
 """
 
 import argparse

@@ -14,8 +14,9 @@ from pathlib import Path
 
 import requests
 
-sys.path.append(str(Path(__file__).resolve().parent))
-from utils.security_utils import scrub_secrets
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.utils.security_utils import scrub_secrets
 
 ETFRC_URL = "https://www.etfrc.com/VT"
 
@@ -39,7 +40,7 @@ def _extract_hhi(content: str) -> int | None:
     return None
 
 
-def _fetch(url: str, timeout: int, secrets_to_scrub: list[str] | None = None) -> str | None:
+def _fetch(url: str, timeout: int, secrets_to_scrub: list[str | None] | None = None) -> str | None:
     try:
         response = requests.get(url, headers=HEADERS, timeout=timeout)
         response.raise_for_status()

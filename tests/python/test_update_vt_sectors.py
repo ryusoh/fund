@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, mock_open, patch
 
-import scripts.update_vt_sectors as uvs
+import scripts.data.update_vt_sectors as uvs
 
 
 @patch('os.environ.get')
@@ -95,9 +95,9 @@ def test_update_json_file_not_found(mock_exists):
         mock_print.assert_called_with("Error: data/fund_sector_allocations.json not found.")
 
 
-@patch('scripts.update_vt_sectors.fetch_vt_sectors')
-@patch('scripts.update_vt_sectors.update_json')
-@patch('scripts.update_vt_sectors.subprocess.run')
+@patch('scripts.data.update_vt_sectors.fetch_vt_sectors')
+@patch('scripts.data.update_vt_sectors.update_json')
+@patch('scripts.data.update_vt_sectors.subprocess.run')
 def test_main_success(mock_run, mock_update, mock_fetch):
     mock_fetch.return_value = {"Technology": 25.5}
     mock_update.return_value = True
@@ -106,10 +106,13 @@ def test_main_success(mock_run, mock_update, mock_fetch):
 
     mock_update.assert_called_once_with({"Technology": 25.5})
     mock_run.assert_called_once()
+    generator = Path(mock_run.call_args.args[0][1])
+    assert generator == Path('scripts/figures/generate_composition_data.py')
+    assert generator.is_file()
 
 
-@patch('scripts.update_vt_sectors.fetch_vt_sectors')
-@patch('scripts.update_vt_sectors.update_json')
+@patch('scripts.data.update_vt_sectors.fetch_vt_sectors')
+@patch('scripts.data.update_vt_sectors.update_json')
 def test_main_failure(mock_update, mock_fetch):
     mock_fetch.return_value = None
 
@@ -120,7 +123,7 @@ def test_main_failure(mock_update, mock_fetch):
 
 def test_main_block_actual():
     with patch('sys.argv', ['update_vt_sectors.py']):
-        with open('scripts/update_vt_sectors.py') as f:
+        with open('scripts/data/update_vt_sectors.py') as f:
             code = f.read()
         import re
 
@@ -129,7 +132,7 @@ def test_main_block_actual():
             "if __name__ == '__main__': pass",
             code,
         )
-        exec(code, {'__name__': '__main__', '__file__': 'scripts/update_vt_sectors.py'})
+        exec(code, {'__name__': '__main__', '__file__': 'scripts/data/update_vt_sectors.py'})
 
 
 @patch('os.environ.get')
