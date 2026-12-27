@@ -21,6 +21,7 @@ KINDS = {
     "international",
 }
 WEEK = timedelta(days=7)
+VENUES = ("NMS", "NYQ", "NGM", "NCM", "ASE", "BTS")
 LOT = 100_000  # Illustrative USD capacity test, never the account balance.
 
 
@@ -101,14 +102,16 @@ def collect(control: set[str], seeds: set[str], clock: Callable[[], datetime]) -
     return quotes, errors
 
 
-def _observed(s: str, quote: Row, now: datetime) -> tuple[datetime, datetime]:
+def observed(s: str, quote: Row, now: datetime) -> tuple[datetime, datetime]:
     info = quote["info"]
     require(
-        ticker(s) == info["symbol"] and info["quoteType"] == "EQUITY" and info["currency"] == "USD",
+        ticker(s) == info["symbol"]
+        and info.get("quoteType") == "EQUITY"
+        and info.get("currency") == "USD",
         "Need a matching equity in USD",
     )
     fetched = datetime.fromisoformat(quote["fetched"])
-    market = _number(info["regularMarketTime"])
+    market = _number(info.get("regularMarketTime"))
     if market is None:
         raise ValueError("Missing market timestamp")
     require(
@@ -120,10 +123,10 @@ def _observed(s: str, quote: Row, now: datetime) -> tuple[datetime, datetime]:
 
 
 def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: bool) -> Row:
-    market, fetched = _observed(s, quote, now)
+    market, fetched = observed(s, quote, now)
     info = quote["info"]
     require(
-        info.get("exchange") in {"NMS", "NYQ", "NGM", "NCM", "ASE", "BTS"},
+        info.get("exchange") in VENUES,
         "Need a US exchange listing",
     )
     m = screener.extract_metrics(s, {**info, "currentPrice": None})
@@ -132,8 +135,10 @@ def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: b
         all(x is not None and x > 0 for x in (cap, adv, price)), "Missing price, capacity or size"
     )
     lanes = {e["kind"] for e in triggers if e["symbol"] == s}
-    if 250_000_000 <= cap <= 5_000_000_000:
+    if 250_000_000 <= cap < 2_000_000_000:
         lanes.add("small")
+    elif 2_000_000_000 <= cap <= 10_000_000_000:
+        lanes.add("mid")
     if info.get("country") and info["country"] != "United States":
         lanes.add("international")
     if (m["drawdownFrom52wHigh"] or 0) <= -0.3 and (m["revenueGrowth"] or 0) > 0:
@@ -183,7 +188,7 @@ def screen(quotes: Row, triggers: list[Row], now: datetime, control: set[str]) -
         try:
             info = quote["info"]
             if name in control and info["exchange"] in {"PNK", "OQX"}:
-                market, fetched = _observed(name, quote, now)
+                market, fetched = observed(name, quote, now)
                 price = _number(info["regularMarketPrice"])
                 require(price is not None and price > 0, "Missing OTC price")
                 venues[name] = dict(
@@ -207,6 +212,9 @@ def priorities(
     screened: Row, coverage: Row, graph: Row, reviewed: set[str], now: datetime
 ) -> list[Row]:
     """Prioritize research on material changes, without adding up overlapping exposures."""
+    if screened.get("fetchErrors"):
+        return []
+    picks = screened.get("breadth", {}).get("selected", {})
     research = []
     for row in screened["candidates"]:
         s = row["symbol"]
@@ -234,12 +242,14 @@ def priorities(
                 cashChangeToPrice=peak,
                 oneDayStressedFraction=capacity,
                 screeningScore=row["compositeScore"],
+                lowerTurnover=picks.get(s, {}).get("lowerTurnover", False),
             )
         )
     return sorted(
         research,
         key=lambda r: (
             -abs(r["cashChangeToPrice"] or 0) * r["oneDayStressedFraction"]["5"],
+            not r["lowerTurnover"],
             -r["screeningScore"],
             -r["oneDayStressedFraction"]["20"],
             r["symbol"],

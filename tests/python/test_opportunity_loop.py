@@ -186,6 +186,9 @@ def test_discovery_excludes_incomplete_data_without_waiving_currency_and_risk():
         fiftyTwoWeekHigh=21,
         freeCashflow=30,
     )
+    mid = discovery.candidate("AAA", q, [], NOW, False)
+    assert mid["lanes"] == ["mid"] and mid["disqualifiers"] == ["VERIFY_FINANCING"]
+    q["info"]["marketCap"] = 10_000_000_001
     assert discovery.candidate("AAA", q, [], NOW, False)["disqualifiers"] == [
         "VERIFY_FINANCING",
         "NO_TRIGGER",
@@ -576,9 +579,9 @@ def test_online_rollover_failure_and_offline_cli(setup, monkeypatch, capsys):
     save(state / "feed.json", {})
 
     def collected(*args):
-        return {"AAA": quote("AAA")}, {}
+        return {"AAA": quote("AAA")}, {}, {}
 
-    monkeypatch.setattr(discovery, "collect", collected)
+    monkeypatch.setattr(app, "_live", collected)
     with pytest.raises(ValueError, match="UTC day"):
         app._scan(root / "data/analysis", state, {}, NOW, lambda: TOMORROW, True)
     result = app.run(root, state, lambda: NOW, True)
@@ -713,3 +716,47 @@ def test_persisted_votes_reproduce_reviewed_portfolio_and_cross_vintage_gap(setu
     gaps = {}
     assert not app._comparison(state, gaps)
     assert gaps["m-12m"]["inconsistentTotalReturns"] == ["AAA"]
+
+
+def test_bulk_lead_reaches_blind_paper_review_and_later_learning(setup, monkeypatch):
+    root, state = setup
+    save(state / "feed.json", {})
+    requests = []
+
+    def page(*args, offset, size, **kwargs):
+        requests.append(offset)
+        rows = [
+            dict(
+                quote(f"X{i}")["info"],
+                averageDailyVolume3Month=300_000 + i,
+                marketCap=800_000_000 if i < 1500 else 4_000_000_000,
+                epsTrailingTwelveMonths=i % 10 + 1,
+                fiftyTwoWeekHigh=30,
+            )
+            for i in range(offset, offset + size)
+        ]
+        return dict(start=offset, count=size, quotes=rows, total=3000)
+
+    def detail(symbol):
+        return SimpleNamespace(info=quote(symbol)["info"])
+
+    monkeypatch.setattr(discovery.screener.yf, "screen", page)
+    monkeypatch.setattr(discovery.screener.yf, "Ticker", detail)
+    monkeypatch.setattr(discovery, "search", set)
+    first = app.run(root, state, lambda: NOW, True, levels)
+    assert len(requests) == 12 and not first["fetchErrors"]
+    assert first["screen"]["breadth"]["reported"] == 3000
+    assert not first["livePromotion"]
+    symbol = first["researchQueue"][0]["symbol"]
+    assert symbol in first["screen"]["breadth"]["selected"]
+    decision = complete(setup, dict(CASE, symbol=symbol), action="PASS")
+    assert decision["implied"]["requiredEPS"]["0.4"] == pytest.approx(20 * 1.4**5 / 15)
+    assert len(decision["responses"]) == 6
+    replay = app.run(root, state, lambda: TOMORROW, True, levels)
+    assert len(requests) == 12 and symbol not in {r["symbol"] for r in replay["researchQueue"]}
+    assert replay["cases"]["pending"] == 1
+    assert run(setup, LATER)["cases"]["fit"]["blocked"]
+    settled = run(setup, LATER, levels)["cases"]
+    assert CASE["id"] in settled["scored"] and settled["fit"]["weights"] == {}
+    fit = run(setup, LATER + timedelta(days=1), levels)["cases"]["fit"]
+    assert fit["independentCases"] == 1 and len(fit["weights"]) == 6

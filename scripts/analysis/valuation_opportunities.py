@@ -13,6 +13,7 @@ from scripts.analysis import opportunity_discovery as discovery
 from scripts.analysis import opportunity_economics as economics
 from scripts.analysis import opportunity_ledger as ledger
 from scripts.analysis import opportunity_paper as paper
+from scripts.analysis import opportunity_universe as universe
 from scripts.analysis import valuation_cycle as cycle
 from scripts.analysis import valuation_learning as learning
 from scripts.analysis import valuation_outcomes as market
@@ -76,6 +77,19 @@ def _coverage(analysis: Path, screen: Row, now: datetime) -> tuple[Row, Row]:
     return coverage, holds
 
 
+def _live(
+    control: set[str], seeds: set[str], clock: Callable[[], datetime]
+) -> tuple[Row, Row, Row]:
+    bulk: Row = {}
+    errors: Row = {}
+    try:
+        bulk = universe.scan(control | seeds, clock)
+    except Exception as exc:
+        errors["bulk"] = type(exc).__name__
+    quotes, failures = discovery.collect(control, seeds | set(bulk.get("selected", {})), clock)
+    return quotes, {**errors, **failures}, bulk
+
+
 def _scan(
     data: Path, state: Path, feed: Row, now: datetime, clock: Callable[[], datetime], online: bool
 ) -> tuple[Row, datetime]:
@@ -85,6 +99,7 @@ def _scan(
     if path.exists():
         snapshot = cycle._read(path)["snapshot"]
         require(snapshot["generatedAt"] <= now.isoformat(), "Future weekly observation")
+        snapshot.pop("universe", None)
         return snapshot, now
     public = loads((data / "screener_public.json").read_text())
     source = datetime.fromisoformat(public["generatedAt"])
@@ -97,8 +112,9 @@ def _scan(
     seeds = {r["symbol"] for r in triggers}
     quotes = feed.get("quotes", {})
     errors: Row = {}
+    bulk: Row = {}
     if not quotes and online:
-        quotes, errors = discovery.collect(control, seeds, clock)
+        quotes, errors, bulk = _live(control, seeds, clock)
         now = clock()
         require(now.date() == day, "UTC day changed during discovery")
     screen = discovery.screen(quotes, triggers, now, control)
@@ -109,7 +125,14 @@ def _scan(
     screen["controlAsOf"] = source.isoformat() if control else None
     screen["fetchErrors"] = errors
     if screen["candidates"] and not errors:
-        cycle._save(path, screen)
+        if bulk:
+            screen["breadth"] = dict(
+                reported=bulk["reported"],
+                eligible=len(bulk["rows"]),
+                selected=bulk["selected"],
+            )
+        # Store the audit rows once with the weekly screen, outside daily reports.
+        cycle._save(path, dict(screen, universe=bulk) if bulk else screen)
     return screen, now
 
 
