@@ -620,3 +620,48 @@ def test_incomplete_graphql_response(monkeypatch):
     del result["errors"]
     result["data"]["repository"]["pullRequest"]["history"]["pageInfo"]["hasNextPage"] = True
     assert not merge.resolved("owner/repo", 8, "abc")
+
+
+def test_settlement_needs_own_enrollment_and_review(monkeypatch):
+    files = [
+        {"filename": p, "additions": 1}
+        for p in (
+            "valuation/assumptions/ABC.json",
+            "data/analysis/ABC.json",
+            "tests/python/test_prediction_settlements.py",
+        )
+    ]
+    pr = candidate() | {"changedFiles": 3}
+    monkeypatch.setattr(merge, "outcome_eligible", lambda *_: True)
+
+    def check(summary, editor="owner", extra=""):
+        info = threads()
+        info["data"]["repository"]["pullRequest"].update(
+            body=pr["body"] + extra, editor={"login": editor}
+        )
+        monkeypatch.setattr(merge, "codex_review", lambda *_: summary)
+        monkeypatch.setattr(
+            merge,
+            "gh",
+            Mock(
+                side_effect=[
+                    pr,
+                    files,
+                    [[]],
+                    [[]],
+                    pr,
+                    [[]],
+                    [[]],
+                    info,
+                    {"object": {"sha": "base"}},
+                ]
+            ),
+        )
+        return merge.check_candidate("owner/repo", 8, "base")
+
+    assert isinstance(check(True), str)
+    pr["body"] += "\n<!-- prediction-outcome: evidence-independently-verified abc -->"
+    assert isinstance(check(None), str)
+    assert isinstance(check(True, editor="collaborator"), str)
+    assert isinstance(check(True, extra="changed"), str)
+    assert check(True) == pr

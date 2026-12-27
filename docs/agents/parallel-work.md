@@ -504,6 +504,89 @@ sweep because GitHub may already have applied the change. Verify the PR and
 current main before retrying. The action uses the repository token and does
 not dispatch deployment workflows.
 
+### Prediction settlement procedure
+
+This exception belongs to the monitoring coordinator and applies only
+after the owner has approved the policy on main. Keep the general
+nonvisual allowlist and the separate PR maintenance job unchanged.
+
+1. Use a clean, current main and the research inbox safeguards. Check the
+   due date in UTC, original registration, period, units and accounting
+   basis. Use a direct publication from the authority responsible for the
+   claim. Accept an issuer's official earnings release or report as soon as
+   it settles the prediction. Preserve the first public date even if a
+   filing appears later. Use official regulator decisions, sponsor data
+   or statistical releases only for facts those publishers establish.
+   Check the specific period, vintage and issuer. A regulator's allegation,
+   management guidance, an aggregator or a media summary cannot settle
+   a claim about an actual result.
+
+    Use the [reviewed publisher list](../../scripts/agents/outcome_review.py)
+    on main. Bind shared hosts to the issuer's exact directory. For SEC
+    documents check the issuer identifier. Fetch from the official publication
+    index independently of PR content. Require HTTPS and an eligible final
+    URL. Check each redirect before following it and reject changes to
+    unapproved hosts or paths. Never forward SEC credentials or contact
+    details to another publisher. Keep the actual document bytes, retrieval
+    time, publication date and locator in verified private storage. For
+    changing URLs, verify a dated snapshot and recheck for superseding
+    disclosures before enrollment. Hold on material changes or ambiguity.
+    Additional publishers require a separately reviewed policy change.
+
+    Have an independent read-only reviewer derive the answer from the claim
+    and the dated primary evidence without seeing the proposed result. The
+    coordinator alone fetches SEC material. Check the issuer, document,
+    publication date, arithmetic and every clause independently. Preserve
+    the two assessments, source and contradictions privately and verify
+    backup. Require agreement. Missing disclosure, conflicting evidence,
+    incomplete storage, implicit proxies or judgment calls block enrollment.
+
+2. Deduplicate by issuer, ID and original target date against open and
+   merged PRs and the handoff. Serialize one outcome per branch and one
+   commit directly on current main. Use the trusted generator below with
+   a private JSON file containing only the public fields `outcome` (boolean),
+   `outcome_available_date`, `resolved_date` (ISO dates), `outcome_source`
+   (the direct official URL) and `outcome_observation` (a short factual
+   value with period, units and document locator). The generator derives
+   `outcome_source_sha256` from the reviewed file. Verify it against the
+   archived copy. Never expose private notes, credentials or holdings.
+
+    ```sh
+    venv/bin/python -m scripts.agents.outcome_review SYMBOL ID ANSWER_FILE DOCUMENT_FILE
+    ```
+
+3. Review the exact diff. The generator changes only the existing prediction
+   in the assumptions and its generated projection. It appends one immutable
+   regression check to the protected settlement test. Run that check against
+   the unanswered baseline first, then confirm the patch passes and a wrong
+   outcome fails. Run the applicable financial checks, independent review,
+   repository gates and verification on the published head. Open a draft.
+   Preserve all holds and objections, including any analyst, owner or manual
+   approval requirement. Mark only the coordinator's own complete, unheld
+   settlement draft ready for review. Wait for the current GitHub Codex
+   review and all checks. Escalate unavailable review instead of self-approving.
+4. Recheck authority, test results, all comments, threads, reviews, holds,
+   head and main. Require the existing owner, history and nonvisual effect
+   checks. Only after the independent evidence and code reviews pass,
+   append both standalone lines below, replacing HEAD_SHA with the reviewed
+   full SHA. Preserve all other text. Verify the updated body and revisions.
+   GitHub must identify the repository owner as the last body editor.
+   Never restore withdrawn consent. Rebuild and repeat all checks after
+   drift. Preserve any owner follow-ups and escalate conflicts.
+
+    ```text
+    <!-- prediction-outcome: evidence-independently-verified HEAD_SHA -->
+    <!-- agent-merge: nonvisual HEAD_SHA -->
+    ```
+
+5. The existing agent merge workflow compares the entire pinned trees and
+   regenerates all three blobs from trusted main at selection and before
+   squash. No PR code runs with write access. Mandatory human approvals still
+   apply when enforced. Never merge directly or dispatch a workflow. Track
+   the PR, merge and [report verification](../agentic-harness-architecture.md#verified-prediction-outcomes)
+   on subsequent hourly passes. Escalate stale or failed publication and
+   retain unresolved work across runs.
+
 ### Supervised offline execution
 
 Use this path for small, self-contained text assignments when the host

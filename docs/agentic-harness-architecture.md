@@ -135,6 +135,39 @@ inputs, the publication digest and the live issue. Report partial
 recoveries separately. The case stays open while any original condition
 remains unresolved or lacks comparable evidence.
 
+### Verified prediction outcomes
+
+The hourly coordinator checks due and overdue manual predictions and
+scenario checkpoints in UTC. A deadline starts research. Only a public
+observation that settles the entire original claim can supply an answer.
+Record the evidence and independent assessment privately. Use the
+[settlement procedure](agents/parallel-work.md#prediction-settlement-procedure)
+only for unambiguous outcomes established by a primary publisher. Eligible
+sources include SEC filings, issuer earnings releases, quarterly reports,
+fund sponsor documents and original regulator or statistics agency releases.
+Use the first public disclosure that settles the claim. A later filing may
+confirm an earlier announcement. Conflicts, unknown publishers, research
+holds and changes requiring judgment stay under review.
+
+The [outcome verifier](../scripts/agents/outcome_review.py) rebuilds the
+allowed patch from the reviewed answer and main. The coordinator attests
+to the evidence. Independent Codex code review, green checks and the
+trusted merge workflow remain separate requirements. The verifier checks
+the change, chronology and publisher. Issuer sites and filing identifiers
+are tied to the issuer. For government sources, the reviewers must also
+establish the agency’s authority over the specific fact. The generator records
+the reviewed document's SHA-256 alongside the public URL. The private
+archive retains the exact evidence. The independent reviewer verifies
+the content. The merge job never fetches a PR-supplied URL.
+
+A workflow-token squash can skip push-triggered jobs. Wait for a successful
+analysis sync containing the merge, including the scheduled 07:45 UTC
+weekday run if necessary. Verify the exact prediction and dates in the
+published ticker, snapshot digest, open and overdue lists and live issue.
+Recompute the expected counts with other changes included. The open count
+includes checkpoints. The headline Brier sample excludes checkpoints and
+unscorable claims. Report delivery only once those checks agree.
+
 ### When a pipeline fails before publication
 
 The [failure watcher](../.github/workflows/pipeline-failure-alert.yml) posts
