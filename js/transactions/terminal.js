@@ -22,6 +22,7 @@ const getCrosshairDateFormatter = (() => {
 
 import { executeCommand } from './terminal/commands.js';
 import { measureTerminalChars } from './terminal/textWrap.js';
+import { fitReport } from './terminal/tableLayout.js';
 import { autocompleteCommand, resetAutocompleteState } from './terminal/autocomplete.js';
 
 import { initFade, requestFadeUpdate } from './fade.js';
@@ -439,7 +440,12 @@ export function initTerminal({
             return;
         }
         const pre = document.createElement('pre');
-        pre.textContent = message;
+        if (!format && /^\+[-+]+\+$/m.test(message)) {
+            format = (chars) => fitReport(message, chars);
+            pre.textContent = format(measureTerminalChars());
+        } else {
+            pre.textContent = message;
+        }
         outputContainer.appendChild(pre);
         outputContainer.scrollTop = outputContainer.scrollHeight;
         requestFadeUpdate(outputContainer);

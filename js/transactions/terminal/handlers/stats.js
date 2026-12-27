@@ -1,3 +1,4 @@
+import { fitReport } from '../tableLayout.js';
 import { transactionState, isTransactionDataReady, whenTransactionDataReady } from '../../state.js';
 import {
     getStatsText,
@@ -12,12 +13,12 @@ import {
     getFinancialStatsText,
     getTechnicalStatsText,
 } from '../../terminalStats.js';
-import { getGeographySummaryText } from './geographySummary.js';
+import { fitGeography, getGeographySummaryText } from './geographySummary.js';
 import { getLookthroughSummaryText } from './lookthroughSummary.js';
 import { getRateSummary } from './rateSummary.js';
 import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
-import { wrapTerminalText } from '../textWrap.js';
+import { measureTerminalChars, wrapTerminalText } from '../textWrap.js';
 
 const STATS_DISPATCH = {
     transactions: () => getStatsText(transactionState.selectedCurrency || 'USD'),
@@ -69,7 +70,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
     }
 
     const subcommand = args[0].toLowerCase();
-    let result = '';
+    let result;
 
     if (Object.prototype.hasOwnProperty.call(STATS_DISPATCH, subcommand)) {
         result = await STATS_DISPATCH[subcommand](args.slice(1));
@@ -77,7 +78,13 @@ export async function handleStatsCommand(args, { appendMessage }) {
         result = `Unknown stats subcommand: ${subcommand}\nAvailable: ${STATS_SUBCOMMANDS.join(', ')}`;
     }
 
-    if (result) {
+    if (typeof result === 'function') {
+        appendMessage(result(measureTerminalChars()), result);
+    } else if (result?.includes('\n') && ['geography', 'screen'].includes(subcommand)) {
+        const fit = subcommand === 'geography' ? fitGeography : fitReport;
+        const format = (width) => fit(result, width);
+        appendMessage(format(measureTerminalChars()), format);
+    } else if (result) {
         appendMessage(result);
     }
 }

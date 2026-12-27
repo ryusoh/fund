@@ -176,6 +176,54 @@ describe('terminal date filters respect table visibility', () => {
         jest.resetModules();
     });
 
+    test('fits a stats table in scrollback on resize without reloading the data', async () => {
+        const session = initTerminalSession();
+        const output = document.getElementById('terminalOutput');
+        const {
+            getStatsText,
+            renderAsciiTable,
+        } = require('../../../js/transactions/terminalStats.js');
+        const table = renderAsciiTable({
+            headers: ['Metric', 'Value'],
+            rows: [
+                ['Total Transactions', '3,456'],
+                ['Total Buy Amount', '$6,345,678.12'],
+            ],
+        });
+        jest.mocked(getStatsText).mockResolvedValue(table);
+        const original = window.ResizeObserver;
+        const resize = jest.fn();
+        window.ResizeObserver = class {
+            constructor(callback) {
+                resize.mockImplementation(callback);
+            }
+            observe = jest.fn();
+            unobserve = jest.fn();
+            disconnect = jest.fn();
+        };
+        output.style.padding = '0px';
+        let width = 320;
+        Object.defineProperty(output, 'clientWidth', { get: () => width });
+        const probe = jest
+            .spyOn(Object.getPrototypeOf(document.createElement('pre')), 'getBoundingClientRect')
+            .mockReturnValue({ width: 1000 });
+        try {
+            await session.submitCommand('s transactions');
+            const pre = output.querySelector('pre');
+            expect(pre.textContent).toContain('$6,345,678.12');
+            expect(
+                Math.max(...pre.textContent.split('\n').map((line) => line.length))
+            ).toBeLessThanOrEqual(31);
+            width = 1200;
+            resize([{ contentRect: { width } }]);
+            expect(pre.textContent).toBe(table);
+            expect(getStatsText).toHaveBeenCalledTimes(1);
+        } finally {
+            probe.mockRestore();
+            window.ResizeObserver = original;
+        }
+    });
+
     test('rejects date filters when transaction table is hidden', async () => {
         // Single session with proper state initialization
         const session = initTerminalSession({ tableVisible: false });
