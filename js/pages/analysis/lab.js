@@ -9,7 +9,7 @@ import {
     getEffectiveVolatility,
 } from './decision.js';
 import { watchQuotes } from './decisionRefresh.js';
-import { fetchPaperTiming, timingCue } from './decisionTiming.js';
+import { timingCue } from './decisionTiming.js';
 import {
     attachDecisionChartInteractions,
     decisionRangeSummary,
@@ -18,6 +18,7 @@ import {
 } from './decisionChart.js';
 import { fetchBenchmarkQuotes as fetchMarketQuotes } from '../../services/dataService.js';
 import { fetchRealTimeData } from '../../transactions/realtimeData.js';
+import { fetchJson, loadDecisionData, unavailableHistory } from './decisionData.js';
 import { isLocalhost } from '../../utils/host.js';
 import { readRateSnapshot, rateComparison } from '../../utils/valuationRates.js';
 import { logger } from '../../utils/logger.js';
@@ -54,7 +55,6 @@ const state = {
     nextDeadline: 0,
 };
 
-const DATA_CACHE_BUST = Date.now().toString();
 const LATEST_FX_DATE = '9999-12-31';
 
 const ANALYSIS_SECTIONS = ['board', 'ticker'];
@@ -166,16 +166,6 @@ function syncPaneChartColors() {
             PANE_CHART_COLORS[key] = rgba;
         }
     }
-}
-
-export async function fetchJson(path) {
-    const url = new URL(path, window.location.href);
-    url.searchParams.set('v', DATA_CACHE_BUST);
-    const response = await fetch(url.toString(), { cache: 'no-store' });
-    if (!response.ok) {
-        throw new Error(`Failed to load ${path}`);
-    }
-    return response.json();
 }
 
 function formatCompactCurrency(value) {
@@ -309,17 +299,6 @@ function normalizeConfig(raw, holdingDetails = {}) {
     return config;
 }
 
-function unavailableHistory(symbol) {
-    return {
-        symbol,
-        prices: [],
-        eps: [],
-        priceBasis: 'unavailable',
-        priceBasisVerified: false,
-        epsPointInTimeCertified: false,
-    };
-}
-
 // Portfolio prices can be static fallbacks and the portfolio date is a session label.
 // Only the worker's /quotes response pairs a live price with its own observation time.
 function priceObservations(config, realTimeData, live) {
@@ -427,61 +406,41 @@ function setPaperPlan(plan) {
     }, remaining);
 }
 
-/**
- * @returns {Promise<void>}
- */
-async function buildConfigs() {
-    const paper = fetchPaperTiming();
-    /** @type {[import('@js/types/data-contracts').AnalysisIndexPayload, import('@js/types/data-contracts').HoldingsDetailsPayload, import('@js/types/data-contracts').EventFlagsPayload | null, import('@js/types/data-contracts').RiskPolicyPayload | null, any]} */
-    const [analysisIndex, holdingsData, eventFlags, riskPolicy, realTimeData] = await Promise.all([
-        fetchJson('../data/analysis/index.json'),
-        fetchJson('../data/holdings_details.json'),
-        fetchJson('../data/analysis/event_flags.json').catch(() => null),
-        fetchJson('../data/analysis/risk_policy.json').catch(() => null),
-        fetchRealTimeData().catch(() => null),
-    ]);
-
-    const entries = Array.isArray(analysisIndex?.tickers) ? analysisIndex.tickers : [];
-    const liveQuotes = fetchMarketQuotes(entries.map((entry) => entry.symbol)).catch(() => null);
-    const loaded = await Promise.all(
-        entries.map(async (entry) => {
-            try {
-                const histPath =
-                    entry.historyPath || `../data/analysis/${entry.symbol}.history.json`;
-                const [raw, history, forecast] = await Promise.all([
-                    fetchJson(entry.path),
-                    fetchJson(histPath).catch(() => unavailableHistory(entry.symbol)),
-                    entry.symbol === 'MRVL'
-                        ? fetchJson('../data/analysis/events/MRVL.json').catch(() => null)
-                        : undefined,
-                ]);
-                const config = normalizeConfig(
-                    { ...raw, symbol: raw.symbol || entry.symbol, name: raw.name || entry.name },
-                    holdingsData[entry.symbol] || {}
-                );
-                config.symbol = String(entry.symbol).toUpperCase();
-                config.name = raw.name || entry.name || config.symbol;
-                config.history = history;
-                if (forecast !== undefined) {
-                    config.eventForecast = forecast;
-                }
-                resolvePriceSourceAndApplyLive(
-                    config,
-                    realTimeData,
-                    (await liveQuotes)?.[config.symbol]
-                );
-                config.marketValue =
-                    (Number(config.position?.shares) || 0) * getEffectivePrice(config);
-                return config;
-            } catch (error) {
-                logger.warn('Analysis lab load failed:', error);
-                return null;
+function buildConfigs({
+    tickers,
+    liveQuotes,
+    holdingsData,
+    eventFlags,
+    riskPolicy,
+    realTimeData,
+    paper,
+}) {
+    const validConfigs = [];
+    for (const item of tickers) {
+        if (!item) {
+            continue;
+        }
+        try {
+            const { entry, raw, forecast, loadHistory } = item;
+            const config = normalizeConfig(
+                { ...raw, symbol: raw.symbol || entry.symbol, name: raw.name || entry.name },
+                holdingsData[entry.symbol] || {}
+            );
+            config.symbol = String(entry.symbol).toUpperCase();
+            config.name = raw.name || entry.name || config.symbol;
+            config.loadHistory = loadHistory;
+            if (forecast !== undefined) {
+                config.eventForecast = forecast;
             }
-        })
-    );
+            resolvePriceSourceAndApplyLive(config, realTimeData, liveQuotes?.[config.symbol]);
+            config.marketValue = (Number(config.position?.shares) || 0) * getEffectivePrice(config);
+            validConfigs.push(config);
+        } catch (error) {
+            logger.warn('Analysis lab load failed:', error);
+        }
+    }
 
     lastQuoteCheck = Date.now();
-    const validConfigs = loaded.filter(Boolean);
     const fallbackTotalValue = validConfigs.reduce((sum, cfg) => sum + cfg.marketValue, 0);
     const rtBalance = toFiniteNumber(realTimeData?.balance);
     state.portfolioTotalValue =
@@ -491,7 +450,7 @@ async function buildConfigs() {
     validConfigs.forEach((cfg) => {
         cfg.weight = resolveNormalizedWeight(cfg, realTimeData, compWeightMap, fallbackTotalValue);
     });
-    setPaperPlan(await paper);
+    setPaperPlan(paper);
     state.configs = validConfigs;
     state.eventFlags = eventFlags;
     state.riskPolicy = riskPolicy;
@@ -666,7 +625,7 @@ function renderDecisionBoard() {
             riskPolicy: state.riskPolicy,
         }
     );
-    if (!decisionBoardEl) {
+    if (!decisionBoardEl || paneRoot.classList.contains('is-hidden')) {
         return board;
     }
 
@@ -909,6 +868,26 @@ function buildConfigSnapshot(config) {
     return snapshot;
 }
 
+// Return text only for a broken thesis. The chart builds its snapshot after
+// the history arrives, using the selected date range and currency.
+export async function prepareTickerDecision(symbol) {
+    const norm = String(symbol || '')
+        .trim()
+        .toUpperCase();
+    const config = state.configs.find((cfg) => cfg.symbol === norm);
+    if (!config) {
+        return null;
+    }
+    revalidateDecisions();
+    if (config.decision.gate1Broken) {
+        return buildConfigSnapshot(config);
+    }
+    if (!config.history) {
+        config.history = await config.loadHistory();
+    }
+    return null;
+}
+
 export function getTickerDecisionSnapshot(symbol) {
     const norm = String(symbol || '')
         .trim()
@@ -1090,7 +1069,7 @@ export function getActiveAnalysisHorizonMode() {
     return state.horizonMode;
 }
 
-export async function initAnalysisPane(rootEl, { autoLoad = true } = {}) {
+export async function initAnalysisPane(rootEl, { autoLoad = true, data = null } = {}) {
     stopQuotes?.();
     if (detachChartInteractions) {
         detachChartInteractions();
@@ -1103,10 +1082,15 @@ export async function initAnalysisPane(rootEl, { autoLoad = true } = {}) {
         return;
     }
     try {
+        if (data) {
+            buildConfigs(data);
+            return;
+        }
         if (decisionBoardEl) {
             decisionBoardEl.replaceChildren(makeEl('div', 'pane-empty', 'Loading analysis data…'));
         }
-        await buildConfigs();
+        buildConfigs(await loadDecisionData());
+        await Promise.all(getValuationSymbols().map(prepareTickerDecision));
         showDecisionBoard();
     } catch (err) {
         logger.error('Analysis init failed:', err);
