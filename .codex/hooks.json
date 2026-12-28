@@ -9,6 +9,17 @@
                     }
                 ]
             }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "export GIT_NO_LAZY_FETCH=1; root=$(git rev-parse --show-toplevel) && cd \"$root\" && guard=$(git --no-replace-objects cat-file blob 74c33d725b2c21d12bd7b0daf2f265f05a6ad536) && check=$(git --no-replace-objects cat-file blob 9e19a7e3d89e872b8cc6b5355e8e9fb380a57a06) && snapshot=$(python3 -I -S -B -c \"$guard\" snapshot) && python3 -I -S -B -c \"$check\" --hook --snapshot \"$snapshot\" || printf '%s\\n' '{\"systemMessage\":\"Cannot confirm verification from the trusted hook. Check the pinned Git objects and Python installation.\"}'",
+                        "timeout": 10
+                    }
+                ]
+            }
         ]
     }
 }

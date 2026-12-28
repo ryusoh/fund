@@ -36,10 +36,13 @@ th{position:sticky;top:0;background:#111a26}tbody th{left:0}
 """
 
 
-def page(title: str, content: str, path: Path, *, refresh: bool = False) -> Path:
+def page(
+    title: str, content: str, path: Path, *, refresh: bool = False, evidence: str = ""
+) -> Path:
     reload = '<meta http-equiv="refresh" content="3">' if refresh else ""
+    receipt = f'<meta name="fund-check" content="{escape(evidence)}">' if evidence else ""
     path.parent.mkdir(parents=True, exist_ok=True)
-    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">{reload}
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">{receipt}{reload}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>{escape(title)}</title><style>{STYLE}</style><body><main>
@@ -211,6 +214,35 @@ zero waits. End-to-end time adds the wait and runtime for each run.</p>
 <tbody>{rows}</tbody></table></div>"""
 
 
+def effectiveness(feedback: dict[str, Any]) -> str:
+    def rate(value: float | None) -> str:
+        return f"{value:.1%}" if value is not None else "Unmeasured"
+
+    body = "<h2>Delivery quality by harness and risk</h2>"
+    rows = []
+    for group in feedback.get("by_harness", []):
+        name = group["harness"]
+        label = f"R{group['risk']} · {name[:12]}" if name else "Mixed or unattributed"
+        rows.append(
+            f'<tr><th scope="row">{escape(label)}</th>'
+            f"<td>{group['observed']} / {group['commits']}</td>"
+            f"<td>{rate(group['first_pass_rate'])}</td>"
+            f"<td>{rate(group['defect_rate'])}</td><td>{group['reverted']}</td></tr>"
+        )
+    if rows:
+        body += (
+            """<p>Rates use observed outcomes only. Compare similar work at the same risk.</p>
+<div role="region" tabindex="0" aria-label="Delivery quality"><table>
+<thead><tr><th>Harness</th><th>Observed / delivered</th><th>Clean first pass</th>
+<th>Defect rate</th><th>Reverted</th></tr></thead><tbody>"""
+            + "".join(rows)
+            + "</tbody></table></div>"
+        )
+    else:
+        body += "<p>No linked deliveries in this checkout.</p>"
+    return body
+
+
 def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]) -> Path:
     jobs = [(t.task_id, g) for t in states.values() for g in t.gates]
     done = [g for _, g in jobs if g.status == "DONE"]
@@ -223,7 +255,7 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
     summary = cards(
         {
             "Accepted": str(len(done)),
-            "First pass": f"{first}/{len(done)}" if done else "Unmeasured",
+            "Accepted without repairs": f"{first}/{len(done)}" if done else "Unmeasured",
             "Mean delivery minutes": mean(
                 [(g.finished - g.started) / 60 for g in done if g.finished and g.started]
             ),
@@ -254,6 +286,7 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
         + "<h2>Delivery history</h2>"
         + summary
     )
+    summary += effectiveness(feedback)
     summary += gate_timing(history)
     log = wt.common(repo) / "fund-agents" / "events.jsonl"
     if log.exists():
@@ -282,6 +315,8 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
                     "Missed cases": ", ".join(missed) or "None",
                 }
             )
+    due = {(item["task"], item["number"]): item for item in feedback.get("followups", [])}
+    summary += f"<h2>Inspections due ({len(due)})</h2>"
     candidates = []
     for row in feedback["regression_candidates"]:
         task, number = row["task"], row["number"]
@@ -294,7 +329,12 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
             lines.append(f"Patch {digest}")
         if row["reversal"]:
             lines.append(f"Exact inverse {row['reversal']}")
+        if inspection := due.pop((task, number), None):
+            lines.append(f"Inspection due · {inspection['reason']}")
         candidates.append("\n".join(lines))
+    for item in due.values():
+        label = f"{item['task']}/{item['number']} · {item['commit']} · {item['reason']}"
+        summary += f"<p>{escape(label)}</p>"
     if candidates:
         summary += (
             "<h2>Regression cases to capture</h2><pre>" + escape("\n\n".join(candidates)) + "</pre>"
@@ -330,4 +370,9 @@ def local_report(repo: Path, result: int, fingerprint: str) -> Path:
 <p>Base {wt.ref(repo,'HEAD')[:12]} · Final working tree</p><code>{escape(fingerprint)}</code>
 <p>This report covers the local gate. Independent review and approval are separate.</p></section>
 <section><h2>Local changes</h2><pre>{escape(chr(10).join(changed))}</pre></section>"""
-    return page("Integration review", body, repo / "scratch" / "agent-review.html")
+    return page(
+        "Integration review",
+        body,
+        repo / "scratch" / "agent-review.html",
+        evidence=f"{fingerprint} gate {'FAIL' if result else 'PASS'}",
+    )

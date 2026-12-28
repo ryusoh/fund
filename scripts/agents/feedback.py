@@ -116,6 +116,7 @@ def collect(repo: Path, states: States, report: Row) -> Row:
             g = states[r["task"]].gate(r["number"])
             r["latency"] = delivery.elapsed(g.started, dates.get(r["commit"], 0))
     result["quality"] = monitor.metrics(rows)
+    result["by_harness"] = monitor.by_harness(rows)
     result["followups"] = monitor.followups(repo, states, rows, events(repo))
     return result
 

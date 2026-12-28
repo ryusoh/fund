@@ -61,6 +61,7 @@ def test_delivery_monitor(tmp_path, gate, capsys, monkeypatch):
     ]
     after = report()
     assert not after["followups"]
+    assert after["by_harness"][0]["cost_per_verified"] == 2
     assert after["quality"]["cost_per_verified"] == 2
     assert after["quality"]["first_pass_rate"] == 0
     assert after["quality"]["minutes_per_delivery"] == 4
@@ -110,3 +111,57 @@ def test_timestamp_gaps(tmp_path, gate):
     assert monitor.timestamps(tmp_path, set()) == {}
     result = monitor.timestamps(tmp_path, {gate.base, "1" * 40})
     assert list(result) == [gate.base] and result[gate.base] > 0
+
+
+def test_compare_whole_commits_by_harness_and_risk(tmp_path, gate):
+    from scripts.agents import feedback
+    from scripts.agents.review_report import dashboard, effectiveness
+
+    row = dict(
+        status="DONE",
+        commit="one",
+        outcome="clean",
+        attempts=1,
+        failures=0,
+        repairs=0,
+        multiple_claims=False,
+        cost=None,
+        minutes=None,
+        latency=None,
+        risk=2,
+        harness="version1",
+    )
+    groups = monitor.by_harness(
+        [
+            row,
+            row,
+            dict(row, commit=None),
+            dict(row, commit="two", outcome=None),
+            dict(row, commit="three", outcome="defect", harness="version2"),
+            dict(row, commit="four", risk=3, repairs=1),
+            dict(row, commit="five"),
+            dict(row, commit="five", risk=3),
+            dict(row, commit="six", harness=None, outcome=None),
+        ]
+    )
+    assert [(g["risk"], g["harness"], g["observed"], g["commits"]) for g in groups] == [
+        (None, None, 1, 2),
+        (2, "version1", 1, 2),
+        (2, "version2", 1, 1),
+        (3, "version1", 1, 1),
+    ]
+    assert groups[1]["first_pass_rate"] == groups[2]["defect_rate"] == 1
+    assert groups[-1]["first_pass_rate"] == 0
+    due = dict(task="<private>", number=2, commit="three", reason="weekly")
+    evidence = feedback.summary(tmp_path, {})
+    evidence.update(by_harness=groups, followups=[due])
+    html = dashboard(tmp_path, {}, evidence).read_text()
+    assert "1 / 2" in html and "100.0%" in html and "R3 · version1" in html
+    assert "&lt;private&gt;/2 · three · weekly" in html and "<private>" not in html
+    evidence["regression_candidates"] = [dict(due, repairs=2, reversal=None, outcome="defect")]
+    html = dashboard(tmp_path, {}, evidence).read_text()
+    assert html.count("&lt;private&gt;/2 ·") == 1
+    assert "Inspection due · weekly" in html and "Delivered three" in html
+    assert "Unmeasured" in effectiveness(
+        dict(by_harness=monitor.by_harness([dict(row, outcome=None)]))
+    )

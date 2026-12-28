@@ -12,34 +12,16 @@
  *   make analysis-layout-check
  */
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { startDevServer } from '../../scripts/browser/browser_runtime.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const VIEWPORT = { width: 1280, height: 580 };
-const PORT = Number(process.argv[process.argv.indexOf('--port') + 1]) || 8124;
+const portIndex = process.argv.indexOf('--port');
+const port = portIndex < 0 ? 0 : Number(process.argv[portIndex + 1]);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function waitForServer(base, diedFn, timeoutMs = 15000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        if (diedFn && diedFn()) {
-            throw new Error('dev server process exited before becoming ready');
-        }
-        try {
-            const res = await fetch(base);
-            if (res.ok || res.status === 404) {
-                return;
-            }
-        } catch {
-            /* not up yet */
-        }
-        await sleep(200);
-    }
-    throw new Error(`dev server did not come up at ${base}`);
-}
 
 async function runCommand(page, cmd) {
     await page.evaluate((cmdText) => {
@@ -152,45 +134,66 @@ async function checkCrosshair(page, width, decimals) {
     }, decimals);
 }
 
-async function main() {
-    const base = `http://localhost:${PORT}`;
-    let serverErr = '';
-    let serverExited = false;
-    const server = spawn('python3', ['scripts/dev/dev_server.py', String(PORT)], {
-        cwd: repoRoot,
-        stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    server.stderr.on('data', (chunk) => {
-        serverErr += chunk.toString();
-    });
-    server.on('exit', (code) => {
-        if (code !== null && code !== 0 && !serverExited) {
-            serverExited = true;
-            console.error(
-                `[dev server exited ${code}] ${serverErr.trim() || '(no output)'} — ` +
-                    'the port is likely held by a leftover dev server; kill it or pass --port'
-            );
+// Match the lab against the published universe so a dropped config cannot
+// silently shorten the layout gate. A broken thesis takes the text-only path.
+async function decisionCases(page) {
+    return page.evaluate(async () => {
+        const lab = await import('/js/pages/analysis/lab.js');
+        window.__layoutDecision = () => ({
+            symbol: lab.getActiveAnalysisConfig()?.symbol,
+            horizon: lab.getActiveAnalysisHorizonMode(),
+        });
+        const response = await fetch('/data/analysis/index.json');
+        if (!response.ok) throw new Error('Analysis index unavailable');
+        const index = await response.json();
+        const symbols = index.tickers.map(({ symbol }) => symbol.toUpperCase());
+        const loaded = lab.getAnalysisSymbols();
+        if (
+            !symbols.length ||
+            symbols.length !== loaded.length ||
+            new Set(symbols).size !== symbols.length ||
+            symbols.some((symbol) => !loaded.includes(symbol))
+        ) {
+            throw new Error('Loaded ' + loaded.join(',') + ' vs published ' + symbols.join(','));
         }
+        const charts = [];
+        const summaries = [];
+        for (const symbol of symbols) {
+            const snapshot = lab.getTickerDecisionSnapshot(symbol);
+            if (snapshot?.symbol !== symbol || typeof snapshot.gate1Broken !== 'boolean') {
+                throw new Error(`Missing decision for ${symbol}`);
+            }
+            (snapshot.gate1Broken ? summaries : charts).push(symbol);
+        }
+        if (!charts.length || !summaries.length) {
+            throw new Error('Layout checks need both a chart and a Gate 1 summary');
+        }
+        return { charts, summaries };
     });
+}
 
+async function main() {
+    const { server, base } = await startDevServer(repoRoot, port);
     let browser;
     try {
-        await waitForServer(base, () => serverExited);
         browser = await chromium.launch({ args: [] });
         const page = await browser.newPage({ viewport: VIEWPORT });
-        page.on('pageerror', (err) => {
-            console.error(`[page error] ${err.message}`);
-        });
+        const pageErrors = [];
+        page.on('pageerror', (err) => pageErrors.push(err.message));
         await page.goto(`${base}/terminal/`, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('#terminalInput', { timeout: 15000 });
 
         const results = [];
-        const visit = async (label, cmd, expectedSection) => {
+        const visit = async (symbol, horizon, cmd) => {
+            const label = `${symbol}-${horizon}`;
+            const expectedSection = 'ticker';
             await runCommand(page, cmd);
             // Gate 1 tickers render a text summary instead of a chart; the
             // view is ready when either one is painted/visible.
             await page.waitForFunction(
-                () => {
+                ({ symbol, horizon }) => {
+                    const current = window.__layoutDecision();
+                    if (current.symbol !== symbol || current.horizon !== horizon) return false;
                     const section = document.querySelector(
                         '[data-analysis-section="ticker"]:not(.is-hidden)'
                     );
@@ -209,7 +212,7 @@ async function main() {
                     );
                     return canvasShown || noteShown;
                 },
-                undefined,
+                { symbol, horizon },
                 { timeout: 15000 }
             );
             await sleep(250);
@@ -242,25 +245,6 @@ async function main() {
             }
         };
 
-        // Gate 1 (thesis broken) tickers behave like `stats` commands: print
-        // summary text to #terminalOutput without revealing #analysisSection.
-        await runCommand(page, 'p dec cbrs');
-        await page.waitForFunction(
-            () => {
-                const out = document.querySelector('#terminalOutput');
-                return Boolean(out && out.textContent.includes('Gate 1 THESIS BROKEN'));
-            },
-            undefined,
-            { timeout: 15000 }
-        );
-        const cbrsSectionHidden = await page.evaluate(() => {
-            const sec = document.querySelector('#analysisSection');
-            return Boolean(sec && sec.classList.contains('is-hidden'));
-        });
-        if (!cbrsSectionHidden) {
-            throw new Error("expected #analysisSection to stay hidden after 'p dec cbrs'");
-        }
-
         await runCommand(page, 'plot decision');
         await page.waitForFunction(
             () => {
@@ -285,12 +269,33 @@ async function main() {
             await checkBoardRows(board, width);
         }
 
-        await visit('goog-2y', 'plot decision goog', 'ticker');
-        await visit('goog-all', 'plot decision goog all', 'ticker');
-        await visit('anet-2y', 'p dec anet', 'ticker');
-        await visit('pdd-2y', 'p dec pdd', 'ticker');
-        await visit('vt-2y', 'p dec vt', 'ticker');
-        await visit('aehr-2y', 'p dec aehr', 'ticker');
+        const { charts, summaries } = await decisionCases(page);
+        // Gate 1 (thesis broken) tickers behave like `stats` commands: print
+        // summary text to #terminalOutput without revealing #analysisSection.
+        for (const symbol of summaries) {
+            const messages = page
+                .locator('#terminalOutput pre')
+                .filter({ hasText: 'Gate 1 THESIS BROKEN' });
+            const previous = await messages.count();
+            await runCommand(page, `p dec ${symbol.toLowerCase()}`);
+            const message = messages.nth(previous);
+            await message.waitFor({ state: 'attached', timeout: 15000 });
+            if (!(await message.textContent()).includes(symbol)) {
+                throw new Error(`Wrong Gate 1 summary for ${symbol}`);
+            }
+            if (!(await page.locator('#analysisSection').isHidden())) {
+                throw new Error(`Expected a text summary without a chart for ${symbol}`);
+            }
+        }
+
+        const anchor = charts.includes('GOOG') ? 'GOOG' : charts[0];
+        await visit(anchor, '2y', `plot decision ${anchor.toLowerCase()}`);
+        await visit(anchor, 'full', `plot decision ${anchor.toLowerCase()} all`);
+        for (const symbol of charts) {
+            if (symbol !== anchor) {
+                await visit(symbol, '2y', `p dec ${symbol.toLowerCase()} default`);
+            }
+        }
 
         const clients = results.map((r) => r.client);
         const spread = Math.max(...clients) - Math.min(...clients);
@@ -305,6 +310,9 @@ async function main() {
         for (const width of [1280, 1024, 1023, 769]) {
             await checkCrosshair(page, width, false);
             await checkCrosshair(page, width, true);
+        }
+        if (pageErrors.length) {
+            throw new Error(`Analysis page errors: ${pageErrors.join('; ')}`);
         }
         console.log('analysis-pane viewport-fit gate: PASS');
         for (const r of results) {

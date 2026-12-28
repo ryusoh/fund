@@ -42,10 +42,12 @@
  *   make chart-mobile-check
  *   make chart-mobile-check ARGS="--require-data"
  */
+import { parseArgs, requireCoverage } from './chart_options.mjs';
+import { swipe } from './swipe.mjs';
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { startDevServer } from '../../scripts/browser/browser_runtime.mjs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,61 +55,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const VIEWPORT = { width: 390, height: 844 };
 const DEVICE_SCALE_FACTOR = 3;
 
-function parseArgs(argv) {
-    const opts = { port: 8126, only: null, measure: false, requireData: false };
-    for (let i = 0; i < argv.length; i += 1) {
-        const [flag, inline] = argv[i].split(/=(.*)/s);
-        if (flag === '--measure') {
-            opts.measure = true;
-        } else if (flag === '--require-data') {
-            opts.requireData = true;
-        } else if (flag === '--port') {
-            opts.port = Number(inline ?? argv[++i]);
-        } else if (flag === '--only') {
-            opts.only = String(inline ?? argv[++i])
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean);
-        }
-    }
-    if (!Number.isFinite(opts.port)) {
-        throw new Error('--port must be a number');
-    }
-    return opts;
-}
-
-function startDevServer(port) {
-    let stderr = '';
-    const server = spawn('python3', ['scripts/dev/dev_server.py', String(port)], {
-        cwd: repoRoot,
-        stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    server.stderr.on('data', (chunk) => {
-        stderr += chunk.toString();
-    });
-    server.on('exit', (code) => {
-        if (code) {
-            console.error(`[dev server exited ${code}] ${stderr.trim()}`);
-        }
-    });
-    return server;
-}
-
-async function waitForServer(base, timeoutMs = 15000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        try {
-            const res = await fetch(base);
-            if (res.ok || res.status === 404) {
-                return;
-            }
-        } catch {
-            /* not up yet */
-        }
-        await sleep(200);
-    }
-    throw new Error(`dev server did not come up at ${base}`);
-}
+// An independent expectation for each step of the mobile carousel. Its
+// navigation order differs from the desktop command list.
+const MOBILE_CHARTS = [
+    'contribution',
+    'performance',
+    'drawdown',
+    'drawdownAbs',
+    'composition',
+    'compositionAbs',
+    'pe',
+    'fx',
+    'yield',
+    'rolling',
+    'sectors',
+    'sectorsAbs',
+    'geography',
+    'geographyAbs',
+    'marketcap',
+    'marketcapAbs',
+    'concentration',
+    'volatility',
+    'beta',
+];
 
 /**
  * Installed before page scripts: count full-canvas clears per canvas (one per
@@ -145,55 +115,8 @@ function instrumentPage() {
     };
 }
 
-/** Dispatch the touch swipe that advances the mobile chart carousel. */
-async function swipeLeft(page) {
-    const cdp = await page.context().newCDPSession(page);
-    try {
-        const y = Math.round(VIEWPORT.height * 0.5);
-        const startX = Math.round(VIEWPORT.width * 0.87);
-        const endX = Math.round(VIEWPORT.width * 0.15);
-        const steps = 6;
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x: startX, y, id: 1 }],
-        });
-        for (let i = 1; i <= steps; i += 1) {
-            await cdp.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x: startX + ((endX - startX) * i) / steps, y, id: 1 }],
-            });
-            await sleep(16);
-        }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } finally {
-        await cdp.detach();
-    }
-}
-
-/** Dispatch the reverse touch swipe that returns to the previous carousel view. */
-async function swipeRight(page) {
-    const cdp = await page.context().newCDPSession(page);
-    try {
-        const y = Math.round(VIEWPORT.height * 0.5);
-        const startX = Math.round(VIEWPORT.width * 0.15);
-        const endX = Math.round(VIEWPORT.width * 0.87);
-        const steps = 6;
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x: startX, y, id: 1 }],
-        });
-        for (let i = 1; i <= steps; i += 1) {
-            await cdp.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x: startX + ((endX - startX) * i) / steps, y, id: 1 }],
-            });
-            await sleep(16);
-        }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } finally {
-        await cdp.detach();
-    }
-}
+const swipeLeft = (page) => swipe(page, VIEWPORT, true);
+const swipeRight = (page) => swipe(page, VIEWPORT, false);
 
 async function waitForChartRender(page, timeoutMs = 4000) {
     const deadline = Date.now() + timeoutMs;
@@ -821,17 +744,36 @@ async function measureIdle(page, cdp) {
     };
 }
 
+// A later successful long press can hide an earlier spurious label toggle.
+// Check each swipe at delivery time as well as the final chart state.
+export function gestureFailures(gestures) {
+    const issues = [];
+    for (const [index, gesture] of gestures.entries()) {
+        const { before, after, firstMoveMs, durationMs } = gesture;
+        const label = `touch ${index + 1} from ${before.chart ?? 'valuation'}`;
+        if (gesture.cancelled) {
+            issues.push(`${label} was cancelled`);
+        } else if (!after) {
+            issues.push(`${label} did not finish`);
+        } else if (firstMoveMs !== undefined && before.labels !== after.labels) {
+            issues.push(
+                `${label} changed labels during movement after ${firstMoveMs}ms ` +
+                    `(duration ${durationMs}ms)`
+            );
+        }
+    }
+    return issues;
+}
+
 async function main() {
-    const opts = parseArgs(process.argv.slice(2));
-    const base = `http://localhost:${opts.port}`;
-    const server = startDevServer(opts.port);
+    const opts = parseArgs(process.argv.slice(2), MOBILE_CHARTS);
+    const { server, base } = await startDevServer(repoRoot, opts.port);
     let browser;
     let failures = 0;
     let skipped = 0;
-    let checked = 0;
+    const exercised = new Set();
     let checkedValuations = 0;
     try {
-        await waitForServer(base);
         browser = await chromium.launch({ args: ['--ignore-gpu-blocklist'] });
         const page = await browser.newPage({
             viewport: VIEWPORT,
@@ -856,6 +798,47 @@ async function main() {
         }
         await sleep(400);
 
+        // Observe delivery inside Chromium, including time spent waiting for the first move.
+        await page.evaluate(async () => {
+            const { transactionState } = await import('/js/transactions/state.js');
+            const gestures = (window.__mobileChartCheck.gestures = []);
+            const state = () => ({
+                chart: transactionState.activeChart,
+                labels: transactionState.showChartLabels !== false,
+            });
+            let current;
+            document.addEventListener(
+                'touchstart',
+                (event) => {
+                    if (event.touches.length !== 1) return;
+                    current = { start: performance.now(), before: state() };
+                    gestures.push(current);
+                },
+                true
+            );
+            document.addEventListener(
+                'touchmove',
+                () => {
+                    if (current)
+                        current.firstMoveMs ??= Math.round(performance.now() - current.start);
+                },
+                true
+            );
+            document.addEventListener('touchcancel', () => {
+                if (current) {
+                    current.cancelled = true;
+                    current.durationMs = Math.round(performance.now() - current.start);
+                    current = null;
+                }
+            });
+            document.addEventListener('touchend', (event) => {
+                if (!current || event.touches.length) return;
+                current.durationMs = Math.round(performance.now() - current.start);
+                current.after = state();
+                current = null;
+            });
+        });
+
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Performance.enable');
 
@@ -865,7 +848,7 @@ async function main() {
         let plotCanvasBox = null;
         // 19 charts in `mobileControls.js` order; one sample per chart, with a
         // swipe between samples.
-        for (let index = 0; index < 19; index += 1) {
+        for (let index = 0; index < MOBILE_CHARTS.length; index += 1) {
             if (index > 0) {
                 await page.evaluate(() => {
                     window.__mobileChartCheck.chartRenders = 0;
@@ -890,11 +873,17 @@ async function main() {
             }
 
             const chart = await readActiveChart(page);
+            const expected = MOBILE_CHARTS[index];
+            if (chart !== expected) {
+                failures += 1;
+                console.log(
+                    `FAIL carousel position ${index + 1} — expected ${expected}, got ${chart}`
+                );
+            }
             if (opts.only && !opts.only.includes(chart)) {
                 previousChart = chart;
                 continue;
             }
-            checked += 1;
             const { fetchFailures } = await page.evaluate(() => ({
                 fetchFailures: window.__mobileChartCheck.fetchFailures,
             }));
@@ -945,6 +934,7 @@ async function main() {
             if (state.cssWidth > 0 && state.cssHeight > 0) {
                 plotCanvasBox = { width: state.cssWidth, height: state.cssHeight };
             }
+            exercised.add(chart);
             const result = {
                 chart,
                 paintedSamples: state.painted,
@@ -962,12 +952,16 @@ async function main() {
             failures += stepFailures.length;
         }
 
+        if (!opts.only && !skipped) requireCoverage(MOBILE_CHARTS, exercised);
+
         // --- Per-ticker valuation tail (holdings first, watchlist after) ---
         if (!opts.only) {
             failures += (await checkExternalBalanceImmediateSwipe(page)).length;
             const expectedOrder = await readExpectedValuationSymbols(base);
             const symbols = expectedOrder.length > 0 ? await waitForValuationSymbols(page) : [];
             if (expectedOrder.length === 0) {
+                if (opts.requireData)
+                    throw new Error('Valuation carousel needs the analysis index');
                 console.log('SKIP valuation carousel — analysis index unavailable');
             } else if (symbols.length === 0) {
                 failures += 1;
@@ -1067,6 +1061,14 @@ async function main() {
                 failures += interactionFailures.length;
             }
         }
+        const gestures = await page.evaluate(() => window.__mobileChartCheck.gestures);
+        for (const issue of gestureFailures(gestures)) {
+            failures += 1;
+            console.log(`FAIL gesture — ${issue}`);
+        }
+        if (failures || opts.measure) {
+            console.log('Mobile gestures', JSON.stringify(gestures));
+        }
     } finally {
         if (browser) {
             await browser.close();
@@ -1077,12 +1079,16 @@ async function main() {
         console.error(`\nmobile chart check: ${failures} failure(s)`);
         process.exit(1);
     }
+    requireCoverage(opts.only, exercised);
     const skippedNote = skipped > 0 ? `, ${skipped} skipped (no data fixture)` : '';
     const valuationNote = checkedValuations > 0 ? ` + ${checkedValuations} valuation view(s)` : '';
-    console.log(`\nmobile chart check: ${checked} chart(s)${valuationNote} clean${skippedNote}`);
+    console.log(
+        `\nmobile chart check: ${exercised.size} chart(s)${valuationNote} clean${skippedNote}`
+    );
 }
 
-main().catch((error) => {
-    console.error(error.message || error);
-    process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+    main().catch((error) => {
+        console.error(error.message || error);
+        process.exit(1);
+    });

@@ -43,6 +43,34 @@ for scope reservations, review and approval.
 | Contracts & structure     | `make schema-check`, `make depcheck`, `make docs-check`, `make sync-check` |
 | Dev server & visual gates | `make serve`, `make screenshot URL=/terminal/`, `make smoke`               |
 
+### Browser readiness and handoff
+
+Use `make agent-preflight BROWSER=1` to add offline Playwright, Chromium
+and chart fixture checks to the publication preflight. For local work alone
+run `node scripts/browser/preflight.mjs`. Each browser check owns a fresh
+server. Explicit ports must be free. Select mobile Balance with
+`--only contribution` and desktop Balance with `--only balance`. An empty,
+unknown or unchecked selection fails. Mobile failures include gesture timing
+and chart and label states. Add `--measure` to inspect a passing run.
+
+The Codex and Claude Stop hooks give a read-only reminder when changes
+since the local merge base with `origin/main` (falling back to `main`)
+lack a matching private report. Run `python3 -B -m scripts.agents.completion`
+for the same diagnostic with a nonzero exit on missing or failed evidence.
+The check binds the report to the current branch, HEAD, index and worktree.
+It accepts the integrator's passing full gate or a verified `/verify` report
+for that base. Model changes require the scoped frozen comparison after
+registration. Terminal and board changes require a separate
+`make analysis-layout-check` result. The reminder never launches tests, edits files or grants
+approval. Keep required checks and review independent of the reminder.
+
+The trusted Stop command uses isolated Python and two pinned Git blobs.
+It disables replacement objects and lazy fetching. A missing pin produces
+a reminder. After reviewing a change to `gate_guard.py` or `completion.py`,
+use `git hash-object --no-filters scripts/agents/{gate_guard,completion}.py`
+to update the two IDs in both `.agents/settings.json` and `.codex/hooks.json`.
+Regenerate Claude settings and review the hook again before trusting it.
+
 ## Live progress and recovery
 
 Run `bin/agent dashboard --watch` in the coordinator checkout. Open the
@@ -169,6 +197,13 @@ over `defect`. A clean result requires every part to be clean. A recorded
 failure, repair, repeat attempt or multiple claims disqualify first pass,
 including a matched failed attempt on a subset of the replacement paths.
 Historical records may omit attempts.
+
+The static dashboard shows inspections due and compares `by_harness` groups
+from `bin/agent feedback` by harness revision and risk. Mixed or missing
+attribution stays in a separate group. Read the observed and delivered
+counts together. Rates describe inspected work only. Inspect a regression,
+record the outcome and add a reproducing test before crediting a fix.
+Use paired trials below to isolate the effect of a harness change.
 
 Let $N$ count distinct commits, $O$ observed commits, $C$ clean commits,
 $D$ defects, $R$ reverts and $F$ clean first passes. For $O>0$,

@@ -55,6 +55,7 @@ SYNC_CACHE_ROOTS ?= $(HOME)/dev/fund $(HOME)/dev/anki $(HOME)/dev/networking $(H
 
 help:
 	@echo "Targets:"
+	@echo "  agent-preflight Check publication target and TCP. Add BROWSER=1 for Chromium and fixtures"
 	@echo "  install-dev   Install Python and Node dev deps"
 	@echo "  hooks         Install pre-commit git hooks"
 	@echo "  precommit-fix Format, lint, run both suites and verify all hooks"
@@ -543,6 +544,9 @@ images:
 .PHONY: agent-preflight
 agent-preflight:
 	@$(PY) -m scripts.agents.preflight
+ifeq ($(BROWSER),1)
+	@node scripts/browser/preflight.mjs
+endif
 
 # Confirm js/ui/cal-heatmap-src/*.ts still compiles (esbuild bundle succeeds).
 # Builds to a throwaway temp file so the committed bundle is never touched or

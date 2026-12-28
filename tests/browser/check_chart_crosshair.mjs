@@ -37,8 +37,9 @@
  * because a headless, software-rasterized browser is not the user's GPU path.
  *
  */
+import { parseArgs, requireCoverage } from './chart_options.mjs';
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { startDevServer } from '../../scripts/browser/browser_runtime.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -67,60 +68,9 @@ const CHARTS = [
     'beta',
 ];
 
-function parseArgs(argv) {
-    const opts = { port: 8125, only: null, measure: false, requireData: false };
-    for (let i = 0; i < argv.length; i += 1) {
-        const [flag, inline] = argv[i].split(/=(.*)/s);
-        if (flag === '--measure') {
-            opts.measure = true;
-        } else if (flag === '--require-data') {
-            opts.requireData = true;
-        } else if (flag === '--port') {
-            opts.port = Number(inline ?? argv[++i]);
-        } else if (flag === '--only') {
-            opts.only = String(inline ?? argv[++i])
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean);
-        }
-    }
-    if (!Number.isFinite(opts.port)) {
-        throw new Error('--port must be a number');
-    }
-    return opts;
-}
-
-function startDevServer(port) {
-    let stderr = '';
-    const server = spawn('python3', ['scripts/dev/dev_server.py', String(port)], {
-        cwd: repoRoot,
-        stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    server.stderr.on('data', (chunk) => {
-        stderr += chunk.toString();
-    });
-    server.on('exit', (code) => {
-        if (code) {
-            console.error(`[dev server exited ${code}] ${stderr.trim()}`);
-        }
-    });
-    return server;
-}
-
-async function waitForServer(base, timeoutMs = 15000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        try {
-            const res = await fetch(base);
-            if (res.ok || res.status === 404) {
-                return;
-            }
-        } catch {
-            /* not up yet */
-        }
-        await sleep(200);
-    }
-    throw new Error(`dev server did not come up at ${base}`);
+// Terminal commands use spaces and "balance". Mobile exposes state keys.
+function chartKey(command) {
+    return command === 'balance' ? 'contribution' : command.replace(' abs', 'Abs');
 }
 
 async function runTerminalCommand(page, command) {
@@ -203,19 +153,69 @@ async function instrument(page) {
 }
 
 /** Dispatch one pointer move into the plot area (synthetic beats page.mouse.move). */
-async function hover(page) {
-    return page.evaluate(() => {
+async function hover(page, x = 0.55) {
+    return page.evaluate((fraction) => {
         const canvas = document.querySelector('#runningAmountCanvas');
         const box = canvas.getBoundingClientRect();
         canvas.dispatchEvent(
             new PointerEvent('pointermove', {
-                clientX: box.left + box.width * 0.55,
+                clientX: box.left + box.width * fraction,
                 clientY: box.top + box.height * 0.4,
                 pointerType: 'mouse',
                 bubbles: true,
             })
         );
+    }, x);
+}
+
+// A tooltip left over from a previous plot can make a single hover look healthy.
+// Exercise leave and re-entry to require a fresh response from this chart.
+async function checkHoverCycle(page, command, failures) {
+    await page.evaluate(() => {
+        const canvas = document.querySelector('#runningAmountCanvas');
+        canvas.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
     });
+    const hidden = await page
+        .waitForFunction(
+            () => {
+                const panel = document.getElementById('terminalCrosshairOverlay');
+                return panel && !panel.classList.contains('terminal-crosshair-active');
+            },
+            undefined,
+            { timeout: 4000 }
+        )
+        .catch((error) => {
+            if (error.name !== 'TimeoutError') throw error;
+            return null;
+        });
+    if (!hidden) {
+        failures.push('crosshair stayed active after pointer leave');
+        return;
+    }
+    await hover(page, 0.35);
+    try {
+        await page.waitForFunction(
+            () => {
+                const active = document.querySelector(
+                    '#terminalCrosshairOverlay.terminal-crosshair-active'
+                );
+                return active && active.querySelector('.terminal-crosshair-row');
+            },
+            undefined,
+            { timeout: 4000 }
+        );
+    } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        failures.push('crosshair did not reactivate after pointer return');
+        return;
+    }
+    const returned = await readState(page);
+    if (returned.activeChart !== chartKey(command) || !returned.chartPixels) {
+        failures.push('pointer return changed or cleared the underlying chart');
+    }
+    if (!returned.paintedPixels || !returned.aligned) {
+        failures.push('pointer return did not repaint the aligned overlay');
+    }
 }
 
 /** Wait until the chart canvas has a layout box, then let the first paint settle. */
@@ -278,7 +278,8 @@ async function countChartRenders(page, windowMs) {
 
 /** Snapshot the visual state the assertions read. */
 async function readState(page) {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
+        const { transactionState } = await import('/js/transactions/state.js');
         const base = document.querySelector('#runningAmountCanvas');
         const overlay = document.querySelector('#runningAmountOverlay');
         if (!base || !overlay) {
@@ -305,6 +306,7 @@ async function readState(page) {
         const overlayStyle = getComputedStyle(overlay);
         const tooltip = document.getElementById('terminalCrosshairOverlay');
         return {
+            activeChart: transactionState.activeChart,
             paintedPixels,
             chartPixels,
             aligned:
@@ -377,8 +379,12 @@ async function checkChart(page, command, cdp, { measure, requireData }) {
     // (missing data fixture, empty dataset) there is no crosshair to check, so
     // report SKIP with the fixture when it is known. A JS error still fails:
     // that is the "plot broke before drawing" case the gate exists for.
+    const expected = chartKey(command);
+    if (!after.error && after.activeChart !== expected) {
+        failures.push(`expected ${expected}, got ${after.activeChart}`);
+    }
     const chartBlank = !after.error && after.chartPixels === 0;
-    if (chartBlank && seriousErrors.length === 0 && !requireData) {
+    if (chartBlank && !failures.length && seriousErrors.length === 0 && !requireData) {
         const missing = [...new Set(dataFailures.map((f) => `${f.url} (${f.status})`))];
         const reason = missing.length
             ? `missing fixture: ${missing.join(', ')}`
@@ -393,6 +399,9 @@ async function checkChart(page, command, cdp, { measure, requireData }) {
     if (after.error) {
         failures.push(after.error);
     } else {
+        if (chartBlank) {
+            failures.push('chart canvas painted no pixels');
+        }
         if (!(after.paintedPixels > 0)) {
             failures.push('overlay painted no pixels');
         }
@@ -416,6 +425,9 @@ async function checkChart(page, command, cdp, { measure, requireData }) {
         }
     }
 
+    if (!failures.length) {
+        await checkHoverCycle(page, command, failures);
+    }
     for (const message of seriousErrors) {
         failures.push(`page error: ${message}`);
     }
@@ -451,15 +463,14 @@ async function checkChart(page, command, cdp, { measure, requireData }) {
 }
 
 async function main() {
-    const opts = parseArgs(process.argv.slice(2));
+    const opts = parseArgs(process.argv.slice(2), CHARTS);
     const commands = opts.only ?? CHARTS;
-    const base = `http://localhost:${opts.port}`;
-    const server = startDevServer(opts.port);
+    const { server, base } = await startDevServer(repoRoot, opts.port);
     let browser;
     let failures = 0;
     let skipped = 0;
+    const exercised = new Set();
     try {
-        await waitForServer(base);
         browser = await chromium.launch({ args: ['--ignore-gpu-blocklist'] });
         const page = await browser.newPage({
             viewport: { width: 1440, height: 900 },
@@ -481,6 +492,7 @@ async function main() {
                 continue;
             }
             const { result, failures: chartFailures } = outcome;
+            if (!chartFailures.length) exercised.add(command);
             const status = chartFailures.length === 0 ? 'PASS' : 'FAIL';
             console.log(
                 `${status} plot ${command} ${JSON.stringify(result)}${
@@ -503,6 +515,7 @@ async function main() {
         console.error(`\nchart crosshair check: ${failures} failure(s)`);
         process.exit(1);
     }
+    requireCoverage(opts.only, exercised);
     const skippedNote = skipped > 0 ? `, ${skipped} skipped (no data fixture)` : '';
     console.log(
         `\nchart crosshair check: ${commands.length - skipped} chart(s) clean${skippedNote}`

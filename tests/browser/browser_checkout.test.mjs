@@ -18,6 +18,11 @@ async function checkout(t, html) {
     for (const file of [
         'scripts/dev/dev_server.py',
         'tests/browser/page_smoke.mjs',
+        'tests/browser/check_chart_crosshair.mjs',
+        'tests/browser/check_chart_mobile.mjs',
+        'tests/browser/chart_options.mjs',
+        'tests/browser/swipe.mjs',
+        'tests/browser/check_analysis_pane_layout.mjs',
         'scripts/browser/screenshot.mjs',
         'scripts/browser/browser_runtime.mjs',
     ]) {
@@ -107,4 +112,96 @@ test('explicit busy screenshot port fails without contacting the other server', 
     assert.equal(requests, 0);
     assert.ok(other.listening);
     await assert.rejects(readFile(join(root, 'collision.png')), { code: 'ENOENT' });
+});
+
+for (const client of [
+    'check_chart_crosshair',
+    'check_chart_mobile',
+    'check_analysis_pane_layout',
+]) {
+    test(`${client} rejects a busy port before contacting the other checkout`, async (t) => {
+        const root = await checkout(t, 'this checkout');
+        let requests = 0;
+        const other = createServer((_, response) => {
+            requests++;
+            response.end('other checkout');
+        });
+        other.listen(0, '127.0.0.1');
+        await once(other, 'listening');
+        t.after(() => other.close());
+        const port = String(other.address().port);
+        await assert.rejects(
+            execute(process.execPath, [`tests/browser/${client}.mjs`, '--port', port], {
+                cwd: root,
+                timeout: 30000,
+            }),
+            { code: 1, stderr: /failed to bind/i }
+        );
+        assert.equal(requests, 0);
+        assert.ok(other.listening);
+    });
+}
+
+test('focused checks reject empty, unknown and partially unknown selections before launch', async () => {
+    for (const [client, arg] of [
+        ['mobile', '--only=balance'],
+        ['mobile', '--only=performance,typo'],
+        ['crosshair', '--only='],
+        ['crosshair', '--only=balance,typo'],
+    ]) {
+        await assert.rejects(
+            execute(process.execPath, [`tests/browser/check_chart_${client}.mjs`, arg]),
+            {
+                code: 1,
+                stderr: /Unknown chart|at least one chart/,
+            }
+        );
+    }
+});
+
+test('desktop rejects a misrouted plot and a blank base with a healthy overlay', async (t) => {
+    const root = await checkout(t, '');
+    await mkdir(join(root, 'terminal'));
+    await mkdir(join(root, 'js/transactions'), { recursive: true });
+    await writeFile(
+        join(root, 'js/transactions/state.js'),
+        "export const transactionState = {activeChart:'pe'};"
+    );
+    await writeFile(
+        join(root, 'terminal/index.html'),
+        `<!doctype html>
+<style>canvas{position:absolute;left:0;top:60px;pointer-events:none}</style>
+<input id="terminalInput">
+<canvas id="runningAmountCanvas"></canvas><canvas id="runningAmountOverlay"></canvas>
+<div id="terminalCrosshairOverlay" class="terminal-crosshair-active">
+<div id="terminalCrosshairList"><div class="terminal-crosshair-row"></div></div></div>
+<script type="module">
+import {transactionState} from '/js/transactions/state.js';
+const base = document.querySelector('#runningAmountCanvas').getContext('2d');
+base.fillRect(0,0,20,20);
+document.querySelector('#runningAmountOverlay').getContext('2d').fillRect(0,0,20,20);
+document.querySelector('#terminalInput').addEventListener('keydown', (event) => {
+  if (event.target.value === 'plot performance') {
+    transactionState.activeChart = 'performance';
+    base.clearRect(0,0,20,20);
+  }
+});
+</script>`
+    );
+    await assert.rejects(
+        execute(
+            process.execPath,
+            [
+                'tests/browser/check_chart_crosshair.mjs',
+                '--only',
+                'balance,performance',
+                '--require-data',
+            ],
+            { cwd: root, timeout: 45000 }
+        ),
+        {
+            code: 1,
+            stdout: /FAIL plot balance .*expected contribution, got pe[\s\S]+FAIL plot performance .*chart canvas painted no pixels/,
+        }
+    );
 });

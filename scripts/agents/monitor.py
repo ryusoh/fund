@@ -98,6 +98,26 @@ def metrics(rows: list[Row]) -> Row:
     )
 
 
+def by_harness(rows: list[Row]) -> list[Row]:
+    """Keep whole deliveries together, including failed attempts and unattributed parts."""
+    deliveries: dict[str, list[Row]] = defaultdict(list)
+    for row in rows:
+        if row["commit"]:
+            deliveries[row["commit"]].append(row)
+    groups: dict[tuple[int, str], list[Row]] = defaultdict(list)
+    for parts in deliveries.values():
+        identities = {(part["risk"], part["harness"]) for part in parts}
+        if len(identities) == 1 and parts[0]["harness"]:
+            key = (parts[0]["risk"], parts[0]["harness"])
+        else:
+            key = (-1, "")
+        groups[key].extend(parts)
+    return [
+        dict(risk=risk if name else None, harness=name or None, **metrics(group))
+        for (risk, name), group in sorted(groups.items())
+    ]
+
+
 def followups(repo: Path, states: States, rows: list[Row], history: list[Row]) -> list[Row]:
     inspected = {
         (e["task"], e["number"], e["commit"]): e for e in history if e["kind"] == "inspection"
