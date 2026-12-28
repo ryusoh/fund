@@ -1,7 +1,9 @@
 """Private research must be reproducible without touching portfolio files."""
 
+import calendar
 import json
 import sys
+from datetime import date, timedelta
 
 import pytest
 
@@ -78,6 +80,38 @@ def publish(cfg):
     save(path, dict(**data, revision=module.digest(data)))
 
 
+def baseline():
+    rows = []
+    for year in range(2014, 2026):
+        for q in range(1, 5):
+            month = 3 * q
+            end = date(year, month, calendar.monthrange(year, month)[1])
+            rows.append(
+                dict(
+                    fy=year,
+                    q=q,
+                    start=f"{year}-01-01",
+                    end=end.isoformat(),
+                    filed=(end + timedelta(days=30)).isoformat(),
+                    source=SOURCE,
+                    salesM=25 * q,
+                    costM=15 * q,
+                    capacityM=40,
+                )
+            )
+    return dict(
+        symbol=SYMBOL,
+        calendar="monthEnd",
+        currency="USD",
+        capacity="netPpe",
+        quarter=4,
+        fiscalMonth=12,
+        statements=rows,
+        guidance=[],
+        vintages=[],
+    )
+
+
 @pytest.fixture()
 def pilot(tmp_path):
     run = tmp_path / "research"
@@ -112,6 +146,7 @@ def pilot(tmp_path):
         **dict.fromkeys(shadow.COMMENTARY, 'Illustrative fixed assumptions'),
     )
     save(run / "forecast.json", forecast)
+    save(run / "baseline.json", baseline())
     cfg = tmp_path / "data/analysis/XYZ.json"
     cfg.parent.mkdir(parents=True)
     save(cfg, fixture_config())
@@ -149,7 +184,7 @@ def test_read_only_waterfall_and_published_boundaries(pilot):
     assert p["rule"]["salesM"] == pytest.approx(100 * 1.05 ** (365 / 365.25))
     assert p["levels"]["low"]["operatingProfitM"] == -8
     for name, row in report["sensitivities"].items():
-        diff = p["levels"][name]["operatingProfitM"] - p["rule"]["operatingProfitM"]
+        diff = p["levels"][name]["operatingProfitM"] - p["baseline"]["profitProxyM"]
         assert row["volumeProfitM"] + row["marginProfitM"] == pytest.approx(diff)
         assert row["operatingEpsDelta"] == pytest.approx(diff * 0.8 * 0.75 / 10)
         assert row["incrementalCashPerShare"] == pytest.approx(diff * 0.03)
@@ -304,7 +339,15 @@ def test_exact_calendar_bridge_and_settlement(pilot):
             citation=dict(CITE, quote=quote),
         ),
     )
-    period = shadow.report(run, run.parent)["calendar"]
+    with pytest.raises(ValueError, match="Baseline calendar"):
+        shadow.report(run, run.parent)
+    period = shadow._calendar(run, packet)
+    # Older frozen comparisons predate the baseline and still settle on the cited day.
+    del packet["baseline"]
+    del packet["comparisonId"]
+    packet["comparisonId"] = shadow.digest(packet)
+    save(run / "comparison.json", packet)
+    change(bridge, "comparisonId", packet["comparisonId"])
     assert period["vendorLabel"] == END and period["issuerEnd"] == "2026-12-27"
     actual = run / "actual.json"
     save(
@@ -362,6 +405,16 @@ def test_score_originals_after_market_moves(pilot):
     )
     save(run / "actual.json", record)
     out = shadow.score(run)
+    assert set(out["errors"]) == {
+        "rule",
+        "analyst",
+        "street",
+        "baseline",
+        "runRate",
+        "trend",
+        "structural",
+    }
+    assert list(out["errors"]["baseline"]) == ["salesM"]
     assert out["above"] and not out["below"]
     assert out["errors"]["analyst"]["operatingProfitM"] == {"signed": -40, "absolute": 40}
     assert out["errors"]["street"] == {"salesM": {"signed": -29, "absolute": 29}}
@@ -382,3 +435,216 @@ def test_cli(pilot, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["shadow", "score", str(run)])
     with pytest.raises(SystemExit, match="2"):
         shadow.main()
+
+
+def guided_data():
+    data = baseline()
+    for year in range(2015, 2027):
+        for row in data["statements"]:
+            if row["fy"] == year:
+                row["salesM"] *= 1.08 ** (year - 2014)
+        data["guidance"].append(
+            dict(fy=year, q=1, filed=f"{year}-01-23", lowM=30, highM=40, quote=TEXT, source=SOURCE)
+        )
+        if year < 2026:
+            data["vintages"].append(
+                dict(
+                    fiscalEnd=f"{year}-12-31",
+                    capture=f"{year}-02-14",
+                    asOf=f"{year}-02-10",
+                    analysts=3,
+                    archiveHash="b" * 64,
+                    source=SOURCE,
+                    salesM=110,
+                )
+            )
+    return data
+
+
+def test_five_model_walk_and_physical_truncation(pilot):
+    run, _ = pilot
+    data = guided_data()
+    save(run / "baseline.json", data)
+    b = seal(run)["baseline"]
+    assert set(b["models"]) == set(shadow.shadow_baseline.MODELS)
+    assert sum(x["weight"] for x in b["stats"].values()) == pytest.approx(1)
+    assert b["salesM"] == pytest.approx(
+        sum(b["models"][k] * x["weight"] for k, x in b["stats"].items())
+    )
+    assert b["guidance"]["salesM"] == pytest.approx(35 / 91 * 365 * b["guidance"]["seasonal"])
+    assert b["structural"]["salesM"] == min(
+        b["structural"]["demandM"], b["structural"]["capacityM"]
+    )
+    assert 0 < b["persistence"] <= 1
+    assert b["stats"]["trend"]["n"] == len(b["history"]) - 2
+    for prior in b["history"]:
+        cutoff = prior["decision"]
+        assert prior["trainingCount"] == sum(h["actualFiled"] < cutoff for h in b["history"])
+        if prior["trainingCount"] < 2:
+            continue
+        truncated = {**data}
+        for key in ["statements", "guidance", "vintages"]:
+            truncated[key] = [x for x in data[key] if x.get("filed", x.get("capture")) < cutoff]
+        manifest = dict(symbol=SYMBOL, fiscalEnd=prior["issuerEnd"])
+        earlier = shadow.shadow_baseline.build(
+            truncated,
+            manifest,
+            date.fromisoformat(cutoff),
+            prior["street"],
+            truncated["statements"][-1]["end"],
+        )
+        for key in ["models", "stats", "salesM", "persistence", "trainingCount"]:
+            assert earlier[key] == prior[key]
+    data["vintages"][0]["salesM"] += 5
+    save(run / "baseline.json", data)
+    with pytest.raises(ValueError, match="Frozen"):
+        shadow.report(run, run.parent)
+
+
+def test_late_filing_and_guidance_cannot_enter_earlier_fit(pilot):
+    run, _ = pilot
+    data = guided_data()
+    data["statements"][-1]["filed"] = "2026-03-03"
+    save(run / "baseline.json", data)
+    with pytest.raises(ValueError, match="Post-cutoff"):
+        seal(run)
+    data["statements"][-1]["filed"] = "2026-01-30"
+    save(run / "baseline.json", data)
+    original = seal(run)["baseline"]
+    data["statements"][-1]["salesM"] *= 1.1
+    save(run / "baseline.json", data)
+    b = seal(run)["baseline"]
+    assert b["history"][-1]["stats"] == original["history"][-1]["stats"]
+    assert b["history"][-1]["actualM"] != original["history"][-1]["actualM"]
+    assert b["history"][:-1] == original["history"][:-1]
+    data["guidance"][-2]["filed"] = "2025-03-03"
+    save(run / "baseline.json", data)
+    without = seal(run)["baseline"]
+    assert "guidance" not in without["history"][-1]["models"]
+    assert without["history"][-1]["stats"]["guidance"]["weight"] == 0
+    assert without["history"][:-1] == b["history"][:-1]
+
+
+def test_missing_support_and_unmatched_estimates(pilot):
+    run, _ = pilot
+    data = guided_data()
+    bad = data["vintages"][-1]
+    data["vintages"] = [
+        dict(bad, **changes)
+        for changes in (
+            {"fiscalEnd": "2025-11-30"},
+            {"capture": "2025-03-03"},
+            {"analysts": 1},
+            {"asOf": "2024-01-01"},
+            {"asOf": "2025-03-05"},
+        )
+    ]
+    data["guidance"] = []
+    del data["statements"][-1]["capacityM"]
+    save(run / "baseline.json", data)
+    b = seal(run)["baseline"]
+    assert b["stats"]["street"]["n"] == 0 and b["models"]["street"] == 111
+    for key in ("street", "guidance", "structural"):
+        assert b["stats"][key]["weight"] == 0
+    data["statements"] = data["statements"][-12:]
+    save(run / "baseline.json", data)
+    with pytest.raises(ValueError, match="Insufficient"):
+        seal(run)
+
+
+def test_matched_loss_beats_larger_error_only_on_paired_support():
+    settled = [
+        dict(actualM=100, models=dict(runRate=80, guidance=100, street=140)),
+        dict(actualM=100, models=dict(runRate=190)),
+    ]
+    result = shadow.shadow_baseline._blend(
+        dict(runRate=112, guidance=120, street=140, trend=300), settled
+    )
+    w = result["stats"]
+    assert w["street"]["matchedRunMape"] == pytest.approx(0.2)
+    assert w["runRate"]["mape"] == pytest.approx(0.55)
+    assert w["guidance"]["rawWeight"] == pytest.approx(0.21 / 0.16)
+    assert (
+        w["guidance"]["weight"]
+        > w["runRate"]["weight"]
+        > w["street"]["weight"]
+        > w["trend"]["weight"]
+        == 0
+    )
+
+
+def test_long_quarter_and_issuer_calendar():
+    module = shadow.shadow_baseline
+    data = baseline()
+    data.update(quarter=3, calendar="lastSunday")
+    cutoff = date(2025, 12, 10)
+    data["guidance"] = [
+        dict(fy=2025, q=4, filed="2025-11-10", source=SOURCE, quote=TEXT, lowM=98, highM=98)
+    ]
+    rows = module._known(data["statements"], cutoff)
+    stop = module._end(date(2025, 12, 31), "lastSunday")
+    rows[2025, 3]["end"] = (stop - timedelta(days=98)).isoformat()
+    outlook = module._outlook(data, rows, 2025, stop, cutoff, 364)
+    assert outlook["days"] == 98
+    assert outlook["salesM"] == pytest.approx(364 * outlook["seasonal"])
+    assert module._end(date(2028, 1, 31), "lastSunday") == date(2028, 1, 30)
+    assert module._shift(date(2024, 2, 29), -1) == date(2023, 2, 28)
+
+
+@pytest.mark.parametrize(
+    "kind", ["duplicate", "cost", "negative", "outlook", "month", "period", "currency", "mixed"]
+)
+def test_malformed_sources_fail_closed(pilot, kind):
+    run, _ = pilot
+    data = guided_data()
+    current = data["statements"][-1]
+    if kind == "duplicate":
+        data["statements"].append(current)
+    elif kind == "cost":
+        current["costM"] = True
+    elif kind == "negative":
+        current["salesM"] = 1
+    elif kind == "outlook":
+        data["guidance"][-1]["lowM"] = 50
+    elif kind == "month":
+        data["fiscalMonth"] = 1
+    elif kind == "period":
+        current["end"] = "2025-12-30"
+    elif kind == "currency":
+        data["currency"] = "CAD"
+    else:
+        current["start"] = "2025-01-02"
+    save(run / "baseline.json", data)
+    with pytest.raises(ValueError):
+        seal(run)
+
+
+def test_historical_quarter_must_be_latest_at_that_decision():
+    module = shadow.shadow_baseline
+    data = baseline()
+    # A later Q1 appears before the historical May cutoff, despite a still-recent Q4.
+    rows = module._known(data["statements"], date(2025, 5, 5))
+    assert (2025, 1) in rows
+    assert not module._issue(data, rows, date(2025, 12, 31), date(2025, 5, 5), [], {})
+    earlier = module._known(data["statements"], date(2025, 4, 29))
+    assert module._issue(data, earlier, date(2025, 12, 31), date(2025, 4, 29), [], {})
+
+
+def test_q1_outlook_requires_publication_by_actual_quarter_end():
+    module = shadow.shadow_baseline
+    data = guided_data()
+    day = date(2026, 4, 5)
+    rows = module._known(data["statements"], day)
+    data["guidance"][-1]["filed"] = "2026-04-01"
+    with pytest.raises(ValueError, match="guidance period"):
+        module._outlook(data, rows, 2025, date(2025, 12, 31), day, 365)
+    data["guidance"][-1]["filed"] = "2026-03-31"
+    assert module._outlook(data, rows, 2025, date(2025, 12, 31), day, 365)
+
+
+def test_estimate_date_outweighs_later_archive_capture():
+    row = guided_data()["vintages"][-1]
+    stale = dict(row, capture="2025-02-20", asOf="2024-12-10")
+    newer = dict(row, capture="2025-02-19", asOf="2025-02-19")
+    picked = shadow.shadow_baseline._vintage([stale, newer], date(2025, 12, 31), date(2025, 3, 3))
+    assert picked == newer

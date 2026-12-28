@@ -1,5 +1,5 @@
 ---
-description: Research thesis changes against a mechanical control and analyst consensus, run private shadow reviews, and implement only investor-selected assumptions.
+description: Research thesis changes against five historically weighted sales models, run private shadow reviews, and implement only investor-selected assumptions.
 ---
 
 # Thesis Update Skill (/thesis-update)
@@ -19,7 +19,7 @@ sync and PR steps. Keep the existing snapshot, positions and holds intact.
 Never treat shadow as completed underwriting or approval to size.
 
 **Ordinary and gap reviews** keep the full underwriting process below.
-For supported issuers, run the source-only analyst step in the private
+For supported issuers, freeze the five-model baseline inputs and run the source-only analyst step in the private
 research instructions alongside the independent investigations. Complete
 the required multiyear operating paths, blind exit work and private
 registration **before** steps 2–4 expose the Street, controls, quote or

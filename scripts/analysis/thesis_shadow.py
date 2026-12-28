@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from scripts.analysis import exit_pe_history, valuation_snapshot
+from scripts.analysis import exit_pe_history, shadow_baseline, valuation_snapshot
 from scripts.analysis.annual_plan import digest, require
 from scripts.analysis.scenario_math import compute_scenario_metrics
 from scripts.analysis.valuation_consensus import Row, number
@@ -193,7 +193,13 @@ def compare(run: Path, root: Path) -> Row:
     _publication(cfg, now)
     model = _control(cfg, end, now)
     street = _street(cfg, end, now)
+    baseline = shadow_baseline.build(
+        _read(run / "baseline.json"), manifest, now.date(), street, model["through"]
+    )
+    baseline["marginPct"] = model["marginPct"]
+    baseline["profitProxyM"] = baseline["salesM"] * model["marginPct"] / 100
     comparison = dict(
+        baseline=baseline,
         manifest=manifest,
         forecast=raw,
         levels=levels,
@@ -227,7 +233,8 @@ def _bridge(case: Row, packet: Row, benchmark: float) -> Row:
     rule = packet["rule"]
     street = packet["street"].get("salesM")
     raw = packet["forecast"]
-    volume = (case["salesM"] - rule["salesM"]) * rule["marginPct"] / 100
+    gap = case["salesM"] - packet["baseline"]["salesM"]
+    volume = gap * rule["marginPct"] / 100
     margin = case["salesM"] * (case["marginPct"] - rule["marginPct"]) / 100
     eps = (
         (volume + margin)
@@ -241,6 +248,7 @@ def _bridge(case: Row, packet: Row, benchmark: float) -> Row:
     term = (date.fromisoformat(raw["fiscalEnd"]) - start).days / 365.25
     return dict(
         salesVsStreetM=None if street is None else case["salesM"] - street,
+        salesVsBaselineM=gap,
         salesVsRuleM=case["salesM"] - rule["salesM"],
         volumeProfitM=volume,
         marginProfitM=margin,
@@ -312,6 +320,16 @@ def _calendar(run: Path, packet: Row) -> Row:
     return dict(issuerEnd=end.isoformat(), vendorLabel=label.isoformat(), citation=ref)
 
 
+def _settlement_period(run: Path, packet: Row) -> Row:
+    calendar_row = _calendar(run, packet)
+    if "baseline" in packet:
+        require(
+            calendar_row["issuerEnd"] == packet["baseline"]["issuerEnd"],
+            "Baseline calendar mismatch",
+        )
+    return calendar_row
+
+
 def report(run: Path, root: Path) -> Row:
     packet = _read(run / "comparison.json")
     require(digest(packet) == digest(compare(run, root)), "Frozen comparison changed")
@@ -323,7 +341,7 @@ def report(run: Path, root: Path) -> Row:
         mode="shadow",
         status="investor_decision_required",
         comparison=packet,
-        calendar=_calendar(run, packet),
+        calendar=_settlement_period(run, packet),
         challenge=review,
         published=reference,
         sensitivities={
@@ -338,7 +356,7 @@ def score(run: Path) -> Row:
     expected = packet.pop("comparisonId")
     require(digest(packet) == expected, "Changed comparison")
     actual = _read(run / "actual.json")
-    period = _calendar(run, dict(**packet, comparisonId=expected))
+    period = _settlement_period(run, dict(**packet, comparisonId=expected))
     require(actual["symbol"] == packet["manifest"]["symbol"], "Actual symbol mismatch")
     require(actual["fiscalEnd"] == period["issuerEnd"], "Actual fiscalEnd mismatch")
     require(actual["basis"] == "USD millions GAAP", "Check first reported GAAP amounts")
@@ -361,6 +379,11 @@ def score(run: Path) -> Row:
         "rule": packet["rule"],
         "street": packet["street"],
     }
+    if "baseline" in packet:
+        controls["baseline"] = packet["baseline"]
+        for model, value in packet["baseline"]["models"].items():
+            if model != "street":
+                controls[model] = dict(salesM=value)
     errors: dict[str, Row] = {}
     for name, row in controls.items():
         errors[name] = {}
