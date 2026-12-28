@@ -1,7 +1,7 @@
 # PLAB – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: PLAB – Photronics, Inc.
-- **Date**: 2026-12-25
+- **Date**: 2026-12-28
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -49,7 +49,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 Valuation-relevant accounting basis:
 
-- `model.preferences.overrides.eps` is pinned to **USD 2.09**, FY2026 GAAP and non-GAAP diluted EPS. The initial read-only Yahoo trailing-EPS field of USD 2.84 conflicted with the filing-based result and is not used as the model base.
+- `model.preferences.overrides.eps` uses **USD 1.92** of normalized parent earnings. FY2026 GAAP and non-GAAP diluted EPS both round to USD 2.09. Section 4.1 reconciles the difference.
 - Consolidated cash and EBITDA are not treated as wholly attributable to PLAB shareholders. NCI received USD 55.352M of FY2026 net income and carried USD 474.422M of equity; the Q4 release associated USD 528.8M of USD 639.9M cash plus short-term investments with 50.01%-owned JVs.
 - No consolidated net-cash-per-share addition is made to scenario terminal values. JV cash is not assumed inaccessible, but ownership attribution and jurisdiction remain unresolved enough to withhold that credit.
 
@@ -104,7 +104,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
     - Q2 FY2026 missed guidance as design releases slipped; Q3 recovered some delays and beat guidance; Q4 landed within guidance. This supports a mixed but responsive execution record rather than either infallibility or persistent failure.
     - Management consistently sustained high-end investment through the slowdown, but tight memory conditions and capacity/infrastructure spending now weigh on visibility and margins.
 - Capital allocation:
-    - Capex rose at a 9.7% CAGR versus 1.3% revenue CAGR over FY2019–FY2026. Allen, Korea, Boise, Taiwan, and display projects are identifiable, but project-level ROIC is undisclosed.
+    - From the [FY2019 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm) to the [FY2026 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm), cash PP&E purchases grew from USD 178.375M to 257.583M (5.4% annually) and revenue from USD 550.660M to 871.384M (6.8%). The spending surge came recently. Purchases nearly doubled from USD 130.942M in FY2024 on nearly flat sales. Project-level returns remain undisclosed.
     - FY2025’s USD 97.4M repurchase shows willingness to return capital; FY2026’s pause is defensible only if organic projects earn adequate returns.
 - Alignment:
     - The related-party customer is disclosed and described as arm’s-length, but dependence and negotiating leverage remain watch items. The executive incentive framework uses gross margin and operating income rather than an explicit ROIC/FCF hurdle.
@@ -115,7 +115,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
 | --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Q1 FY2026       | High-end and expansion       | Second consecutive high-end-IC record; expansions on track.                                                                    | Q2 high-end narrative continued but revenue/EPS missed guidance.             | `continued` operationally, weakened near-term                 |
 | Q2 FY2026       | Design-release timing        | Utilization, launch timing, memory constraints, OEM costs, and geopolitics delayed releases; long-term demand remained strong. | Q3 disclosed recovery of some delayed releases.                              | `narrowed` as a temporary-timing explanation gained support   |
-| Q3 FY2026       | High-end mix and execution   | Some delayed releases recovered; high-end IC reached 44% of IC; US/Korea investments on track.                                 | Q4 high-end IC reached USD 72.2M and revenue exceeded the guidance midpoint. | `strengthened` for revenue, not margin                        |
+| Q3 FY2026       | High-end mix and execution   | Some delayed releases recovered; high-end IC reached 44% of IC; US/Korea investments on track.                                 | Q4 high-end IC hit USD 72.2M. Operating margin fell from 21.1% to 20.6%.     | `strengthened` for revenue, not margin                        |
 | Q4 FY2026       | FY2027 visibility and US mix | Memory constraints reduce visibility; Allen shipments and Boise positioning should lift US share during FY2027.                | Q1 guide reset to 14–18% operating margin; US-share prediction remains open. | `continued` on investment, `unverified` on US revenue outcome |
 
 ---
@@ -314,7 +314,7 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker PL
 - Benchmark return: 6.5% (SP500).
 - Target (hurdle) CAGR: 12%.
 - Commentary:
-    - `WATCH` requires both a sufficient expected return and evidence that expansion can earn adequate per-share returns. The 2026-12-23 initial expected CAGR of 10.03% is below the 12% hurdle; the dated result and sensitivity range are recorded in §8.2.
+    - Keep `WATCH` until the return hurdle, operating evidence and independent review all support entry. See §8.2 for the dated comparisons.
     - Low headline multiples do not override NCI attribution, FY2027 cash demands, or scenario dispersion.
 
 ### 5.2 Cash conversion and the peer check
@@ -386,6 +386,22 @@ Machine-readable records live in `valuation/evidence/PLAB.jsonl`; the dated rese
 - Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-28 – Can new sales cover the cost of new tools?
+
+**WATCH at zero, research hold.** At USD 19.02, the published five-year case gives 8.27% mean-wealth CAGR and 5.38% geometric CAGR. Its 6.5% benchmark value is USD 20.65 and its 12% entry threshold is USD 16.06. At this quote, varying one input at a time, the benchmark implies 34.7% Bear probability, 8.2% Base growth after FY27 or a 9.3× Base exit. The hurdle requires 2.2%, 21.6% or 14.9×, respectively. Keep the published cases as a comparison only. Neither the 0.9% sizing estimate nor the historical valuation range clears the entry rules.
+
+**What changed in the evidence.** The [December 9 release](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm) and [slides 14–17](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-2.htm) put Q3 operating margin at 21.1%. The 20.1% figure belongs to Q2. From Q3 to Q4 sales rose USD 4.283M while operating profit fell USD 0.034M. Gross margin slipped from 33.2% to 32.0% and operating margin to 20.6%. Record high-end IC sales reflect Asian 22/28 nm demand. Repeating Q4 would yield USD 288.8M annually against FY27 Base of 306M. Mainstream IC at the Q4 pace would yield USD 344M against 330M. The two mix surprises could largely offset in sales.
+
+**When the forecasts diverge.** At the Q1 guidance midpoint of USD 213M and 16%, EBIT is USD 34.08M. Both the published FY27 case (877M sales, 149.09M EBIT) and a slower ramp (878M, 148.12M) need about 17% margin for the remaining three quarters. In FY28 the slower ramp adds USD 41M of sales. At 55% contribution that yields 22.55M against 25.22M of additional fixed costs, including 24M more depreciation. EBIT falls to 145.45M against the published 167.94M. The first-quarter reset is already in the forecast. No disclosed utilization schedule establishes how long the drag lasts.
+
+**Size of the risk.** In FY31, high-end IC, mainstream IC and display sales of USD 437M, 320M and 282M with 16.6% operating margin yield roughly USD 1.83 of parent EPS versus 2.44 in Base. At the same five-year horizon, weights and benchmark, replacing earnings in all three cases reduces USD 20.65 to 15.74. Pricing those earnings with cash flows and attributable cash included once gives USD 16.23. Base parent net margin alone moving from 13.23% to 10.31% costs USD 0.54 of EPS or USD 2.38 of weighted value at 11×. Sales alone cost USD 0.74 of value. These isolated effects overlap. The lower path requires persistently weak absorption, while the published recovery needs 22% operating margin. Neither duration is established.
+
+**Why keep the comparison unchanged?** The normalization in §4.1 removes volatile nonoperating gains. Using USD 2.09 of reported earnings instead raises benchmark value to 22.48 but leaves the hurdle price at 17.48. The slower path assumes gross margins below 29% through FY33 against 32.9% in FY26. The published path assumes USD 165M of FY31 replacement spending, 28% minority participation and 60.6M shares. A shift to wholly owned sites could reduce the minority share while raising parent funding needs. Without project returns, retirements and a new buyback schedule, retain these assumptions for comparison. The slower path pays for stock awards in cash and holds shares flat. Charging dilution there as well would count the awards twice.
+
+**Cash and exit tests.** Under the [FY2026 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) (Item 7, Notes 1 and 4), minority owners cannot block ordinary dividend votes. Transfer procedures, taxes and spending needs still matter. Even immediate access to all modeled excess cash above a USD 100M reserve lifts the slower case only to USD 17.25. The USD 10.558M credit receivable would add at most USD 0.18 per share if entirely incremental and attributable. Count the USD 26.5M cumulative reduction of equipment cost once. Applying the partial annual P/E history to the published cases raises value by USD 5.22 to 25.87, while the recent range leaves it at 20.65. A higher multiple requires durable returns after replacement spending. Fiscal closes for 1987–89 still lack matching diluted EPS.
+
+**Next review on March 15, 2027.** Check Q1 against guidance and trace depreciation, high-end shipments, parent funding and JV distributions. Two consecutive quarters above USD 245M sales with operating margin at least 20% would favor faster absorption. Two below USD 220M with margin below 14% would favor prolonged underloading. Keep the existing probabilities until there is evidence about duration.
 
 #### 2026-12-25 – Parent cash and utilization review
 

@@ -279,7 +279,8 @@
             "Q4 FY2026 high-end IC revenue reached $72.2M, +9.7% YoY, and revenue exceeded the guidance midpoint [Q4 FY2026 SEC Exhibit 99.1/99.2].",
             "Allen silicon-photonics/storage ramps, Korean 28 nm toward 8 nm capability, Boise initial EUV investment, Taiwan expansion, and display projects provide identifiable growth pathways [Q4 FY2026 SEC Exhibit 99.2].",
             "Cash plus short-term investments was $639.924M against $3.929M finance-lease debt, with undrawn revolver capacity; this provides time for expansion to mature, although NCI attribution limits the shareholder claim [FY2026 10-K Item 7 and Note 9].",
-            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23]."
+            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23].",
+            "Photronics can approve JV dividends through ordinary voting. Chinese transfer procedures, withholding and operating needs affect the amount and timing of cash available to the parent [FY2026 10-K Item 7]."
         ],
         "evidence_against": [
             "FY2024-FY2026 revenue was nearly flat while operating margin fell 25.6% to 21.6% and capex rose $130.942M to $257.583M; FY2026 conventional FCF was $44.666M and FCF after SBC $30.507M [FY2026 10-K].",
@@ -288,7 +289,8 @@
             "Customer A/B represented approximately 16%/13% of FY2026 revenue and the top five approximately 49%; related-party revenue was $141.0M with $46.6M related receivables [FY2026 10-K Item 1 and Notes 21-22].",
             "NCI received $55.352M of FY2026 net income and carried $474.422M equity; $528.8M of $639.9M cash plus short-term investments was associated with 50.01%-owned JVs, limiting attributable liquidity [FY2026 10-K and Q4 release].",
             "High-end IC means 28 nm and smaller; Q4 strength was 22/28 nm in Asia, not disclosed EUV-volume revenue, and no quantified AI, advanced-packaging, or pricing attribution was found [FY2026 10-K and Q4 presentation].",
-            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K]."
+            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K].",
+            "From Q3 to Q4 FY2026, operating margin fell from 21.1% to 20.6% as gross margin fell from 33.2% to 32.0% despite record high-end IC sales [December 9 presentation, slides 14–15]."
         ],
         "open_questions": [
             "What are Customer A/B identities, and does the $141.0M related-party customer map to either one?",
@@ -301,7 +303,7 @@
             "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?",
             "Can annual replacement spending settle near $165M and the minority earnings share fall to 28% by FY2031?"
         ],
-        "as_of": "2026-12-24T00:00:00Z",
+        "as_of": "2026-12-28T00:00:00Z",
         "thesis_intact_probability": 0.68
     },
     "reviewed_filings": [
@@ -344,6 +346,26 @@
             "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm",
             "reviewed_date": "2026-12-24",
             "note": "Items 2.02 and 9.01 furnish the FY2026 release and slides already reviewed on December 23 as Exhibits 99.1 and 99.2. No incremental guidance or separate evidence weight."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Rechecked Items 7–8 and Notes 1 and 4. The parent controls JV dividend votes. Equipment credits reduce the asset basis and the reported receivable is separate from cash."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-2.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Slides 14–17 confirm sequential margin compression, the gradual Allen ramp, quarterly guidance and full-year spending range."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Q4 comparison confirms the Q3 operating margin was 21.1%. The revenue guidance score is unchanged."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Checked FY2019 sales and cash PP&E purchases for the seven-year growth comparison."
         }
     ],
     "predictions": [
@@ -677,6 +699,24 @@
             },
             "review_date": "2027-03-15",
             "artifact_path": "docs/thesis/PLAB.md"
+        },
+        {
+            "date": "2026-12-28",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "At $19.02 the published five-year model returns 8.27% against a 12% hurdle. Meeting the hurdle needs a 14.9x Base exit or 21.6% annual EPS growth after FY2027, changing one input at a time. Q4 margin fell despite record high-end IC sales. Retain the published path as a comparison under research hold. Revisit utilization, depreciation and parent funding after Q1.",
+            "alternatives_rejected": [
+                "The expansion has yet to demonstrate the margins needed to justify the hurdle. An annual historical multiple alone cannot establish returns after replacement spending.",
+                "The slower path needs several years of elevated fixed cost per sales dollar. Q1 guidance supports a reset but does not establish its duration. Check for two quarters above $245M sales and at least 20% operating margin or two below $220M and 14%.",
+                "Do not add consolidated cash to an earnings multiple. JV voting control does not eliminate minority ownership, tax or funding needs."
+            ],
+            "expected_outcomes": {
+                "high_end_ramp_earns_returns": 0.2,
+                "investment_digestion_and_gradual_recovery": 0.55,
+                "capital_intensity_outruns_mask_economics": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/PLAB.md"
         }
     ],
     "guidance_history": [
@@ -702,7 +742,7 @@
             "actualRevB": 0.216,
             "status": "actual",
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/810136/000114036126023057/ef20074970_ex99-1.htm",
-            "notes": "Q3 FY2026 guide $207-215M revenue, 18-20% operating margin, $0.39-0.45 EPS; actual $216.0M, 20.1%, $0.50 exceeded all ranges."
+            "notes": "Q3 FY2026 revenue of $216.0M, operating margin of 21.1% and non-GAAP diluted EPS of $0.50 exceeded the respective $207–215M, 18–20% and $0.39–0.45 ranges. The December 9 release confirms the margin in its Q3 comparison."
         },
         {
             "fiscalYear": 2026,
