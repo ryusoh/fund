@@ -191,3 +191,16 @@ def test_residual_volatility_decomposition_and_guards() -> None:
     assert compute_residual_volatility(-0.1, states) is None
     assert compute_scenario_volatility([]) is None
     assert compute_scenario_volatility([(0.5, 0.1)]) is None
+
+
+def test_gh7_matches_arithmetic_variance_and_rejects_excessive_sigma() -> None:
+    sigma = 0.80
+    states = _expand_gh7_states([(1.0, 0.0)], sigma)
+    assert states is not None
+    mean_ret = sum(p * r for p, r in states)
+    var_ret = sum(p * (r - mean_ret) ** 2 for p, r in states)
+    assert mean_ret == pytest.approx(0.0, abs=1e-4)
+    # Variance-matched lognormal quadrature reproduces sigma^2 rather than exp(sigma^2) - 1
+    assert var_ret == pytest.approx(sigma**2, rel=0.02)
+    assert solve_gh7_kelly([(1.0, 0.1)], 51.0) is None
+    assert solve_brb_kelly([(1.0, 0.1)], 51.0) is None

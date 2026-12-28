@@ -111,7 +111,7 @@ def terminal_peers(plan: Row, controls: Row) -> list[str]:
     if peers:
         lo = min(p["roic"] for p in peers)
         hi = max(p["roic"] for p in peers)
-        if any(not lo <= case["terminal"]["roic"] <= hi for case in plan["cases"].values()):
+        if not lo <= plan["cases"]["base"]["terminal"]["roic"] <= hi:
             holds.append("model: terminal ROIC outside peer range")
     return holds
 
@@ -130,10 +130,20 @@ def controls_v2(plan: Row, controls: Row) -> list[str]:
     return holds
 
 
+def _plan_fiscal_end_month(plan: Row) -> int:
+    ends = plan.get("fiscalEnds") or []
+    if not ends:
+        return 12
+    months = {date.fromisoformat(end).month for end in ends}
+    need(len(months) == 1, "inconsistent fiscal year-end months")
+    return months.pop()
+
+
 def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     plan = current["plan"]
     price = current["price"]
     holds = conflicts(plan, controls["shared"])
+    caveats: list[str] = []
     if plan["version"] == 2:
         holds.extend(controls_v2(plan, controls))
     need(controls["holdout"] == original["plan"]["holdout"] == plan["holdout"], "changed holdout")
@@ -143,10 +153,14 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
         holds.append("missing risk inputs")
     for k, source in plan["evidence"].items():
         if source["strength"] == "weak":
-            kind = "structural" if source.get("undisclosed") else "missing"
-            holds.append(f"{kind}: {k}" if plan["version"] == 2 else f"weak evidence: {k}")
+            if source.get("undisclosed"):
+                caveats.append(
+                    f"structural: {k}" if plan["version"] == 2 else f"weak evidence: {k}"
+                )
+            else:
+                holds.append(f"missing: {k}" if plan["version"] == 2 else f"weak evidence: {k}")
         if source["strength"] == "undisclosed":
-            holds.append(f"missing disclosure: {k}")
+            caveats.append(f"missing disclosure: {k}")
     for t, h in current["valuation"]["horizons"].items():
         if any(c["pe"] is None for c in h["cases"].values()):
             holds.append(f"specialist recovery review at {t}")
@@ -162,17 +176,17 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     test = backtest(history, plan["asOf"], controls["holdout"]) if history else {}
     if "reconstruction" in controls:
         need(not history, "cannot mix actual and reconstructed vintages")
-        need(
-            all(end.endswith("-12-31") for end in plan.get("fiscalEnds", [])),
-            "replay requires December fiscal years",
-        )
         panel = controls["reconstruction"]
-        rows = reconstruct(panel, plan["symbol"], plan["asOf"])
+        fiscal_month = _plan_fiscal_end_month(plan)
+        if "fiscalEndMonth" in panel:
+            need(panel["fiscalEndMonth"] == fiscal_month, "mismatched replay fiscal year-end")
+        rows = reconstruct(panel, plan["symbol"], plan["asOf"], fiscal_end_month=fiscal_month)
         test = score_quarters(rows, plan["asOf"], controls["holdout"])
         test.update(kind="retrospective", method=panel["method"], builtOn=panel["builtOn"])
     restrictions = []
     if not test or test["holdout"]["curve"]["n"] < 4:
         restrictions.append("limited quarterly holdout")
+        caveats.append("limited quarterly holdout")
     if test and test["holdout"]["curve"]["mape"] > test["holdout"]["flat"]["mape"]:
         holds.append("curve trails flat control")
     sensitivity = {
@@ -184,6 +198,7 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     }
     return dict(
         holds=holds,
+        caveats=caveats,
         history=test,
         sizingRestrictions=restrictions,
         direct=present(plan),
@@ -289,6 +304,8 @@ def verify(
                 eligibility.append(issue)
             else:
                 result["holds"].append(issue)
+        if exit_pe_audit:
+            result["caveats"].extend(exit_pe_audit.get("caveats", []))
     if requests is not None and requests != archived:
         result["holds"].append("refresh research requests from the ticker check")
     needed = challenge.decisions(

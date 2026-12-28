@@ -107,10 +107,12 @@ def _reference_gh_kelly(
 ) -> float:
     nodes, raw_weights = np.polynomial.hermite_e.hermegauss(order)
     scaled_weights = raw_weights / math.sqrt(2 * math.pi)
+    log_var = math.log1p(sigma * sigma)
+    sigma_log = math.sqrt(log_var)
     states = [
         (
             probability * float(weight),
-            (1 + annual_return) * math.exp(sigma * float(node) - 0.5 * sigma**2) - 1,
+            (1 + annual_return) * math.exp(sigma_log * float(node) - 0.5 * log_var) - 1,
         )
         for probability, annual_return in scenario_returns
         for node, weight in zip(nodes, scaled_weights, strict=True)

@@ -190,8 +190,8 @@
                             "equivalents": 456
                         },
                         "sources": [
-                            "Aehr FY27 Q1 release (>12/mo pace) moderated for Advantest 6037 (3 kW), Teradyne Titan HP, AEM and Chroma competition plus WLBI overlap per thesis §4",
-                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
+                            "Aehr FY27 Q1 release (>12/mo pace) moderated for Advantest 6037 (3 kW), Teradyne Titan HP, AEM and Chroma competition plus WLBI overlap per thesis \u00a74",
+                            "Scenario fleet math in thesis \u00a74.1. Workload, utilization, repeat mix and prices are assumptions."
                         ],
                         "valueB": 0.1368
                     },
@@ -214,7 +214,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "FOX-XP 3.5 kW/wafer 9-slot 300 mm configuration, ~55 good reticle-limit AI dies/wafer, 24h screen, multi-hyperscaler HVM ramp per thesis §4.1"
+                            "FOX-XP 3.5 kW/wafer 9-slot 300 mm configuration, ~55 good reticle-limit AI dies/wafer, 24h screen, multi-hyperscaler HVM ramp per thesis \u00a74.1"
                         ],
                         "valueB": 0.102
                     },
@@ -230,7 +230,7 @@
                             "paidDesignSets": 17
                         },
                         "sources": [
-                            "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) across new tools and annual die-revision refreshes per thesis §4.1"
+                            "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) across new tools and annual die-revision refreshes per thesis \u00a74.1"
                         ],
                         "valueB": 0.06885
                     },
@@ -243,7 +243,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "OpenLight Dec 2026 order, networking leader silicon photonics, and external-laser CW InP wafer stabilization per thesis §4.1"
+                            "OpenLight Dec 2026 order, networking leader silicon photonics, and external-laser CW InP wafer stabilization per thesis \u00a74.1"
                         ],
                         "valueB": 0.042
                     },
@@ -267,7 +267,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm² die, yield, site buffer, shared capacity and pricing per thesis §4.1.",
+                            "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm\u00b2 die, yield, site buffer, shared capacity and pricing per thesis \u00a74.1.",
                             "NVIDIA, Aug 26 2025, external laser source modules excluded from integrated-laser PIC screen."
                         ],
                         "valueB": 0.009
@@ -284,7 +284,7 @@
                             "paidDesignSets": 1
                         },
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. Initial contactors plus incremental PIC reticle design set modeled in thesis §4.1."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. Initial contactors plus incremental PIC reticle design set modeled in thesis \u00a74.1."
                         ],
                         "valueB": 0.0036
                     },
@@ -310,7 +310,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "HBM4 logic base-die and NAND flash WLBI production adoption optionality per thesis §4.1"
+                            "HBM4 logic base-die and NAND flash WLBI production adoption optionality per thesis \u00a74.1"
                         ],
                         "valueB": 0.024
                     },
@@ -323,8 +323,8 @@
                             "equivalents": 1279.0
                         },
                         "sources": [
-                            "Sonoma package burn-in boards/sockets plus photonics, power and memory contactors per thesis §4",
-                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
+                            "Sonoma package burn-in boards/sockets plus photonics, power and memory contactors per thesis \u00a74",
+                            "Scenario fleet math in thesis \u00a74.1. Workload, utilization, repeat mix and prices are assumptions."
                         ],
                         "valueB": 0.1279
                     },
@@ -337,7 +337,7 @@
                             "unitB": 2e-05
                         },
                         "sources": [
-                            "Installed fleet service and maintenance equivalents per thesis §4"
+                            "Installed fleet service and maintenance equivalents per thesis \u00a74"
                         ],
                         "valueB": 0.026
                     }
@@ -494,8 +494,8 @@
                             "equivalents": 321
                         },
                         "sources": [
-                            "Lead hyperscaler multi-generation Sonoma fleet moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition per thesis §4",
-                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
+                            "Lead hyperscaler multi-generation Sonoma fleet moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition per thesis \u00a74",
+                            "Scenario fleet math in thesis \u00a74.1. Workload, utilization, repeat mix and prices are assumptions."
                         ],
                         "valueB": 0.0963
                     },
@@ -518,7 +518,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Measured AI WLBI expansion across lead hyperscaler and selective second-supplier adoption per thesis §4.1"
+                            "Measured AI WLBI expansion across lead hyperscaler and selective second-supplier adoption per thesis \u00a74.1"
                         ],
                         "valueB": 0.039
                     },
@@ -534,7 +534,7 @@
                             "paidDesignSets": 8
                         },
                         "sources": [
-                            "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) for new tools and design refreshes per thesis §4.1"
+                            "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) for new tools and design refreshes per thesis \u00a74.1"
                         ],
                         "valueB": 0.02835
                     },
@@ -547,7 +547,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "OpenLight, silicon photonics networking leader, and CW external-laser wafer stabilization per thesis §4.1"
+                            "OpenLight, silicon photonics networking leader, and CW external-laser wafer stabilization per thesis \u00a74.1"
                         ],
                         "valueB": 0.03
                     },
@@ -571,7 +571,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "OpenLight, Dec 1 2026, up to nine slots. Shared capacity covers base integrated-laser CPO load per thesis §4.1."
+                            "OpenLight, Dec 1 2026, up to nine slots. Shared capacity covers base integrated-laser CPO load per thesis \u00a74.1."
                         ],
                         "valueB": 0.0
                     },
@@ -587,7 +587,7 @@
                             "paidDesignSets": 0
                         },
                         "sources": [
-                            "Zero dedicated CPO WaferPaks under shared base capacity per thesis §4.1."
+                            "Zero dedicated CPO WaferPaks under shared base capacity per thesis \u00a74.1."
                         ],
                         "valueB": 0.0
                     },
@@ -613,7 +613,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Initial pilot-to-early-production HBM/NAND WLBI tools per thesis §4.1"
+                            "Initial pilot-to-early-production HBM/NAND WLBI tools per thesis \u00a74.1"
                         ],
                         "valueB": 0.009
                     },
@@ -626,8 +626,8 @@
                             "equivalents": 991.0
                         },
                         "sources": [
-                            "Sonoma package burn-in boards/sockets plus photonics and power WaferPaks per thesis §4",
-                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
+                            "Sonoma package burn-in boards/sockets plus photonics and power WaferPaks per thesis \u00a74",
+                            "Scenario fleet math in thesis \u00a74.1. Workload, utilization, repeat mix and prices are assumptions."
                         ],
                         "valueB": 0.0991
                     },
@@ -640,7 +640,7 @@
                             "unitB": 2e-05
                         },
                         "sources": [
-                            "Installed fleet service equivalents per thesis §4"
+                            "Installed fleet service equivalents per thesis \u00a74"
                         ],
                         "valueB": 0.019
                     }
@@ -767,25 +767,25 @@
         },
         {
             "id": "bear",
-            "name": "Design loss and downturn",
+            "name": "Ramp delay and share erosion",
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagrSigma": 0.09,
                 "interimEps": [
-                    -0.1149463,
-                    -0.38931981,
-                    -0.38931981,
-                    0.14028938
+                    0.27520883,
+                    0.19801611,
+                    0.33315931,
+                    0.49090095
                 ],
-                "epsCagr": -0.259134364
+                "epsCagr": 0.02006298
             },
             "valuation": {
                 "exitPeSigma": 3.0,
-                "exitPe": 10.0,
-                "exitCashPerShare": 2.74508221
+                "exitPe": 12.027952,
+                "exitCashPerShare": 5.36189505
             },
-            "notes": "Design loss and SLT/Semight competitive erosion after Q1. Collects investment-grade AR rather than draining WC, offsets interest tax against operating losses, resets downturn SBC to $4M (matching FY25) and cash OpEx to $22.5M in FY30-31, values recovery at 10x plus accessible cash ($10M reserve), and enforces a $25M realizable-NWC orderly liquidation floor.",
+            "notes": "Probability-weighted blend of a one-year hyperscaler pause and competitive SLT/Semight share erosion rather than immediate cancellation of the $109.3M effective backlog. FY27 delivers $115M, FY28 digests at $105M, recovering to $149.75M by FY31 at 44% GM and 10% CoE / 25% ROIC 3-year fade (12.03x operating P/E plus $5.36/sh excess cash = $12.48 TV). Retains $25M realizable-NWC orderly liquidation floor.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -793,24 +793,24 @@
                         "label": "Sonoma package burn-in",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 80.0,
+                            "equivalents": 140.0,
                             "unitB": 0.0003
                         },
                         "sources": [
-                            "Sonoma share loss to multi-kW SLT/burn-in (Advantest 6037 / Teradyne Titan HP / Chroma) per thesis §4.4"
+                            "Sonoma share loss to multi-kW SLT/burn-in (Advantest 6037 / Teradyne Titan HP / Chroma) per thesis \u00a74.4"
                         ],
-                        "valueB": 0.024
+                        "valueB": 0.042
                     },
                     {
                         "id": "ai-wlbi-fox",
                         "label": "AI processor WLBI FOX-XP",
                         "formula": "wlbi_orders(inputs) * unitB",
                         "inputs": {
-                            "acceleratorsM": 10.0,
+                            "acceleratorsM": 12.0,
                             "diesPerPkg": 2.0,
-                            "wlbiShare": 0.05,
-                            "winRate": 0.25,
-                            "hours": 12,
+                            "wlbiShare": 0.08,
+                            "winRate": 0.35,
+                            "hours": 24,
                             "goodPerWafer": 55.0,
                             "slots": 9,
                             "utilization": 0.75,
@@ -820,38 +820,38 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Sampling shift and prior installed base absorb bear AI WLBI demand per thesis §4.4"
+                            "Sampling shift and prior installed base absorb bear AI WLBI demand per thesis \u00a74.4"
                         ],
-                        "valueB": 0.0
+                        "valueB": 0.009
                     },
                     {
                         "id": "ai-wlbi-waferpak",
                         "label": "AI processor high-power WaferPaks",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "designSets": 0,
+                            "designSets": 2,
                             "cardsPerCell": 9,
                             "unitB": 0.00015,
-                            "newCells": 0,
-                            "paidDesignSets": 0
+                            "newCells": 3,
+                            "paidDesignSets": 2
                         },
                         "sources": [
-                            "Zero incremental AI WaferPak sets in bear downturn per thesis §4.4"
+                            "Zero incremental AI WaferPak sets in bear downturn per thesis \u00a74.4"
                         ],
-                        "valueB": 0.0
+                        "valueB": 0.00675
                     },
                     {
                         "id": "photonics-fox",
                         "label": "Broad photonics and ELS FOX",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 4.0,
+                            "equivalents": 6.0,
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Maintenance photonics demand per thesis §4.4"
+                            "Maintenance photonics demand per thesis \u00a74.4"
                         ],
-                        "valueB": 0.012
+                        "valueB": 0.018
                     },
                     {
                         "id": "cpo-fox",
@@ -873,7 +873,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Bear loses integrated-laser CPO socket per thesis §4.4"
+                            "Bear loses integrated-laser CPO socket per thesis \u00a74.4"
                         ],
                         "valueB": 0.0
                     },
@@ -889,7 +889,7 @@
                             "paidDesignSets": 0
                         },
                         "sources": [
-                            "Zero CPO WaferPaks in bear downturn per thesis §4.4"
+                            "Zero CPO WaferPaks in bear downturn per thesis \u00a74.4"
                         ],
                         "valueB": 0.0
                     },
@@ -898,13 +898,13 @@
                         "label": "Power WLBI (SiC and GaN 800V DC)",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 2.0,
+                            "equivalents": 3.0,
                             "unitB": 0.002
                         },
                         "sources": [
-                            "China SiC substitution by Suzhou Semight limits recovery to ex-China niches per thesis §4.4"
+                            "China SiC substitution by Suzhou Semight limits recovery to ex-China niches per thesis \u00a74.4"
                         ],
-                        "valueB": 0.004
+                        "valueB": 0.006
                     },
                     {
                         "id": "memory-wlbi",
@@ -915,7 +915,7 @@
                             "unitB": 0.003
                         },
                         "sources": [
-                            "Zero memory WLBI wins in bear case per thesis §4.4"
+                            "Zero memory WLBI wins in bear case per thesis \u00a74.4"
                         ],
                         "valueB": 0.0
                     },
@@ -924,26 +924,26 @@
                         "label": "Other contactors (BIBs, sockets, photonics/power WaferPaks)",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 360.0,
+                            "equivalents": 550.0,
                             "unitB": 0.0001
                         },
                         "sources": [
-                            "Installed-base replacement contactors per thesis §4.4"
+                            "Installed-base replacement contactors per thesis \u00a74.4"
                         ],
-                        "valueB": 0.036
+                        "valueB": 0.055
                     },
                     {
                         "id": "service",
                         "label": "Service",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 300.0,
+                            "equivalents": 650.0,
                             "unitB": 2e-05
                         },
                         "sources": [
-                            "Reduced active fleet service per thesis §4.4"
+                            "Reduced active fleet service per thesis \u00a74.4"
                         ],
-                        "valueB": 0.006
+                        "valueB": 0.013
                     }
                 ],
                 "sharesM": 33.52,
@@ -957,91 +957,92 @@
                     "aehr-ai-volume-order",
                     "aehr-ai-reorder"
                 ],
-                "asOf": "2026-12-26",
+                "asOf": "2026-12-28",
                 "burnIn": {
                     "years": [
                         {
-                            "salesM": 65,
-                            "grossMargin": 0.33,
-                            "cashOpexM": 28.0,
-                            "sbcM": 6.0,
-                            "cogsSbcM": 0.6,
-                            "sbcCashM": 6.0,
-                            "daM": 2.5,
-                            "cogsDaM": 1.25,
-                            "capexM": 2.5,
-                            "wcM": -8.0
+                            "salesM": 115.0,
+                            "grossMargin": 0.43,
+                            "cashOpexM": 29.0,
+                            "sbcM": 7.5,
+                            "cogsSbcM": 0.75,
+                            "sbcCashM": 7.5,
+                            "daM": 2.8,
+                            "cogsDaM": 1.4,
+                            "capexM": 3.5,
+                            "wcM": 6.0
                         },
                         {
-                            "salesM": 60,
-                            "grossMargin": 0.33,
+                            "salesM": 105.0,
+                            "grossMargin": 0.42,
                             "cashOpexM": 28.0,
-                            "sbcM": 4.0,
-                            "cogsSbcM": 0.4,
-                            "sbcCashM": 4.0,
-                            "daM": 2.5,
-                            "cogsDaM": 1.25,
-                            "capexM": 2.5,
+                            "sbcM": 6.5,
+                            "cogsSbcM": 0.65,
+                            "sbcCashM": 6.5,
+                            "daM": 2.8,
+                            "cogsDaM": 1.4,
+                            "capexM": 3.0,
                             "wcM": -2.0
                         },
                         {
-                            "salesM": 60,
-                            "grossMargin": 0.33,
-                            "cashOpexM": 28.0,
-                            "sbcM": 4.0,
-                            "cogsSbcM": 0.4,
-                            "sbcCashM": 4.0,
-                            "daM": 2.5,
-                            "cogsDaM": 1.25,
-                            "capexM": 2.5,
-                            "wcM": 0.0
+                            "salesM": 118.0,
+                            "grossMargin": 0.43,
+                            "cashOpexM": 28.5,
+                            "sbcM": 6.5,
+                            "cogsSbcM": 0.65,
+                            "sbcCashM": 6.5,
+                            "daM": 3.0,
+                            "cogsDaM": 1.5,
+                            "capexM": 3.5,
+                            "wcM": 3.0
                         },
                         {
-                            "salesM": 82,
-                            "grossMargin": 0.41,
-                            "cashOpexM": 22.5,
-                            "sbcM": 4.0,
-                            "cogsSbcM": 0.4,
-                            "sbcCashM": 4.0,
-                            "daM": 2.5,
-                            "cogsDaM": 1.25,
-                            "capexM": 2.5,
+                            "salesM": 136.0,
+                            "grossMargin": 0.44,
+                            "cashOpexM": 30.0,
+                            "sbcM": 7.0,
+                            "cogsSbcM": 0.7,
+                            "sbcCashM": 7.0,
+                            "daM": 3.2,
+                            "cogsDaM": 1.6,
+                            "capexM": 4.0,
+                            "wcM": 4.5
+                        },
+                        {
+                            "grossMargin": 0.44,
+                            "cashOpexM": 31.0,
+                            "sbcM": 7.5,
+                            "cogsSbcM": 0.75,
+                            "sbcCashM": 7.5,
+                            "daM": 3.4,
+                            "cogsDaM": 1.7,
+                            "capexM": 4.5,
                             "wcM": 4.0
-                        },
-                        {
-                            "grossMargin": 0.41,
-                            "cashOpexM": 22.5,
-                            "sbcM": 4.0,
-                            "cogsSbcM": 0.4,
-                            "sbcCashM": 4.0,
-                            "daM": 2.5,
-                            "cogsDaM": 1.25,
-                            "capexM": 2.5,
-                            "wcM": 0.0
                         }
                     ],
-                    "reserveM": 10,
+                    "reserveM": 15,
                     "impairmentM": 0,
                     "fade": {
-                        "years": 0,
-                        "initial": 0.0,
-                        "perpetual": 0.0,
+                        "years": 3,
+                        "initial": 0.04,
+                        "perpetual": 0.02,
                         "required": 0.1,
-                        "roic": 0.2
+                        "roic": 0.25
                     },
-                    "remainingOnly": true,
+                    "remainingOnly": false,
                     "nwcRecoveryM": 25.0
                 },
-                "derivedRevenueB": 0.082,
-                "netMargin": 0.057347561,
-                "derivedEps": 0.14028938,
-                "horizonYears": 4.5
+                "derivedRevenueB": 0.14975,
+                "netMargin": 0.132420701,
+                "derivedEps": 0.59158711,
+                "horizonYears": 4.5,
+                "ownerDcf": 8.973554
             }
         }
     ],
     "derived": {
-        "expectedCagr": -0.0259,
-        "expectedMultiple": 0.8885,
+        "expectedCagr": -0.0161,
+        "expectedMultiple": 0.9296,
         "fairValueRange": [
             23,
             31
@@ -1215,7 +1216,7 @@
             "Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims, plus Section 382 NOL testing after FY26 ATM turnover.",
             "Which designs require package-only, wafer-only or dual screening? Verify powered sites, hours, reuse, paid upgrades and repeat kits per route."
         ],
-        "as_of": "2026-12-26T00:00:00Z",
+        "as_of": "2026-12-28T00:00:00Z",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -1248,6 +1249,21 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426003348/aehr_10q.htm",
             "reviewed_date": "2026-12-26",
             "note": "Reviewed Q3 FY2026 10-Q operating loss (-$4.229M) to ground actual trailing-four-quarter taxed operating EPS for quarterly TTM checkpoints."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_8k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Rechecked Item 2.02 and Exhibit 99.1: $150M FY27 outlook includes Q1; $109.3M effective backlog as of Nov 1 includes post-quarter bookings."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Reconciled June transition period, Q1 operating income, diluted shares, working capital uses, and unrestricted cash."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Rechecked FY26 earnings and backlog definitions."
         }
     ],
     "predictions": [
@@ -1468,7 +1484,7 @@
             "outcome": null,
             "resolved_date": null,
             "registered_date": "2026-12-26",
-            "notes": "Exclude the June 2026 transition month. Q2–Q4 combined must exceed $7.577M. Track payables, deposits, inventory and collections separately.",
+            "notes": "Exclude the June 2026 transition month. Q2\u2013Q4 combined must exceed $7.577M. Track payables, deposits, inventory and collections separately.",
             "direction": "bullish",
             "independenceGroup": "aehr-fy27-cash"
         },
@@ -1600,7 +1616,7 @@
             "situation": "Use taxed operating EPS of $0.57 from September results. FY27 guidance is a test, not a starting year. Two customers represent 72.6% of sales. Require positive cash conversion and production qualification before sizing.",
             "alternatives_rejected": [
                 "Starting with guided adjusted earnings imports the ramp and removes compensation expense.",
-                "FY27 Q1 operating cash flow was −$3.054M. Subtracting $0.049M of PP&E purchases yields −$3.103M of FCF, so earnings alone cannot establish cash conversion."
+                "FY27 Q1 operating cash flow was \u2212$3.054M. Subtracting $0.049M of PP&E purchases yields \u2212$3.103M of FCF, so earnings alone cannot establish cash conversion."
             ],
             "expected_outcomes": {
                 "multiple_wins": 0.2,
@@ -1629,6 +1645,24 @@
                 "multiple_wins": 0.2,
                 "measured_deployments": 0.55,
                 "design_loss_downturn": 0.25
+            },
+            "review_date": "2027-01-31",
+            "artifact_path": "docs/thesis/AEHR.md"
+        },
+        {
+            "date": "2026-12-28",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Recalibrated Bear from immediate $48.75M Q2-Q4 backlog collapse ($4.15 TV) to a probability-weighted 1-year ramp delay and competitive share erosion ($115M FY27, $105M FY28, $149.75M FY31 -> $12.48 TV, exitPe=12.03x, exitCash=$5.36) and added valuation/pe-history/AEHR.json (IPO Aug 1997, 9 profitable GAAP years FY1998-2026, median 24.65x). At $50.70: V_fair $35.50, V_buy_mean $28.30, V_buy_geo $28.10, E[CAGR] -1.61%, Geo -6.59%. Still OVERVALUED/WATCH under research hold pending positive full-year FCF before and after SBC and repeat orders.",
+            "alternatives_rejected": [
+                "Modeling 25% Bear as an immediate cancellation of >55% of the $109.3M effective backlog, which crushed the geometric limit to $21.34.",
+                "Lifting Bear weights to force a BUY verdict at $50.70 (even with recalibrated Bear, E[CAGR] remains negative at -1.61%)."
+            ],
+            "expected_outcomes": {
+                "multiple_wins": 0.2,
+                "measured_deployments": 0.55,
+                "ramp_delay_share_erosion": 0.25
             },
             "review_date": "2027-01-31",
             "artifact_path": "docs/thesis/AEHR.md"

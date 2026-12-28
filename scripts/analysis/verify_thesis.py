@@ -1659,11 +1659,30 @@ def _pe_sample(config: dict[str, Any]) -> dict[str, Any]:
     return hm if n is not None and n.is_integer() and n >= 24 else {}
 
 
-def check_exit_pe_below_p25(config: dict[str, Any]) -> dict[str, Any]:
+def _comparable_exit_pe(
+    scenario: dict[str, Any] | None,
+    cases: dict[str, Any] | None,
+    sid: str,
+) -> float | None:
+    if (
+        isinstance(scenario, dict)
+        and isinstance(cases, dict)
+        and isinstance(cases.get(sid), dict)
+        and _as_dict(scenario.get("valuation")).get("exitCashPerShare") is not None
+    ):
+        eq_pe = _positive_float(cases[sid].get("equityPe"))
+        if eq_pe is not None:
+            return eq_pe
+    return _extract_scenario_nums(scenario)[2]
+
+
+def check_exit_pe_below_p25(
+    config: dict[str, Any], *, cases: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Warn at the lower quartile itself, independent of the spot P/E."""
     hm = _pe_sample(config)
     p25 = _positive_float(hm.get("peP25"))
-    _, _, base = _extract_scenario_nums(_scenario_map(config).get("base"))
+    base = _comparable_exit_pe(_scenario_map(config).get("base"), cases, "base")
     gate = "EXIT_PE_BELOW_P25"
     if p25 is None or base is None:
         return _make_check(gate, "SKIP", "WARN", "need Base, P25 and at least 24 observations")
@@ -1708,7 +1727,11 @@ def _annual_pe_band(config: dict[str, Any]) -> tuple[float, float, float, str] |
 
 
 def check_exit_pe_range(
-    config: dict[str, Any], *, annual: bool = False, sample: dict[str, Any] | None = None
+    config: dict[str, Any],
+    *,
+    annual: bool = False,
+    sample: dict[str, Any] | None = None,
+    cases: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Test each window separately. Preserve the weekly Base lower-bound gate."""
     gate = "EXIT_PE_ANNUAL_RANGE" if annual else "EXIT_PE_SCENARIO_RANGE"
@@ -1717,7 +1740,7 @@ def check_exit_pe_range(
     high: float | None
     if annual:
         band = _annual_pe_band(config)
-        if sample and sample["count"] >= 10:
+        if sample and sample["count"] >= exit_pe_history.MIN_QUANTILE_YEARS and "p25" in sample:
             label = (
                 f"observed annual diluted P/E through FY{sample['through']} (n={sample['count']})"
             )
@@ -1739,7 +1762,9 @@ def check_exit_pe_range(
             return _make_check(gate, "SKIP", "WARN", "need ordered reported quartiles and n >= 24")
         label = f"reported P/E (n={hm['sampleCount']})"
     smap = _scenario_map(config)
-    bull, base, bear = (_extract_scenario_nums(smap.get(k))[2] for k in ("bull", "base", "bear"))
+    bull, base, bear = (
+        _comparable_exit_pe(smap.get(k), cases, k) for k in ("bull", "base", "bear")
+    )
     issues = []
     if bull is not None and bull < median:
         issues.append(f"Bull {bull:.2f}x below median {median:.2f}x")
@@ -1985,12 +2010,14 @@ def check_unabsorbed_evidence_inertia(
 
 
 def _credit_checks(
-    config: dict[str, Any], sample: dict[str, Any] | None = None
+    config: dict[str, Any],
+    sample: dict[str, Any] | None = None,
+    cases: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     return [
-        check_exit_pe_below_p25(config),
-        check_exit_pe_range(config),
-        check_exit_pe_range(config, annual=True, sample=sample),
+        check_exit_pe_below_p25(config, cases=cases),
+        check_exit_pe_range(config, cases=cases),
+        check_exit_pe_range(config, annual=True, sample=sample, cases=cases),
         check_terminal_peg_consistency(config),
         check_rev_horizon_inversion(config),
         check_base_under_guide(config),
@@ -2007,11 +2034,26 @@ def _forecast_inputs(config: dict[str, Any]) -> tuple[Any, ...]:
     )
 
 
+def _needs_exit_pe_review(
+    pe: dict[str, Any], base_cfg: dict[str, Any] | None, config: dict[str, Any]
+) -> bool:
+    if pe.get("holds"):
+        return True
+    if base_cfg is None or _forecast_inputs(config) != _forecast_inputs(base_cfg):
+        return True
+    annual = pe.get("annual") or {}
+    return bool(annual.get("belowMinimum")) or abs(float(annual.get("delta") or 0.0)) > 1e-9
+
+
 def _research_requests(
-    credit: list[dict[str, Any]], baseline: dict[str, Any] | None
+    credit: list[dict[str, Any]],
+    baseline: dict[str, Any] | None,
+    *,
+    baseline_sample: dict[str, Any] | None = None,
+    baseline_cases: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """A revision must still address the warning that prompted it."""
-    prior = _credit_checks(baseline) if baseline else []
+    prior = _credit_checks(baseline, baseline_sample, baseline_cases) if baseline else []
     return {r["gate"]: r["detail"] for r in (*prior, *credit) if r["status"] == "WARN"}
 
 
@@ -2545,8 +2587,9 @@ def verify_ticker(
             rolling_base_cfg = None
 
     is_held = sym in holdings
-    pe = exit_pe_history.audit(config, sym, repo_root / "valuation" / "pe-history")
-    credit = _credit_checks(config, pe.get("annual"))
+    pe_folder = repo_root / "valuation" / "pe-history"
+    pe = exit_pe_history.audit(config, sym, pe_folder)
+    credit = _credit_checks(config, pe.get("annual"), pe.get("cases"))
     checks: list[dict[str, Any]] = [
         check_scenario_prob_sum(config),
         check_scenario_monotonicity(config),
@@ -2614,8 +2657,18 @@ def verify_ticker(
         check_decision_journal_integrity(config),
     ]
 
-    requests = _research_requests(credit, base_cfg)
-    if use_git_diff:
+    base_pe = (
+        pe
+        if base_cfg is not None and _forecast_inputs(config) == _forecast_inputs(base_cfg)
+        else (exit_pe_history.audit(base_cfg, sym, pe_folder) if base_cfg else None)
+    )
+    requests = _research_requests(
+        credit,
+        base_cfg,
+        baseline_sample=base_pe.get("annual") if base_pe else None,
+        baseline_cases=base_pe.get("cases") if base_pe else None,
+    )
+    if use_git_diff and _needs_exit_pe_review(pe, base_cfg, config):
         requests["exitPeAudit"] = (
             "Review signed equity P/E sensitivities and IPO coverage: " + exit_pe_history.digest(pe)
         )

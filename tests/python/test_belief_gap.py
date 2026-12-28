@@ -720,6 +720,26 @@ def test_terminal_peg_consistency_compounder_low_fcf_and_dividend_etf() -> None:
     assert res_etf["status"] == "PASS"
     assert res_etf["metrics"]["terminalPeg"] == pytest.approx(20.0 / 6.6, abs=0.02)
 
+    # 4. Peak-CapEx trailing FCF does not silence anti-conservatism when terminalFcfConversion is set
+    cyc = _make_config(price=20.0, eps=2.0)
+    cyc["market"]["fcfConversion"] = 0.25
+    cyc["market"]["historicalMultiples"] = {"peP25": 14.0}
+    cyc["scenarios"][1]["growth"]["epsCagr"] = 0.10
+    cyc["scenarios"][1]["valuation"]["exitPe"] = 9.0
+    cyc["scenarios"][1]["drivers"] = {"terminalFcfConversion": 0.90}
+    res_cyc = belief_gap.evaluate_terminal_peg(cyc)
+    assert res_cyc["metrics"]["ownerFcfSource"] == "terminal_driver_fcf"
+    assert res_cyc["metrics"]["ownerFcfQuality"] == pytest.approx(0.90)
+    assert res_cyc["status"] == "WARN"
+    assert "over-penalization" in res_cyc["detail"]
+
+    # 5. Burn-in operating plan uses steady-state fade payout (1 - g/roic)
+    burn = _make_config(price=50.0, eps=1.0)
+    burn["scenarios"][1]["drivers"] = {"burnIn": {"fade": {"perpetual": 0.035, "roic": 0.40}}}
+    res_burn = belief_gap.evaluate_terminal_peg(burn)
+    assert res_burn["metrics"]["ownerFcfSource"] == "operating_plan_fade"
+    assert res_burn["metrics"]["ownerFcfQuality"] == pytest.approx(round(1.0 - 0.035 / 0.40, 3))
+
 
 def test_prior_sensitivity_grid_and_format() -> None:
     config = _make_config(price=100.0, eps=5.0)

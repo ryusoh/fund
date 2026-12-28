@@ -1513,6 +1513,27 @@ def _check_exit_pe_history_flag(
 
 
 def _resolve_owner_fcf_quality(config: dict[str, Any]) -> tuple[float, str]:
+    base_scen = next(
+        (s for s in _active_scenarios(config) if str(s.get("id") or "").strip().lower() == "base"),
+        None,
+    )
+    if isinstance(base_scen, dict):
+        drivers = _dict(base_scen, "drivers")
+        valuation = _dict(base_scen, "valuation")
+        term_fcf = _to_positive_finite(
+            drivers.get("terminalFcfConversion")
+            if drivers.get("terminalFcfConversion") is not None
+            else valuation.get("terminalFcfConversion")
+        )
+        if term_fcf is not None and term_fcf <= 1.2:
+            return min(0.95, max(0.50, term_fcf)), "terminal_driver_fcf"
+        fade = _dict(_dict(drivers, "burnIn"), "fade")
+        fade_g = _to_finite(fade.get("perpetual"))
+        fade_roic = _to_positive_finite(fade.get("roic"))
+        if fade_g is not None and fade_roic is not None and 0.0 <= fade_g < fade_roic:
+            payout = 1.0 - fade_g / fade_roic
+            return min(0.95, max(0.50, payout)), "operating_plan_fade"
+
     market = _dict(config, "market")
     prefs = _dict(_dict(config, "model"), "preferences")
     overrides = _dict(prefs, "overrides")
@@ -1552,8 +1573,8 @@ def _classify_terminal_peg_issue(
     pe_p25: float | None,
 ) -> str | None:
     if (
-        fade_cagr >= 0.12
-        and q_fcf >= 0.80
+        q_fcf >= 0.75
+        and (fade_cagr >= 0.08 or terminal_peg < TERMINAL_PEG_MIN_COMPOUNDER)
         and terminal_peg < TERMINAL_PEG_MIN_COMPOUNDER
         and exit_pe < band_low
         and (pe_p25 is None or exit_pe < pe_p25)

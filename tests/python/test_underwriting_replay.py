@@ -82,9 +82,25 @@ def test_joint_replay():
     assert test["rows"][-1]["estimates"] == second["history"]["rows"][-1]["estimates"]
     assert "curve trails flat control" in second["holds"]
     record["plan"]["fiscalEnds"] = ["2025-06-30"]
-    with pytest.raises(ValueError, match="December fiscal"):
+    c["reconstruction"]["fiscalEndMonth"] = 12
+    with pytest.raises(ValueError, match="mismatched replay fiscal year-end"):
         check()
+    # Non-December (June) fiscal year-end replay works when facts align to June fiscal calendar
+    june_panel = panel()
+    june_panel["fiscalEndMonth"] = 6
+    for q in june_panel["quarters"]:
+        yr = int(q["close"][:4])
+        mo = int(q["close"][5:7])
+        fy = yr if mo > 6 else yr - 1
+        filed = f"{fy}-08-15"
+        q["facts"]["year"] = fy
+        q["facts"]["available"] = filed
+        q["facts"]["guidance"]["available"] = filed
+    c_june = dict(controls(), reconstruction=june_panel, history=[])
+    june_diag = review.diagnostics(record, record, cfg, c_june)
+    assert june_diag["history"]["holdout"]["curve"]["n"] == 4
     del record["plan"]["fiscalEnds"]
+    c["reconstruction"].pop("fiscalEndMonth", None)
     c["history"] = controls()["history"]
     with pytest.raises(ValueError, match="cannot mix"):
         check()

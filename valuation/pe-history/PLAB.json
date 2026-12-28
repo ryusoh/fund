@@ -16,7 +16,7 @@
         "2021-23": "https://www.sec.gov/Archives/edgar/data/810136/000114036123059254/ef20012464_10k.htm",
         "2024-26": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm"
     },
-    "notes": "FY1987-89 EPS unavailable. FY1990-93 common/share from the 1995 prospectus already reflects the March 1995 split. Divide by two for the 1997 split. Shown separately from diluted EPS. FY1994-98 uses restated diluted EPS from the FY1998 10-K. Loss years have no meaningful P/E.",
+    "notes": "The linked split-adjusted series gives $1.50 on 1987-10-30, $0.58333 on 1988-10-31 and $1.75 on 1989-10-31. The 1995 prospectus starts its earnings series in FY1990. Exclude the three earlier closes until matching fiscal dates and diluted EPS can be verified. FY1990-93 common/share from the 1995 prospectus already reflects the March 1995 split. Divide by two for the 1997 split. Shown separately from diluted EPS. FY1994-98 uses restated diluted EPS from the FY1998 10-K. Loss years have no meaningful P/E.",
     "annual": [
         {
             "year": 1990,

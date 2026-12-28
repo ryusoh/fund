@@ -80,20 +80,41 @@ def _test(row: Row, a: Row, b: Row, day: date) -> Row:
     return dict(metric=key, A=left, B=right, low=lo, high=hi, basis=row["basis"], fits=hits)
 
 
-def _choice(rows: list[Row], family: str, holds: list[str]) -> str:
+def _converged(family: str, a: Row, b: Row) -> bool:
+    if family == "rates":
+        return bool(
+            abs(a["rate7"] - b["rate7"]) <= 0.005
+            and abs(a["matureRate"] - b["matureRate"]) <= 0.005
+        )
+    return all(
+        abs(a[f"{k}.roic"] - b[f"{k}.roic"]) <= 0.01
+        and abs(a[f"{k}.growth"] - b[f"{k}.growth"]) <= 0.005
+        and abs(a[f"{k}.years"] - b[f"{k}.years"]) <= 1
+        for k in u.CASES
+    )
+
+
+def _choice(rows: list[Row], family: str, holds: list[str], a: Row, b: Row) -> str:
     eligible = {"A", "B"}
+    tested = False
     for row in rows:
         kind = "terminal" if "." in row["metric"] else "rates"
         if family == kind and row["basis"] != "assumption":
+            tested = True
             eligible.intersection_update(row["fits"])
-    if len(eligible) != 1:
+    if not tested:
         holds.append(f"unresolved {family}: need distinguishing independent evidence")
         return "?"
-    return eligible.pop()
+    if len(eligible) == 1:
+        return eligible.pop()
+    if len(eligible) == 2 and _converged(family, a, b):
+        return "="
+    holds.append(f"unresolved {family}: need distinguishing independent evidence")
+    return "?"
 
 
 def compare(plan: Row) -> Row:
-    """Select from evidence ranges alone. A tie must never default to either plan."""
+    """Select from evidence ranges alone. Divergent ties never default to either plan."""
     prices = {p: _price(alternative(plan, p)) for p in ("AA", "BA", "AB", "BB")}
     day = date.fromisoformat(plan["asOf"])
     a, b = prices["AA"]["metrics"], prices["BB"]["metrics"]
@@ -101,7 +122,7 @@ def compare(plan: Row) -> Row:
     holds: list[str] = []
     if number(plan["rates"]) or number(plan["exitReview"]["rates"]):
         holds.append("illustrative flat rates require full calibration")
-    choice = "".join(_choice(tests, k, holds) for k in ("rates", "terminal"))
+    choice = "".join(_choice(tests, k, holds, a, b) for k in ("rates", "terminal"))
     aa, ba, ab, bb = (prices[k]["direct"] for k in ("AA", "BA", "AB", "BB"))
     return dict(
         tests=tests,
@@ -123,11 +144,14 @@ def replay(first: Row, reviewed: Row) -> Row:
             label = report["choice"][i]
             if label == "?":
                 continue
-            chosen = alternative(first, label * 2)
-            matches = (
-                chosen["rates"] == reviewed["rates"]
-                if i == 0
-                else terminal(chosen) == terminal(reviewed)
+            sides = ("A", "B") if label == "=" else (label,)
+            matches = any(
+                (
+                    alternative(first, side * 2)["rates"] == reviewed["rates"]
+                    if i == 0
+                    else terminal(alternative(first, side * 2)) == terminal(reviewed)
+                )
+                for side in sides
             )
             if not matches:
                 report["holds"].append(f"reviewed {k} differ from supported choice {label}")

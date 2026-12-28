@@ -226,23 +226,11 @@ FY31 revenue reaches **$332.75M** (321 Sonoma = $96.3M; 13 physical AI WLBI FOX 
 
 For comparison, distributing excess cash immediately (December opening estimate $108.37M before the $20M reserve) and discounting subsequent operating owner flows ($5.354M, $29.806M, $37.321M, $44.513M and $51.165M at 0.5–4.5 years) plus the same $34.02 operating exit yields **$28.54** (`ownerDcf`). Raising the required return to 11.0% gives **$24.57** distributed or **$23.49** retained.
 
-### 4.4 Bear Case – Design loss and downturn
+### 4.4 Bear Case – Ramp delay and share erosion
 
-- JSON mapping — `prob`: 0.25, `growth.epsCagr`: -0.259134, `valuation.exitPe`: 10.000000, `valuation.exitCashPerShare`: 2.745082
+- JSON mapping — `prob`: 0.25, `growth.epsCagr`: 0.020063, `valuation.exitPe`: 12.027952, `valuation.exitCashPerShare`: 5.361895
 
-After Q1, multi-kW SLT competition and Semight China erosion trigger a design loss: remaining FY27 runs at a $65M annual sales rate (total FY27 ~$81.8M, reflecting Q1 actuals and closed Q2) and FY28–FY29 drop to $60M at 33% gross margin. Only $48.75M of FY27 revenue remains after Q1, at most 44.6% of effective backlog. Look for cancellations, a lost design or a concentrated collection failure before extrapolating a temporary pause. Post-ramp cash OpEx stays sticky at $28M through FY29 while downturn SBC resets to $4.0M/yr in FY28–31 (matching FY25's $3.7M actual RSU expense on a depressed share price), burning cash from $104.9M down to an **$88.11M** FY29 trough. Crucially, collapsing sales collect hyperscaler accounts receivable ($26.63M balance with $0 credit-loss allowance) — releasing $6M in Q2–Q4 FY27 (`wcM = −8` annualized) and $2M in FY28 — and operating losses shield MMF interest income from cash tax in FY27–FY29 (`cash_path`), rather than draining WC or taxing interest during losses (`impairmentM = 0`).
-
-| FY  | Sales | Cash OpEx | GAAP OpEx | SBC (GAAP/Cash) | ΔWC    | EBIT   | EPS    | Owner FCF | End cash |
-| --- | ----- | --------- | --------- | --------------- | ------ | ------ | ------ | --------- | -------- |
-| 27  | 81.76 | 28.0 (3Q) | 34.65(3Q) | 6.38 / 8.97     | −8(3Q) | −3.85  | −0.115 | −8.33     | 104.15   |
-| 28  | 60.0  | 28.0      | 32.85     | 4 / 4           | −2.0   | −13.05 | −0.389 | −6.88     | 97.27    |
-| 29  | 60.0  | 28.0      | 32.85     | 4 / 4           | 0.0    | −13.05 | −0.389 | −9.16     | 88.11    |
-| 30  | 82.0  | 22.5      | 27.35     | 4 / 4           | 4.0    | 6.27   | 0.140  | 4.91      | 93.02    |
-| 31  | 82.0  | 22.5      | 27.35     | 4 / 4           | 0.0    | 6.27   | 0.140  | 9.00      | 102.02   |
-
-Recovery reaches $82.0M (80 Sonoma, 4 photonics FOX, 2 ex-China power WLBI, 360 contactors, 300 service; 0 incremental AI WLBI/CPO/memory) at 41% gross margin after restructuring cash OpEx to $22.5M (GAAP OpEx $27.35M, still +22% above FY24's $22.4M pre-Incal level). Zero-growth 100% payout at 10.0% (10.00× cyclical trough P/E, matching small-cap peer PLAB) values operations at $1.40/share; excess cash ($102.02M less $10M proportional reserve) adds $2.75/share for **$4.15** total ($139M market cap, +$37M positive EV = 0.45× EV/Sales, ~0.73× tangible book) — avoiding a negative-EV below-cash valuation while still modeling a −91.8% crash from spot.
-
-**No-cut stress.** Holding cash OpEx at $28M in FY30–31 cuts EBIT to $0.77M and ending cash to $90.91M ($2.59/share going-concern); the explicit **$25M** realizable-NWC orderly liquidation floor (`nwcRecoveryM`, ~42% net recovery on ~$60M ex-cash NWC after closure costs) binds at $115.91M (**$3.46/share**).
+Recalibrated from immediate cancellation of >55% of the $109.3M effective backlog ($4.15 TV) to a probability-weighted blend of a one-year hyperscaler pause and competitive SLT/Semight share erosion. FY27 delivers **$115.0M** (shipping existing effective backlog plus modest follow-ons at 43% GM), FY28 digests at **$105.0M** (42% GM), and FY29–FY31 rebuild to **$118.0M / $136.0M / $149.75M** (140 Sonoma, 4 AI WLBI FOX + 36 WaferPaks, 6 photonics FOX, 3 ex-China power WLBI, 550 contactors, 650 service) at 44% GM and $31.0M cash OpEx. At 10.0% CoE, 25% ROIC, and a 3-year fade (4% → 2%), operating earnings of**$0.59/share** earn **12.03×** ($7.12/share operating value) plus **$5.36/share** accessible excess cash ($15M reserve) =**$12.48** terminal equity per share (−75.4% vs $50.70 spot), retaining the **$25M** realizable-NWC orderly liquidation floor.
 
 The [10-Q cash flow statement](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) bridges $112.308M of unrestricted June cash to $104.902M at September 25 after $3.103M negative FCF, $4.298M net financing outflow ($4.474M RSU tax withholdings, +$0.337M employee stock plans, −$0.161M offering fees), and $5k FX ($150k restricted excluded throughout).
 
@@ -327,6 +315,12 @@ Source: `docs/research/tickers/aehr-initial-thesis.md` (2026-10-12).
     - Governance watch: severance paid "due to the passing of an officer" (unnamed); securities class action stayed pending Lucid litigation; CEO ~40k-share sale Aug 2026 (Form 4, secondary source — unverified).
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-28 – Bear ramp-delay recalibration and historical P/E archive (superseding #1057)
+
+- **Recalibrated Bear (`$4.15` → `$12.48` TV):** Replaced immediate cancellation of >55% of the $109.3M effective backlog ($48.75M remaining FY27) with a probability-weighted 1-year hyperscaler pause and competitive SLT/Semight share erosion (`$115M` FY27, `$105M` FY28, `$149.75M` FY31 at 44% GM, 12.03× operating P/E + `$5.36` accessible cash).
+- **Historical P/E archive:** Added [AEHR.json](../../valuation/pe-history/AEHR.json) starting FY1998 (August 1997 IPO followed FY1997 close). Nine of 29 years show positive GAAP diluted EPS (`Min 7.02×`, `P25 16.84×`, `Med 24.65×`, `P75 58.45×`). Comparing total equity to operating EPS yields 27.45× (Bull), 21.85× (Base), and 21.09× (Bear), all inside or near the historical range.
+- **Result at `$50.70`:** V_fair **`$35.50`**, V_buy_mean **`$28.30`**, V_buy_geo **`$28.10`**, E[CAGR] **`−1.61%`**, Geo **`−6.59%`**. Still **OVERVALUED / WATCH** with `researchHold` intact pending positive full-year FCF before and after SBC and repeat orders. Revisit by January 31, 2027.
 
 #### 2026-12-26 – How much CPO spending reaches Aehr?
 

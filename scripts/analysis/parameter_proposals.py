@@ -376,7 +376,11 @@ def _compute_evidence_and_checkpoint_tilt(
 
 
 def _apply_log_odds_tilt(
-    base_probs: dict[str, float], tilt: float, *, bear_floor: float
+    base_probs: dict[str, float],
+    tilt: float,
+    *,
+    bear_floor: float,
+    bull_floor: float = 0.10,
 ) -> dict[str, float]:
     p_base = _clamp(base_probs["base"], BASE_PROB_MIN, BASE_PROB_MAX)
     tail_mass = max(1e-6, 1.0 - p_base)
@@ -387,7 +391,11 @@ def _apply_log_odds_tilt(
     p_bear = tail_mass - p_bull
     if p_bear < bear_floor:
         p_bear = bear_floor
-        p_bull = max(0.05, tail_mass - p_bear)
+        p_bull = max(bull_floor, tail_mass - p_bear)
+        p_base = max(0.05, 1.0 - p_bull - p_bear)
+    elif p_bull < bull_floor:
+        p_bull = bull_floor
+        p_bear = max(bear_floor, tail_mass - p_bull)
         p_base = max(0.05, 1.0 - p_bull - p_bear)
     total = p_bull + p_base + p_bear
     # Round cleanly to 2 decimals while preserving exact sum = 1.0
@@ -559,9 +567,11 @@ def _propose_exit_pe_map(
         candidates = [c for c in (warranted, pe_med) if c is not None]
         anchor_pe = min(candidates) if candidates else None
     elif band_low is not None and base_pe < band_low:
-        # Over-penalized compounder: never blend downward below warranted / P25.
-        candidates = [c for c in (warranted, pe_p25) if c is not None]
+        # Over-penalized: mirror rich side using median & warranted, capped at H-model upper band.
+        candidates = [c for c in (warranted, pe_med) if c is not None]
         anchor_pe = max(candidates) if candidates else None
+        if anchor_pe is not None and band_high is not None:
+            anchor_pe = min(anchor_pe, band_high)
     elif warranted is not None and pe_med is not None:
         anchor_pe = 0.5 * warranted + 0.5 * pe_med
     elif pe_med is not None:

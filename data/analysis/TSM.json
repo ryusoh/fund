@@ -146,7 +146,7 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull – Durable AI Ramp & Capital Efficiency",
+            "name": "Bull \u2013 Durable AI Ramp & Capital Efficiency",
             "prob": 0.25,
             "macroState": "ai_capex_boom",
             "growth": {
@@ -165,7 +165,7 @@
         },
         {
             "id": "base",
-            "name": "Base – Process Ramp Then Normalization",
+            "name": "Base \u2013 Process Ramp Then Normalization",
             "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
@@ -193,7 +193,7 @@
                         },
                         "valueB": 239,
                         "sources": [
-                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis \u00a74.1",
                             "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
                         ]
                     },
@@ -207,7 +207,7 @@
                         },
                         "valueB": 38,
                         "sources": [
-                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis \u00a74.1",
                             "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
                         ]
                     },
@@ -221,7 +221,7 @@
                         },
                         "valueB": 61,
                         "sources": [
-                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis \u00a74.1",
                             "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
                         ]
                     }
@@ -239,7 +239,7 @@
         },
         {
             "id": "bear",
-            "name": "Bear – Capacity Digestion & Margin Reversion",
+            "name": "Bear \u2013 Capacity Digestion & Margin Reversion",
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
@@ -261,8 +261,8 @@
         "expectedMultiple": 1.6381,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.186,
-            "scaledKelly": 0.0651
+            "fullKelly": 0.2064,
+            "scaledKelly": 0.0722
         },
         "fundamental": {
             "fair": 416.2,
@@ -421,7 +421,7 @@
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm",
             "reviewed_date": "2026-12-24",
-            "note": "November monthly report, items 1 and 4–6. The appropriation breakdown reconciles to the November 10 board release. Bond issuance and reclaimed awards leave the investment case unchanged."
+            "note": "November monthly report, items 1 and 4\u20136. The appropriation breakdown reconciles to the November 10 board release. Bond issuance and reclaimed awards leave the investment case unchanged."
         },
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000201/tsm_20260416.htm",
@@ -504,7 +504,7 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Quarter only. At the annual CapEx guide midpoint and NT$31.8/US$, this needs roughly NT$1,029bn of Q4 operating cash flow. Exclude other investing inflows. Resolve from the Q4 management report, sections IV–V.",
+            "notes": "Quarter only. At the annual CapEx guide midpoint and NT$31.8/US$, this needs roughly NT$1,029bn of Q4 operating cash flow. Exclude other investing inflows. Resolve from the Q4 management report, sections IV\u2013V.",
             "registered_date": "2026-12-26"
         },
         {
@@ -673,7 +673,7 @@
             "date": "2026-12-24",
             "action": "WATCH",
             "shares_changed": 0,
-            "situation": "Neutral. The December 23 6-K breaks down November approvals already announced by the board. No new customer commitment, cash spending schedule or evidence of better fab returns. At the December 23 close of US$349.85, BUY with 15.59% expected CAGR, 12.90% geometric, V_buy US$409.58 and 13.45% scaled Kelly. Sensitivity spans 8.8–18.8% scaled Kelly before the 5% cap. JOURNAL_ACTION_CONFLICT is intentional. Keep zero shares pending Q4 cash conversion and the 2027 capacity plan. FWD_EPS_DIVERGENCE compares US$14.96 trailing with US$23.42 FY2027 consensus. The rolling Base reaches US$22.84 in FY2028, a year later than the consensus reference. EV_MC_DISTORTION mixes TWD and USD. Recheck quarterly cash CapEx, margin and utilization at results.",
+            "situation": "Neutral. The December 23 6-K breaks down November approvals already announced by the board. No new customer commitment, cash spending schedule or evidence of better fab returns. At the December 23 close of US$349.85, BUY with 15.59% expected CAGR, 12.90% geometric, V_buy US$409.58 and 13.45% scaled Kelly. Sensitivity spans 8.8\u201318.8% scaled Kelly before the 5% cap. JOURNAL_ACTION_CONFLICT is intentional. Keep zero shares pending Q4 cash conversion and the 2027 capacity plan. FWD_EPS_DIVERGENCE compares US$14.96 trailing with US$23.42 FY2027 consensus. The rolling Base reaches US$22.84 in FY2028, a year later than the consensus reference. EV_MC_DISTORTION mixes TWD and USD. Recheck quarterly cash CapEx, margin and utilization at results.",
             "alternatives_rejected": [
                 "Decline the 22/55/23 macro tilt. The approval leaves Bear utilization and margin risks intact.",
                 "Using FY2027 EPS at inception would count the near-term ramp twice. Moving only Base to FY2027 consensus in Year 1 and fading at 10% for four years raises expected CAGR to 17.14% with the same cap."
@@ -691,7 +691,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Reset time zero to FY2026E $17.1381 per ADS. FY2027 independent $20.69 versus $23.42 indicative. Keep zero shares pending cash validation. Separate normal utilization from unpriced Taiwan interruption. See §8.2. sync_configs computes consensusEpsCagr2y as forward / effective EPS minus one (36.68% one-year gap). FY2027 smooth checkpoint $19.94. Vendor sales appear TWD. N2 mix and historical guidance beats motivate a subjective five-point Bull increase.",
+            "situation": "Reset time zero to FY2026E $17.1381 per ADS. FY2027 independent $20.69 versus $23.42 indicative. Keep zero shares pending cash validation. Separate normal utilization from unpriced Taiwan interruption. See \u00a78.2. sync_configs computes consensusEpsCagr2y as forward / effective EPS minus one (36.68% one-year gap). FY2027 smooth checkpoint $19.94. Vendor sales appear TWD. N2 mix and historical guidance beats motivate a subjective five-point Bull increase.",
             "alternatives_rejected": [
                 "FY2027 at inception prepays a growth year.",
                 "Mixed-unit vendor EV and unlabeled revenue cannot anchor dollar cash flows."

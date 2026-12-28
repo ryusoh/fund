@@ -26,8 +26,9 @@
             "targetCagr": 0.12,
             "researchHold": "Verify capacity utilization, parent cash after investment and JV distributions, then complete independent underwriting before sizing.",
             "overrides": {
-                "eps": 1.92,
-                "epsAsOf": "2026-12-24"
+                "eps": 1.75,
+                "epsAsOf": "2026-12-28",
+                "epsBasis": "operatingExInterest"
             }
         }
     },
@@ -169,21 +170,22 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull – High-End Ramp Earns Returns",
+            "name": "Bull \u2013 High-End Ramp Earns Returns",
             "prob": 0.2,
             "macroState": "global_expansion",
             "growth": {
-                "epsCagr": 0.153,
+                "epsCagr": 0.1602,
                 "epsCagrSigma": 0.06,
-                "nearTermCagr": 0.06,
+                "nearTermCagr": 0.09,
                 "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 15.0,
-                "exitPeSigma": 3.0
+                "exitPe": 15.5,
+                "exitPeSigma": 3.0,
+                "exitCashPerShare": 9.54
             },
-            "notes": "Rapid Allen qualification, Korea node migration and Taiwan volume lift utilization. At 26% EBIT margin, $14M net interest, 21% tax and 24% minority participation, parent EPS reaches $3.60. Premium requires sustained growth after FY31.",
+            "notes": "Rapid Allen qualification, Korea node migration and Taiwan volume lift utilization. Ex-interest operating basis (FY26 $1.75): 26% EBIT margin, 21% tax and 24% minority participation yield $3.46 FY31 operating EPS. Adds $9.54/sh attributable FY31 excess cash (net of $70M reserve and 20% repatriation/friction haircut) once; total equity-equivalent P/E 18.26x.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -240,34 +242,36 @@
                     }
                 ],
                 "derivedRevenueB": 1.341,
-                "netMargin": 0.1623722,
+                "netMargin": 0.156104,
                 "sharesM": 60.5,
-                "derivedEps": 3.599,
+                "derivedEps": 3.4596,
                 "horizonYears": 5,
                 "falsifiers": [
                     "plab-ic-2028",
                     "plab-cash-2029"
                 ],
-                "asOf": "2026-12-24"
+                "asOf": "2026-12-28",
+                "terminalFcfConversion": 0.9
             }
         },
         {
             "id": "base",
-            "name": "Base – Investment Digestion and Gradual Recovery",
+            "name": "Base \u2013 Investment Digestion and Gradual Recovery",
             "prob": 0.55,
             "macroState": "global_normal",
             "growth": {
-                "epsCagr": 0.1275,
+                "epsCagr": 0.1372,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": -0.215,
+                "nearTermCagr": -0.2125,
                 "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 11.0,
-                "exitPeSigma": 2.5
+                "exitPe": 11.5,
+                "exitPeSigma": 2.5,
+                "exitCashPerShare": 7.95
             },
-            "notes": "FY27 absorbs startup costs and memory constraints. One trough year then improving load, 22% EBIT margin, $14M interest, 21% tax and 28% minority participation. Recovery ends at $2.44 with replacement investment still required.",
+            "notes": "FY27 absorbs startup costs and memory constraints. Ex-interest operating basis (FY26 $1.75): 22% EBIT margin, 21% tax and 28% minority participation yield $2.30 FY31 operating EPS. Adds $7.95/sh attributable FY31 excess cash ($672.45M parent net cash less $70M reserve, x 0.80 repatriation/friction haircut / 60.6M sh) once; total equity-equivalent P/E 14.95x.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -324,34 +328,36 @@
                     }
                 ],
                 "derivedRevenueB": 1.116,
-                "netMargin": 0.1322715,
+                "netMargin": 0.125136,
                 "sharesM": 60.6,
-                "derivedEps": 2.4359,
+                "derivedEps": 2.3045,
                 "horizonYears": 5,
                 "falsifiers": [
                     "plab-ic-2028",
                     "plab-cash-2029"
                 ],
-                "asOf": "2026-12-24"
+                "asOf": "2026-12-28",
+                "terminalFcfConversion": 0.9
             }
         },
         {
             "id": "bear",
-            "name": "Bear – Capital Intensity Outruns Mask Economics",
+            "name": "Bear \u2013 Capital Intensity Outruns Mask Economics",
             "prob": 0.25,
             "macroState": "global_recession",
             "growth": {
-                "epsCagr": 0.0675,
+                "epsCagr": 0.0672,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": -0.23,
+                "nearTermCagr": -0.22,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
                 "exitPe": 8.0,
-                "exitPeSigma": 2.0
+                "exitPeSigma": 2.0,
+                "exitCashPerShare": 2.94
             },
-            "notes": "Two years of design delays and local substitution. Modest rebuilding thereafter, 16% EBIT margin, $10M interest, 21% tax and 30% minority participation. Lower payout reflects persistent replacement needs.",
+            "notes": "Two years of design delays and local substitution. Ex-interest operating basis (FY26 $1.75): 16% EBIT margin, 21% tax and 30% minority participation yield $1.29 FY31 operating EPS. Adds $2.94/sh attributable FY31 excess cash ($296.6M parent net cash less $70M reserve, x 0.80 haircut / 61.6M sh) once; total equity-equivalent P/E 10.27x.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -408,25 +414,26 @@
                     }
                 ],
                 "derivedRevenueB": 0.901,
-                "netMargin": 0.0946176,
+                "netMargin": 0.08848,
                 "sharesM": 61.6,
-                "derivedEps": 1.3839,
+                "derivedEps": 1.2943,
                 "horizonYears": 5,
                 "falsifiers": [
                     "plab-ic-2028",
                     "plab-cash-2029"
                 ],
-                "asOf": "2026-12-24"
+                "asOf": "2026-12-28",
+                "terminalFcfConversion": 0.85
             }
         }
     ],
     "derived": {
-        "expectedCagr": 0.0827,
-        "expectedMultiple": 1.4877,
+        "expectedCagr": 0.129,
+        "expectedMultiple": 1.8347,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0257,
-            "scaledKelly": 0.009
+            "fullKelly": 0.1196,
+            "scaledKelly": 0.0419
         },
         "fundamental": {
             "fair": 20.65,
@@ -528,7 +535,8 @@
             "Q4 FY2026 high-end IC revenue reached $72.2M, +9.7% YoY, and revenue exceeded the guidance midpoint [Q4 FY2026 SEC Exhibit 99.1/99.2].",
             "Allen silicon-photonics/storage ramps, Korean 28 nm toward 8 nm capability, Boise initial EUV investment, Taiwan expansion, and display projects provide identifiable growth pathways [Q4 FY2026 SEC Exhibit 99.2].",
             "Cash plus short-term investments was $639.924M against $3.929M finance-lease debt, with undrawn revolver capacity; this provides time for expansion to mature, although NCI attribution limits the shareholder claim [FY2026 10-K Item 7 and Note 9].",
-            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23]."
+            "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23].",
+            "Photronics can approve JV dividends without a minority veto; the December 1 credit agreement permits ratable subsidiary distributions (\u00a77.06(a)) [FY2026 10-K Item 7; Ex. 10.1]."
         ],
         "evidence_against": [
             "FY2024-FY2026 revenue was nearly flat while operating margin fell 25.6% to 21.6% and capex rose $130.942M to $257.583M; FY2026 conventional FCF was $44.666M and FCF after SBC $30.507M [FY2026 10-K].",
@@ -537,7 +545,9 @@
             "Customer A/B represented approximately 16%/13% of FY2026 revenue and the top five approximately 49%; related-party revenue was $141.0M with $46.6M related receivables [FY2026 10-K Item 1 and Notes 21-22].",
             "NCI received $55.352M of FY2026 net income and carried $474.422M equity; $528.8M of $639.9M cash plus short-term investments was associated with 50.01%-owned JVs, limiting attributable liquidity [FY2026 10-K and Q4 release].",
             "High-end IC means 28 nm and smaller; Q4 strength was 22/28 nm in Asia, not disclosed EUV-volume revenue, and no quantified AI, advanced-packaging, or pricing attribution was found [FY2026 10-K and Q4 presentation].",
-            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K]."
+            "FY2026 revenue origin was Taiwan 31.6% and China 26.9%; foreign subsidiaries held $504.4M cash including $409.9M at Taiwan/China JVs, concentrating operational and cash-access exposure [FY2026 10-K].",
+            "Cash and short-term investments outside the JVs fell from approximately $169.3M in Q3 to $111.1M in Q4 FY2026 while JV balances rose $25.3M [Q3 and Q4 releases].",
+            "From Q3 to Q4 FY2026, operating margin fell from 21.1% to 20.6% as gross margin fell from 33.2% to 32.0% despite record high-end IC sales [December 9 presentation, slides 14-15]."
         ],
         "open_questions": [
             "What are Customer A/B identities, and does the $141.0M related-party customer map to either one?",
@@ -545,12 +555,12 @@
             "Can high-end growth restore gross margin to at least 34% while capex remains elevated?",
             "How much FY2027 revenue and EPS recovery follows the weak Q1 guide, given no official full-year revenue or EPS guidance?",
             "What are realized pricing-versus-mix effects and quantified AI, advanced-packaging, EUV, silicon-photonics, or <=8 nm revenue?",
-            "Will JV dividends be upstreamed and buybacks restarted while parent liquidity remains adequate?",
-            "What covenants does the new revolver contain, and which Xiamen facility expiry date is correct?",
+            "What net amount can the JVs distribute after local investment, transfer procedures and withholding? Track cash outside the JVs alongside external borrowing and buybacks.",
+            "Which Xiamen facility expiry date is correct, July or August 2027?",
             "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?",
             "Can annual replacement spending settle near $165M and the minority earnings share fall to 28% by FY2031?"
         ],
-        "as_of": "2026-12-24T00:00:00Z",
+        "as_of": "2026-12-28T00:00:00Z",
         "thesis_intact_probability": 0.68
     },
     "reviewed_filings": [
@@ -593,6 +603,21 @@
             "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm",
             "reviewed_date": "2026-12-24",
             "note": "Items 2.02 and 9.01 furnish the FY2026 release and slides already reviewed on December 23 as Exhibits 99.1 and 99.2. No incremental guidance or separate evidence weight."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/plab-20261201.htm",
+            "reviewed_date": "2026-12-27",
+            "note": "Item 2.03 reports the December 1 credit agreement. The $100M facility was undrawn through the 10-K filing."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/ex_10.htm",
+            "reviewed_date": "2026-12-27",
+            "note": "Sections 1.01, 7.06 and 7.11 distinguish ratable subsidiary distributions from parent capital returns and limit the cash offset in the leverage test."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Checked FY2019 sales ($550.660M) and cash PP&E purchases ($178.375M) for the seven-year growth comparison (6.8% vs 5.4% CAGR)."
         }
     ],
     "predictions": [
@@ -685,123 +710,136 @@
             "registered_date": "2026-12-26"
         },
         {
+            "id": "plab-q1fy27-outside-jv",
+            "claim": "Q1 FY2027 quarter-end consolidated cash, cash equivalents and short-term investments less the amount associated with JVs is at least $130M",
+            "target_date": "2027-03-15",
+            "probability": 0.4,
+            "direction": "bullish",
+            "independenceGroup": "plab-fy27-liquidity",
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "A recovery of roughly one third of the Q4 decline. Subtract the two cash figures in the Q1 earnings release on the same basis as Q4.",
+            "registered_date": "2026-12-27"
+        },
+        {
             "id": "checkpoint:PLAB:fy2027:base",
-            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 1.51 (base-path checkpoint)",
+            "claim": "FY2027 ex-interest diluted operating EPS attributable to Photronics shareholders >= 1.38 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.51,
+            "modeled_value": 1.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (base). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2028:base",
-            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 1.7 (base-path checkpoint)",
+            "claim": "FY2028 ex-interest diluted operating EPS attributable to Photronics shareholders >= 1.57 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.7,
+            "modeled_value": 1.57,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (base). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2029:base",
-            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 1.92 (base-path checkpoint)",
+            "claim": "FY2029 ex-interest diluted operating EPS attributable to Photronics shareholders >= 1.78 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.92,
+            "modeled_value": 1.78,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (base). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2030:base",
-            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 2.16 (base-path checkpoint)",
+            "claim": "FY2030 ex-interest diluted operating EPS attributable to Photronics shareholders >= 2.03 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.16,
+            "modeled_value": 2.03,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (base). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2031:base",
-            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 2.44 (base-path checkpoint)",
+            "claim": "FY2031 ex-interest diluted operating EPS attributable to Photronics shareholders >= 2.3 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.44,
+            "modeled_value": 2.3,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (base). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2027:bull",
-            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 2.04 (bull-path checkpoint)",
+            "claim": "FY2027 ex-interest diluted operating EPS attributable to Photronics shareholders >= 1.91 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.04,
+            "modeled_value": 1.91,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (bull). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2028:bull",
-            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 2.35 (bull-path checkpoint)",
+            "claim": "FY2028 ex-interest diluted operating EPS attributable to Photronics shareholders >= 2.21 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.35,
+            "modeled_value": 2.21,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (bull). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2029:bull",
-            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 2.71 (bull-path checkpoint)",
+            "claim": "FY2029 ex-interest diluted operating EPS attributable to Photronics shareholders >= 2.57 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.71,
+            "modeled_value": 2.57,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (bull). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2030:bull",
-            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 3.12 (bull-path checkpoint)",
+            "claim": "FY2030 ex-interest diluted operating EPS attributable to Photronics shareholders >= 2.98 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 3.12,
+            "modeled_value": 2.98,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (bull). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2031:bull",
-            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 3.6 (bull-path checkpoint)",
+            "claim": "FY2031 ex-interest diluted operating EPS attributable to Photronics shareholders >= 3.46 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 3.6,
+            "modeled_value": 3.46,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "notes": "auto-updated 2026-12-28 for ex-interest operating EPS basis (bull). Resolve from annual 10-K excluding net interest and FX. Unconditional tail weight, excluded from Brier scoring.",
             "registered_date": "2026-12-24"
         }
     ],
@@ -938,6 +976,24 @@
             },
             "review_date": "2027-03-15",
             "artifact_path": "docs/thesis/PLAB.md"
+        },
+        {
+            "date": "2026-12-28",
+            "action": "BUY_CANDIDATE_WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Consolidated fix superseding drafts #1046 and #1056. Folded in December 1 credit agreement (pro rata JV dividends permitted without minority veto), Q3 FY26 21.1% op margin correction, and FY19-26 6.8% revenue vs 5.4% CapEx CAGR. Eliminated cash+multiple double haircut by separating ex-interest operating EPS ($1.75) from explicit FY31 attributable excess cash ($9.54/$7.95/$2.94 net of $70M reserve and 20% repatriation/friction haircut). At $19.02: E[CAGR] 12.90%, Geo 10.01%, V_fair $25.47, V_buy $19.80, fullKelly 11.96%, scaledKelly 4.19% (5% human cap untouched).",
+            "alternatives_rejected": [
+                "Retaining $1.92 EPS including net interest at an 11x ex-cash multiple with $0 cash credit (implied an 87% haircut to FY31 parent cash).",
+                "Crediting 100% of consolidated cash including 49.99% JV minority share."
+            ],
+            "expected_outcomes": {
+                "high_end_ramp_earns_returns": 0.2,
+                "investment_digestion_and_gradual_recovery": 0.55,
+                "capital_intensity_outruns_mask_economics": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/PLAB.md"
         }
     ],
     "guidance_history": [
@@ -963,7 +1019,7 @@
             "actualRevB": 0.216,
             "status": "actual",
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/810136/000114036126023057/ef20074970_ex99-1.htm",
-            "notes": "Q3 FY2026 guide $207-215M revenue, 18-20% operating margin, $0.39-0.45 EPS; actual $216.0M, 20.1%, $0.50 exceeded all ranges."
+            "notes": "Q3 FY2026 revenue of $216.0M, operating margin of 21.1% and non-GAAP diluted EPS of $0.50 exceeded the respective $207-215M, 18-20% and $0.39-0.45 ranges. The December 9 release confirms the margin in its Q3 comparison."
         },
         {
             "fiscalYear": 2026,

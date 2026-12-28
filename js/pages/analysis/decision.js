@@ -381,13 +381,18 @@ function kellyGrowthDerivative(fraction, states, riskFreeRate) {
     return sum;
 }
 
+const MAX_SIGMA = 50;
+
 function expandScenarioShock(prob, ret, sigma, states) {
     if (sigma === 0) {
         states.push({ prob, ret });
         return true;
     }
+    const logVar = Math.log1p(sigma * sigma);
+    const sigmaLog = Math.sqrt(logVar);
+    const halfVar = 0.5 * logVar;
     for (let k = 0; k < GH7_NODES.length; k++) {
-        const shocked = (1 + ret) * Math.exp(sigma * GH7_NODES[k] - 0.5 * sigma * sigma) - 1;
+        const shocked = (1 + ret) * Math.exp(sigmaLog * GH7_NODES[k] - halfVar) - 1;
         if (!Number.isFinite(shocked) || shocked <= -1) {
             return false;
         }
@@ -422,7 +427,13 @@ export function solveGh7Kelly(
     riskFreeRate = DEFAULT_RISK_FREE_RATE,
     cap = KELLY_FRACTION_CAP
 ) {
-    if (!isFiniteNumber(sigma) || sigma < 0 || !isFiniteNumber(cap) || cap < 0) {
+    if (
+        !isFiniteNumber(sigma) ||
+        sigma < 0 ||
+        sigma > MAX_SIGMA ||
+        !isFiniteNumber(cap) ||
+        cap < 0
+    ) {
         return null;
     }
     if (!isFiniteNumber(riskFreeRate) || 1 + riskFreeRate <= 0) {
@@ -492,7 +503,7 @@ function computeBrbMoment(states, riskFreeRate, fraction, lam, excessOnly) {
 }
 
 function areBrbBaseParamsValid(sigma, riskFreeRate, extraNonNegative) {
-    if (!isFiniteNumber(sigma) || sigma < 0) {
+    if (!isFiniteNumber(sigma) || sigma < 0 || sigma > MAX_SIGMA) {
         return false;
     }
     if (!isFiniteNumber(riskFreeRate) || 1 + riskFreeRate <= 0) {

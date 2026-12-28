@@ -180,17 +180,42 @@ def _compare(window: Row, model: Row) -> None:
     window.update(gaps=gaps, delta=delta, alternativeFair=model["fair"] + delta)
 
 
+EDGAR_START_YEAR = 1994
+LEGACY_EPS_MAX_YEAR = 1997
+MIN_QUANTILE_YEARS = 2
+RECOMMENDED_PROFITABLE_YEARS = 10
+
+
+def _coverage_issues(annual: Row) -> tuple[list[str], list[str]]:
+    holds: list[str] = []
+    caveats: list[str] = []
+    modern_missing = [y for y in annual["missingYears"] if y >= EDGAR_START_YEAR]
+    pre_edgar_missing = [y for y in annual["missingYears"] if y < EDGAR_START_YEAR]
+    modern_legacy = [y for y in annual["legacyPe"] if int(y) > LEGACY_EPS_MAX_YEAR]
+    pre_sfas128_legacy = [y for y in annual["legacyPe"] if int(y) <= LEGACY_EPS_MAX_YEAR]
+    if modern_missing:
+        holds.append("missing traded fiscal years")
+    if modern_legacy:
+        holds.append("legacy EPS basis")
+    if pre_edgar_missing:
+        caveats.append(f"pre-EDGAR missing years: {pre_edgar_missing}")
+    if pre_sfas128_legacy:
+        caveats.append(f"pre-SFAS-128 legacy EPS years: {pre_sfas128_legacy}")
+    if annual["count"] < RECOMMENDED_PROFITABLE_YEARS:
+        holds.append("fewer than ten positive diluted observations")
+        if annual["count"] >= MIN_QUANTILE_YEARS:
+            caveats.append(f"thin profitable-year P/E sample (n={annual['count']} < 10)")
+    return holds, caveats
+
+
 def audit(config: Row, symbol: str, folder: Path, override: float | None = None) -> Row:
     """Keep partial and recent samples visible even when the annual review is blocked."""
-    result: Row = {"holds": [], "coverageLimits": []}
+    result: Row = {"holds": [], "coverageLimits": [], "caveats": []}
     try:
         annual = result["annual"] = _annual(config, symbol, folder)
-        if annual["missingYears"]:
-            result["holds"].append("missing traded fiscal years")
-        if annual["legacyPe"]:
-            result["holds"].append("legacy EPS basis")
-        if annual["count"] < 10:
-            result["holds"].append("fewer than ten positive diluted observations")
+        holds, caveats = _coverage_issues(annual)
+        result["holds"].extend(holds)
+        result["caveats"].extend(caveats)
         result["coverageLimits"] = list(result["holds"])
     except (ValueError, KeyError, TypeError, ArithmeticError, OSError) as exc:
         result["holds"].append(f"IPO history unavailable: {exc}")
@@ -209,7 +234,7 @@ def audit(config: Row, symbol: str, folder: Path, override: float | None = None)
 
 
 def summary(result: Row) -> str:
-    parts = list(result["holds"])
+    parts = [*result["holds"], *(f"caveat: {c}" for c in result.get("caveats", []))]
     a = result.get("annual", {})
     if a:
         parts.append(

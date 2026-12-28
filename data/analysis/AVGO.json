@@ -154,7 +154,7 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull – Custom XPU & Ethernet Franchise Scale",
+            "name": "Bull \u2013 Custom XPU & Ethernet Franchise Scale",
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
@@ -181,7 +181,7 @@
                         },
                         "valueB": 270,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -194,7 +194,7 @@
                         },
                         "valueB": 30,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -207,7 +207,7 @@
                         },
                         "valueB": 26,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -220,7 +220,7 @@
                         },
                         "valueB": 44,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -233,7 +233,7 @@
                         },
                         "valueB": 23,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -246,7 +246,7 @@
                         },
                         "valueB": 48,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     }
                 ],
@@ -267,7 +267,7 @@
         },
         {
             "id": "base",
-            "name": "Base – Backlog Ramp Then Hardware-Mix Normalization",
+            "name": "Base \u2013 Backlog Ramp Then Hardware-Mix Normalization",
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
@@ -294,7 +294,7 @@
                         },
                         "valueB": 222,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     },
                     {
@@ -307,7 +307,7 @@
                         },
                         "valueB": 18,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     },
                     {
@@ -320,7 +320,7 @@
                         },
                         "valueB": 13,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     },
                     {
@@ -333,7 +333,7 @@
                         },
                         "valueB": 34,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     },
                     {
@@ -346,7 +346,7 @@
                         },
                         "valueB": 21,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     },
                     {
@@ -359,7 +359,7 @@
                         },
                         "valueB": 42,
                         "sources": [
-                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis \u00a74.1"
                         ]
                     }
                 ],
@@ -381,7 +381,7 @@
         },
         {
             "id": "bear",
-            "name": "Bear – AI Digestion, Margin Compression & Credit Friction",
+            "name": "Bear \u2013 AI Digestion, Margin Compression & Credit Friction",
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
@@ -408,7 +408,7 @@
                         },
                         "valueB": 85,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -421,7 +421,7 @@
                         },
                         "valueB": 10,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -434,7 +434,7 @@
                         },
                         "valueB": 4,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -447,7 +447,7 @@
                         },
                         "valueB": 16,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -460,7 +460,7 @@
                         },
                         "valueB": 18,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     },
                     {
@@ -473,7 +473,7 @@
                         },
                         "valueB": 30,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in \u00a74.1."
                         ]
                     }
                 ],
@@ -498,8 +498,8 @@
         "expectedMultiple": 1.5277,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0445,
-            "scaledKelly": 0.0156
+            "fullKelly": 0.0495,
+            "scaledKelly": 0.0173
         },
         "fundamental": {
             "fair": 444.22,
@@ -931,7 +931,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "At the Dec 23 snapshot of $397.92, FY0 EPS mean 19.7517 exceeds 12.38 high with zero coverage. Exclude it and unbridged FY2028 forward EPS. Reset FY2026 to $10.33 after SBC. Fiscal checkpoints smooth the FY2028 ramp and use normalized earnings. See §4 and §8.2 for the independent path and cash test.",
+            "situation": "At the Dec 23 snapshot of $397.92, FY0 EPS mean 19.7517 exceeds 12.38 high with zero coverage. Exclude it and unbridged FY2028 forward EPS. Reset FY2026 to $10.33 after SBC. Fiscal checkpoints smooth the FY2028 ramp and use normalized earnings. See \u00a74 and \u00a78.2 for the independent path and cash test.",
             "alternatives_rejected": [
                 "Using adjusted EPS removes recurring pay. Capitalizing the FY2028 revenue proxy at historical conversion misses inventory funding."
             ],
@@ -948,7 +948,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Cross-checking Ethernet system budgets against dual-chip trays and separate optics yields FY2031 networking of USD 60bn versus 70bn previously. Explicit FY2032–33 growth trims the normalized exit to 19.5x. Keep five-year sizing and the zero position. See §4 and §8.2.",
+            "situation": "Cross-checking Ethernet system budgets against dual-chip trays and separate optics yields FY2031 networking of USD 60bn versus 70bn previously. Explicit FY2032\u201333 growth trims the normalized exit to 19.5x. Keep five-year sizing and the zero position. See \u00a74 and \u00a78.2.",
             "alternatives_rejected": [
                 "Counting complete TPU racks again as switch sales or treating design qualifications as production allocations."
             ],
@@ -965,7 +965,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Follow-up to the networking review. September management trajectory was omitted. Raise FY2028 AI sales from 171 to 215bn versus 230bn outlook and align the two-year checkpoint to normalized EPS. See §4.1 and §8.2. No position change.",
+            "situation": "Follow-up to the networking review. September management trajectory was omitted. Raise FY2028 AI sales from 171 to 215bn versus 230bn outlook and align the two-year checkpoint to normalized EPS. See \u00a74.1 and \u00a78.2. No position change.",
             "alternatives_rejected": [
                 "Using the stated EPS ambition as normalized earnings without a reconciliation.",
                 "Treating purchase commitments as additive expenses after expensing components."

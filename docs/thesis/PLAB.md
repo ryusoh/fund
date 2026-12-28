@@ -1,7 +1,7 @@
 # PLAB – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: PLAB – Photronics, Inc.
-- **Date**: 2026-12-25
+- **Date**: 2026-12-28
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -53,9 +53,9 @@ A lower price alone triggers review.
 
 Valuation-relevant accounting basis:
 
-- Section 4.1 reconciles FY2026 reported diluted EPS of USD 2.09 to the model’s **USD 1.92** normalized starting EPS after adjusting other income, tax and minority participation.
-- Consolidated cash and EBITDA are not treated as wholly attributable to PLAB shareholders. NCI received USD 55.352M of FY2026 net income and carried USD 474.422M of equity; the Q4 release associated USD 528.8M of USD 639.9M cash plus short-term investments with 50.01%-owned JVs.
-- No consolidated net-cash-per-share addition is made to scenario terminal values. JV cash is not assumed inaccessible, but ownership attribution and jurisdiction remain unresolved enough to withhold that credit.
+- FY2026 GAAP and non-GAAP diluted EPS both round to USD 2.09; normalized parent EPS including net interest is USD 1.92 (§4.1). To avoid double-haircutting cash inside an ex-cash multiple, `model.preferences.overrides.eps` is pinned to **USD 1.75** (`operatingExInterest`), stripping net interest and FX (`188.011 × 0.79 × 0.69 / 58.624`).
+- Photronics controls JV dividend votes and owns 50.01% of the ventures; a distribution sends the other 49.99% to partners. The December 1 credit agreement (§7.06(a)) permits pro rata subsidiary distributions without a minority veto ([10-K Item 7](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm); [Ex. 10.1](https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/ex_10.htm)).
+- Each scenario adds explicit FY31 attributable excess cash (`valuation.exitCashPerShare`: USD 9.54 / 7.95 / 2.94) net of a USD 70M operating reserve and a 20% repatriation/withholding friction haircut once on top of ex-interest operating earnings.
 
 ---
 
@@ -108,7 +108,8 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
     - Q2 FY2026 missed guidance as design releases slipped; Q3 recovered some delays and beat guidance; Q4 landed within guidance. This supports a mixed but responsive execution record rather than either infallibility or persistent failure.
     - Management consistently sustained high-end investment through the slowdown, but tight memory conditions and capacity/infrastructure spending now weigh on visibility and margins.
 - Capital allocation:
-    - Capex rose at a 9.7% CAGR versus 1.3% revenue CAGR over FY2019–FY2026. Allen, Korea, Boise, Taiwan, and display projects are identifiable, but project-level ROIC is undisclosed.
+    - From the [FY2019 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm) to the [FY2026 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm), cash PP&E purchases grew from USD 178.375M to 257.583M (5.4% annually) and revenue from USD 550.660M to 871.384M (6.8%). The spending surge came recently: purchases nearly doubled from USD 130.942M in FY2024 on nearly flat sales. Project-level returns remain undisclosed.
+    - The [December 1 credit agreement, §§1.01, 7.06 and 7.11](https://www.sec.gov/Archives/edgar/data/810136/000081013626000009/ex_10.htm) permits pro rata subsidiary distributions. For ordinary cash dividends or buybacks, Photronics must have no continuing default, meet financial covenants after payment, and keep pro forma net leverage at or below 1.75× (eligible cash offset capped at max(USD 30M, 15% of covenant EBITDA)).
     - FY2025’s USD 97.4M repurchase shows willingness to return capital; FY2026’s pause is defensible only if organic projects earn adequate returns.
 - Alignment:
     - The related-party customer is disclosed and described as arm’s-length, but dependence and negotiating leverage remain watch items. The executive incentive framework uses gross margin and operating income rather than an explicit ROIC/FCF hurdle.
@@ -119,7 +120,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
 | --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Q1 FY2026       | High-end and expansion       | Second consecutive high-end-IC record; expansions on track.                                                                    | Q2 high-end narrative continued but revenue/EPS missed guidance.             | `continued` operationally, weakened near-term                 |
 | Q2 FY2026       | Design-release timing        | Utilization, launch timing, memory constraints, OEM costs, and geopolitics delayed releases; long-term demand remained strong. | Q3 disclosed recovery of some delayed releases.                              | `narrowed` as a temporary-timing explanation gained support   |
-| Q3 FY2026       | High-end mix and execution   | Some delayed releases recovered; high-end IC reached 44% of IC; US/Korea investments on track.                                 | Q4 high-end IC reached USD 72.2M and revenue exceeded the guidance midpoint. | `strengthened` for revenue, not margin                        |
+| Q3 FY2026       | High-end mix and execution   | Some delayed releases recovered; high-end IC reached 44% of IC; US/Korea investments on track.                                 | Q4 high-end IC hit USD 72.2M. Operating margin fell from 21.1% to 20.6%.     | `strengthened` for revenue, not margin                        |
 | Q4 FY2026       | FY2027 visibility and US mix | Memory constraints reduce visibility; Allen shipments and Boise positioning should lift US share during FY2027.                | Q1 guide reset to 14–18% operating margin; US-share prediction remains open. | `continued` on investment, `unverified` on US revenue outcome |
 
 ---
@@ -184,7 +185,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
 
 ### 4.1 Shared baseline assumptions
 
-FY2026 GAAP and adjusted diluted EPS both round to USD 2.09. The [10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) (Items 7–8, Notes 11 and 15) shows USD 188.011M EBIT and USD 35.326M other income including USD 14.633M FX and USD 18.454M interest. Normalize to USD 18M net interest, zero FX and miscellaneous income, 21% tax and 31% minority participation (FY26 actual 55.352/178.055). Thus (188.011 + 18) × 0.79 × 0.69 / 58.624 = **USD 1.92**. This replaces the whole tax and attribution bridge. Do not deduct FX a second time from adjusted EPS. Keep SBC expensed and model dilution in shares.
+FY2026 GAAP and adjusted diluted EPS both round to USD 2.09. The [10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) (Items 7–8, Notes 11 and 15) shows USD 188.011M EBIT and USD 35.326M other income including USD 14.633M FX and USD 18.454M interest. Normalized parent EPS including USD 18M net interest is USD 1.92. To avoid double-haircutting cash inside an ex-cash multiple, the live model strips net interest and uses **USD 1.75** (`188.011 × 0.79 × 0.69 / 58.624`) as starting ex-interest operating EPS, paired with explicit FY31 attributable excess cash (`exitCashPerShare`, net of a USD 70M reserve and 20% repatriation/withholding haircut). Keep SBC expensed and model dilution in shares.
 
 #### Annual operating model
 
@@ -209,16 +210,17 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 - **Load and pricing.** The [Q4 slides](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-2.htm) (pp. 11, 15, 17) tie Asian demand to 22/28 nm and initial Allen sales to storage and silicon photonics. FY27 high-end IC requires USD 76.5M quarterly versus Q4's 72.2. Thereafter model roughly 10% more qualified sets and 3% richer mix annually. Korean upgrades and Taiwan capacity enable this. Boise EUV receives no standalone revenue. Captive shops can retain leading layers. Mainstream IC falls another 7.6% before stabilizing. AMOLED transitions offset mature panel erosion. Masks follow designs and revisions, so wafer starts alone cannot validate loading.
 - **Operating leverage.** Q1 midpoint of USD 213M at 16% requires the next three quarters to average USD 221M at 17.3%. FY26 EBIT plus D&A was 31.0% of sales. The corresponding FY27 and FY31 targets are 29.3% and 37.2%. The latter requires USD 158M incremental pre-depreciation operating profit on USD 239M more sales from FY27, a demanding 66% flow-through. Track cost absorption alongside sales. Tool utilization and separate volume/ASP figures remain undisclosed.
 - **Spending.** The [release](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm) shows FY26 D&A of 82.0 and a 28.0 operating asset/liability and other inflow after a 33.4 outflow. Replace that swing with roughly 15% of incremental sales absorbed. Use the FY27 spending midpoint inclusive of commitments. Approximate replacements at 15% of sales, the low end of management's historical **total base** spending range, with expansion as residual. The split is inferred. Allow roughly 7–10 years of productive tool life with staggered commissioning and retirements. D&A rises 88 on 445 cumulative expansion. FY31 total spending is still 17.5% of sales.
-- **Attribution.** Interest dips as liquidity funds construction. Assume 0.4M annual net share issuance after FY27, no buyback credit. Parent cash uses 69/70/71/72/72% of FCF as US production grows. Project funding and JV distributions can differ materially. No separate consolidated cash credit. China origin of USD 234.1M measures production exposure. A 20% displacement at 50% contribution costs about USD 0.22 EPS at FY31 attribution. Customer A/B losses, China localization, export limits and captive sourcing may overlap. Do not add their exposures.
+- **Attribution.** Interest dips as liquidity funds construction. Assume 0.4M annual net share issuance after FY27, no buyback credit. Parent cash uses 69/70/71/72/72% of FCF as US production grows, adding **+USD 300.8M** cumulative parent FCF in Base on top of USD 371.65M opening net attributable liquidity (`USD 672.45M` FY31 parent net cash). After a USD 70M operating reserve and 20% repatriation/withholding friction haircut, Base credits **USD 7.95/share** (Bull USD 9.54, Bear USD 2.94) once on top of ex-interest operating earnings. China origin of USD 234.1M measures production exposure. A 20% displacement at 50% contribution costs about USD 0.22 EPS at FY31 attribution. Customer A/B losses, China localization, export limits and captive sourcing may overlap. Do not add their exposures.
 - **Cycle weights.** FY2019–26 diluted EPS fell twice in eight annual changes and more than doubled once in the recovery from FY21. The 25% Bear weight uses decline frequency as a rough stress prior. Allow 20% for exceptional absorption given multiple expansion sites and record high-end demand, with 55% residual. Eight overlapping cycle observations cannot identify five-year probabilities. Keep the existing uncertainty bands and five-year horizon through commissioning.
 
 ### 4.2 Bull Case – High-End Ramp Earns Returns
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.nearTermCagr`: 0.06 for 1 year
-    - `growth.epsCagr`: 0.153 for the remaining 4 years
-    - `valuation.exitPe`: 15
+    - `growth.nearTermCagr`: 0.09 for 1 year
+    - `growth.epsCagr`: 0.1602 for the remaining 4 years
+    - `valuation.exitPe`: 15.5
+    - `valuation.exitCashPerShare`: 9.54
 
 #### 4.2.1 Narrative (world description)
 
@@ -233,8 +235,8 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (15.3%): FY27 EPS reaches 2.04 only with a fast rebound. FY31 IC 640/368 and display 289/44 at 26% EBIT margin, 14 interest, 24% minority share and 60.5M shares imply about USD 3.60.
-- Exit PE rationale (15x): A premium needs sustained design growth beyond FY31. At an 11% cost, 5% growth and 86% conversion support 15×.
+- EPS CAGR rationale (16.02%): Ex-interest FY26 operating EPS USD 1.75 recovers to USD 1.91 in FY27 (+9%) and USD 3.46 in FY31 (26% EBIT margin, 21% tax, 24% minority share, 60.5M shares).
+- Exit PE rationale (15.5× ex-cash): Adding USD 9.54/sh attributable FY31 excess cash yields USD 63.16 terminal equity (**18.26×** equity-equivalent P/E, aligned with 1994–26 median 18.20×).
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -246,9 +248,10 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.nearTermCagr`: -0.215 for 1 year
-    - `growth.epsCagr`: 0.1275 for the remaining 4 years
-    - `valuation.exitPe`: 11
+    - `growth.nearTermCagr`: -0.2125 for 1 year
+    - `growth.epsCagr`: 0.1372 for the remaining 4 years
+    - `valuation.exitPe`: 11.5
+    - `valuation.exitCashPerShare`: 7.95
 
 #### 4.3.1 Narrative (world description)
 
@@ -262,8 +265,8 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (12.75%): One year of underloading takes EPS to 1.51. The four-year rate connects that trough to USD 2.44. The smoothed path differs from operating EPS by less than 4% each year.
-- Exit PE rationale (11x): At 11% required return and 2.5% nominal growth, 91% conversion × 1.025 / 0.085 gives 11×. FY31 consolidated FCF/NI reaches 93%. Allow a small reserve for tool refresh. Historical median 11.21× and DNP near 11× are checks.
+- EPS CAGR rationale (13.72%): Ex-interest FY26 operating EPS USD 1.75 resets to USD 1.38 in FY27 (−21.25%) and recovers to USD 2.30 in FY31 (22% EBIT margin, 21% tax, 28% minority share, 60.6M shares).
+- Exit PE rationale (11.5× ex-cash): Adding USD 7.95/sh attributable FY31 excess cash (`(672.45 − 70) × 0.80 / 60.6`) yields USD 34.45 terminal equity (**14.95×** equity-equivalent P/E, aligned with post-GFC 2010–26 median 15.22× and 1994–26 P25 14.62×).
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -275,9 +278,10 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.nearTermCagr`: -0.23 for 2 years
-    - `growth.epsCagr`: 0.0675 for the remaining 3 years
+    - `growth.nearTermCagr`: -0.22 for 2 years
+    - `growth.epsCagr`: 0.0672 for the remaining 3 years
     - `valuation.exitPe`: 8
+    - `valuation.exitCashPerShare`: 2.94
 
 #### 4.4.1 Narrative (world description)
 
@@ -291,8 +295,8 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (6.75%): Two weak years bring EPS to 1.14, then a partial recovery to USD 1.38. IC 335/319 and display 218/29, 16% EBIT margin, 10 interest, 30% minorities and 61.6M shares support that outcome.
-- Exit PE rationale (8x): Flat post-horizon earnings and 88% distributable conversion at 11% imply 8×. No incremental China discount or distress surcharge.
+- EPS CAGR rationale (6.72%): Two weak years bring ex-interest operating EPS from USD 1.75 to USD 1.06, then a partial recovery to USD 1.29 (16% EBIT margin, 21% tax, 30% minority share, 61.6M shares).
+- Exit PE rationale (8× ex-cash): Flat post-horizon earnings at 11% support 8× operating earnings. Adding USD 2.94/sh attributable FY31 excess cash yields USD 13.30 terminal equity (**10.27×** equity-equivalent P/E, above FY22's 8.36× annual low).
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -318,7 +322,7 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker PL
 - Benchmark return: 6.5% (SP500).
 - Target (hurdle) CAGR: 12%.
 - Commentary:
-    - `WATCH` requires both a sufficient expected return and evidence that expansion can earn adequate per-share returns. The 2026-12-23 initial expected CAGR of 10.03% is below the 12% hurdle; the dated result and sensitivity range are recorded in §8.2.
+    - See §8.2 for the latest hurdle test and sensitivities. Separating ex-interest operating earnings from attributable FY31 excess cash removes the prior 87% implicit cash haircut; entry discipline still requires verifying utilization recovery and JV cash upstreaming alongside the 12% hurdle.
     - Low headline multiples do not override NCI attribution, FY2027 cash demands, or scenario dispersion.
 
 ### 5.2 Cash conversion and the peer check
@@ -387,9 +391,15 @@ Machine-readable records live in `valuation/evidence/PLAB.jsonl`; the dated rese
 
 - Confirmed primary evidence JSONL: `valuation/evidence/PLAB.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/plab-initial-thesis.md`
-- Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
+- Dated manual predictions include `plab-q1fy27-outside-jv`, `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, `plab-fy27-bear-eps`, `plab-ic-2028`, and `plab-cash-2029`.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-28 – Consolidated cash attribution and factual fixes (superseding #1046 and #1056)
+
+- **Factual corrections folded in:** Q3 FY2026 operating margin corrected to **21.1%** (not 20.1%; Q4 compressed to 20.6% as gross margin slipped from 33.2% to 32.0%). FY2019–FY2026 revenue grew from USD 550.660M to USD 871.384M (**6.8% CAGR**) while cash PP&E purchases grew from USD 178.375M to USD 257.583M (**5.4% CAGR**). December 1 credit agreement (§§1.01, 7.06, 7.11) permits pro rata JV dividends without a minority veto; outside-JV cash fell from USD 169.3M (Q3) to USD 111.1M (Q4). Fixed stale prose in §1.3 (EPS override) and §4 (30% → 25% Bear weight).
+- **Double-conservatism removed:** Stripped net interest from FY26 EPS (`$1.92` → **`$1.75`** ex-interest operating EPS) and explicitly added FY31 attributable excess cash (`exitCashPerShare`: **`$9.54 / $7.95 / $2.94`** net of USD 70M reserve and 20% repatriation/withholding friction haircut). Total equity-equivalent exit P/Es (**18.26× / 14.95× / 10.27×**) align with post-GFC 2010–26 median 15.22× and 1994–26 P25–Med (14.62–18.20×).
+- **Result at USD 19.02:** E[CAGR] **12.90%**, Geo **10.01%**, V_fair **USD 25.47**, V_buy **USD 19.80**, fullKelly **11.96%**, scaledKelly **4.19%** (human 5% cap unchanged). Revisit Q1 outside-JV cash (`plab-q1fy27-outside-jv`), utilization, and margins by March 15, 2027.
 
 #### 2026-12-25 – Parent cash and utilization review
 

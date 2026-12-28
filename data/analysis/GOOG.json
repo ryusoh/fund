@@ -33,8 +33,8 @@
                 {
                     "id": "search-paid-clicks",
                     "kind": "basis_change",
-                    "item": "Google Search and other excludes YouTube engagement ads in the recast FY2019–20 monetization series.",
-                    "period": "FY2019–FY2020",
+                    "item": "Google Search and other excludes YouTube engagement ads in the recast FY2019\u201320 monetization series.",
+                    "period": "FY2019\u2013FY2020",
                     "source_ref": "https://www.sec.gov/Archives/edgar/data/1652044/000165204421000010/goog-20201231.htm",
                     "quote": "we removed these ads and the related revenues from the paid clicks and cost-per-click metrics for the current and historical periods presented.",
                     "comparable_from": "2019-01-01",
@@ -44,7 +44,7 @@
                     "id": "backlog-short-term",
                     "kind": "basis_change",
                     "item": "Shorter terms enter revenue backlog. Use the new scope when assessing commitment duration.",
-                    "period": "Q1–Q3 FY2026",
+                    "period": "Q1\u2013Q3 FY2026",
                     "source_ref": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
                     "quote": "In the first quarter of 2026, we elected to change our reporting of revenue backlog to also include contracts with an original expected term of one year or less.",
                     "comparable_from": "2026-01-01",
@@ -236,7 +236,7 @@
                         },
                         "valueB": 408.906101,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and MD&A. See thesis §4.3 and the December 26 Search and Cloud pricing study for FY26 estimates, paid clicks, CPC, capacity and modeled renewals."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and MD&A. See thesis \u00a74.3 and the December 26 Search and Cloud pricing study for FY26 estimates, paid clicks, CPC, capacity and modeled renewals."
                         ]
                     },
                     {
@@ -249,7 +249,7 @@
                         },
                         "valueB": 69.795,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis \u00a74.3."
                         ]
                     },
                     {
@@ -262,7 +262,7 @@
                         },
                         "valueB": 26.925,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis \u00a74.3."
                         ]
                     },
                     {
@@ -275,7 +275,7 @@
                         },
                         "valueB": 97.74,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis \u00a74.3."
                         ]
                     },
                     {
@@ -288,7 +288,7 @@
                         },
                         "valueB": 319.490272,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and MD&A. See thesis §4.3 and the December 26 Search and Cloud pricing study for FY26 estimates, paid clicks, CPC, capacity and modeled renewals."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and MD&A. See thesis \u00a74.3 and the December 26 Search and Cloud pricing study for FY26 estimates, paid clicks, CPC, capacity and modeled renewals."
                         ]
                     },
                     {
@@ -301,7 +301,7 @@
                         },
                         "valueB": 68.16,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Modeled units, service yield and transfer economics in §8.2, December 26 correction."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Modeled units, service yield and transfer economics in \u00a78.2, December 26 correction."
                         ]
                     },
                     {
@@ -314,7 +314,7 @@
                         },
                         "valueB": 2.758065,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis \u00a74.3."
                         ]
                     }
                 ],
@@ -373,8 +373,8 @@
         "expectedMultiple": 1.575,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2265,
-            "scaledKelly": 0.0793
+            "fullKelly": 0.2367,
+            "scaledKelly": 0.0829
         },
         "fundamental": {
             "fair": 332.45,
@@ -478,21 +478,21 @@
             "The Q3 call ties TPU inventory to signed contracts. A sale transfers the system, allowing a second route to Cloud growth without Alphabet funding the entire deployment.",
             "Q3 2026 10-Q Note 15 confirms Cloud operating leverage: Cloud employee compensation fell to 23.1% of revenue (+$1.50B YoY on +$15.55B revenue growth), yielding 48.4% incremental GAAP EBIT margin.",
             "Q3 2026 10-Q Note 8 confirms strategic 2026 M&A: Wiz ($29.5B, multicloud security inside Cloud), Intersect Power ($5.9B, co-located clean energy) and pending GFiber divestiture ($1.5B cash + $2.0B note + 49.99% equity); FY25 10-K Note 14 confirms 13.9%-16.8% GAAP ETR and OBBBA accelerated depreciation cash-tax float.",
-            "Paid clicks grew 13%, 13% and 8% in Q1–Q3 2026 and CPC grew 5%, 3% and 4% (10-Q pp. 41, 48 and 51 respectively). Google announced AI Mode ad expansion in ten countries and US follow-up ads on October 28.",
+            "Paid clicks grew 13%, 13% and 8% in Q1\u2013Q3 2026 and CPC grew 5%, 3% and 4% (10-Q pp. 41, 48 and 51 respectively). Google announced AI Mode ad expansion in ten countries and US follow-up ads on October 28.",
             "Google Cloud backlog rose from $462.3B in March to $513.9B in June and $560.8B in September (2026 10-Qs, Note 2). The Q2 call reported existing customers exceeding commitments by over 50%. Actual billings depend on available capacity.",
-            "The FY21–25 and FY22–25 increases in tax-normalized operating profit imply roughly 25% and 32% incremental returns after net PP&E, operating balance changes and cash acquisitions. Apply a separate commissioning cap to each forward path.",
-            "Google kept 89.27–93.37% of worldwide search referrals over 155 months. Synergy estimates its share of cloud infrastructure rose from 11% to 16% between Q3 2023 and Q3 2026. In Bull, allow funded reinvestment through FY45 if both franchises sustain returns.",
+            "The FY21\u201325 and FY22\u201325 increases in tax-normalized operating profit imply roughly 25% and 32% incremental returns after net PP&E, operating balance changes and cash acquisitions. Apply a separate commissioning cap to each forward path.",
+            "Google kept 89.27\u201393.37% of worldwide search referrals over 155 months. Synergy estimates its share of cloud infrastructure rose from 11% to 16% between Q3 2023 and Q3 2026. In Bull, allow funded reinvestment through FY45 if both franchises sustain returns.",
             "Anthropic disclosed a Google hosting minimum with a true-up for underspend, subject to exceptions. Separate TPU procurement can use hosting, direct purchase or a third party. The customer did not allocate those routes.",
             "Alphabet cut server purchases in 2019 while Search grew 15%. Q3 2026 clicks and CPC still reconcile to aggregate Search growth. A capacity correction can leave advertiser demand intact. Neither period identifies the frequency of AI substitution.",
             "Google cut cash PP&E 65.7% in FY09 after a plateau while broader owned-site ads rose 9.1%. Chip cuts of 36.4% at Micron FY23 and 38.8% at Intel FY25 paired with rising annual Search sales. Both miss 40%. The 2019 Alphabet cut of 6.3% receives no weight. The three weak controls receive half weight each. Zero declines plus a uniform prior gives 1 / 3.5, rounded to 29%.",
-            "After the reopening rebound, paired paid clicks and CPC compounded at 6.98% and 3.44% over FY22–25. The product implies 10.66% Search growth versus 10.81% reported. All three two-year rates through Q3 2026 exceeded 13% combined. The auction may hold up longer even if AI Mode earns less per query."
+            "After the reopening rebound, paired paid clicks and CPC compounded at 6.98% and 3.44% over FY22\u201325. The product implies 10.66% Search growth versus 10.81% reported. All three two-year rates through Q3 2026 exceeded 13% combined. The auction may hold up longer even if AI Mode earns less per query."
         ],
         "evidence_against": [
             "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as 9M capex reached $131.953 billion; Q3 depreciation rose 49.153% YoY to $8.369 billion while PP&E not yet in service climbed to $145.270 billion at Sept 30 (from $122.814 billion Q2 and $78.592 billion YE25).",
             "Off-balance-sheet obligations escalated in the Q3 10-Q: $924.4 billion material purchase commitments ($802.1 billion multi-year category, $711 billion due beyond one year) and $130.5 billion uncommenced data-center/energy leases (up $45.3 billion QoQ). On the balance sheet, inventory reached $13.308 billion, 5.46 times year-end, primarily TPU hardware and devices.",
-            "YTD repurchases were zero versus $39.810 billion in the prior-year period while Q3 diluted shares increased 1.352% YoY; 2026 financing includes $42.9 billion common issuance ($20.5 billion public, $10.0 billion Berkshire private placement, $12.4 billion Q3 ATM), $19.0 billion 6.25% mandatory convertible preferred stock (43.6M-54.5M common shares on May 15, 2029 conversion), $125.102 billion long-term debt at Sept 30, plus €6 billion (Nov 5) and C$6 billion (Nov 24) senior notes.",
+            "YTD repurchases were zero versus $39.810 billion in the prior-year period while Q3 diluted shares increased 1.352% YoY; 2026 financing includes $42.9 billion common issuance ($20.5 billion public, $10.0 billion Berkshire private placement, $12.4 billion Q3 ATM), $19.0 billion 6.25% mandatory convertible preferred stock (43.6M-54.5M common shares on May 15, 2029 conversion), $125.102 billion long-term debt at Sept 30, plus \u20ac6 billion (Nov 5) and C$6 billion (Nov 24) senior notes.",
             "TTM GAAP diluted EPS ($19.15 as of Q3 2026 10-Q) is distorted by $129.584 billion of pre-tax net equity-securities gains ($127.282 billion in 9M 2026) versus $10.68 of SEC-verified TTM normalized operating EPS.",
-            "Q3 2026 10-Q pp. 58–59 report $75.7B in data-center backstops ($48.0B executed and $27.7B future, including $10B Crux AI) and $22.8B in guarantees (including $6.6B TPU repurchases). Treat equity funding separately. Liquid cash and marketable debt ($174.714 billion vs $125.102 billion LT debt, +$49.612 billion liquid net cash before $19.0 billion preferred and Nov €6B/C$6B notes) are distinct from $225.614 billion of concentrated equity securities ($90.384 billion marketable incl. $75.2 billion restricted SpaceX shares + $135.230 billion non-marketable incl. $79.574 billion net upward marks, against $27.833 billion non-current DTL). Separately, on Dec 16, 2026, the FTC announced a record $1.0 billion COPPA settlement mandating a 'Google Search Web mode' AI off-switch for K-12 schools and Family Link under-13 accounts.",
+            "Q3 2026 10-Q pp. 58\u201359 report $75.7B in data-center backstops ($48.0B executed and $27.7B future, including $10B Crux AI) and $22.8B in guarantees (including $6.6B TPU repurchases). Treat equity funding separately. Liquid cash and marketable debt ($174.714 billion vs $125.102 billion LT debt, +$49.612 billion liquid net cash before $19.0 billion preferred and Nov \u20ac6B/C$6B notes) are distinct from $225.614 billion of concentrated equity securities ($90.384 billion marketable incl. $75.2 billion restricted SpaceX shares + $135.230 billion non-marketable incl. $79.574 billion net upward marks, against $27.833 billion non-current DTL). Separately, on Dec 16, 2026, the FTC announced a record $1.0 billion COPPA settlement mandating a 'Google Search Web mode' AI off-switch for K-12 schools and Family Link under-13 accounts.",
             "The September 2026 nine-month cash flow statement shows $10.959B absorbed by inventory and $10.821B by receivables. Neither represents owned compute depreciation.",
             "The September filing discloses up to $6.6B in conditional TPU repurchase exposure. Customer financing and revenue recognition can diverge from billed third-party capacity.",
             "Q3 2026 10-Q Note 4 and Note 7 add sticky fixed obligations: $130.5B uncommenced 1-to-26-year data-center/energy leases, $13.807B current accrued legal fines and $98.5B MD&A contingent commitments ($75.7B data-center backstops + $22.8B guarantees) alongside $20.0B equity-derivative funding commitments.",
@@ -510,7 +510,7 @@
             "Will FY2027 normalized operating EPS scale toward FY2027 Street consensus after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?",
             "Will commissioned capacity earn its capital charge after idle time, power and replacement costs? Track inventory turns and incremental after-tax operating profit against cumulative net investment.",
             "How much delivered TPU capacity qualifies as Alphabet product sales? Compare inventory collection with hosted utilization, cash returns and external equity needs.",
-            "What share of FY27–31 purchases is fixed by delivery date, volume and price, and what share is inventory, energy or content? Reconcile new orders, collections and related-party backstops with backlog conversion.",
+            "What share of FY27\u201331 purchases is fixed by delivery date, volume and price, and what share is inventory, energy or content? Reconcile new orders, collections and related-party backstops with backlog conversion.",
             "Can internal replacement and growth budgets support Search, Gemini and video at unchanged contribution margins? Track refresh cost separately from new capacity.",
             "Do paid clicks and CPC retain their gains after the rollout, and does realized revenue per comparable productive hour validate slower Cloud yield erosion after rebates and costs?",
             "Will paid Search, non-compute Cloud and renewed equipment sustain 6% Base or 8.5% Bull core growth through FY40 at the modeled net reinvestment rates? Verify replacement costs, collections and net capital returns.",
@@ -527,7 +527,7 @@
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm",
             "reviewed_date": "2026-11-17",
-            "note": "Reviewed the 2026-11-05 closing of Alphabet's €6B euro-denominated senior notes offering; external-financing mechanism confirmed with no scenario change."
+            "note": "Reviewed the 2026-11-05 closing of Alphabet's \u20ac6B euro-denominated senior notes offering; external-financing mechanism confirmed with no scenario change."
         },
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
@@ -542,12 +542,12 @@
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
             "reviewed_date": "2026-12-24",
-            "note": "Rechecked FY2025 net income and equity gains for the trailing earnings calculation in §8.2. No change to normalized EPS."
+            "note": "Rechecked FY2025 net income and equity gains for the trailing earnings calculation in \u00a78.2. No change to normalized EPS."
         },
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
             "reviewed_date": "2026-12-24",
-            "note": "Rechecked nine-month cash flows, equity gains and Cloud segment results against the Q3 call. Added tests for annual capex and Q4 Cloud revenue. Reconciled inventory, commissioning, funding and cash conversion in §4."
+            "note": "Rechecked nine-month cash flows, equity gains and Cloud segment results against the Q3 call. Added tests for annual capex and Q4 Cloud revenue. Reconciled inventory, commissioning, funding and cash conversion in \u00a74."
         }
     ],
     "predictions": [
@@ -870,7 +870,7 @@
             "direction": "bearish",
             "resolved": false,
             "outcome": null,
-            "notes": "Use the first FY2029 annual filing for consolidated cash purchases and disaggregated revenue across FY2027–29. This is unconditional and shares the FY2028 event group. Score false if neither year has a qualifying cut. Reconcile any recast."
+            "notes": "Use the first FY2029 annual filing for consolidated cash purchases and disaggregated revenue across FY2027\u201329. This is unconditional and shares the FY2028 event group. Score false if neither year has a qualifying cut. Reconcile any recast."
         },
         {
             "id": "goog-joint-loss-29",
@@ -882,7 +882,7 @@
             "direction": "bearish",
             "resolved": false,
             "outcome": null,
-            "notes": "Use the first FY2029 annual filing for consolidated cash purchases and disaggregated revenue across FY2027–29. This is unconditional and shares the FY2028 event group. Score false if neither year has a qualifying cut. Reconcile any recast."
+            "notes": "Use the first FY2029 annual filing for consolidated cash purchases and disaggregated revenue across FY2027\u201329. This is unconditional and shares the FY2028 event group. Score false if neither year has a qualifying cut. Reconcile any recast."
         },
         {
             "id": "goog-auction-q1-27",
@@ -917,7 +917,7 @@
             "outcome": null,
             "modeled_value": 13.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -929,7 +929,7 @@
             "outcome": null,
             "modeled_value": 16.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -941,7 +941,7 @@
             "outcome": null,
             "modeled_value": 18.85,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -953,7 +953,7 @@
             "outcome": null,
             "modeled_value": 21.0,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -965,7 +965,7 @@
             "outcome": null,
             "modeled_value": 23.4,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -977,7 +977,7 @@
             "outcome": null,
             "modeled_value": 14.95,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -989,7 +989,7 @@
             "outcome": null,
             "modeled_value": 19.9,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -1001,7 +1001,7 @@
             "outcome": null,
             "modeled_value": 23.28,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -1013,7 +1013,7 @@
             "outcome": null,
             "modeled_value": 27.22,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         },
         {
@@ -1025,7 +1025,7 @@
             "outcome": null,
             "modeled_value": 31.84,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis \u00a78.2.",
             "registered_date": "2026-12-26"
         }
     ],
@@ -1078,9 +1078,9 @@
             "date": "2026-12-02",
             "action": "HOLD",
             "shares_changed": 0,
-            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) at $296.60: identified severe basis contamination in vendor market.eps ($19.15, exact SEC TTM GAAP diluted EPS Q4'25 $2.82 + 9M'26 $16.33), which included $129,584M of pre-tax equity-securities gains ($2,302M Q4'25 + $127,282M 9M'26). Pinned model.preferences.overrides.eps = $10.68 from the SEC-verified 4Q operating bridge (TTM ex-equity EBT $158,053M less $24,730M op tax after 21% DTL on equity marks = $133,323M op NI, less $1,192M annualized 6.25% mandatory convertible preferred dividends / 12,368M diluted shares = $10.68; cross-checks: $10.73 if-converted, $10.68 Q3 annualized ex-equity run rate). Rebasing flips GOOG from a false BUY mirage (12.34% E[CAGR], 28.3% ½K) to RICH (E[CAGR] 5.96%, Geo 4.63%, V_buy $170.43, V_fair $281.99, ½K 3.0% vs 19.6% held, +16.6% sizing gap, implied σ* 12.7% vs 33.7% vol, Δg_kelly* +4.2%/yr). Counterfactuals: SOTP crediting ~$14.46/sh after-tax equity portfolio ($282.10 operating price) still yields 6.50% E[CAGR] / 5.1% ½K; upgrading Bull/Base EPS CAGRs to 15%/10%/2% for $560.8B Cloud RPO yields 7.40% E[CAGR] / 8.4% ½K; only substituting rolled FY27E forwardEps $15.30 reaches 9.84% E[CAGR] / 18.4% ½K. Q3 10-Q ($567.7B RPO, Search clicks +8%/CPC +4%, DOJ Ad Tech divestiture denied) confirms moat resilience (thesis_intact_probability held at 0.85), while $145.270B assets not in service, $924.4B purchase commitments, $130.5B uncommenced leases, $13.308B inventory, $42.9B common + $19.0B preferred issuance, and Nov 24 C$6B notes keep scenarios unchanged (0.20/0.60/0.20; 14%/8%/2%; 25x/20x/15x). Active governance TRIM / sizing review flagged for user execution (19.6% weight at top of §6.1 15-20% trim band and ~2x 5-10% normal target while E[CAGR] < 6.5% benchmark).",
+            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) at $296.60: identified severe basis contamination in vendor market.eps ($19.15, exact SEC TTM GAAP diluted EPS Q4'25 $2.82 + 9M'26 $16.33), which included $129,584M of pre-tax equity-securities gains ($2,302M Q4'25 + $127,282M 9M'26). Pinned model.preferences.overrides.eps = $10.68 from the SEC-verified 4Q operating bridge (TTM ex-equity EBT $158,053M less $24,730M op tax after 21% DTL on equity marks = $133,323M op NI, less $1,192M annualized 6.25% mandatory convertible preferred dividends / 12,368M diluted shares = $10.68; cross-checks: $10.73 if-converted, $10.68 Q3 annualized ex-equity run rate). Rebasing flips GOOG from a false BUY mirage (12.34% E[CAGR], 28.3% \u00bdK) to RICH (E[CAGR] 5.96%, Geo 4.63%, V_buy $170.43, V_fair $281.99, \u00bdK 3.0% vs 19.6% held, +16.6% sizing gap, implied \u03c3* 12.7% vs 33.7% vol, \u0394g_kelly* +4.2%/yr). Counterfactuals: SOTP crediting ~$14.46/sh after-tax equity portfolio ($282.10 operating price) still yields 6.50% E[CAGR] / 5.1% \u00bdK; upgrading Bull/Base EPS CAGRs to 15%/10%/2% for $560.8B Cloud RPO yields 7.40% E[CAGR] / 8.4% \u00bdK; only substituting rolled FY27E forwardEps $15.30 reaches 9.84% E[CAGR] / 18.4% \u00bdK. Q3 10-Q ($567.7B RPO, Search clicks +8%/CPC +4%, DOJ Ad Tech divestiture denied) confirms moat resilience (thesis_intact_probability held at 0.85), while $145.270B assets not in service, $924.4B purchase commitments, $130.5B uncommenced leases, $13.308B inventory, $42.9B common + $19.0B preferred issuance, and Nov 24 C$6B notes keep scenarios unchanged (0.20/0.60/0.20; 14%/8%/2%; 25x/20x/15x). Active governance TRIM / sizing review flagged for user execution (19.6% weight at top of \u00a76.1 15-20% trim band and ~2x 5-10% normal target while E[CAGR] < 6.5% benchmark).",
             "alternatives_rejected": [
-                "Retain raw TTM GAAP EPS $19.15 as valuation baseline (rejected: treats $129.584B of non-operating equity-securities remeasurements as recurring earnings, generating a spurious BUY and 28.3% ½K).",
+                "Retain raw TTM GAAP EPS $19.15 as valuation baseline (rejected: treats $129.584B of non-operating equity-securities remeasurements as recurring earnings, generating a spurious BUY and 28.3% \u00bdK).",
                 "Substitute Street FY2027E forwardEps ($15.30) into overrides.eps (rejected: double-counts near-term growth in a 10y horizon and unverified against $145.3B assets entering depreciation, $125.1B+ debt interest, and $1.19B annualized preferred dividends).",
                 "Raise Base/Bull 10y epsCagr or lower risk.volatility (33.7%) to justify the 19.6% weight (rejected: heavy off-balance-sheet AI commitments and equity/debt funding prohibit bending scenarios to match current sizing)."
             ],
@@ -1111,7 +1111,7 @@
             "date": "2026-12-22",
             "action": "TRIM",
             "shares_changed": 0,
-            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) — Regime: Unanchored Sizing Drift (logged governance TRIM recommendation pending user execution; no trade executed). Following Blind Checker v1 REVISE, applied structured Bayesian posterior on Q3 2026 10-Q Note 3/10 contingent infrastructure backstops ($101.903B gross max notional, potential overlap; estimate=0.0, SE=0.04), shifting bear.epsCagr 0.02 -> 0.0128 (epsCagrSigma 0.03 -> 0.024) while leaving Bull/Base, probs (20%/55%/25%), overrides.eps ($10.68), thesis_intact_probability (0.85), and human-owned maxWeight (0.25) unchanged (current FV liabilities small: $606M credit / $445M equity vs $579M asset, power/TPU FV not material; Dec 16 FTC $1.0B COPPA settlement ~0.6% of ex-equity EBT, immaterial to 10y compounding). Post-posterior at $285.80 static_fund_data ($285.87 live sync 2026-12-22): Zone FAIR, E[CAGR] 7.95% (Geo 6.17%), V_buy $197.73, V_fair $327.15, expectedMultiple 2.1482, yet weight 18.2% vs 6.6% recommended (0.35xK = 6.57%, fullKelly = 18.78%; Δ +11.6% sizing gap; Prior Sensitivity 5.8%-10.6% / scaledK 0.0%-15.4% [FRAGILE]; AI Capex cluster 56.0% near 60% warn threshold). Implied expectations vs 20%/55%/25% (Bull 19.06%x2y->14.0%, 25x; Base 15.06%x2y->10.0%, 20x; Bear 1.28%, 15x): V_buy requires p_bear* -23.1%, g_base* 18.3%, or exitPe* 35.9x; V_fair requires p_bear* 38.7%, g_base* 6.5%, or exitPe* 15.5x; sizing inversion requires σ* 21.0% (vs 34.2% vol) or Δg_kelly* +4.2%/yr. Step 0A hygiene triage: EPS_OVERRIDE_DRIFT ($10.68 vs $19.38 GAAP, -44.9%) strips $129.584B pre-tax equity-securities marks; FWD_EPS_DIVERGENCE ($15.40 forwardEps, +44.2%; FY+1 consensus $15.47, n=25, spread 29.4%) reflects late-year FY27 rollover already credited via two-stage Base +15.06%x2y->+10.0% (checkpoint level-vs-label lag: Y1 $12.29 maps to FY2027, Y2 $14.14 to FY2028); FCF_EPS_DIVERGENCE (55% FCF/NI, 37% SBC-adj FCF/EPS) reflects peak AI capex; STREET_DISPERSION_WIDE persists on FY0 (62.8%, $11.26-$19.35, n=6). Balance-sheet separation (Q3 2026 10-Q Note 3): liquid cash & marketable debt $174.714B ($56.334B cash/equiv + $118.380B debt securities) vs $125.102B LT debt = +$49.612B liquid net cash (before $19.0B mandatory convertible preferred and Nov €6B+C$6B notes), distinct from $225.614B concentrated equity securities ($90.384B marketable incl. $75.2B restricted SpaceX shares + $135.230B non-marketable incl. $128.169B measurement-alternative primarily one private company with $79.574B net upward marks over $48.595B cost; against $27.833B non-current DTL) that are pro-cyclical in an AI-capex bust. Counterfactuals at $285.80: FY26E $11.20 -> FAIR (8.46%, 0.35xK 8.0%); $11.50 -> FAIR (8.75%, 0.35xK 8.8%); SOTP crediting $225.614B equity portfolio less 21% full-value tax ($178.235B / $14.41/sh on 12.368B diluted shares; $271.39 op price; eq. EPS $11.25) -> FAIR (8.51%, 0.35xK 8.1%); less actual $27.833B DTL ($197.781B / $15.99/sh; $269.81 op price; eq. EPS $11.31) -> FAIR (8.57%, 0.35xK 8.3%); FY27E $15.40 -> BUY (12.0%, 0.35xK 17.8%, rejected as double-counting). Zero parameter proposal drift (ΔE[CAGR] +0.0%).",
+            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) \u2014 Regime: Unanchored Sizing Drift (logged governance TRIM recommendation pending user execution; no trade executed). Following Blind Checker v1 REVISE, applied structured Bayesian posterior on Q3 2026 10-Q Note 3/10 contingent infrastructure backstops ($101.903B gross max notional, potential overlap; estimate=0.0, SE=0.04), shifting bear.epsCagr 0.02 -> 0.0128 (epsCagrSigma 0.03 -> 0.024) while leaving Bull/Base, probs (20%/55%/25%), overrides.eps ($10.68), thesis_intact_probability (0.85), and human-owned maxWeight (0.25) unchanged (current FV liabilities small: $606M credit / $445M equity vs $579M asset, power/TPU FV not material; Dec 16 FTC $1.0B COPPA settlement ~0.6% of ex-equity EBT, immaterial to 10y compounding). Post-posterior at $285.80 static_fund_data ($285.87 live sync 2026-12-22): Zone FAIR, E[CAGR] 7.95% (Geo 6.17%), V_buy $197.73, V_fair $327.15, expectedMultiple 2.1482, yet weight 18.2% vs 6.6% recommended (0.35xK = 6.57%, fullKelly = 18.78%; \u0394 +11.6% sizing gap; Prior Sensitivity 5.8%-10.6% / scaledK 0.0%-15.4% [FRAGILE]; AI Capex cluster 56.0% near 60% warn threshold). Implied expectations vs 20%/55%/25% (Bull 19.06%x2y->14.0%, 25x; Base 15.06%x2y->10.0%, 20x; Bear 1.28%, 15x): V_buy requires p_bear* -23.1%, g_base* 18.3%, or exitPe* 35.9x; V_fair requires p_bear* 38.7%, g_base* 6.5%, or exitPe* 15.5x; sizing inversion requires \u03c3* 21.0% (vs 34.2% vol) or \u0394g_kelly* +4.2%/yr. Step 0A hygiene triage: EPS_OVERRIDE_DRIFT ($10.68 vs $19.38 GAAP, -44.9%) strips $129.584B pre-tax equity-securities marks; FWD_EPS_DIVERGENCE ($15.40 forwardEps, +44.2%; FY+1 consensus $15.47, n=25, spread 29.4%) reflects late-year FY27 rollover already credited via two-stage Base +15.06%x2y->+10.0% (checkpoint level-vs-label lag: Y1 $12.29 maps to FY2027, Y2 $14.14 to FY2028); FCF_EPS_DIVERGENCE (55% FCF/NI, 37% SBC-adj FCF/EPS) reflects peak AI capex; STREET_DISPERSION_WIDE persists on FY0 (62.8%, $11.26-$19.35, n=6). Balance-sheet separation (Q3 2026 10-Q Note 3): liquid cash & marketable debt $174.714B ($56.334B cash/equiv + $118.380B debt securities) vs $125.102B LT debt = +$49.612B liquid net cash (before $19.0B mandatory convertible preferred and Nov \u20ac6B+C$6B notes), distinct from $225.614B concentrated equity securities ($90.384B marketable incl. $75.2B restricted SpaceX shares + $135.230B non-marketable incl. $128.169B measurement-alternative primarily one private company with $79.574B net upward marks over $48.595B cost; against $27.833B non-current DTL) that are pro-cyclical in an AI-capex bust. Counterfactuals at $285.80: FY26E $11.20 -> FAIR (8.46%, 0.35xK 8.0%); $11.50 -> FAIR (8.75%, 0.35xK 8.8%); SOTP crediting $225.614B equity portfolio less 21% full-value tax ($178.235B / $14.41/sh on 12.368B diluted shares; $271.39 op price; eq. EPS $11.25) -> FAIR (8.51%, 0.35xK 8.1%); less actual $27.833B DTL ($197.781B / $15.99/sh; $269.81 op price; eq. EPS $11.31) -> FAIR (8.57%, 0.35xK 8.3%); FY27E $15.40 -> BUY (12.0%, 0.35xK 17.8%, rejected as double-counting). Zero parameter proposal drift (\u0394E[CAGR] +0.0%).",
             "alternatives_rejected": [
                 "Keep journal action as HOLD while sizing gap stands at +11.6% (rejected: triggers JOURNAL_ACTION_CONFLICT; logging TRIM with shares_changed=0 aligns journal posture with risk gates pending user execution).",
                 "Substitute Street FY2027E forwardEps ($15.40) into overrides.eps to justify the 18.2% weight (rejected: double-counts near-term growth in a 10y model already carrying two-stage +15.06%x2y Base growth and ignores unverified depreciation/interest/preferred-dividend drag).",
@@ -1131,7 +1131,7 @@
             "action": "TRIM",
             "reanchor": true,
             "shares_changed": 0,
-            "situation": "Clean-sheet zero-base bottom-up drivers rebuild (/thesis-update GOOG gap — two-sided alpha+risk re-underwriting). Built an explicit 6-leg FY2026E->FY2031E Base segment model from Q3 2026 10-Q Note 2 & Note 15 (Google Services $557.01B: Search $254B->7.5%=$364.65B, YouTube $45B->10%=$72.47B, Network $29.5B->-1%=$28.05B, Subs/Plat/Dev $54.5B->11%=$91.84B; Cloud $114B->26%=$362.04B backed by $560.8B RPO with >55% in 24m; Other Bets $2B->40%=$10.76B => $929.81B FY31E rev, 32.2% OPM [Services 39.5%, Cloud 31.5%, OB -$2.5B, Alphabet-level -$32.0B], $5.5B net interest, 16.5% tax => 26.42% net margin, 12.0B shares => $20.47 EPS, 0.0% drift vs Year 5). Re-anchored Base nearTermCagr 0.1506->0.20 (epsCagr 0.10 unchanged; Y2 $15.38, Y5 $20.47, Y10 $32.97) and Bull nearTermCagr 0.1906->0.26 / epsCagr 0.14->0.15 (Y5 $25.79, Y10 $51.87); kept Bear (0.0128, sigma 0.024, 15x), probs (20%/55%/25%), exit P/Es (25x/20x/15x), overrides.eps ($10.68), thesis_intact_probability (0.85), and maxWeight (0.25) unchanged. Street FY27E Steel-Man: FY27E rev $639B (+27.9%) is credibly explained by Services +10-11% (~$422B) + Cloud +85% (~$211B, supported by >$308B 24m RPO), while Street FY27E EPS $15.47 (~30% net margin / ~36.5% OPM) looks aggressive vs Q3'26 31.8% OPM and rising depreciation on $145.3B assets not yet in service; our clean-sheet Base reaches $15.38 in Year 2 (FY2028) and $20.47 in Year 5 (FY2031). Post-rebuild at $285.80 static_fund_data: Zone FAIR, E[CAGR] 9.20% (Geo 7.05%, up from 7.95%), V_buy $221.88, V_fair $367.11 (up from $327.15), expectedMultiple 2.4106, fullKelly 26.28%, 0.35xK 9.2% (up from 6.6%; Δ +9.0% vs 18.2% held; Prior Sensitivity 7.1%-11.8% / scaledK 1.8%-18.3% [FRAGILE]; AI cluster 56.0%). SOTP --price counterfactuals: 21% full-value tax ($271.39) -> E[CAGR] 9.77%, 0.35xK 10.8%; actual $27.833B DTL ($269.81) -> E[CAGR] 9.83%, 0.35xK 11.0%. Implied expectations: V_buy requires p_bear* -4.7%, g_base* 16.0%, or exitPe* 30.6x; V_fair requires p_bear* 47.8%, g_base* 3.0%, or exitPe* 11.8x; Kelly sizing inversion requires σ* 24.7% (vs 34.2%) or Δg_kelly* +3.3%/yr. Note: belief_gap's DRIVER_SCENARIO_DRIFT compares 10y terminal EPS ($32.97) to 5y driver EPS ($20.47); horizon-aligned verify_thesis DRIVER_EPS_DRIFT is 0.0%. Governance TRIM target raised from ~6.6% to ~9%-11% core range (modest trim vs 18.2% held, pending user execution).",
+            "situation": "Clean-sheet zero-base bottom-up drivers rebuild (/thesis-update GOOG gap \u2014 two-sided alpha+risk re-underwriting). Built an explicit 6-leg FY2026E->FY2031E Base segment model from Q3 2026 10-Q Note 2 & Note 15 (Google Services $557.01B: Search $254B->7.5%=$364.65B, YouTube $45B->10%=$72.47B, Network $29.5B->-1%=$28.05B, Subs/Plat/Dev $54.5B->11%=$91.84B; Cloud $114B->26%=$362.04B backed by $560.8B RPO with >55% in 24m; Other Bets $2B->40%=$10.76B => $929.81B FY31E rev, 32.2% OPM [Services 39.5%, Cloud 31.5%, OB -$2.5B, Alphabet-level -$32.0B], $5.5B net interest, 16.5% tax => 26.42% net margin, 12.0B shares => $20.47 EPS, 0.0% drift vs Year 5). Re-anchored Base nearTermCagr 0.1506->0.20 (epsCagr 0.10 unchanged; Y2 $15.38, Y5 $20.47, Y10 $32.97) and Bull nearTermCagr 0.1906->0.26 / epsCagr 0.14->0.15 (Y5 $25.79, Y10 $51.87); kept Bear (0.0128, sigma 0.024, 15x), probs (20%/55%/25%), exit P/Es (25x/20x/15x), overrides.eps ($10.68), thesis_intact_probability (0.85), and maxWeight (0.25) unchanged. Street FY27E Steel-Man: FY27E rev $639B (+27.9%) is credibly explained by Services +10-11% (~$422B) + Cloud +85% (~$211B, supported by >$308B 24m RPO), while Street FY27E EPS $15.47 (~30% net margin / ~36.5% OPM) looks aggressive vs Q3'26 31.8% OPM and rising depreciation on $145.3B assets not yet in service; our clean-sheet Base reaches $15.38 in Year 2 (FY2028) and $20.47 in Year 5 (FY2031). Post-rebuild at $285.80 static_fund_data: Zone FAIR, E[CAGR] 9.20% (Geo 7.05%, up from 7.95%), V_buy $221.88, V_fair $367.11 (up from $327.15), expectedMultiple 2.4106, fullKelly 26.28%, 0.35xK 9.2% (up from 6.6%; \u0394 +9.0% vs 18.2% held; Prior Sensitivity 7.1%-11.8% / scaledK 1.8%-18.3% [FRAGILE]; AI cluster 56.0%). SOTP --price counterfactuals: 21% full-value tax ($271.39) -> E[CAGR] 9.77%, 0.35xK 10.8%; actual $27.833B DTL ($269.81) -> E[CAGR] 9.83%, 0.35xK 11.0%. Implied expectations: V_buy requires p_bear* -4.7%, g_base* 16.0%, or exitPe* 30.6x; V_fair requires p_bear* 47.8%, g_base* 3.0%, or exitPe* 11.8x; Kelly sizing inversion requires \u03c3* 24.7% (vs 34.2%) or \u0394g_kelly* +3.3%/yr. Note: belief_gap's DRIVER_SCENARIO_DRIFT compares 10y terminal EPS ($32.97) to 5y driver EPS ($20.47); horizon-aligned verify_thesis DRIVER_EPS_DRIFT is 0.0%. Governance TRIM target raised from ~6.6% to ~9%-11% core range (modest trim vs 18.2% held, pending user execution).",
             "alternatives_rejected": [
                 "Keep old top-down anchor (Base 15.06%x2y->10%, Bull 19.06%x2y->14%, no drivers block) (rejected: parameter_proposals echoed authored_fade as Drift:none, systematically under-crediting $560.8B Cloud RPO).",
                 "Accept Street FY27E $15.47 EPS / forwardEps $15.40 directly as overrides.eps (rejected: double-counts near-term growth into a 10y engine and implies ~36.5% OPM despite $145.3B assets entering depreciation; gives 20.5% 0.35xK).",
@@ -1149,9 +1149,9 @@
             "date": "2026-12-24",
             "action": "TRIM",
             "shares_changed": 0,
-            "situation": "Unanchored Sizing Drift. At the $285.48 fund close, GOOG is FAIR with 9.21% mean-wealth CAGR, 7.06% geometric CAGR and 9.2% scaled Kelly vs 18.0% held. Maintain the 9–11% review range, with no trade executed. Prior sensitivity spans 1.8–18.3%. Supporting today's weight requires volatility of 24.8% vs 34.3% observed or 3.2 points of additional annual growth. At a 12% hurdle, the implied Base fade is 16.0% or exit P/E is 30.6x. The Q3 call confirmed lower AI Mode monetization and incremental volume. Rented compute only began affecting Cloud late in Q3. Neither disclosure quantifies lasting per-share economics. Keep normalized EPS at $10.68 and the existing scenarios. Base reaches $12.82 in FY2027 and $15.38 in FY2028, one year behind the Street's $15.47 level.",
+            "situation": "Unanchored Sizing Drift. At the $285.48 fund close, GOOG is FAIR with 9.21% mean-wealth CAGR, 7.06% geometric CAGR and 9.2% scaled Kelly vs 18.0% held. Maintain the 9\u201311% review range, with no trade executed. Prior sensitivity spans 1.8\u201318.3%. Supporting today's weight requires volatility of 24.8% vs 34.3% observed or 3.2 points of additional annual growth. At a 12% hurdle, the implied Base fade is 16.0% or exit P/E is 30.6x. The Q3 call confirmed lower AI Mode monetization and incremental volume. Rented compute only began affecting Cloud late in Q3. Neither disclosure quantifies lasting per-share economics. Keep normalized EPS at $10.68 and the existing scenarios. Base reaches $12.82 in FY2027 and $15.38 in FY2028, one year behind the Street's $15.47 level.",
             "alternatives_rejected": [
-                "Using forward EPS as current earnings repeats growth and gives 20.6% scaled Kelly. Giving Base $15.47 in FY2027 followed by 10% growth gives 10.9%. Giving Bull $18.28 followed by 15% growth as well yields 12.4%, or 14.0–14.2% including the Dec 22 equity portfolio tax sensitivities. Bear is unchanged throughout.",
+                "Using forward EPS as current earnings repeats growth and gives 20.6% scaled Kelly. Giving Base $15.47 in FY2027 followed by 10% growth gives 10.9%. Giving Bull $18.28 followed by 15% growth as well yields 12.4%, or 14.0\u201314.2% including the Dec 22 equity portfolio tax sensitivities. Bear is unchanged throughout.",
                 "An exit based on trailing cash conversion overlooks Cloud backlog and the Q3 EC payment. At the $200B capex midpoint, Q4 operating cash flow must exceed $72.851B for FY2026 positive free cash flow."
             ],
             "expected_outcomes": {
@@ -1394,7 +1394,7 @@
             "situation": "GOOG target comparison at the December 24 close. Rolling $300.52 forward one year at the benchmark net of the modeled dividend gives $319.10. Excluding Erosion and renormalizing gives $396.98. Persistent Search monetization and slower hosted price declines can approach the public targets even with Erosion. The customer filing does not establish incremental sales and our cash recovery already assumes less spending than public estimates imply. Keep the prior trim review and research hold. No trade.",
             "alternatives_rejected": [
                 "Replace normalized starting EPS with a later fiscal estimate and compound it twice.",
-                "Convert the customer’s entire multiyear payment estimate to incremental Google sales.",
+                "Convert the customer\u2019s entire multiyear payment estimate to incremental Google sales.",
                 "Remove the downside state to match the target mean."
             ],
             "expected_outcomes": {
@@ -1413,7 +1413,7 @@
             "date": "2026-12-26",
             "action": "TRIM",
             "shares_changed": 0,
-            "situation": "Keep the existing trim review and research hold. The 25% AI bust now includes 12.5% funded Search resilience and 12.5% joint erosion. No observed bust cohort supports a precise split. Benchmark value rises from $300.52 to $303.83, one-year comparison to $322.61 and direct DCF to $268.97. The unpooled joint-loss test still breaches the loss budget. The FY27 cash deficit weight falls to 12.5% in the new paths. Keep the earlier 25% prediction frozen. Smoothed checkpoints above Bear follow FY27–31. No trade.",
+            "situation": "Keep the existing trim review and research hold. The 25% AI bust now includes 12.5% funded Search resilience and 12.5% joint erosion. No observed bust cohort supports a precise split. Benchmark value rises from $300.52 to $303.83, one-year comparison to $322.61 and direct DCF to $268.97. The unpooled joint-loss test still breaches the loss budget. The FY27 cash deficit weight falls to 12.5% in the new paths. Keep the earlier 25% prediction frozen. Smoothed checkpoints above Bear follow FY27\u201331. No trade.",
             "alternatives_rejected": [
                 "Assume all AI capacity cuts also shrink the Search auction for seven years.",
                 "Cut the portfolio bust prior using one historical server comparison.",
@@ -1439,7 +1439,7 @@
             "shares_changed": 0,
             "situation": "Keep the existing trim review and research hold. Replace the GOOG 25% immediate cut assumption with 11% FY28 and 11% first in FY29. Three weak analogues support 29% conditional Search loss. Joint weight across both dates is 6.38%. Benchmark $303.83 to $310.57, one-year comparison $329.77, direct DCF $275.02. Mean wealth implies 8.03% annualized below 12%. Delayed Erosion exceeds the loss budget. Keep shared policy, frozen predictions and the 25% cap. No trade. At 18.10% exposure, the $97.29 delayed Erosion exit before dividends costs 12.01% of NAV against 10% budget and 12% tolerance. The $128.34 pooled Bear exit understates this risk. Unpooled scaled Kelly is 4.16% versus grouped 4.40% at 4% cash.",
             "alternatives_rejected": [
-                "Apply the shared industry scenario weight to the timing of one issuer’s equipment purchases.",
+                "Apply the shared industry scenario weight to the timing of one issuer\u2019s equipment purchases.",
                 "Reassign every case without a FY28 cut to healthy demand.",
                 "Count all eight annual Search comparisons as spending busts."
             ],

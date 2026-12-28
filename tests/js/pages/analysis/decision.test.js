@@ -371,7 +371,7 @@ describe('decision engine (WO3)', () => {
         expect(decisions.ANET.decision.zone).toBe('BUY');
         expect(decisions.ANET.decision.nextTrigger.label).toBe('Fair >');
         expect(decisions.ANET.decision.nearBoundary).toBe(true);
-        expect(decisions.ANET.decision.targetWeight).toBeCloseTo(0.078, 2);
+        expect(decisions.ANET.decision.targetWeight).toBeCloseTo(0.095, 2);
 
         // PDD: TRIM · OVER KELLY, selects directional Buy < $70.103 despite Fair ~$90.174 being closer
         expect(decisions.PDD.decision.verdictLabel).toBe('TRIM · OVER KELLY');
@@ -388,7 +388,7 @@ describe('decision engine (WO3)', () => {
         // AEHR: BUY · INITIATE (not Deep Value) with overdue 2026-11-03 review flag
         expect(decisions.AEHR.decision.verdictLabel).toBe('BUY · INITIATE');
         expect(decisions.AEHR.decision.zone).toBe('BUY');
-        expect(decisions.AEHR.decision.targetWeight).toBeCloseTo(0.009, 2);
+        expect(decisions.AEHR.decision.targetWeight).toBeCloseTo(0.022, 2);
         expect(decisions.AEHR.decision.hasTickerFlag).toBe(true);
         expect(decisions.AEHR.decision.activeEventFlags.map((f) => f.kind)).toEqual([
             'review-date',

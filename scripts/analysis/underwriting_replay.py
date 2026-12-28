@@ -64,19 +64,39 @@ def _value(facts: Row, curve: list[float], stub: float) -> float:
     return amount(value, 1) / amount(facts["shares"], 1)
 
 
-def reconstructed_price(row: Row, symbol: str) -> Row:
+def _next_fiscal_close(close: date, fiscal_end_month: int) -> date:
+    last_day = monthrange(close.year, fiscal_end_month)[1]
+    candidate = date(close.year, fiscal_end_month, last_day)
+    if close <= candidate:
+        return candidate
+    next_year = close.year + 1
+    return date(next_year, fiscal_end_month, monthrange(next_year, fiscal_end_month)[1])
+
+
+def reconstructed_price(row: Row, symbol: str, *, fiscal_end_month: int = 12) -> Row:
     """Keep lagged valuation inputs separate from the observed comparison close."""
+    need(type(fiscal_end_month) is int and 1 <= fiscal_end_month <= 12, "invalid fiscal year-end")
     close = date.fromisoformat(row["close"])
     last = monthrange(close.year, close.month)[1]
     need(close.month % 3 == 0 and last - close.day <= 4, "expected quarterly close")
+    next_close = _next_fiscal_close(close, fiscal_end_month)
+    expected_year = next_close.year - 1
     f = row["facts"]
-    need(f["symbol"] == symbol and f["year"] == close.year - 1, "wrong issuer or fiscal year")
+    need(f["symbol"] == symbol and f["year"] == expected_year, "wrong issuer or fiscal year")
+    filed = _evidence(f, close)
     need(
-        f["year"] < _evidence(f, close).year and _evidence(f, close) < close, "invalid filing date"
+        filed < close
+        and (f["year"] < filed.year if fiscal_end_month == 12 else f["year"] <= filed.year),
+        "invalid filing date",
     )
+    guide_filed = _evidence(f["guidance"], close)
     need(
-        f["year"] < _evidence(f["guidance"], close).year
-        and _evidence(f["guidance"], close) < close,
+        guide_filed < close
+        and (
+            f["year"] < guide_filed.year
+            if fiscal_end_month == 12
+            else f["year"] <= guide_filed.year
+        ),
         "invalid guidance date",
     )
     cap = row["capitalization"]
@@ -84,7 +104,7 @@ def reconstructed_price(row: Row, symbol: str) -> Row:
     spec = row["rates"]
     need(all(p["symbol"].upper() != symbol.upper() for p in spec["peers"]), "issuer in peers")
     curve = _curve(spec, close, amount(cap["value"], 1), f["netCash"])
-    stub = (date(close.year, 12, 31) - close).days / 365.2425
+    stub = (next_close - close).days / 365.2425
     eps, peer, quote = row["earnings"], row["peer"], row["quote"]
     need(_evidence(eps, close) < close and _evidence(peer, close) <= close, "invalid control date")
     need(
@@ -113,13 +133,17 @@ def reconstructed_price(row: Row, symbol: str) -> Row:
     )
 
 
-def reconstruct(panel: Row, symbol: str, through: str) -> list[Row]:
+def reconstruct(
+    panel: Row, symbol: str, through: str, *, fiscal_end_month: int | None = None
+) -> list[Row]:
     """Rebuild a contiguous, independently sourced panel from original releases."""
     need(
         panel["method"] == "annual-v1" and panel["basis"] == "USD-split-adjusted",
         "invalid replay basis",
     )
     need(date.fromisoformat(panel["builtOn"]) >= date.fromisoformat(through), "invalid build date")
+    month = panel.get("fiscalEndMonth", 12) if fiscal_end_month is None else fiscal_end_month
+    need(type(month) is int and 1 <= month <= 12, "invalid fiscal year-end")
     result = []
     annual: dict[int, Row] = {}
     previous = None
@@ -128,8 +152,9 @@ def reconstruct(panel: Row, symbol: str, through: str) -> list[Row]:
         need(close <= date.fromisoformat(through), "future close")
         index = close.year * 4 + close.month // 3
         need(previous is None or index == previous + 1, "nonconsecutive replay")
-        need(annual.setdefault(close.year, row["facts"]) == row["facts"], "annual release changed")
-        result.append(reconstructed_price(row, symbol))
+        fy = row["facts"]["year"]
+        need(annual.setdefault(fy, row["facts"]) == row["facts"], "annual release changed")
+        result.append(reconstructed_price(row, symbol, fiscal_end_month=month))
         previous = index
     need(len(result) >= 2, "insufficient replay")
     end = date.fromisoformat(through)
