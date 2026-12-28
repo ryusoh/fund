@@ -29,7 +29,7 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull \u2013 High-End Ramp Earns Returns",
+            "name": "Bull – High-End Ramp Earns Returns",
             "prob": 0.2,
             "macroState": "global_expansion",
             "growth": {
@@ -112,7 +112,7 @@
         },
         {
             "id": "base",
-            "name": "Base \u2013 Investment Digestion and Gradual Recovery",
+            "name": "Base – Investment Digestion and Gradual Recovery",
             "prob": 0.55,
             "macroState": "global_normal",
             "growth": {
@@ -195,7 +195,7 @@
         },
         {
             "id": "bear",
-            "name": "Bear \u2013 Capital Intensity Outruns Mask Economics",
+            "name": "Bear – Capital Intensity Outruns Mask Economics",
             "prob": 0.25,
             "macroState": "global_recession",
             "growth": {
@@ -288,7 +288,7 @@
             "Allen silicon-photonics/storage ramps, Korean 28 nm toward 8 nm capability, Boise initial EUV investment, Taiwan expansion, and display projects provide identifiable growth pathways [Q4 FY2026 SEC Exhibit 99.2].",
             "Cash plus short-term investments was $639.924M against $3.929M finance-lease debt, with undrawn revolver capacity; this provides time for expansion to mature, although NCI attribution limits the shareholder claim [FY2026 10-K Item 7 and Note 9].",
             "FY2025 repurchases totaled $97.4M, demonstrating prior willingness to return capital even though FY2026 repurchases paused [FY2026 10-K Note 23].",
-            "Photronics can approve JV dividends without a minority veto; the December 1 credit agreement permits ratable subsidiary distributions (\u00a77.06(a)) [FY2026 10-K Item 7; Ex. 10.1]."
+            "Photronics can approve JV dividends without a minority veto; the December 1 credit agreement permits ratable subsidiary distributions (§7.06(a)) [FY2026 10-K Item 7; Ex. 10.1]."
         ],
         "evidence_against": [
             "FY2024-FY2026 revenue was nearly flat while operating margin fell 25.6% to 21.6% and capex rose $130.942M to $257.583M; FY2026 conventional FCF was $44.666M and FCF after SBC $30.507M [FY2026 10-K].",

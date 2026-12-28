@@ -168,7 +168,7 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull \u2013 Compute or fabric leadership",
+            "name": "Bull – Compute or fabric leadership",
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
@@ -242,7 +242,7 @@
         },
         {
             "id": "base",
-            "name": "Base \u2013 Rubin ramp and inference mix shift",
+            "name": "Base – Rubin ramp and inference mix shift",
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
@@ -316,7 +316,7 @@
         },
         {
             "id": "bear",
-            "name": "Bear \u2013 Customer funding or utilization reset",
+            "name": "Bear – Customer funding or utilization reset",
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
@@ -497,7 +497,7 @@
             "Full-stack ecosystem breadth: Vera Rubin NVL72 ramping into hyperscalers and neoclouds alongside Spectrum-X Ethernet, BlueField-4, and Vera CPUs; FY26 Data Center Networking reached $31,376M (+142% YoY) and Q1 FY27 hit $14.8B (+199% YoY) [FY26 10-K; Q1/Q3 Ex. 99.1].",
             "Strong shareholder capital returns: 9M FY27 repurchased 303M shares for $62.1B ($227.3B authorization remaining) and raised quarterly dividend 25x to $0.25/share ($12.3B paid in 9M) [Q3 FY27 10-Q].",
             "Official Q3 FY27 IR transcript PDF confirms total networking >$21B, Vera Rubin ~$20B debut quarter, Lambda >10k GB300 CPO deployment, and pre-leasing FY28 outlook of ~75% YoY revenue growth with 72%-73% GM recovery (2026-11-17 call, prior to Dec 9/10 disclosures) [NVDA-3Q27-Earnings-Transcript.pdf].",
-            "Glean post-trained Nemotron for search planning and Perplexity uses it for routing. A specialist can earn a place alongside general models. NVIDIA reported rising B300 rental rates despite falling token prices [Glean Apr 28, Q3 FY27 call pp. 3\u20134, NVIDIA Dec 8]."
+            "Glean post-trained Nemotron for search planning and Perplexity uses it for routing. A specialist can earn a place alongside general models. NVIDIA reported rising B300 rental rates despite falling token prices [Glean Apr 28, Q3 FY27 call pp. 3–4, NVIDIA Dec 8]."
         ],
         "evidence_against": [
             "Governance and ICFR crisis: CEO Huang resigned Nov 11 ('lack of candor') and was reinstated Nov 22 ($1 salary); Dec 9 Q3 10-Q disclosed 'tone at the top' ICFR material weaknesses, Speak Up Hotline escalation failures, and non-reliance on FY26 ICFR and PwC's FY26 ICFR opinion [Q3 FY27 10-Q Item 4; Dec 9 8-K].",
@@ -528,7 +528,7 @@
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
             "reviewed_date": "2026-12-24",
-            "note": "Rechecked Q3 FY27 Notes 1, 8, 10, 13\u201314, cash bridge and Item 4. Distinguish contingent maxima from credit derivative fair values. No new filing."
+            "note": "Rechecked Q3 FY27 Notes 1, 8, 10, 13–14, cash bridge and Item 4. Distinguish contingent maxima from credit derivative fair values. No new filing."
         },
         {
             "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/nvda-20261207.htm",
@@ -774,7 +774,7 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Use an NVIDIA release or official model card. Early 2027 is management\u2019s window. March 31 is our cutoff. A preview, API alone or a different model scores false.",
+            "notes": "Use an NVIDIA release or official model card. Early 2027 is management’s window. March 31 is our cutoff. A preview, API alone or a different model scores false.",
             "registered_date": "2026-12-26"
         },
         {
@@ -866,7 +866,7 @@
             "action": "HOLD",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Rebuilt FY27\u201331 from operations. Normalized 52-week FY27 EPS $9.2716 at time zero excludes equity marks and the extra week. Corrected generated labels to FY28\u201332 after refresh. FY28 smoothed $11.99 versus $12.66 operating build. FY28 $12.66 vs $16.62 reflects lower deployed volume. Preserve funding and ICFR tail weight pending next filing. Closing $145.8B sales gap takes another 4.42M equivalents at $33k, adding $3.18 EPS at constant net margin. Bear recovery gives $144, permanent impairment at 12x gives $101.60. $420.47 mean terminal price before 0.73% reinvested yield. At $135.87 snapshot CAGR 26.26% and scaled Kelly 20.16%, at $140.74 fund close 25.38% and 19.3%.",
+            "situation": "Rebuilt FY27–31 from operations. Normalized 52-week FY27 EPS $9.2716 at time zero excludes equity marks and the extra week. Corrected generated labels to FY28–32 after refresh. FY28 smoothed $11.99 versus $12.66 operating build. FY28 $12.66 vs $16.62 reflects lower deployed volume. Preserve funding and ICFR tail weight pending next filing. Closing $145.8B sales gap takes another 4.42M equivalents at $33k, adding $3.18 EPS at constant net margin. Bear recovery gives $144, permanent impairment at 12x gives $101.60. $420.47 mean terminal price before 0.73% reinvested yield. At $135.87 snapshot CAGR 26.26% and scaled Kelly 20.16%, at $140.74 fund close 25.38% and 19.3%.",
             "alternatives_rejected": [
                 "Using FY28 EPS today duplicates the ramp.",
                 "A further governance haircut to all exit multiples repeats the funding tail."
@@ -883,7 +883,7 @@
             "date": "2026-12-26",
             "action": "HOLD",
             "shares_changed": 0,
-            "situation": "With Glean\u2019s 25% token saving, task volume must rise by more than one-third to grow GPU-hours at fixed mix and time per token. B300 rental strength supports that possibility but predates the ownership plan and covers all workloads. From Q4 guide ($130B less assumed $9B Edge) \u00d7 13/14, four sequential Data Center increases of 8% plus $36B annual Edge give $583B FY28 sales. At 72% gross margin, $47B expenses, 18% tax and 24B shares that earns $12.73 versus the $12.66 operating build ($11.99 smoothed). At 18% growth sales reach Street $727B. At 18.9% they reach about $742B, near management\u2019s implied $741B, and earn Street $16.64 on our basis. Site readiness, tenant funding and lease timing remain unresolved. Keep the sizing hold through the March filing review.",
+            "situation": "With Glean’s 25% token saving, task volume must rise by more than one-third to grow GPU-hours at fixed mix and time per token. B300 rental strength supports that possibility but predates the ownership plan and covers all workloads. From Q4 guide ($130B less assumed $9B Edge) × 13/14, four sequential Data Center increases of 8% plus $36B annual Edge give $583B FY28 sales. At 72% gross margin, $47B expenses, 18% tax and 24B shares that earns $12.73 versus the $12.66 operating build ($11.99 smoothed). At 18% growth sales reach Street $727B. At 18.9% they reach about $742B, near management’s implied $741B, and earn Street $16.64 on our basis. Site readiness, tenant funding and lease timing remain unresolved. Keep the sizing hold through the March filing review.",
             "alternatives_rejected": [
                 "Counting the same GPU as an outright sale and a rental duplicates demand. Model adoption lacks incremental orders or fleet economics.",
                 "Historical 32.3x requires 15.4% annual growth for ten years after exit versus 9% for 20.2x at 95% conversion, 10.5% discount and 3% perpetual growth. The current cash conversion gap makes even Base demanding."

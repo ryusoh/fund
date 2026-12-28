@@ -298,7 +298,7 @@
             "action": "HOLD",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "VT total-return reset. Repository fund price 149.885 divided by Sep 30 Vanguard portfolio P/E 20.4 gives 7.347304 look-through earnings units, replacing an incompatible vendor 14.78x basis. Rebase when fresh paired data arrive. Prior mean-wealth CAGR 10.43%. See thesis \u00a78.2 for return decomposition. https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F3141.pdf",
+            "situation": "VT total-return reset. Repository fund price 149.885 divided by Sep 30 Vanguard portfolio P/E 20.4 gives 7.347304 look-through earnings units, replacing an incompatible vendor 14.78x basis. Rebase when fresh paired data arrive. Prior mean-wealth CAGR 10.43%. See thesis §8.2 for return decomposition. https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F3141.pdf",
             "alternatives_rejected": [
                 "Capitalizing provider EPS as a single issuer or assuming a permanent US valuation premium."
             ],

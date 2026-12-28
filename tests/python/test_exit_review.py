@@ -95,6 +95,40 @@ def test_converged_analysts_inside_evidence_pass_without_hold():
     assert any("differ from supported choice =" in h for h in rogue_res["holds"])
 
 
+def test_divergent_transition_stage_stays_unresolved():
+    p = contest("BA")
+    p["exitReview"]["rates"] = deepcopy(p["rates"])
+    p["exitReview"]["cases"] = e.terminal(p)
+    for k in e.u.CASES:
+        p["exitReview"]["cases"][k]["stages"] = [dict(years=3, growth=0.30, roic=0.60)]
+    p["exitReview"]["tests"][0].update(low=0.098, high=0.102)
+    p["exitReview"]["tests"][1].update(low=0.19, high=0.21)
+    result = e.replay(p, p)
+    assert result["choice"] == "=?"
+    assert result["holds"] == ["unresolved terminal: need distinguishing independent evidence"]
+    assert abs(result["prices"]["AA"]["direct"] - result["prices"]["AB"]["direct"]) > 1.0
+
+
+def test_divergent_early_discount_curve_stays_unresolved():
+    p = contest("BA")
+    p["exitReview"]["rates"] = deepcopy(p["rates"])
+    p["exitReview"]["rates"]["rf"] = 0.12
+    p["exitReview"]["rates"]["equityBeta"] = 3.0
+    p["exitReview"]["cases"] = e.terminal(p)
+    p["exitReview"]["tests"][0].update(low=0.098, high=0.102)
+    p["exitReview"]["tests"][1].update(low=0.19, high=0.21)
+    result = e.replay(p, p)
+    assert result["prices"]["AA"]["metrics"]["rate7"] == pytest.approx(
+        result["prices"]["BA"]["metrics"]["rate7"]
+    )
+    assert result["prices"]["AA"]["metrics"]["matureRate"] == pytest.approx(
+        result["prices"]["BA"]["metrics"]["matureRate"]
+    )
+    assert abs(result["prices"]["AA"]["direct"] - result["prices"]["BA"]["direct"]) > 1.0
+    assert result["choice"] == "?="
+    assert result["holds"] == ["unresolved rates: need distinguishing independent evidence"]
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
