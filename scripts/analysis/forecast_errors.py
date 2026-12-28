@@ -89,7 +89,7 @@ def _case(panel: Panel, key: str, h: int, masked: bool, answers: list[Row]) -> R
 
 
 def cases(plan: Row, answers: Row) -> list[Row]:
-    panel = Panel()
+    panel = Panel(plan.get("sample", "primary"))
     groups: dict[tuple[bool, str], list[Row]] = defaultdict(list)
     for k, a in plan["roster"].items():
         groups[a["masked"], a["case"]].append(answers[k])

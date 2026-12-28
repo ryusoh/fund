@@ -165,6 +165,18 @@ With no eligible records show zero correction. Identify missing inputs if
 the benchmark cannot run. Never use backfilled forecasts, unpublished
 results or retrospective study errors in a live update.
 
+Also run the point-in-time persistence and reversal check in
+`scripts.analysis.operating_regime` following the operating state procedure
+in the same guide. Keep the sealed analyst brief unchanged. Report the
+earlier and recent scores, direction, supporting quarters, turn flag and
+implied profit at each horizon. Test the flag against capacity, mix,
+committed costs and exceptional items using only contemporaneous sources.
+Compare raw, unconditional, trend, state-only and joint estimates. For
+state corrections use only forecasts whose state was frozen at issue and
+whose first result was published strictly before this decision. With no
+matches give the adjustment zero weight. Never classify a period from
+its eventual outcome. The classification band cannot limit revisions.
+
 Reconcile material gaps on sales, gross margin and expenses from the
 sources. Retain both original paths and explain the adopted estimate.
 Treat adjustments as diagnostics. They cannot set a price, override a

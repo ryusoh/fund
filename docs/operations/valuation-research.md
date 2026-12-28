@@ -1800,6 +1800,88 @@ Keep scoring denominators separate from calibration. Run the scoring pass
 only after all decisions. A favorable historical error cannot authorize
 automatic adoption, price changes or sizing.
 
+#### Check persistence and changes of direction at the forecast date
+
+After freezing the operating analyst, run the state check in
+`scripts.analysis.operating_regime` on each eligible packet. Use
+`classify(packet, masked, midpoint)` with the same inputs as the independent
+check. Omit the midpoint for a masked packet. Supply only evidence already
+disclosed by the decision date. Do not pass a company identifier, price,
+subsequent report, hindsight cycle label or fitted full-panel statistic.
+An observation's state is permanent once assigned.
+
+1. Average the year-over-year sales and operating profit change rates for
+   each of the last four quarters. Divide changes by absolute prior levels.
+   Use the supplied growth rates directly for masked packets. Compare the
+   mean Q1 and Q2 score with the median of Q3, Q4 and, where disclosed,
+   next Q1 guided sales growth. Rates above 5% are positive, below −5%
+   negative. This band classifies evidence only. It imposes no limit on
+   parameter changes. A reversal between opposite signs flags an upturn
+   or downturn. Other positive or negative recent signals give expansion
+   or contraction. A neutral recent signal gives a mixed state.
+2. Calculate support as the fraction of quarterly scores and guidance
+   that agree with the recent direction. For a reversal, use only the
+   last two quarters and guidance. For a mixed state use zero. The profit
+   impulse is the mean Q3 and Q4 profit growth rate. If it points in the
+   same nonneutral direction, project base profit at that rate for the
+   next year. Grow that level once more by the rate times support for the
+   second year. At each horizon give the projection half the support as
+   weight and retain the rest on the frozen analyst estimate. A conflict
+   or missing comparable leaves the analyst unchanged. Keep the actual
+   direction, extremes and original levels visible. Inspect one-time
+   charges, lumpy orders and negative or tiny comparison bases.
+3. For the state comparison only, call `signal.project(base, agent, horizon)`
+   with the result of classification. Create a separate `Forecast` with
+   this output in the model slot. Preserve the independent cost model
+   separately. Call `compare_regimes(current, signal.state, history, states)`
+   with the same vintage constraints as above and a mapping of each prior
+   forecast to its frozen state. Use only historical forecasts of the
+   same method. No reconstructed state or missing-state fallback is
+   permitted. The unconditional correction uses every otherwise eligible
+   analyst error. The conditional corrections use only exact state matches
+   and each path's own errors. The trend correction uses its own errors
+   from the model slot. The blend field of the calibration trace is
+   unused. Without qualifying records report zero correction.
+
+#### Test the change against an issuer holdout
+
+Use one new study per panel. The original panel is the only source of
+eligible calibration records. The additional public fixtures under
+`valuation/forecast-eval/external` cover CHD, WST and GWW. They were chosen
+for filing availability before testing the rule. These fixtures are now
+known. Reserve other unseen issuers before testing any subsequent revision.
+
+Take annual statements and standalone quarters from SEC Companyfacts,
+matching the accession, filing date, fiscal period end and duration to the
+original 10-K or 10-Q in SEC submissions. Use operating income, gross profit,
+reported sales, cash from operations and cash paid for property, plant and
+equipment. Early CHD filings use operating cash from continuing operations.
+Omit unavailable research spending. Use a generic business description and
+no guidance for the additional firms. The disclosure source and date for
+these firms refer to the annual filing. Compare within each panel.
+
+```sh
+$PY -m "$EVAL" prepare "$RUN" --model "$MODEL"
+$PY -m "$EVAL" prepare "$EXTERNAL" --model "$MODEL" --sample external
+# Independently collect and seal all 72 responses in each directory.
+$PY -m "$EVAL" lock "$RUN"
+$PY -m "$EVAL" lock "$EXTERNAL"
+$PY -m "$EVAL" regimes "$RUN" "$EXTERNAL" "$RUN/regimes.json"
+```
+
+Use the same assignments for all five decision paths within a study.
+The analyst brief stays constant. Compare raw, unconditional correction,
+trend projection, state correction of raw and state correction of trend.
+Inspect paired absolute errors against raw and unconditional forecasts.
+Do not use external realizations or estimates to fit either panel, even
+for later dates. Check the first eligible publication, count and state of
+each training row. Score only after issuing both panels. Report coverage,
+recognition and the impact of empty matches separately. For each turn flag
+compare its sign with subsequent profit growth from the base using the same
+neutral band. This checks direction on flagged cases only. Do not treat it
+as recall of all turning points. Keep nonpositive actuals in the output
+and exclude them from percentage errors. Never retune on the holdout.
+
 #### Run private experiments and score first releases
 
 Use a new restricted directory per randomized study. Supply a JSON plan

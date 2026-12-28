@@ -49,7 +49,10 @@ def _read(name: str) -> list[dict[str, str]]:
 
 
 def _growth(now: float, old: float) -> int:
-    return round(20 * (now / old - 1)) * 5
+    require(old != 0, "Missing growth denominator")
+    # Retain the original rounding for positive bases. A loss narrows as profit rises.
+    growth = now / old - 1 if old > 0 else (now - old) / abs(old)
+    return round(20 * growth) * 5
 
 
 def _check_release(info: dict[str, str]) -> None:
@@ -93,10 +96,12 @@ def _index(data: Row, scale: float) -> Row:
 
 
 class Panel:
-    def __init__(self) -> None:
-        raw = _read("statements.csv")
+    def __init__(self, sample: str = "primary") -> None:
+        require(sample in ("primary", "external"), "Unknown panel")
+        prefix = "external/" if sample == "external" else ""
+        raw = _read(prefix + "statements.csv")
         self.statements = {(r["ticker"], int(r["cycle"]), r["quarter"]): r for r in raw}
-        self.releases = {r["case"]: r for r in _read("disclosures.csv")}
+        self.releases = {r["case"]: r for r in _read(prefix + "disclosures.csv")}
         require(
             len(self.statements) == len(raw) == 96 and len(self.releases) == 18,
             "Invalid fixed panel",
@@ -121,7 +126,7 @@ class Panel:
             require(filing <= cutoff, "Evidence after cutoff")
         return row
 
-    def packet(self, key: str, masked: bool) -> Row:
+    def _evidence(self, key: str) -> Row:
         info = self.releases[key]
         last = self.statement(key)
         _check_release(info)
@@ -138,12 +143,16 @@ class Panel:
                 fourth = {m: int(raw[m]) - sum(int(r[m]) for r in partial) for m in SERIES}
                 for q, row in enumerate([*partial, fourth], 1):
                     quarters.append(dict(period=i, quarter=q, **_index(row, scale)))
-        packet = dict(
+        return dict(
             business=info["business"],
             latest_disclosure=info["guidance"],
             annual=years,
             quarters=quarters,
         )
+
+    def packet(self, key: str, masked: bool) -> Row:
+        packet = self._evidence(key)
+        info = self.releases[key]
         require(fingerprint(encode(packet)) == info["sha256"], "Historical packet changed")
         return mask(packet, info["midpoint"]) if masked else packet
 

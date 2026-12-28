@@ -33,6 +33,15 @@ out cold starts. Keep the mechanical forecast independent of analyst
 estimates. Compare each correction with its own raw series and each path
 with the raw analyst. Report both horizons and masking conditions separately.
 
+For an operating state evaluation prepare an additional run with
+`--sample external`. Use a fresh agent for every task on both panels.
+Freeze the rules and reserve unseen issuers before collecting data. Keep
+the panels apart. Lock both roots before running `regimes`. Verify that
+only prior primary-panel filings enter any correction on either panel.
+Show the two comparators, trend alone, state calibration alone and joint
+effects. Report flagged directions and no-match cases. Reusing the
+included external fixtures in future development is historical replay.
+
 Report signed and absolute errors, paired changes, upside and downside
 misses, recognition, interval coverage and mechanical controls. Keep the
 two horizons and the stronger masking check separate. These estimates do

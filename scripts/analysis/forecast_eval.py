@@ -9,6 +9,7 @@ from pathlib import Path
 from scripts.analysis.annual_plan import digest, require
 from scripts.analysis.forecast_errors import cases, paired, summarize
 from scripts.analysis.forecast_panel import PANEL, Panel, fingerprint, method
+from scripts.analysis.forecast_regimes import evaluate
 from scripts.analysis.forecast_walk import replay
 from scripts.analysis.valuation_consensus import Row, number
 from scripts.analysis.valuation_scorecard import freeze
@@ -30,19 +31,22 @@ def _pins(tasks: dict[str, Row]) -> Row:
     }
 
 
-def prepare(root: Path, model: str, control: bool = False) -> None:
+def prepare(root: Path, model: str, control: bool = False, sample: str = "primary") -> None:
     """Create one empty working directory per new analyst and withhold the key."""
     require(model.strip(), "Record the model environment and budget")
     instructions = "" if control else method()
-    tasks = Panel().tasks(instructions)
+    panel = Panel(sample)
+    tasks = panel.tasks(instructions)
     root.mkdir(mode=0o700, parents=True)
     plan = dict(
         model=model,
         method=instructions,
         roster=_pins(tasks),
         prompt=(PANEL / "prompt.txt").read_text(),
-        panel=digest(Panel().statements_for_digest()),
+        panel=digest(panel.statements_for_digest()),
     )
+    if sample != "primary":
+        plan["sample"] = sample
     freeze(root / "design.json", plan)
     for k, a in tasks.items():
         folder = root / k
@@ -52,7 +56,7 @@ def prepare(root: Path, model: str, control: bool = False) -> None:
 
 def design(root: Path) -> Row:
     plan = _json(root / "design.json")
-    panel = Panel()
+    panel = Panel(plan.get("sample", "primary"))
     require(plan["panel"] == digest(panel.statements_for_digest()), "Panel changed")
     require(plan["roster"] == _pins(panel.tasks(plan["method"])), "Assignment drift")
     return plan
@@ -146,6 +150,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     setup = cmd.add_parser("prepare")
     setup.add_argument("--control", action="store_true")
     setup.add_argument("--model", required=True)
+    setup.add_argument("--sample", choices=("primary", "external"), default="primary")
     collect = cmd.add_parser("seal")
     for p in (
         setup,
@@ -153,23 +158,28 @@ def main(argv: Sequence[str] | None = None) -> None:
         cmd.add_parser("lock"),
         cmd.add_parser("score"),
         cmd.add_parser("walk"),
+        cmd.add_parser("regimes"),
         cmd.add_parser("compare"),
     ):
         p.add_argument("root", type=Path)
     collect.add_argument("workers", nargs="+")
     cmd.choices["compare"].add_argument("candidate", type=Path)
-    for op in ("score", "walk", "compare"):
+    cmd.choices["regimes"].add_argument("external", type=Path)
+    for op in ("score", "walk", "compare", "regimes"):
         cmd.choices[op].add_argument("output", type=Path)
     args = parser.parse_args(argv)
     root = args.root
     if args.action == "prepare":
-        prepare(root, args.model, args.control)
+        prepare(root, args.model, args.control, args.sample)
     elif args.action == "seal":
         seal(root, args.workers)
     elif args.action == "lock":
         lock(root)
+    elif args.action == "regimes":
+        freeze(args.output, evaluate(locked(root), locked(args.external)))
     elif args.action == "walk":
         plan, answers = locked(root)
+        require(plan.get("sample", "primary") == "primary", "Use regimes for external evaluation")
         freeze(
             args.output, dict(design=digest(plan), answers=digest(answers), **replay(plan, answers))
         )
