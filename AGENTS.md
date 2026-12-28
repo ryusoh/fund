@@ -20,7 +20,7 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   Never ask the user to operate the CLI.
   Use scoped tests there. One integrator owns shared docs, generators,
   full gates and shipping. Keep readers on pinned revisions. See
-  `docs/agents/parallel-work.md` for dispatch, independent review and repairs.
+  `docs/agents/parallel-work.md` for dispatch, independent review, PR artifacts and repairs.
   Link the handoff report or `scratch/agent-review.html` from the full gate.
   Agents merge independently reviewed nonvisual PRs by default, including
   financial and harness work with verified invariants and regression tests.
@@ -38,7 +38,7 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   and review PRs to `ryusoh/fund`. Verify origin and proceed without re-asking.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified
-  work with check results. Keep private reports local. Resolve clear base
+  work with check results. Publish PR artifacts. Keep private reports local. Resolve clear base
   conflicts preserving both edits, retest and use `--force-with-lease` pinned to the old SHA.
   Stop on ambiguity or remote edits. Mark complete agent drafts ready
   once local checks pass on the published head, even pending sign-off.

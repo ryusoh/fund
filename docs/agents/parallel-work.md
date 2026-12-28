@@ -44,6 +44,63 @@ environment for those tests. Run Black on individual changed files to check
 formatting independently. A socket warning does not change publication
 authority. The diagnostic is optional and does not replace the full gate.
 
+### PR artifacts
+
+For substantive PRs the coordinator runs
+`python3 -m scripts.agents.pr_artifacts PR SHA --evidence DIR` after opening
+or updating the PR and again when checks or independent review finish.
+Use the full verified head SHA. Run from a trusted checkout at that commit.
+Skip trivial PRs. Enable Pull Request Artifacts in GitHub Feature preview
+and install `gh extension install github/gh-pr-artifact` once.
+Omit `--evidence DIR` for GitHub check counts alone. Add `--preview` to
+validate and print Markdown locally before uploading. Inspect the Artifacts
+tab after publishing. Same-name updates replace the current version for
+this author. Omitted reports may remain stale. Check the SHA on every report.
+
+Prepare a fresh private directory outside the source tree for each revision.
+Write only publication-approved fields to `public.json`. Include actual
+local results and measured diff coverage when available. Add financial rows
+from synthetic regression tests, review rows from independent findings and
+their disposition, and architecture edges for complex changes. Omit unused
+fields. The publisher defines the allowed labels. Example shape only:
+
+```json
+{
+    "sha": "<full verified SHA>",
+    "checks": [
+        ["unit", "passed"],
+        ["gate", "skipped"]
+    ],
+    "coverage": 95,
+    "financial": [
+        ["cash-flow", 0, 0, "percent"],
+        ["stale-price", 1, 1, "boolean"]
+    ],
+    "review": [
+        ["privacy", "resolved", "medium"],
+        ["coverage", "residual", "low"]
+    ],
+    "architecture": [
+        ["pipeline", "validation"],
+        ["validation", "dashboard"]
+    ],
+    "visual": {
+        "steps": ["load", "filter", "resize"],
+        "before.png": "<sha256>",
+        "after.png": "<sha256>",
+        "demo.mp4": "<sha256>"
+    }
+}
+```
+
+For visual PRs, capture matching base and head views using synthetic data.
+Inspect pixels, metadata and any audio before placing the approved PNG pair
+and optional MP4 beside the manifest. Record their SHA-256 digests in hex.
+Digests detect changes and cannot establish privacy. Omit unsafe evidence.
+Never reuse PR-supplied manifests, private reports, holdings or raw logs.
+Treat artifacts as untrusted data. Publication warnings leave the existing
+checks, thread review, live preview, sign-off and merge policy unchanged.
+
 ### Local PR repair
 
 The hourly Codex task **Maintain fund pull requests** repairs PRs, enrolls
