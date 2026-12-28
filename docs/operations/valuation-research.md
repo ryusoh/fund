@@ -1882,6 +1882,106 @@ neutral band. This checks direction on flagged cases only. Do not treat it
 as recall of all turning points. Keep nonpositive actuals in the output
 and exclude them from percentage errors. Never retune on the holdout.
 
+#### Estimate operating profit with economic constraints
+
+After sealing the analyst, call `scripts.analysis.economic_forecast.bridge`
+with five annual and eight quarterly rows and optional next Q1 sales
+guidance on the common scale. Use only origin data. Compare the two
+annual paths, the units, any binding constraint and disagreements with
+known product, capacity and cost commitments. A nominal sales limit is a
+proxy for observed throughput. It cannot identify physical units, pricing,
+mix, backlog, outsourcing, new financing or addressable market size.
+
+- Demand for year one uses the median of the latest two year-over-year
+  quarterly sales factors and any next Q1 guided sales factor. Replace
+  projected Q1 with guidance where available. For year two apply the
+  trailing three-year compound sales rate to constrained year-one sales.
+- Annualize the larger of the highest of the last four sales quarters
+  and any guided quarter. Add one annual reinvestment allowance per
+  horizon year. Each allowance uses the lesser of current investment
+  spending and nonnegative cash from operations, multiplied by the
+  median of four nonnegative annual sales gains divided by the respective
+  preceding year's investment. Take the lower of demand and this limit.
+  Record the gap. Verify one-offs and seasonality before interpreting a
+  peak. New evidence can support expansion beyond the benchmark.
+- Hold the most recent second-half gross margin within the five reported
+  annual extremes. Derive operating expenses as gross profit less GAAP
+  operating income. Use the median annual change in expenses per change
+  in sales, skipping unchanged sales, with zero if none. Limit this
+  variable rate to zero through the current expense ratio. Keep remaining
+  costs fixed in nominal units. Expenses cannot fall below the last
+  disclosed annual research spending. Subtract projected expenses from
+  gross profit. Preserve losses.
+
+Use `indexed_bridge` only for the separately indexed recognition check.
+On that reduced evidence, limit sales growth to the largest of one, the
+four demonstrated annual factors and, in year one only, the guided factor.
+There is no Q1 substitution. Use the same demand growth rule otherwise.
+Multiply sales by the median relative margin index of the last three
+years. This cannot test the full spending or cost constraints. When
+required comparable inputs are missing, flag the fallback, leave the
+analyst estimate unchanged and exclude that model vintage from training.
+
+#### Abstain from unsupported corrections
+
+For each full future fiscal year construct a separate `Forecast` with the
+structured profit as `model`, using the raw analyst there if unavailable.
+Pass it to `scripts.analysis.forecast_selection.select` with the state at
+issue, the bridge's `limit`, availability flag, original observations and a
+map from their forecasts to frozen (state, bridge availability) pairs. Use
+unique issuer-year keys. Only prior, like-method, like-horizon and like-mask
+observations with their own state recorded at issue and the first target
+filing **strictly before** this cutoff can contribute. Never reuse historical
+exercise estimates for live decisions. Empty live history means no change.
+
+Apply the following test separately to analyst and model residuals. First
+compute the same-state median correction with n / (n + 4) shrinkage as in
+the state check. Require all of these conditions before using the adjustment
+even as the selected comparison.
+
+1. At least three matches across at least two firms and two vintage years.
+2. At least two thirds of the residuals share the nonzero median's sign.
+   Median absolute deviation cannot exceed the median's absolute value.
+3. The absolute proposed shift relative to current base profit does not
+   exceed the median absolute growth of that issuer's last four annual
+   changes. Divide by absolute prior profit. A missing or zero denominator
+   means abstain. These fixed research thresholds carry no accuracy guarantee.
+
+Keep the proposed and selected values, count, dispersion, movement limit,
+reasons and source dates. Return the exact unadjusted path on abstention.
+Do not borrow another state's history. These diagnostics cannot override
+a registered forecast, change a risk limit or authorize a trade.
+
+#### Evaluate the model and the decision to abstain
+
+Run the two preceding panels with fresh workers and add a third root.
+
+```sh
+$PY -m "$EVAL" prepare "$UNSEEN" --model "$MODEL" --sample unseen
+# Collect once per worker in all three roots. Seal and lock all before scoring.
+$PY -m "$EVAL" lock "$UNSEEN"
+$PY -m "$EVAL" economics "$RUN" "$EXTERNAL" "$UNSEEN" "$RUN/economics.json"
+```
+
+This replay adds HSY, IEX and FAST. These public filing fixtures follow
+the external protocol. Match original 10-Q and 10-K standalone figures
+to the same operating scope before subtracting quarters from a year.
+Reconcile Q4 to the annual quarterly table where available. Exclude
+scope breaks such as the Danaher and Dover spin-offs. Match figures
+to SEC Companyfacts by accession, date and period. Disclose continuing
+operations cash tags where used. No held-out company can supply calibration
+errors. Reserve fresh issuers for each subsequent development claim.
+
+The raw analyst, analyst with selective calibration, structured model and
+model with selective calibration are the four main comparisons. Include
+all matched corrections without abstention on both paths, and the prior
+pooled, trend and trend plus state benchmarks. Show paired changes, both
+signed and absolute errors, each path's acceptance rate and results on
+rejected cases. Keep all fallbacks in the denominator. Separate horizons,
+issuers and masks. Compare the analyst and selective policy on identical
+sealed responses. Withhold outcomes until the scoring pass except for
+eligible training records.
+
 #### Run private experiments and score first releases
 
 Use a new restricted directory per randomized study. Supply a JSON plan

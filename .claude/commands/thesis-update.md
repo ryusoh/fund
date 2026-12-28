@@ -177,6 +177,15 @@ whose first result was published strictly before this decision. With no
 matches give the adjustment zero weight. Never classify a period from
 its eventual outcome. The classification band cannot limit revisions.
 
+After sealing, run the economic bridge and the abstention test in the
+same guide. Compare analyst and structured paths, with and without the
+selective correction. Show the demand and investment limits, margins,
+cost floor and any binding assumptions. Identify unsupported inputs.
+The sales ceiling is a proxy, never a physical fact. Do not mechanically
+compound profit growth. Show every reason to abstain and retain the
+unadjusted estimate whenever the evidence test fails. No cross-state
+fallback or automatic update from an experimental estimate.
+
 Reconcile material gaps on sales, gross margin and expenses from the
 sources. Retain both original paths and explain the adopted estimate.
 Treat adjustments as diagnostics. They cannot set a price, override a
