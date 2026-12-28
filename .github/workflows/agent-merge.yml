@@ -17,6 +17,29 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
+    approve:
+        if: >-
+            github.ref == 'refs/heads/main' &&
+            (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+             (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+              github.event.comment.user.id == 199175422 &&
+              github.event.comment.user.login == 'chatgpt-codex-connector[bot]'))
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            pull-requests: write
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: refs/heads/main
+                  persist-credentials: false
+            - name: Record completed Codex reviews on the reviewed commits
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.issue.number }}
+              run: python3 -m scripts.agents.codex_approval
+
     select:
         if: >-
             github.ref == 'refs/heads/main' &&

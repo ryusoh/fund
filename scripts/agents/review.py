@@ -86,6 +86,8 @@ PROTECTED = POLICY | {
     "scripts/__init__.py",
     "scripts/agents/__init__.py",
     "scripts/agents/auto_merge.py",
+    "scripts/agents/codex_approval.py",
+    "tests/python/test_codex_approval.py",
     "scripts/agents/outcome_review.py",
     "tests/python/test_outcome_review.py",
     "tests/python/test_prediction_settlements.py",
