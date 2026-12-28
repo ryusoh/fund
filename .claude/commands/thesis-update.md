@@ -153,6 +153,23 @@ annual data exist, use the available periods and disclose the limitation.
 Keep the existing evidence, blind exit and sizing gates. Use
 `historical-forecast-eval` to evaluate changes to this procedure privately.
 
+### Check operating forecasts independently
+
+Freeze the analyst's estimates before showing the benchmark. Where the
+quarterly inputs are comparable, use the independent operating model in
+`scripts.analysis.operating_forecast` as described in
+`docs/operations/valuation-research.md`. Compare years one and two in
+dollars. Show the model, analyst and equal blend before and after lagged
+error calibration, eligible count, last disclosure and signed adjustment.
+With no eligible records show zero correction. Identify missing inputs if
+the benchmark cannot run. Never use backfilled forecasts, unpublished
+results or retrospective study errors in a live update.
+
+Reconcile material gaps on sales, gross margin and expenses from the
+sources. Retain both original paths and explain the adopted estimate.
+Treat adjustments as diagnostics. They cannot set a price, override a
+registered forecast or relax a review or sizing gate.
+
 ### Blind discount rates and terminal economics before pricing
 
 **Mandatory in every valuation, gap and offline review.** Before ranking,

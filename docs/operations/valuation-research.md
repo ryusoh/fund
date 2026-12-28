@@ -1732,6 +1732,74 @@ Assess falling as well as rising results. Repeated samples overlap and the
 operating exercise cannot validate a discount rate or exit valuation.
 Reserve unseen issuers and periods for independent validation.
 
+#### Compare independent operating forecasts and lagged corrections
+
+Record the rule, code revision, inputs and weights before looking at
+errors. Use one locked cohort for all six paths. From the same private
+root as above run
+
+```sh
+$PY -m "$EVAL" walk "$RUN" "$RUN/walk.json"
+```
+
+The output pins the design and response digests. It contains the analyst
+median, a mechanical forecast and their arithmetic mean, each raw and
+calibrated. An adjustment to the blend uses the blend's own historical
+errors. It can differ from the mean of two adjusted forecasts. Use
+`score.json` alongside this output for the original intervals, clean
+analyst subset, other financial metrics and controls. The mechanical paths
+are point forecasts. Report the two horizons and masks separately, plus
+cold starts, issuer effects, results excluding NVDA and paired changes
+in absolute errors. Declines and recognition splits are diagnostic only.
+
+For an independent check in a current update, use
+`scripts.analysis.operating_forecast.full_model(packet, midpoint)` with
+five annual and eight quarterly rows in chronological order. Supply
+`revenue`, `gross_profit` and `operating_income` on one scale. Use the
+public next Q1 sales guidance midpoint on that scale or `None`. Require
+comparable fiscal periods and the positive denominators and growth factors
+used below. Skip the check and disclose the missing comparables if those
+conditions fail. Keep both the output and the analyst's work private until
+each forecast is fixed.
+
+- Use the median Q3 and Q4 year-on-year sales factors, including the
+  guided Q1 factor if available. Grow annual sales at this factor, replacing
+  the projected first quarter with guidance where available.
+- Hold the latest second-half gross margin. Grow annual operating expenses
+  (gross profit less operating profit) at their second-half year-on-year
+  factor. Subtract projected expenses from gross profit. In year two, grow
+  sales and expenses at the geometric midpoint of each recent factor and
+  its own trailing three-year compound annual factor.
+- For the masked experiment only, use the rounded series. Omit the Q1
+  substitution. Apply the median ratio of quarterly profit growth factors
+  to sales growth factors in the latest half to the relative margin index.
+  Use the same second-year rule on sales and the relative margin index.
+
+For each horizon construct a `Forecast(key, cutoff, horizon, masked, base,
+agent, model)` with a unique issuer and vintage key, date, annual horizon
+(1 or 2), masking flag, positive base operating income, sealed analyst
+estimate and corresponding model profit on the same scale. Call
+`issue(forecast, history)`. Each historical `Observation(origin, end,
+filed, actual, source)` needs a previously frozen forecast, target period
+end and first filing dates, comparable reported operating profit in that
+origin's units and its source. Use the same fiscal basis, methods and
+population throughout. For live research verify the original registration
+and first disclosure independently. Never use historical trial submissions,
+revised statements or reconstructed forecasts as live calibration history.
+
+The replay advances by disclosure date. Base statements are available on
+the decision date. Only earlier forecasts with the same horizon and mask
+whose target **filed strictly before** that date count toward calibration.
+Pool one residual per issuer and vintage across issuers. For each method,
+take the median of (reported minus raw forecast) divided by that vintage's
+base profit. Multiply by current base profit and by n / (n + 4), where n
+is the eligible count. Add that signed amount to the raw forecast. Four
+neutral observations set the shrinkage weight. Zero history means zero
+adjustment. Inspect `used`, `offsets`, `weight`, `raw` and `adjusted`.
+Keep scoring denominators separate from calibration. Run the scoring pass
+only after all decisions. A favorable historical error cannot authorize
+automatic adoption, price changes or sizing.
+
 #### Run private experiments and score first releases
 
 Use a new restricted directory per randomized study. Supply a JSON plan

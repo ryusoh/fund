@@ -9,6 +9,7 @@ from pathlib import Path
 from scripts.analysis.annual_plan import digest, require
 from scripts.analysis.forecast_errors import cases, paired, summarize
 from scripts.analysis.forecast_panel import PANEL, Panel, fingerprint, method
+from scripts.analysis.forecast_walk import replay
 from scripts.analysis.valuation_consensus import Row, number
 from scripts.analysis.valuation_scorecard import freeze
 from scripts.utils.strict_json import loads
@@ -115,13 +116,18 @@ def lock(root: Path) -> None:
     freeze(root / "lock.json", dict(design=digest(plan), answers=digest(submissions(root, plan))))
 
 
-def read_run(root: Path) -> tuple[Row, list[Row]]:
+def locked(root: Path) -> tuple[Row, Row]:
     plan = design(root)
     answers = submissions(root, plan)
     require(
         _json(root / "lock.json") == dict(design=digest(plan), answers=digest(answers)),
         "Study changed after lock",
     )
+    return plan, answers
+
+
+def read_run(root: Path) -> tuple[Row, list[Row]]:
+    plan, answers = locked(root)
     return plan, cases(plan, answers)
 
 
@@ -146,12 +152,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         collect,
         cmd.add_parser("lock"),
         cmd.add_parser("score"),
+        cmd.add_parser("walk"),
         cmd.add_parser("compare"),
     ):
         p.add_argument("root", type=Path)
     collect.add_argument("workers", nargs="+")
     cmd.choices["compare"].add_argument("candidate", type=Path)
-    for op in ("score", "compare"):
+    for op in ("score", "walk", "compare"):
         cmd.choices[op].add_argument("output", type=Path)
     args = parser.parse_args(argv)
     root = args.root
@@ -161,6 +168,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         seal(root, args.workers)
     elif args.action == "lock":
         lock(root)
+    elif args.action == "walk":
+        plan, answers = locked(root)
+        freeze(
+            args.output, dict(design=digest(plan), answers=digest(answers), **replay(plan, answers))
+        )
     elif args.action == "score":
         plan, data = read_run(root)
         freeze(args.output, dict(design=digest(plan), cases=data, summary=summarize(data)))

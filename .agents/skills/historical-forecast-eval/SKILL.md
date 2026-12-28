@@ -27,6 +27,13 @@ a worker based on output. A missing or invalid response invalidates a
 complete run. Wait for both cohorts to finish and run `lock` before scoring.
 If subagents are unavailable, only replay existing locked studies.
 
+For calibration or model comparisons pin the rule and code before scoring.
+Run `walk` on one locked arm. Share the raw answers across methods.
+Verify every training filing strictly predates its decision, and split
+out cold starts. Keep the mechanical forecast independent of analyst
+estimates. Compare each correction with its own raw series and each path
+with the raw analyst. Report both horizons and masking conditions separately.
+
 Report signed and absolute errors, paired changes, upside and downside
 misses, recognition, interval coverage and mechanical controls. Keep the
 two horizons and the stronger masking check separate. These estimates do
