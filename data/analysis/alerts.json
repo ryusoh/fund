@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-28T14:25:36.901787+00:00",
+  "generatedAt": "2026-12-28T16:02:15.111136+00:00",
   "asOf": "2026-12-28",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "ccb9486f1179315b159960baa382ebd480b621888965424b40da982181841013",
-  "dependencyDigest": "21363d8094b5944c8615c69fac18a5eafb2314a2c17c7d62000ee499e6654c3c",
+  "valuationDigest": "6f9e0533203d5b20949025cd7db866246105d0b903992ff0f78a325df6f520f6",
+  "dependencyDigest": "b05fd88dd444a6955e694281eea74eaae6f101c6657da90b2d28a04e76db3bfb",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -11,8 +11,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 31.1% breaches cap (FAIR)",
-      "detail": "weight 31.1% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.3% breaches cap (FAIR)",
+      "detail": "weight 31.3% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.7383% (25.00% x -54.9531%) > 12.0000% by 173.83 bp; at current weight 18.1004%, bear NAV hit 9.9467%"
+      "detail": "bear NAV hit 13.5334% (25.00% x -54.1334%) > 12.0000% by 153.34 bp; at current weight 17.9562%, bear NAV hit 9.7203%"
     },
     {
       "id": "FILING:PLAB:2026-12-28:8-K",
@@ -116,7 +116,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · unclassified scenario fields · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:TSM",
@@ -279,12 +279,20 @@
       "detail": "buys90d=8, sells90d=0 (asOf 2026-12-28)"
     },
     {
+      "id": "ZONE:CLS:DEEP_VALUE",
+      "severity": "OPPORTUNITY",
+      "category": "valuation",
+      "ticker": "CLS",
+      "title": "CLS entered DEEP_VALUE zone",
+      "detail": "weight 0.0%, E[CAGR] 17.1%, Geo 12.9%"
+    },
+    {
       "id": "ZONE:NVDA:DEEP_VALUE",
       "severity": "OPPORTUNITY",
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.8%, E[CAGR] 25.2%, Geo 21.1%"
+      "detail": "weight 6.7%, E[CAGR] 25.6%, Geo 21.5%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
@@ -292,7 +300,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 17.9%, E[CAGR] 20.6%, Geo 17.7%"
+      "detail": "weight 17.9%, E[CAGR] 20.9%, Geo 18.0%"
     }
   ]
 }
