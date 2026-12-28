@@ -126,11 +126,26 @@ Ratchet: `mutation-ratchet.json` floors + `scripts/agents/check_mutation_ratchet
 (report-only) until seeded from real scheduled runs via
 `make mutate-ratchet-update`.
 
+For Python, [the planner](../../scripts/agents/mutation_shards.py) generates
+mutants and maps tests once. It applies the seven-day module filters or the
+manual `mutate_py` override. The progress counter in an ordinary filtered
+`mutmut run` includes unselected mutants. The planner counts only selected
+names and distributes them by estimated test time across up to 16 shards
+(7,500 mutants per shard before the cap, eight runners at a time). The shared
+instrumentation uses the metadata format of the workflow's pinned mutmut
+version. Verify generation, resume and export together when upgrading it.
+
+Each shard stops after 78 minutes to leave time for diagnostics and a
+checkpoint. On timeout, inspect `mutmut-part-*` and rerun failed jobs on the
+same run to resume completed checks while the seven-day artifacts and cache
+are available. A new run starts fresh verdicts. Test mappings are specific to the commit.
+Only a complete set of matching mutant names and counts produces the
+30-day `mutation-reports-py` artifact and a single combined ratchet check.
+
 The scheduled Codex cloud task checks completed scheduled runs on `main`.
 It investigates failed jobs first, including timeouts and missing reports.
 On success it checks Stryker JSON and mutmut results for meaningful gaps in
-changed code. Python totals may include cached results, so confirm each
-candidate against the run's scope. A skipped empty scope needs no repair.
+changed code. A skipped empty scope needs no repair.
 Keep the runner read-only and restore only incremental state. A previous
 week's report must never count as a fresh result.
 

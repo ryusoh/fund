@@ -4,6 +4,8 @@ import re
 import tomllib
 from pathlib import Path
 
+import yaml  # type: ignore[import-untyped]
+
 WORKFLOW = Path(".github/workflows/mutation-testing.yml")
 PYPROJECT = Path("pyproject.toml")
 STRYKER_CONFIG = Path("stryker.config.mjs")
@@ -58,6 +60,7 @@ def test_mutmut_sandbox_supplies_repository_fixtures() -> None:
         "valuation/parameter-evaluations.json",
         ".agents/settings.json",
         ".agents/skills/verify/SKILL.md",
+        ".agents/skills/thesis-update/SKILL.md",
         ".claude/commands/verify.md",
         ".codex/hooks.json",
         "docs/research/analysis-pane-visual-design.md",
@@ -108,18 +111,52 @@ def test_mutmut_pytest_args_exclude_sandbox_incompatible_tests() -> None:
 
 def test_cloud_review_receives_only_current_run_reports() -> None:
     """No cached reports or uploads for jobs with an empty scope."""
-    workflow = WORKFLOW.read_text(encoding="utf-8")
-    for language, report in (
-        ("js", "reports/mutation/mutation.json"),
-        ("py", "mutants/mutmut-cicd-stats.json"),
-    ):
-        job = workflow.split(f"    mutation-{language}:\n", 1)[1].split("\n    mutation-", 1)[0]
-        cache = job.split("uses: actions/cache@", 1)[1].split("key:", 1)[0]
-        assert report not in cache
-        assert f"path: {report.split('/')[0]}/\n" not in cache
-        ratchet = job.split("- name: Ratchet check", 1)[1]
-        assert f"if: steps.scope.outputs.{language}_scope != ''" in ratchet
-        assert f"--score-file {report}" in ratchet
-        assert f"if: always() && steps.scope.outputs.{language}_scope != ''" in ratchet
-    assert "python -m mutmut results > mutants/mutmut-results.txt" in workflow
-    assert "mutants/mutmut-results.txt" in workflow.split("name: mutation-reports-py")[1]
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    for job in jobs.values():
+        for step in job["steps"]:
+            if step.get("uses", "").startswith("actions/cache"):
+                assert step["with"]["path"] in {
+                    "reports/stryker-incremental.json",
+                    "mutants/mutmut-stats.json",
+                    "mutants/scripts/**/*.meta",
+                }
+                if step["with"]["path"] == "mutants/mutmut-stats.json":
+                    assert "${{ github.sha }}" in step["with"]["key"]
+                    assert "restore-keys" not in step["with"]
+    js = jobs["mutation-js"]["steps"]
+    assert js[-2]["if"] == "steps.scope.outputs.js_scope != ''"
+    assert "--score-file reports/mutation/mutation.json" in js[-2]["run"]
+    assert js[-1]["if"] == "always() && steps.scope.outputs.js_scope != ''"
+    assert jobs["mutation-py-shard"]["if"] == "needs.mutation-py-plan.outputs.shards != ''"
+    report = jobs["mutation-py"]
+    assert report["needs"] == ["mutation-py-plan", "mutation-py-shard"]
+    assert "if" not in report
+    merge, ratchet, upload = report["steps"][-3:]
+    assert "mutation_shards.py merge" in merge["run"]
+    assert "--score-file mutants/mutmut-cicd-stats.json" in ratchet["run"]
+    assert upload["if"] == "always() && steps.merge.outcome == 'success'"
+    assert upload["with"]["name"] == "mutation-reports-py"
+    assert upload["with"]["path"].splitlines() == [
+        "mutants/mutmut-cicd-stats.json",
+        "mutants/mutmut-results.txt",
+    ]
+
+
+def test_python_shards_save_diagnostics_before_job_timeout() -> None:
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    job = jobs["mutation-py-shard"]
+    assert job["strategy"]["fail-fast"] is False
+    restore, stage, run, export, upload, save = job["steps"][-6:]
+    assert stage["id"] == "stage"
+    assert run["if"] == "steps.stage.outputs.uncovered != 'true'"
+    assert "timeout --signal=INT" in run["run"]
+    limit = re.search(r" (\d+)m python -m mutmut run", run["run"])
+    assert limit and int(limit[1]) < job["timeout-minutes"]
+    assert "mutmut results --all true > mutants/mutmut-results.txt" in export["run"]
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert save["uses"].startswith("actions/cache/save@")
+    prefix = restore["with"]["restore-keys"]
+    assert "${{ github.run_id }}-${{ matrix.shard }}-" in prefix
+    assert save["with"]["key"] == prefix + "${{ github.run_attempt }}"
+    for step in (export, upload, save):
+        assert step["if"] == "always() && steps.stage.outcome == 'success'"

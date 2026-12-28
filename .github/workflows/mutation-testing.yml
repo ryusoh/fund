@@ -107,7 +107,10 @@ jobs:
                   if-no-files-found: warn
                   path: reports/mutation/
 
-    mutation-py:
+    mutation-py-plan:
+        outputs:
+            shards: ${{ steps.plan.outputs.shards }}
+            digest: ${{ steps.plan.outputs.digest }}
         runs-on: ubuntu-latest
         timeout-minutes: 90
         env:
@@ -131,58 +134,141 @@ jobs:
                   python-version: '3.12'
                   cache: pip
 
+            # The planner and workers share mutmut's generated files and metadata format.
             - name: Install dependencies
-              run: pip install -r requirements-dev.txt
+              run: pip install -r requirements-dev.txt mutmut==3.10.0
 
-            # Incremental state: mutmut keeps its stats/cache in mutants/.
-            - name: Restore mutmut incremental cache
+            - name: Restore mutmut test timings and coverage
               uses: actions/cache@v6
               with:
-                  path: |
-                      mutants/**/*.meta
-                      mutants/mutmut-stats.json
-                  key: mutmut-state-${{ github.run_id }}
-                  restore-keys: mutmut-state-
+                  path: mutants/mutmut-stats.json
+                  key: mutmut-stats-v1-${{ github.sha }}
 
-            - name: Determine Python diff scope (files changed in the last 7 days)
-              id: scope
+            - name: Prepare the seven-day Python scope
+              id: plan
               env:
-                  PY_OVERRIDE: ${{ inputs.mutate_py }}
+                  PY_SCOPE: ${{ inputs.mutate_py }}
               run: |
-                  set -u
-                  if [ -n "$PY_OVERRIDE" ]; then
-                      echo "py_scope=$PY_OVERRIDE" >> "$GITHUB_OUTPUT"
-                      exit 0
+                  set -euo pipefail
+                  if [ -z "$PY_SCOPE" ]; then
+                      base=$(git rev-list -1 --before='7 days ago' HEAD)
+                      echo "Diffing $base..HEAD"
+                      PY_SCOPE=$(git diff --diff-filter=ACMRT --name-only "$base" HEAD -- 'scripts/*.py' |
+                          sed -E '/^scripts\/diagnostics\/probe_.*_scrape\.py$/d; /^scripts\/vendor\//d; s|/|.|g; s|\.py$|.*|' |
+                          paste -sd' ' -)
                   fi
-                  BASE=$(git rev-list -1 --before='7 days ago' HEAD)
-                  echo "Diffing $BASE..HEAD"
-                  PY=$(git diff --name-only "$BASE" HEAD -- 'scripts/*.py' 'scripts/**/*.py' \
-                      | grep -v '^scripts/diagnostics/probe_.*_scrape\.py$' | grep -v '^scripts/vendor/' || true)
-                  # mutmut filters match dotted mutant names: scripts/foo/bar.py -> scripts.foo.bar.*
-                  PY_SCOPE=$(echo "$PY" | sed '/^$/d; s|/|.|g; s|\.py$|.*|' | paste -sd' ' - || true)
-                  echo "py_scope=$PY_SCOPE" >> "$GITHUB_OUTPUT"
+                  if [ -n "$PY_SCOPE" ]; then
+                      export PY_SCOPE
+                      python scripts/agents/mutation_shards.py prepare
+                  fi
 
-            - name: Run mutmut (Python)
-              if: steps.scope.outputs.py_scope != ''
-              env:
-                  PY_SCOPE: ${{ steps.scope.outputs.py_scope }}
+            - name: Share instrumentation and test mapping within this run
+              if: steps.plan.outputs.shards != ''
+              uses: actions/upload-artifact@v7
+              with:
+                  name: mutmut-plan
+                  overwrite: true
+                  retention-days: 7
+                  if-no-files-found: error
+                  path: |
+                      mutants/scripts/**/*.py
+                      mutants/mutmut-stats.json
+                      mutants/plan.json
+
+    mutation-py-shard:
+        needs: mutation-py-plan
+        if: needs.mutation-py-plan.outputs.shards != ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            max-parallel: 8
+            matrix:
+                shard: ${{ fromJSON(needs.mutation-py-plan.outputs.shards) }}
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+            - uses: actions/setup-python@v7
+              with:
+                  python-version: '3.12'
+                  cache: pip
+            - run: pip install -r requirements-dev.txt mutmut==3.10.0
+            - uses: actions/download-artifact@v8
+              with:
+                  name: mutmut-plan
+                  path: mutants
+
+            - name: Restore this shard's progress on retry
+              uses: actions/cache/restore@v6
+              with:
+                  path: mutants/scripts/**/*.meta
+                  key: mutmut-progress-${{ github.run_id }}-${{ matrix.shard }}-${{ github.run_attempt }}
+                  restore-keys: mutmut-progress-${{ github.run_id }}-${{ matrix.shard }}-
+
+            - name: Select assigned mutants
+              id: stage
+              run: python scripts/agents/mutation_shards.py stage ${{ matrix.shard }}
+
+            - name: Run mutmut with time reserved for diagnostics
+              if: steps.stage.outputs.uncovered != 'true'
+              run: timeout --signal=INT --kill-after=60s 78m python -m mutmut run
+
+            - name: Export shard results including unfinished mutants
+              if: always() && steps.stage.outcome == 'success'
               run: |
-                  read -r -a targets <<< "$PY_SCOPE"
-                  python -m mutmut run -- "${targets[@]}"
                   python -m mutmut export-cicd-stats
-                  python -m mutmut results > mutants/mutmut-results.txt
+                  python -m mutmut results --all true > mutants/mutmut-results.txt
+
+            - name: Preserve shard diagnostics
+              if: always() && steps.stage.outcome == 'success'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: mutmut-part-${{ matrix.shard }}
+                  overwrite: true
+                  retention-days: 7
+                  if-no-files-found: error
+                  path: |
+                      mutants/mutmut-cicd-stats.json
+                      mutants/mutmut-results.txt
+
+            - name: Save progress even after a timeout
+              if: always() && steps.stage.outcome == 'success'
+              uses: actions/cache/save@v6
+              with:
+                  path: mutants/scripts/**/*.meta
+                  key: mutmut-progress-${{ github.run_id }}-${{ matrix.shard }}-${{ github.run_attempt }}
+
+    mutation-py:
+        needs: [mutation-py-plan, mutation-py-shard]
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v7
+              with:
+                  python-version: '3.12'
+            - uses: actions/download-artifact@v8
+              with:
+                  pattern: mutmut-part-*
+                  path: parts
+
+            - name: Verify and combine all assigned mutants
+              id: merge
+              run: python scripts/agents/mutation_shards.py merge "${{ needs.mutation-py-plan.outputs.digest }}"
 
             - name: Ratchet check (report-only until floors are seeded)
-              if: steps.scope.outputs.py_scope != ''
               run: python scripts/agents/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
 
             - name: Upload Python mutation reports
-              if: always() && steps.scope.outputs.py_scope != ''
+              if: always() && steps.merge.outcome == 'success'
               uses: actions/upload-artifact@v7
               with:
                   name: mutation-reports-py
+                  overwrite: true
                   retention-days: 30
-                  if-no-files-found: warn
+                  if-no-files-found: error
                   path: |
                       mutants/mutmut-cicd-stats.json
                       mutants/mutmut-results.txt
