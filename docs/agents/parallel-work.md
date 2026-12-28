@@ -489,7 +489,9 @@ The separate [approval job](../../scripts/agents/codex_approval.py) records
 a clean Codex summary as a GitHub Actions approval pinned to the reviewed
 commit. It handles open, ready, same-repository PRs into main on Codex
 comments and retries on the schedule or manual dispatch. It skips holds,
-outstanding reviews, unresolved threads and paths requiring human sign-off.
+outstanding review requests and unresolved threads. Protected paths receive
+the same automated review. The risk and merge checks still evaluate those
+paths independently and require human sign-off where applicable.
 A dismissed bot approval stays dismissed on that commit. GitHub must allow
 Actions to approve PRs. The job cannot enable that setting. Bot approval
 does not grant human sign-off, enroll the PR or replace any merge check.
