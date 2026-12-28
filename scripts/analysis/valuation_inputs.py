@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from scripts.analysis import burn_in
+from scripts.analysis import annual_plan, burn_in
 from scripts.utils import strict_json
 
 Row = dict[str, Any]
@@ -114,6 +114,7 @@ def authored(cfg: Row) -> Row:
     if "burnIn" in result["model"]:
         for scenario in result["scenarios"]:
             _strip_projection(scenario)
+    annual_plan.strip(result)
     return result
 
 
@@ -149,4 +150,9 @@ def compose(path: Path, previous: Row) -> Row:
         if authored(result)["scenarios"] != result["scenarios"]:
             raise ValueError("Operating model outputs cannot be supplied as assumptions")
         burn_in.rebuild(result)
+    annual_plan.project(result)
+    if previous.get('model', {}).get('preferences', {}).get('annualPlan') or (
+        'annualPlan' in result['model']['preferences'] and previous.get('scenarios')
+    ):
+        annual_plan.verify(result, previous)
     return result

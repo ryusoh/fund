@@ -78,6 +78,16 @@ the upside separately from required corrections, rate changes and the net
 revision. A lower total can coexist with missed upside. If the prior already
 credits the cash, show where and count zero additional value.
 
+For new runs use `blind-v2` in the private inbox and follow **Blind estimates,
+fiscal plans and forecast trials** in `docs/operations/valuation-research.md`.
+Freeze the independent driver rows before opening old numbers. Reconcile
+each primary event once and quantify both signs at fixed probabilities.
+For standard annual paths run `annual_replay` in a private directory before
+sync. Reconcile every fiscal EPS and separate timing from permanent changes.
+Record the parent key, intent, review dates and source. Register scoreable
+forecasts and matched controls with `research_trials` before the outcome.
+Keep hypothetical anchor trials separate. Treat SKIP as missing evidence.
+
 ### Independent cash-flow check
 
 For onboarding, a full update, an alpha audit or a material warning,
@@ -212,7 +222,7 @@ Present:
    `actual_value`, and `unit` on resolved numeric predictions for
    `make calibration-report`. When proposing `prob`,
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
-   (`20/60/20`, `8%/5%/2%`, `25x/20x/15x`) and 1–2 held peers, and reconcile
+   (read its pinned inputs after registration) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
    Years 3–5 fade). **Anti-anchoring on probabilities:** derive `prob` from an
    outside-view base rate (business durability, balance-sheet/cycle volatility,

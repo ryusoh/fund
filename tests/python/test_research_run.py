@@ -316,3 +316,55 @@ def test_call_evidence_follows_registration_and_observation_cutoff(work, monkeyp
         assert (
             packet("internal")["earningsCalls"]["quarters"][-1]["transcript"]["status"] == "issuer"
         )
+
+
+def test_blind_v2_freeze_and_reconciliation(work):
+    root, plan, write, invoke, packet, submit = work
+    plan.update(protocol="blind-v2", registration="forecast.json")
+    for spec in plan["roles"].values():
+        for src in spec["sources"]:
+            src.update(eventId="release", kind="primary")
+    a = plan["roles"]["alpha"]
+    a["question"] = "Test prior $415"
+    first = packet("alpha")
+    assert "415" not in str(first)
+    a["sources"] *= 2
+    assert packet("alpha") == first
+    submit("alpha", error="Quantified")
+    driver = dict(
+        eventId="release",
+        channel="sales",
+        end="2027-01-31",
+        unit="USD",
+        estimate=2,
+        impactPerShare=1,
+        locator="Page 2",
+        calculation="1 x 2",
+        overlap="included",
+        reversal="lost order",
+    )
+    submit("alpha", drivers=[driver, driver], error="repeated")
+    submit("alpha", drivers=[driver])
+    submit("alpha", text="change", drivers=[driver], error="Frozen")
+    submit("downside", drivers=[dict(driver, impactPerShare=-1)])
+    assert len(packet("internal")["locked"]) == 2
+    for role in ("filings", "web", "internal"):
+        submit(role)
+    bridge = dict(
+        baseline=10,
+        up=12,
+        down=8,
+        both=9,
+        other=1,
+        final=11,
+        otherReason="rates",
+        decisions=dict(release="timing"),
+    )
+    submit("synthesis", DRAFT, bridge=bridge, error="Unreconciled")
+    bridge["final"] = 10
+    submit("synthesis", DRAFT, bridge=bridge)
+    assert packet("review")["inputs"]["synthesis"]["bridge"]["interaction"] == -1
+    submit("review", **CHECK)
+    assert invoke("note")["decision"]["action"] == "pause"
+    plan["roles"]["alpha"]["version"] = "v2"
+    assert invoke("status")["internal"] == "blocked"

@@ -1363,6 +1363,169 @@ segment must add value in the bull test or subtract it in the bear test,
 respectively. There is no minimum change to the live valuation. Preserve
 the strongest conflicting evidence even when the final forecast is flat.
 
+### Blind estimates, fiscal plans and forecast trials
+
+Use `"protocol": "blind-v2"` on all new valuation work plans. The
+unversioned format is for replaying older receipts. For each primary input
+set `kind` to `primary` and `eventId` to a stable issuer and disclosure ID.
+Have a collector prepare one dated file per event. Merge related excerpts
+before dispatch. Syndicated copies of the same release count once. The
+inbox checks duplicate bytes and conflicting event records. The collector
+still checks the contents, source identity and absence of prior estimates.
+
+Give each worker a fresh isolated context, a neutral role identifier,
+the packet and only its permitted files. Keep the plan, prior, old model,
+target price, portfolio, other answers, valuation warnings and review
+thresholds outside that context. Record model version, tool settings,
+source access and failures in the private run log. Disclose any leakage,
+retain the hold and repeat in a new context. A packet cannot enforce OS
+isolation. Run the ordinary filing, web, peer and cash-flow checks too.
+
+Each blind answer adds a nonempty `drivers` array. For example, a one-quarter
+delay to a hypothetical program might yield the following row.
+
+```json
+{
+    "eventId": "ABC-2026-Q3-call",
+    "channel": "acceptance",
+    "end": "2027-12-31",
+    "estimate": 95,
+    "unit": "USD million revenue",
+    "locator": "Issuer deck p. 6",
+    "calculation": "Defer 5 of 100 at 20% net margin and 10 million shares",
+    "impactPerShare": -0.1,
+    "overlap": "No further cut to demand, margin or exit multiple",
+    "reversal": "Customer accepts the delayed units by fiscal close"
+}
+```
+
+Freeze both answers before registration. Revisions require a new role
+version. The internal packet binds both answers and the forecast digest.
+The synthesis answer adds a `bridge` object. Value `baseline`, `up`,
+`down` and `both` with unchanged weights, horizon and discount rate.
+Put other changes in `other` with `otherReason` and reconcile to `final`.
+Supply `decisions` keyed by each unique driver event, explaining acceptance,
+rejection or deferral and remaining overlap. Review the interaction term
+and source calculations. The independent review and HOLD rules still apply.
+
+#### Rebuild an annual EPS path
+
+First run the command without a plan to print the current assumptions key.
+Use that as `parent` for the new reviewed input. Run on the frozen checkout,
+after blind registration. Supply an unused private output directory.
+
+```sh
+PY=venv/bin/python
+SNAPSHOT=data/analysis/ABC.json
+$PY -m scripts.analysis.annual_replay "$SNAPSHOT"
+$PY -m scripts.analysis.annual_replay "$SNAPSHOT" --plan "$PLAN" --as-of "$DAY" --output "$PRIVATE"
+```
+
+The plan lives in `model.preferences.annualPlan` in candidate assumptions.
+Example for a three-year forecast follows. Use actual issuer fiscal ends,
+separate planned review dates, a consistent USD basis and a verifiable
+source locator. An ADS requires `ordinaryPerADS`. The outcome availability
+date belongs to the later disclosure. Never infer it from either date.
+
+```json
+{
+    "parent": "replace with the key from the frozen snapshot",
+    "intent": "economics",
+    "reason": "New contracted volumes and approved capital plan",
+    "basis": "GAAP diluted",
+    "currency": "USD",
+    "unit": "share",
+    "source": "issuer operating bridge and reviewed annual table",
+    "ends": ["2027-12-31", "2028-12-31", "2029-12-31"],
+    "reviewDates": ["2028-03-31", "2029-03-31", "2030-03-31"],
+    "paths": { "base": { "eps": [2.1, 2.5, 2.7], "revenueB": [3.0, 3.5, 3.8] } }
+}
+```
+
+Use `migration` for a representation change, `timing` for a shift within
+the same economics, `accounting` for an explicit accounting bridge and
+`economics` for a changed operating path. Explain each changed year,
+including the offset, investment and funding impact. Reconcile the
+terminal EPS to its drivers. Supply the entire path per modeled case,
+including Base. Unplanned cases retain their existing growth inputs.
+The compiler derives the intermediate EPS, first-year anchor and stage
+rates. Optional `exitEquityPerShare` derives an equivalent exit multiple
+only without separate dilution or cash adjustments. Annual checkpoints
+use scenario mass at each rounded threshold. These are diagnostics and
+cannot replace a calibrated continuous probability distribution.
+
+Check the private reports and candidate inputs. Never copy a candidate
+straight to production. Complete scenario evidence, driver reconciliation,
+independent verification and the normal sync and diff gates. Use the
+special models for stub years, events and retired theses. An open sales guide with a missing comparable fiscal revenue row
+requires review. Investigate gaps even when
+automatic use of a vendor observation is withheld.
+
+#### Run private experiments and score first releases
+
+Use a new restricted directory per randomized study. Supply a JSON plan
+with `symbol`, `metric`, `unit`, `end`, `asOf`, `model`, `budget`, numeric
+`seed`, positive `anchor`, dated primary file paths in `sources` and unique
+neutral `sessions` in triples. Each block randomly assigns blind, 80% and
+120% prior conditions with identical evidence order within a block.
+Keep artificial priors outside the decision process. Send only individual
+packets. Return a map of packet keys to positive estimates, leaving failures
+missing. Interpret log elasticity with its completed blocks, issuer and
+event counts. Repeat with independent issuers and shuffled evidence.
+One block cannot establish a causal effect.
+
+```sh
+$PY -m scripts.analysis.research_trials assign "$STUDY" --root "$TRIAL"
+$PY -m scripts.analysis.research_trials compare "$ANSWERS" --root "$TRIAL"
+$PY -m scripts.analysis.research_trials register "$FORECAST" --root "$LEDGER"
+$PY -m scripts.analysis.research_trials observe "$FIRST_RELEASE" --root "$LEDGER"
+$PY -m scripts.analysis.research_trials report --root "$LEDGER" --as-of "$DAY"
+```
+
+Use one coordinator. Register before period end on the UTC observation
+date. Keep the same issuer, metric, accounting basis, units, end and
+predeclared horizon group. Record the forecast date in `vintage`.
+An update supplies the previous returned hash as `supersedes` and a
+`reason`. The latest eligible pre-close version is active. Earlier records
+remain replayable. A sample registration follows.
+
+```json
+{
+    "symbol": "ABC",
+    "metric": "EPS",
+    "basis": "GAAP",
+    "unit": "USD/share",
+    "end": "2027-12-31",
+    "scoreGroup": "FY1",
+    "vintage": "2026-12-28",
+    "scale": 10,
+    "threshold": 2,
+    "arms": {
+        "agent": { "point": 2, "lo": 1, "hi": 3, "p": 0.5 },
+        "history": { "point": 1.9, "lo": 1, "hi": 2.8, "p": 0.45 }
+    }
+}
+```
+
+Use a positive frozen scale. Add central 80% bounds and probability `p` of
+meeting or exceeding the threshold only when available. A point-only arm
+contributes to point errors. Inspect `metricPairs` for each loss. Freeze the prior process, history,
+guidance, blind build and same-basis consensus when available. Document
+missing controls. Additional `events` can encode `eventId`, `series`,
+`threshold`, `op` (ge or lt) and probability `p`. A conjunction uses
+`eventId`, `allOf` with component IDs and `p`. Check one vintage at a time.
+
+For a first release, copy the target identity and add `value`, source
+locator `source`, `verified` true after independent review, first public
+date `available` and UTC capture date `observed`. Preserve original units.
+For offline diagnostics use `score FILE --root DIR --as-of DAY` with arrays
+`forecasts` and `outcomes`. It does not register backdated forecasts.
+Run reports over successive observation dates and compare paired errors,
+signed misses, interval scores and Brier loss by horizon. Predeclare a
+held-out window and loss tolerances. Review issuer and fiscal clusters
+and missing controls before considering any change. These tools neither
+promote a calibration nor clear a research hold.
+
 ### Resume a private research run
 
 Use the [inbox](../../.agents/skills/research-inbox/SKILL.md) for the

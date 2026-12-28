@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import burn_in
+from scripts.analysis import annual_plan, burn_in
 from scripts.analysis.belief_gap import (
     _active_scenarios,
     evaluate_scenario_consensus_gap,
@@ -48,7 +48,7 @@ from scripts.analysis.provenance import (
     validate_thesis_commit,
 )
 from scripts.analysis.research_challenge import live_value
-from scripts.analysis.scenario_checkpoints import fiscal_ends
+from scripts.analysis.scenario_checkpoints import build_checkpoints, fiscal_ends
 from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.utils import strict_json
 
@@ -759,8 +759,34 @@ def _checkpoint_expected_map(
     return cum_probs, growths
 
 
+def _annual_parity(config: dict[str, Any]) -> dict[str, Any]:
+    gate = "CHECKPOINT_SCENARIO_PARITY"
+    try:
+        expected = build_checkpoints(dict(config, predictions=[]), datetime.date.min)
+        actual = [
+            r for r in config.get("predictions", []) if ANNUAL_CHECKPOINT_RE.match(str(r["id"]))
+        ]
+        by_id = {r["id"]: r for r in actual}
+        required = {x["id"] for x in expected}
+        active = {r["id"] for r in actual if not r.get("resolved")}
+        annual_plan.require(
+            expected and len(by_id) == len(actual) and active <= required <= by_id.keys(),
+            "Missing or duplicate fiscal IDs",
+        )
+        for ref in expected:
+            p = by_id[ref["id"]]
+            if not p.get("resolved"):
+                for field in ("claim", "unit", "target_date", "probability", "modeled_value"):
+                    annual_plan.require(p.get(field) == ref[field], f"{ref['id']} wrong {field}")
+    except (KeyError, ValueError, TypeError, ArithmeticError) as err:
+        return _make_check(gate, "FAIL", "HARD", str(err))
+    return _make_check(gate, "PASS", "HARD", "Fiscal projections and threshold masses agree")
+
+
 def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
     """Warn when unresolved annual checkpoint:* entries drift from live scenarios."""
+    if config.get("model", {}).get("preferences", {}).get("annualPlan"):
+        return _annual_parity(config)
     cum_probs, growths = _checkpoint_expected_map(config)
     if not cum_probs:
         return _make_check("CHECKPOINT_SCENARIO_PARITY", "SKIP", "WARN", "no valid scenarios")
@@ -1593,18 +1619,22 @@ def check_rev_horizon_inversion(config: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def check_annual_plan(config: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
+    try:
+        annual_plan.verify(config, previous)
+    except (KeyError, ValueError, TypeError, ArithmeticError) as error:
+        return _make_check("ANNUAL_PLAN", "FAIL", "HARD", str(error))
+    return _make_check("ANNUAL_PLAN", "PASS", "HARD", "No fiscal plan conflict")
+
+
 def check_base_under_guide(config: dict[str, Any]) -> dict[str, Any]:
-    """Warn when Base Stage-1 growth sits below an annual open guide (excluding OVER_PROMISER)."""
+    """Compare annual issuer sales guidance only against matching fiscal sales."""
     cal = evaluate_guidance_calibration(config)
     if cal is None or cal.get("cadence") != "FY":
         return _make_check(
             "BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "no annual FY guidance_history[] calibration"
         )
     open_g = _as_dict(cal.get("openGuide"))
-    init_g = _finite_float(open_g.get("initialGuideGrowth"))
-    adj_g = _finite_float(open_g.get("adjustedGrowth"))
-    if init_g is None:
-        return _make_check("BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "no open annual growth guide")
     if cal.get("regime") == "OVER_PROMISER":
         return _make_check(
             "BASE_UNDER_GUIDE_CHECK",
@@ -1612,30 +1642,28 @@ def check_base_under_guide(config: dict[str, Any]) -> dict[str, Any]:
             "WARN",
             f"regime=OVER_PROMISER ({cal.get('shrunkRatio', 1.0):.3f}x); initial guide not treated as floor",
         )
-    base = _as_dict(_scenario_map(config).get("base"))
-    growth = _as_dict(base.get("growth"))
-    stage1 = _finite_float(growth.get("nearTermCagr"))
-    if stage1 is None:
-        stage1 = _finite_float(growth.get("epsCagr"))
-    if stage1 is None:
-        return _make_check("BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "missing Base growth rate")
-    label = open_g.get("periodLabel") or f"FY{open_g.get('fiscalYear')}"
-    if stage1 < init_g - 0.02:
-        adj_txt = f" (calibrated {adj_g:+.1%})" if adj_g is not None else ""
+    plan = config.get("model", {}).get("preferences", {}).get("annualPlan", {})
+    guide = _positive_float(open_g.get("initialGuideRevB"))
+    years = [str(d)[:4] for d in plan.get("ends", [])]
+    sales = plan.get("paths", {}).get("base", {}).get("revenueB", [])
+    year = str(open_g.get("fiscalYear") or "")
+    gate = "BASE_UNDER_GUIDE_CHECK"
+    if not guide or year not in years or len(sales) != len(years) or plan.get("currency") != "USD":
         return _make_check(
-            "BASE_UNDER_GUIDE_CHECK",
+            gate,
+            "WARN" if guide and _scenario_map(config).get("base") else "SKIP",
             "WARN",
-            "WARN",
-            (
-                f"Base Stage-1 {stage1:+.1%} sits below open {label} guide "
-                f"{init_g:+.1%}{adj_txt} — audit for under-crediting"
-            ),
+            f"Missing comparable FY{year} revenue (USD billions). Review the open sales guide separately from EPS growth.",
         )
+    value = _positive_float(sales[years.index(year)])
+    if not value:
+        return _make_check(gate, "WARN", "WARN", "Invalid forecast sales")
+    gap = value / guide - 1
     return _make_check(
-        "BASE_UNDER_GUIDE_CHECK",
-        "PASS",
+        gate,
+        "WARN" if gap < -0.02 else "PASS",
         "WARN",
-        f"Base Stage-1 {stage1:+.1%} vs open {label} guide {init_g:+.1%}",
+        f"FY{year} Base revenue USD {value:.2f}B vs initial guide {guide:.2f}B ({gap:+.2%})",
     )
 
 
@@ -2526,6 +2554,7 @@ def verify_ticker(
         check_thesis_md_rationale_parity(sym, config, repo_root=repo_root),
         *check_driver_reconciliation(config, drift_threshold=drift_threshold),
         check_holding_checkpoints(sym, config, is_held=is_held),
+        check_annual_plan(config, base_cfg),
         check_checkpoint_scenario_parity(config),
         *check_scenario_edit_evidence(
             config,

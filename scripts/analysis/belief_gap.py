@@ -382,7 +382,10 @@ def resolve_scenario_eps_at_time(
         if not _is_finite_number(left):
             return None
         start = 0.0
-        for i, right in enumerate([*interim, eps * (1 + fade_cagr + dg) ** horizon]):
+        terminal = resolve_scenario_eps_at_time(eps, growth, horizon, horizon, dg=dg)
+        if terminal is None:
+            return None
+        for i, right in enumerate([*interim, terminal]):
             end = horizon - len(interim) + i
             if elapsed_years <= end:
                 return float(left + (right - left) * (elapsed_years - start) / (end - start))
@@ -1158,6 +1161,29 @@ def evaluate_scenario_consensus_gap(
     h = float(
         horizon if horizon is not None else (_to_positive_finite(prefs.get("horizon")) or 5.0)
     )
+    state = config.get("refresh", {})
+    comparison = state.get("comparableGrowth")
+    if comparison and state.get("matchedGrowth") is None:
+        ov = _dict(prefs, "overrides")
+        if (
+            comparison.get("end") == fy1.get("fiscalEnd")
+            and comparison.get("eps") == fy1_eps
+            and comparison.get("asOf") == consensus.get("asOf")
+            and comparison.get("initial") == eff_eps
+            and comparison.get("basis") == ov.get("epsBasis")
+            and comparison.get("start") == ov.get("baseEnd")
+            and comparison.get("years") == base_growth.get("nearTermYears")
+            and not eps_issue(fy1)
+        ):
+            model = resolve_scenario_eps_at_time(eff_eps, base_growth, comparison["years"], h)
+            if model and model > 0:
+                gap = fy1_eps / model - 1
+                detail = f"Same-basis FY ending {fy1['fiscalEnd']} consensus {fy1_eps:.2f} vs Base {model:.2f} ({gap:+.1%}). Diagnostic only, adoption withheld."
+                return dict(
+                    status="WARN",
+                    detail=detail,
+                    flag=dict(code="SCENARIO_CONSENSUS_GAP", detail=detail, levelGap=gap),
+                )
     if "refresh" in config and (
         config["refresh"].get("matchedGrowth") is None
         or base_growth.get("nearTermYears") != 2

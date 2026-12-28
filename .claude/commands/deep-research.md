@@ -9,6 +9,13 @@ Multi-agent parallel research for complex, thesis-affecting questions
 single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
 (WO-6b).
 
+Use the `blind-v2` protocol for new valuation runs. Follow **Blind estimates,
+fiscal plans and forecast trials** in `docs/operations/valuation-research.md`.
+Require primary event IDs and independent immutable driver answers. Pass
+only the assigned packet into each fresh context. Freeze the operating path
+before exposing earlier scenarios, market expectations or warnings. Report
+any contamination. Run randomized anchor trials separately from decisions.
+
 ## Workflow
 
 0. **Disambiguate the subject & Stage-0 triage before fan-out:** this repo is
