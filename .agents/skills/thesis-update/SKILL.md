@@ -121,6 +121,39 @@ Record the parent key, intent, review dates and source. Register scoreable
 forecasts and matched controls with `research_trials` before the outcome.
 Keep hypothetical anchor trials separate. Treat SKIP as missing evidence.
 
+### Build the operating path from quarterly evidence
+
+Before fixing any operating estimates, reconstruct the latest demand and
+cost trajectory. Compare the last two quarterly year-on-year changes with
+the earlier two. Separate seasonality, rolling comparisons, one-offs and
+changes in capacity or mix. Bridge next-quarter guidance into a full year
+using comparable quarters. Show what the remaining quarters must deliver.
+
+Build a continuation path and a break path, both quantified. On each path
+carry sales through gross profit, fixed and variable expenses, investment
+and cash conversion where disclosed. Use recent incremental or decremental
+margins to check the profit swing. Test them against utilization, mix and
+cost commitments. With separately indexed series, compare growth and
+relative margin changes only. Never subtract incompatible index levels.
+
+Assign the timing and likelihood of persistence or reversal from the
+evidence. Select the median outcome across plausible paths. Carry the
+resulting exit run rate into year two. A fade or acceleration needs an
+identified mechanism, onset and magnitude. Compare the implied profit
+change with the range of observed swings in both directions. If smaller,
+identify what absorbs the shock. If larger, identify what amplifies it.
+Quantify an upside and a downside surprise when sizing uncertainty.
+Keep missing drivers explicit. Do not force a direction or minimum move.
+
+Apply this procedure in every update, including gap and offline reviews.
+Include the full section above verbatim in the independent operating
+analyst's brief. Freeze both paths, the preferred annual levels and the
+reversal conditions before registration. Show the difference in dollars
+and percentage points, then reconcile diluted EPS and funding. If only
+annual data exist, use the available periods and disclose the limitation.
+Keep the existing evidence, blind exit and sizing gates. Use
+`historical-forecast-eval` to evaluate changes to this procedure privately.
+
 ### Blind discount rates and terminal economics before pricing
 
 **Mandatory in every valuation, gap and offline review.** Before ranking,

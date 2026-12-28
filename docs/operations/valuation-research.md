@@ -1666,6 +1666,72 @@ special models for stub years, events and retired theses. An open sales guide wi
 requires review. Investigate gaps even when
 automatic use of a vendor observation is withheld.
 
+#### Replay the fixed historical operating panel
+
+Use `historical-forecast-eval` for development comparisons of the operating
+brief. The fixtures under `valuation/forecast-eval/` contain public filing
+data and selected disclosures. Private runs, estimates and reports stay
+outside Git. Keep `research_trials` for prospective observations. Never
+backdate a historical experiment into that ledger.
+
+The three fixed fiscal series start in October 2019, December 2019 and
+January 2020. Each of six consecutive origins per issuer ends on the annual
+filing date. Statements use original USD amounts from each period's first
+SEC filing, with inventory omitted when unavailable. Match the source link,
+period end, filing date, revenue, operating income, operating cash and
+investment definition before adding a new panel version. Investment includes
+intangible purchases for the outsourced designer. The earlier quarter rows
+come from first quarterly reports. Fourth quarters use the full year less
+the first three quarters before rounding. Disclosure text and Q1 sales
+midpoints use the packet scale, latest annual sales of 100. Reject later
+disclosures and any packet that differs from the original fingerprint.
+
+The primary panel assigns three independent agents to each origin with
+seed 624105. The recognition check uses one additional agent per origin,
+seed 42138, less context and coarser indices. Treat these as separate
+studies. Never pool the 72 responses. Use a private root per arm with the
+same model, settings and tool budget. Replace the example paths and record
+the actual environment description in `MODEL`. Keep one coordinator.
+
+```sh
+PY=venv/bin/python
+EVAL=scripts.analysis.forecast_eval
+$PY -m "$EVAL" prepare "$RUN" --model "$MODEL"
+$PY -m "$EVAL" prepare "$BASELINE" --model "$MODEL" --control
+```
+
+If using a previous locked baseline, skip its preparation and collection.
+For each new arm, assign v101 through v154 and v201 through v218 once in
+numerical order. Give each worker only its own `task.txt`. Follow the skill
+for dispatch and isolation. The design stores the exact operating method.
+The control omits that block. Never give the worker any keys, results,
+hypotheses or feedback. The coordinator records the design digest externally
+before launch. A local hash verifies consistency and supplies no trusted
+timestamp or enforcement of isolation.
+
+```sh
+$PY -m "$EVAL" seal "$RUN" v101 v102 v103
+# Seal each remaining worker once, then lock the complete collection.
+$PY -m "$EVAL" lock "$RUN"
+$PY -m "$EVAL" score "$RUN" "$RUN/score.json"
+# After both complete collections are locked, compare the matched cases.
+$PY -m "$EVAL" compare "$BASELINE" "$RUN" "$RUN/paired.json"
+```
+
+Use the next fiscal year as primary and score the second year's level for
+the first five origins per issuer. The primary statistic is the median
+across equally weighted origins of 100 times the ratio of the three-agent
+median operating profit to its reported value, minus 100. Negative means
+underprediction. Check absolute errors, coverage of individual 80% intervals
+and the same statistic excluding self-reported recognition. Margin errors
+are percentage points. Cash after investment uses points of base sales.
+Check flat profit and three-year sales growth at unchanged margins on the
+full panel. The reduced packet lacks some benchmark inputs. Compare paired
+absolute error changes in percentage points, where negative means closer.
+Assess falling as well as rising results. Repeated samples overlap and the
+operating exercise cannot validate a discount rate or exit valuation.
+Reserve unseen issuers and periods for independent validation.
+
 #### Run private experiments and score first releases
 
 Use a new restricted directory per randomized study. Supply a JSON plan

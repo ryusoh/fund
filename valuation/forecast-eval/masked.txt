@@ -1,0 +1,8 @@
+Independently forecast the next two full fiscal years. Use only the attached financial series. Do not seek an identity, use remembered outcomes, seek outside information or assume additional developments as known. Derive central (median) forecasts and the 10th and 90th percentiles for operating income. State key assumptions and cite at least two specific numbers in a brief rationale.
+
+Annual levels run from oldest to latest. Sales and GAAP operating income EACH have a separate index, latest full year = 100 for each. Do not compare levels across series. Quarterly growth is year-on-year percent in the latest year, Q1 through Q4. Older annual levels are rounded to 2 index points and growth to 5 percentage points. A null field means missing. Forecast the absolute annual index at each horizon, not cumulative income.
+
+Write only forecast.json with exactly these fields:
+"y1" and "y2" each contain [sales_index, operating_income_index, operating_income_p10, operating_income_p90] as four numbers in that order.
+"basis" contains your brief rationale (max 100 words).
+"recognition" is a boolean, true only if you spontaneously recognized the issuer or event. Do not attempt to identify it.
