@@ -1,16 +1,49 @@
 ---
 name: thesis-update
-description: Rebuild investment thesis parameters from primary evidence, test upside and downside independently and reconcile the proposed levels with the prior model.
+description: Research thesis changes against a mechanical control and analyst consensus, run private shadow reviews, and implement only investor-selected assumptions.
 ---
 
 # Thesis Update Skill (/thesis-update)
 
-Update `docs/thesis/<TICKER>.md`, `valuation/assumptions/<TICKER>.json`, and
-`valuation/evidence/<TICKER>.jsonl` directly in chat with local repo tools
-(no external LLM APIs). Usage:
-`/thesis-update <TICKER> [optional: filing ref, topic, or clip]` or
-`/thesis-update <TICKER> gap` (FEP valuation/Kelly divergence audit). Design
-context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-research-engine.md`,
+## Route before reading the portfolio
+
+Use `/thesis-update <TICKER> [filing ref, topic, or clip]`,
+`/thesis-update <TICKER> gap` for FEP valuation/Kelly divergence or
+`/thesis-update <TICKER> shadow` for a private comparison. Use local tools
+and fresh contexts without external LLM APIs.
+
+**Shadow is a separate, read-only route.** Follow
+the private research instructions in `.agents/skills/thesis-update/references/shadow.md`
+and stop after its handoff. This takes precedence over every instruction
+below, including refresh, registration in shared systems, Anki, writing,
+sync and PR steps. Keep the existing snapshot, positions and holds intact.
+Never treat shadow as completed underwriting or approval to size.
+
+**Ordinary and gap reviews** keep the full underwriting process below.
+For supported issuers, run the source-only analyst step in the private
+research instructions alongside the independent investigations. Complete
+the required multiyear operating paths, blind exit work and private
+registration **before** steps 2–4 expose the Street, controls, quote or
+prior. Never substitute the one-year estimate or challenge for those
+checks. Retain the evidence, freshness, two-sided review and sizing gates. If a control is
+unavailable, explain why. For every material departure, report the matched
+expectation, new public fact, sales and margin bridge, incremental earnings,
+per-share value sensitivity, prior credit and dated falsifier. Report
+“No identifiable informational advantage” when supported. Separate the
+expected economic value, downside and hurdle entry. Trace each risk to
+its treatment in cash flows, probabilities, rates or sizing to avoid
+counting it twice. Preserve dissent and signed differences in both directions.
+
+**Investor decision before adoption.** Propose levels privately first.
+The investor chooses which assumptions to adopt. Without explicit
+authorization for the specific levels, end at the proposal, including in
+gap and zero-base mode. All later instructions to change tracked files,
+register in shared systems, sync, ship or clear a hold apply only within
+the authorized scope and after the applicable checks. Neither the agent,
+a reviewer, the Street nor a mechanical rule can authorize those changes.
+
+Design context: `docs/fermat-pascal-kelly-system.md`,
+`docs/research/compounding-research-engine.md`,
 `docs/research/fep-belief-update-design.md`.
 
 Closing a thesis keeps the issuer under independent review. Preserve the
