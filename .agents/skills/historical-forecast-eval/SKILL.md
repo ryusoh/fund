@@ -43,6 +43,15 @@ Show the two comparators, trend alone, state calibration alone and joint
 effects. Report flagged directions and no-match cases. Reusing the
 included external fixtures in future development is historical replay.
 
+For an economic constraints study add a third root with `--sample unseen`.
+Use 72 new workers per panel. Pin the method, selection order and
+abstention criteria before launch. Lock all three, then run `economics`.
+Only the original panel can supply calibration records. Compare the two
+paths with no correction, matching-state correction and selective
+correction. Check abstentions preserve the exact raw estimate. Keep the
+reduced indexed check separate. The third panel is a holdout only on
+first use. Replace it with fresh firms for future independent tests.
+
 Report signed and absolute errors, paired changes, upside and downside
 misses, recognition, interval coverage and mechanical controls. Keep the
 two horizons and the stronger masking check separate. These estimates do

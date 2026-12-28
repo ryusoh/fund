@@ -97,8 +97,8 @@ def _index(data: Row, scale: float) -> Row:
 
 class Panel:
     def __init__(self, sample: str = "primary") -> None:
-        require(sample in ("primary", "external"), "Unknown panel")
-        prefix = "external/" if sample == "external" else ""
+        require(sample in ("primary", "external", "unseen"), "Unknown panel")
+        prefix = "" if sample == "primary" else sample + "/"
         raw = _read(prefix + "statements.csv")
         self.statements = {(r["ticker"], int(r["cycle"]), r["quarter"]): r for r in raw}
         self.releases = {r["case"]: r for r in _read(prefix + "disclosures.csv")}

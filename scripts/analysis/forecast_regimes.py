@@ -66,7 +66,7 @@ def predict(panels: dict[str, Panel], runs: dict[str, tuple[Row, Row]]) -> dict[
     for sample, (plan, answers) in runs.items():
         for k, a in plan["roster"].items():
             groups[sample, a["case"], a["masked"]].append(answers[k])
-    issued: dict[str, list[Issued]] = {"primary": [], "external": []}
+    issued: dict[str, list[Issued]] = {name: [] for name in runs}
     states: dict[Forecast, str] = {}
     for sample, key, masked in sorted(
         groups, key=lambda t: (panels[t[0]].releases[t[1]]["cutoff"], t)
