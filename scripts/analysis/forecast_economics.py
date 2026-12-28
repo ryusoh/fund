@@ -82,8 +82,7 @@ def _evaluate(panel: Panel, run: tuple[Row, Row], issued: list[Issued]) -> Row:
     return dict(design=digest(plan), answers=digest(answers), **report)
 
 
-def evaluate(runs: Runs) -> Row:
-    require(set(runs) == {"primary", "external", "unseen"}, "Require three named panels")
+def checked_panels(runs: Runs) -> dict[str, Panel]:
     panels = {s: Panel(s) for s in runs}
     symbols: set[str] = set()
     for sample, (plan, _) in runs.items():
@@ -93,5 +92,11 @@ def evaluate(runs: Runs) -> Row:
         ticker = {k.split("-")[0] for k in panels[sample].releases}
         require(symbols.isdisjoint(ticker), "Issuer overlap")
         symbols.update(ticker)
+    return panels
+
+
+def evaluate(runs: Runs) -> Row:
+    require(set(runs) == {"primary", "external", "unseen"}, "Require three named panels")
+    panels = checked_panels(runs)
     issued = predict(panels, runs)
     return {s: _evaluate(panels[s], runs[s], issued[s]) for s in runs}

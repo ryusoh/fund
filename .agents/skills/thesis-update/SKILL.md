@@ -187,6 +187,17 @@ compound profit growth. Show every reason to abstain and retain the
 unadjusted estimate whenever the evidence test fails. No cross-state
 fallback or automatic update from an experimental estimate.
 
+Check for changes in demand, gross margin and operating direction with
+`scripts.analysis.operating_shifts.shifts` on the same as-of evidence.
+Use the operating shifts procedure in the guide. Show both recent
+quarterly changes, the earlier comparison, guidance conflicts and which
+signals fired. Compare sales, margin, expenses and profit at both horizons
+for the unchanged bridge, each signal alone and their combination. Test
+the mechanism against contemporary orders, pricing, mix and committed
+costs. A flag is a hypothesis. Record missing inputs, possible false
+alarms and contrary evidence. Do not infer missing margins from separately
+indexed figures, force a revision or choose a path by its valuation.
+
 Reconcile material gaps on sales, gross margin and expenses from the
 sources. Retain both original paths and explain the adopted estimate.
 Treat adjustments as diagnostics. They cannot set a price, override a

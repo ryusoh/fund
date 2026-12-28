@@ -11,6 +11,7 @@ from scripts.analysis.forecast_economics import evaluate as economics
 from scripts.analysis.forecast_errors import cases, paired, summarize
 from scripts.analysis.forecast_panel import PANEL, Panel, fingerprint, method
 from scripts.analysis.forecast_regimes import evaluate
+from scripts.analysis.forecast_shifts import evaluate as shifts
 from scripts.analysis.forecast_walk import replay
 from scripts.analysis.valuation_consensus import Row, number
 from scripts.analysis.valuation_scorecard import freeze
@@ -151,7 +152,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     setup = cmd.add_parser("prepare")
     setup.add_argument("--control", action="store_true")
     setup.add_argument("--model", required=True)
-    setup.add_argument("--sample", choices=("primary", "external", "unseen"), default="primary")
+    setup.add_argument(
+        "--sample", choices=("primary", "external", "unseen", "holdout"), default="primary"
+    )
     collect = cmd.add_parser("seal")
     for p in (
         setup,
@@ -161,6 +164,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         cmd.add_parser("walk"),
         cmd.add_parser("regimes"),
         cmd.add_parser("economics"),
+        cmd.add_parser("shifts"),
         cmd.add_parser("compare"),
     ):
         p.add_argument("root", type=Path)
@@ -169,7 +173,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     cmd.choices["regimes"].add_argument("external", type=Path)
     cmd.choices["economics"].add_argument("external", type=Path)
     cmd.choices["economics"].add_argument("unseen", type=Path)
-    for op in ("score", "walk", "compare", "regimes", "economics"):
+    for sample in ("external", "unseen", "holdout"):
+        cmd.choices["shifts"].add_argument(sample, type=Path)
+    for op in ("score", "walk", "compare", "regimes", "economics", "shifts"):
         cmd.choices[op].add_argument("output", type=Path)
     args = parser.parse_args(argv)
     root = args.root
@@ -179,6 +185,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         seal(root, args.workers)
     elif args.action == "lock":
         lock(root)
+    elif args.action == "shifts":
+        runs = {s: locked(getattr(args, s)) for s in ("external", "unseen", "holdout")}
+        freeze(args.output, shifts(dict(primary=locked(root), **runs)))
     elif args.action == "economics":
         freeze(
             args.output,
