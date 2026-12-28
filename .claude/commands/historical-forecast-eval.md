@@ -51,6 +51,16 @@ correction. Check abstentions preserve the exact raw estimate. Keep the
 reduced indexed check separate. The third panel is a holdout only on
 first use. Replace it with fresh firms for future independent tests.
 
+For operating shifts add a fourth root with `--sample holdout`. Freeze
+the three signal rules, issuer queue and cutoffs before extraction. Use
+fresh workers on all four panels, 288 assignments. Check fiscal scope
+against original filings before dispatch. Run `shifts` after all four
+locks. Compare all eight subsets on the same forecasts against the raw
+economic bridge and sealed analysts. Separate missing signals from no
+trigger. Score detection only after issuance, including missed and
+wrong-way signals. The masked check supports demand only. The fourth
+panel becomes replay after first use. Reserve new firms for new claims.
+
 Report signed and absolute errors, paired changes, upside and downside
 misses, recognition, interval coverage and mechanical controls. Keep the
 two horizons and the stronger masking check separate. These estimates do

@@ -1982,6 +1982,71 @@ issuers and masks. Compare the analyst and selective policy on identical
 sealed responses. Withhold outcomes until the scoring pass except for
 eligible training records.
 
+#### Test operating shifts
+
+Run `scripts.analysis.operating_shifts.shifts(packet, masked, midpoint)`
+on the same origin evidence as the economic bridge. Use the full packet
+when comparable. The result retains two years of sales, expenses, gross
+margin and operating income for each enabled subset. Treat both the
+independent model and the analyst as benchmarks. Never select the most
+favorable or least favorable outcome automatically. These thresholds
+are precommitted diagnostic assumptions. They do not constrain revisions.
+
+- **Demand (D).** Subtract mean first-half sales growth from each of Q3
+  and Q4 sales growth. Use year-over-year rates. Both differences must
+  exceed or equal the larger of five percentage points and the unscaled
+  median absolute deviation of the four annual growth rates, with common
+  sign. Require any next Q1 guidance growth to be on that side of the
+  first-half rate. Add half the second-half acceleration relative to
+  the first half to the original recent median growth. Bound the absolute
+  extra step by the larger of five points and the largest absolute annual
+  rate. Floor the growth factor at zero. Substitute the guided quarter
+  once, preserve both ceilings and carry the changed sales level into
+  year two at the original compound growth rate.
+- **Gross margin (M).** Require same-direction year-over-year changes
+  in gross profit divided by sales in both Q3 and Q4. Each absolute move
+  must reach the larger of one point and the median absolute deviation
+  of four annual margin changes. Use the latest annual margin plus the
+  mean of these two moves in both years, within observed quarterly bounds.
+- **Turn (T).** Divide each quarterly year-over-year operating income
+  change by the corresponding prior-year sales. Require the first-half
+  mean to reach one percentage point in one direction, then both Q3 and
+  Q4 to reach one point in the other direction. Mean second-half sales
+  growth or gross margin change must support the new direction. Shift
+  annual operating expense by twice the year-over-year change in total
+  second-half expense. Retain the original variable slope and apply the
+  R&D floor after shifting. This tests a recurring cost change and can
+  misread impairments and transitory charges.
+
+Compute sales, then margin, then expenses once for each subset. Compare
+to the original unadjusted bridge. Only D is measurable on the coarsened
+indices. Use the rounded guidance rate there without quarterly level
+substitution. Mark unavailable components explicitly. The sealed analyst
+is the fallback when the original bridge lacks support. Do not feed
+outcomes into the rule or fit calibration on shifted paths.
+
+```sh
+$PY -m "$EVAL" prepare "$HOLDOUT" --sample holdout --model "$MODEL"
+# Prepare three fresh earlier panels as above. Collect once and lock each.
+$PY -m "$EVAL" lock "$HOLDOUT"
+$PY -m "$EVAL" shifts "$RUN" "$EXTERNAL" "$UNSEEN" "$HOLDOUT" "$RUN/shifts.json"
+```
+
+Here GGG, POOL and WSO are the fourth group. Match quarterly scope and
+first SEC accessions before assigning the packets. POOL's year-end sales or gross profit
+reconciliations for 2019 through 2023 differ by up to one USD thousand
+from the quarterly tables. Keep first-filed numbers throughout. Keep the old
+groups separate from the fresh issuer group, with no holdout calibration.
+
+Only after forecasting, test Y1 D against realized annual growth minus
+the earlier first-half rate at the frozen threshold, M against annual
+gross margin change at its threshold, and T against a change in annual
+operating income of at least one percent of base sales opposite the
+earlier direction. These are annual proxies, not within-year onset dates.
+Include misses, false alarms, opposite directions, triggered-only effects,
+all origins, and paired movements versus analyst and bridge. Separate
+horizons and masks. Retain the original guard diagnostics and intervals.
+
 #### Run private experiments and score first releases
 
 Use a new restricted directory per randomized study. Supply a JSON plan
