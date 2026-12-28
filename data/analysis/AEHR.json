@@ -1215,7 +1215,7 @@
             "Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims, plus Section 382 NOL testing after FY26 ATM turnover.",
             "Which designs require package-only, wafer-only or dual screening? Verify powered sites, hours, reuse, paid upgrades and repeat kits per route."
         ],
-        "as_of": "2026-12-26T00:00:00Z",
+        "as_of": "2026-12-28T07:46:14Z",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -1248,6 +1248,21 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426003348/aehr_10q.htm",
             "reviewed_date": "2026-12-26",
             "note": "Reviewed Q3 FY2026 10-Q operating loss (-$4.229M) to ground actual trailing-four-quarter taxed operating EPS for quarterly TTM checkpoints."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_8k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Rechecked Item 2.02 and Exhibit 99.1 against the November 2 release. The $150M FY27 outlook includes the first quarter. The $109.3M effective backlog as of November 1 includes bookings received after September 25 through November 1."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Reconciled the separate June transition period, Q1 operating income, diluted shares, receivable and inventory cash uses, and unrestricted cash. No new quarterly result."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "reviewed_date": "2026-12-28",
+            "note": "Rechecked the FY26 earnings and backlog definitions. Shipment schedules can change. Depreciation lives of four to five years for test equipment do not establish customer renewal rates."
         }
     ],
     "predictions": [
@@ -1624,6 +1639,23 @@
                 "Interpolating Q3 FY27 TTM checkpoints from annualized Q1 EPS rather than trailing-4Q EPS, which caused a -33% false miss from Q4 FY26 losses.",
                 "Leaving Bear terminal equity below its own FY31 cash ($2.45/sh vs $87.4M cash) and taxing Bear interest during -$14.85M operating losses, which artificially crushed the geometric limit to $10.52.",
                 "Applying an 11.5% perpetual CoE and $17M bubble-price Base cash SBC alongside a $175M FY28 Base (-24% vs Street) that stalled FY31 Base at 1.06x FY28 consensus."
+            ],
+            "expected_outcomes": {
+                "multiple_wins": 0.2,
+                "measured_deployments": 0.55,
+                "design_loss_downturn": 0.25
+            },
+            "review_date": "2027-01-31",
+            "artifact_path": "docs/thesis/AEHR.md"
+        },
+        {
+            "date": "2026-12-28",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "At the December 24 close of $50.70, the FY31 model gives $33.93 at 6.5% and $27.05 at 12%. The quote requires 58.0% annual Base operating EPS growth or a 38.44x Base operating exit multiple at 6.5%, changing one input at a time. The second Sonoma program is already reflected in the fleet. Keep the research hold pending paid repeat capacity and positive full-year cash flow before and after stock compensation.",
+            "alternatives_rejected": [
+                "Moving the entire Bear weight proportionally to the other two outcomes still gives only $44.20 at 6.5%.",
+                "Applying the growth from annualized Q1 earnings beyond FY31 assumes another ramp after the capacity build. Revisit on additional production orders, sustained margins and documented replacement demand."
             ],
             "expected_outcomes": {
                 "multiple_wins": 0.2,

@@ -328,6 +328,24 @@ Source: `docs/research/tickers/aehr-initial-thesis.md` (2026-10-12).
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-28 – What would justify the December 24 close?
+
+**WATCH. Keep the research hold.** The $50.70 close exceeded the probability-weighted value of $33.93 at 6.5%. Even if Bear falls from 25% to zero and Bull and Base absorb its weight in proportion, the result is $44.20. The quote needs a larger payoff or a different mix of production wins.
+
+| Return required | Present value | Implied Bear weight | Implied Base EPS growth | Implied Base operating P/E |
+| --------------- | ------------: | ------------------: | ----------------------: | -------------------------: |
+| 6.5%            |        $33.93 |              −15.8% |                   58.0% |                     38.44× |
+| 12%             |        $27.05 |              −47.2% |                   70.8% |                     54.50× |
+
+Each column solves for one change over 4.5 years. Negative weights are infeasible. At the existing 17.55× multiple and $8.32 cash credit, Base needs $4.24 of FY31 taxed operating EPS to match the quote at 6.5%. That takes roughly $729M of sales at the modeled 19.52% after-tax operating margin, above even Bull's $560M. At Base sales of $332.75M it requires a 42.75% after-tax operating margin, or 57.0% before tax, above the 48% gross margin.
+
+- **Test the ramp.** The [November outlook](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_ex991.htm) leaves $116.993M after Q1 to reach $150M. If 85% of the $109.3M effective backlog ships and earns revenue by June 25, another $24.09M must convert. November's figure already includes $8.4M booked after quarter-end. The $127M calibration uses July's $140M midpoint and three earlier years. The current outlook is $150M. The [December 1 OpenLight order](https://www.aehr.com/2026/12/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics/) covers one production cell and its initial contacts. No price or repeat order was disclosed.
+- **Count the second processor once.** Base already increases annual Sonoma shipments from 158 to 199 equivalents. At $0.30M plus one $0.10M kit each, that adds $16.4M in FY28. Qualification alone does not establish another $16M beyond this increase. Look for additional paid systems after reuse. Check Q2 sales against $39M, orders against shipments and collections against the [September filing](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm). The two largest customers supplied 72.6% of Q1 sales. Receivables and inventory absorbed $19.72M before offsets.
+- **Separate recovery from durable growth.** Annualized Q1 taxed operating EPS of $0.541 grows 32.8% annually to $1.94, but FY30–31 growth is 10.8%. Extending the recovery rate into the terminal period would capitalize the same expansion twice. A two-, six- or ten-year fade from 11% growth at 40% incremental return gives 15.83×, 17.55× or 19.24×. The 38.44× case requires the operating discount rate to fall from 10% to about 6.56% at six years. Revisit duration when a replacement cycle shows retention, pricing and returns after investment.
+- **Check the historical alternative.** The [fiscal series](../../valuation/pe-history/AEHR.json) starts in FY1998 because the August 1997 IPO followed that year's fiscal close. Only nine of 29 years have positive diluted GAAP EPS. Their median is 24.65×. Comparing total equity to operating EPS gives 27.45×, 21.85× and 29.57× in Bull, Base and Bear. Only Bear exceeds its historical boundary. Moving it to the median reduces fair value by $0.13 to $33.80. Its $2.75 of accessible cash accounts for most of the ratio on $0.14 of earnings. Retain the separate cash calculation pending collections and inventory recovery. Historical net EPS includes financing and tax effects, including the FY24 tax benefit.
+
+Recheck by January 31, 2027. Require positive full-year free cash flow both before and after stock compensation, repeat orders and renewed underwriting before sizing. The official call replay requires registration. Call-only claims remain unverified.
+
 #### 2026-12-26 – How much CPO spending reaches Aehr?
 
 **A higher port forecast adds about $0.08 per share to the 12% hurdle price.** A second paid test on externally lit PICs matters more. The high-intensity sensitivity adds $1.43 per share. Keep the existing reference and research hold pending evidence of customer test times, spare capacity and repeat orders.
