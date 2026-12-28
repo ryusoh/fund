@@ -27,26 +27,25 @@ def prepare_historical_prices():
         return
 
     # Load data
-    prices_df = pd.read_parquet(prices_path)
-    prices_df.reset_index(inplace=True)
-    prices_df.rename(columns={'index': 'date'}, inplace=True)
+    prices_df = pd.read_parquet(prices_path).reset_index()
+    prices_df = prices_df.rename(columns={'index': 'date'})
     prices_df = prices_df.melt(id_vars=['date'], var_name='symbol', value_name='price')
 
     if os.path.exists(overrides_path):
         overrides_df = pd.read_parquet(overrides_path)
-        overrides_df.rename(columns={'ticker': 'symbol', 'adj_close': 'price'}, inplace=True)
+        overrides_df = overrides_df.rename(columns={'ticker': 'symbol', 'adj_close': 'price'})
         prices_df = pd.concat([prices_df, overrides_df], ignore_index=True)
 
-    prices_df.drop_duplicates(subset=['date', 'symbol'], keep='last', inplace=True)
+    prices_df = prices_df.drop_duplicates(subset=['date', 'symbol'], keep='last')
 
     # --- Data Cleaning and Normalization ---
 
     # 1. Handle dates
     prices_df['date'] = pd.to_datetime(prices_df['date'], errors='coerce')
-    prices_df.dropna(subset=['date'], inplace=True)
+    prices_df = prices_df.dropna(subset=['date'])
 
     # 2. Handle symbols
-    prices_df.dropna(subset=['symbol'], inplace=True)
+    prices_df = prices_df.dropna(subset=['symbol'])
     SYMBOL_ALIASES = {
         'BRKB': 'BRK-B',
     }
@@ -54,9 +53,8 @@ def prepare_historical_prices():
 
     # 3. Handle price NaN/nulls
     prices_df['price'] = prices_df['price'].replace({np.nan: None})
-    prices_df.dropna(
-        subset=['price'], inplace=True
-    )  # Drop rows where price is None/NaN after conversion
+    # Drop rows where price is None/NaN after conversion
+    prices_df = prices_df.dropna(subset=['price'])
 
     # --- Dictionary Creation ---
 

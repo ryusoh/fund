@@ -192,7 +192,7 @@ def main():
         f"\nProcessed {len(date_range)} days. Found {len(processed_records)} valid daily snapshots."
     )
     df_pnl = pd.DataFrame(processed_records).set_index("date")
-    df_pnl.sort_index(inplace=True)
+    df_pnl = df_pnl.sort_index()
 
     if "value_usd" in df_pnl.columns:
         cols = sorted(df_pnl.columns.tolist())
