@@ -520,21 +520,23 @@ def test_parent_forecast_does_not_score_or_blend_consolidated_cash():
     assert len(settle(forecast, statement, date(2026, 3, 1))) == 2
 
 
-def dated_plan():
-    p = plan()
+def dated_plan(p=None):
+    if p is None:
+        p = plan()
+        p["asOf"] = "2025-12-25"
+    first = p["baseYear"] + 1
     access = dict(operating=2, restricted=1, delay=2, required=0.1, recovery=0.8, **{"yield": 0})
     p.update(
         version=2,
-        asOf="2025-12-25",
-        stubThrough="2025-12-25",
+        stubThrough=p["asOf"],
         currentNetCash=10,
         access=access,
         elapsedFlow=7,
         paidDividends=0,
-        fiscalEnds=[f"{i}-12-31" for i in range(2025, 2033)],
+        fiscalEnds=[f"{i}-12-31" for i in range(first, first + 8)],
     )
     for case in p["cases"].values():
-        case["years"].append(dict(case["years"][-1], year=2032))
+        case["years"].append(dict(case["years"][-1], year=first + 7))
         for y in case["years"]:
             y["access"] = access
     return p
