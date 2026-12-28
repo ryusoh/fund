@@ -8,10 +8,10 @@ import pytest
 import yaml  # type: ignore[import-untyped]
 
 from scripts.agents import codex_approval as approval
+from scripts.agents import release
 
 REPO = "owner/repo"
 HEAD = "a" * 40
-FILE = {"filename": "docs/job.md", "status": "modified"}
 BOT = {"id": 41898282, "type": "Bot", "login": "github-actions[bot]"}
 
 
@@ -27,7 +27,6 @@ def snapshot(**changes):
         headRefOid=HEAD,
         headRepository={"nameWithOwner": REPO},
         author={"login": "owner"},
-        changedFiles=1,
         reviewDecision=None,
         labels=connection(),
         reviewRequests={"totalCount": 0},
@@ -59,12 +58,24 @@ def run(monkeypatch, *responses):
 def test_approve_only_verified_head(monkeypatch):
     reviews = [[dict(user=BOT, state="APPROVED", commit_id="older")]]
     comments = [[summary()]]
-    args = run(
-        monkeypatch, snapshot(), reviews, comments, [FILE], reviews, comments, snapshot(), {}
-    )
+    args = run(monkeypatch, snapshot(), reviews, comments, reviews, comments, snapshot(), {})
     assert args[:4] == ("api", "--method", "POST", "repos/owner/repo/pulls/8/reviews")
     assert "event=APPROVE" in args and f"commit_id={HEAD}" in args
     assert not approval.merge.authorized(REPO, BOT)
+
+
+def test_protected_review_does_not_grant_human_signoff(monkeypatch):
+    pr = snapshot(reviewDecision="REVIEW_REQUIRED")
+    comments = [[summary()]]
+    args = run(monkeypatch, pr, [[]], comments, [[]], comments, pr, {})
+    assert "event=APPROVE" in args and f"commit_id={HEAD}" in args
+    assert "human sign-off" in args[-1]
+
+    reviews = [[dict(user=BOT, state="APPROVED", commit_id=HEAD)]]
+    monkeypatch.setattr(release.subprocess, "check_output", Mock(return_value=json.dumps(reviews)))
+    paths = ["data/analysis/AEHR.json", "js/pages/analysis/decision.js"]
+    with pytest.raises(SystemExit, match="requires independent human approval"):
+        release.report(paths, HEAD, 8)
 
 
 @pytest.mark.parametrize(
@@ -97,12 +108,8 @@ def test_scope(monkeypatch, pr):
             [[[dict(user=BOT, state=state, commit_id=HEAD)]], [[summary()]]]
             for state in ("APPROVED", "DISMISSED", "CHANGES_REQUESTED", "PENDING")
         ],
-        [[[]], [[summary()]], []],
-        [[[]], [[summary()]], [dict(FILE, status="renamed")]],
-        [[[]], [[summary()]], [dict(FILE, status="renamed", previous_filename="index.html")]],
-        [[[]], [[summary()]], [dict(FILE, filename="scripts/agents/codex_approval.py")]],
-        [[[]], [[summary()]], [FILE], [[]], [[]]],
-        [[[]], [[summary()]], [FILE], [[]], [[summary()]], snapshot(headRefOid="new")],
+        [[[]], [[summary()]], [[]], [[]]],
+        [[[]], [[summary()]], [[]], [[summary()]], snapshot(headRefOid="new")],
     ],
 )
 def test_no_write(monkeypatch, tail):
