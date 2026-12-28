@@ -16,6 +16,13 @@ only the assigned packet into each fresh context. Freeze the operating path
 before exposing earlier scenarios, market expectations or warnings. Report
 any contamination. Run randomized anchor trials separately from decisions.
 
+For an inbox follow-up apply **Independent research after thesis closure**
+in `docs/operations/valuation-research.md`. Give each blind worker only
+its packet and primary texts. Ask how a new business case could work even
+without the original catalyst. Use the filings, web, internal comparison
+and fresh confirmation roles below. Record that version privately in the
+inbox. A follow-up cannot register a valuation or release a hold.
+
 ## Workflow
 
 0. **Disambiguate the subject & Stage-0 triage before fan-out:** this repo is

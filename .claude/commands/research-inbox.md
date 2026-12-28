@@ -47,6 +47,27 @@ including existing PRs, before starting new work. Always surface every Gate 1,
 critical alert and cap decision first. With no fresh evidence or pending
 decisions, keep the private digest short.
 
+## Keep researching closed theses
+
+Every research pass, including quiet publications, inspect the separate
+`followups.queue` from capture. Process every due or unfinished
+`RESEARCH_PENDING` follow-up in the parallel research waves, even with zero
+shares, a zero cap, negative EPS, retired scenarios or no ordinary task.
+Check new filings, earnings, delivery, customer and financing disclosures.
+Register material evidence with `followup event` before starting a case.
+Check the event scan, coverage gaps and publication age. On a read-only
+pass report `followupCandidates` as unverified against the private clock.
+Never infer that no work is due from an empty warning list.
+
+Follow **Independent research after thesis closure** in
+`docs/operations/valuation-research.md`. Send only one sanitized primary
+packet per fresh worker. Freeze the strongest new business case and the
+independent downside before comparing with old assumptions. Keep unresolved
+milestones open. Require fresh confirmation of the version and review the
+matched issuer and benchmark results weekly. Back up the private journal
+after each change. Leave old decisions, ordinary tasks, research holds,
+sizing and trading authority untouched.
+
 ## Recurring warnings
 
 On every hourly pass including weekends, run

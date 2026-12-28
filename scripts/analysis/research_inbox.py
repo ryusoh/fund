@@ -15,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from scripts.analysis import monitor_warnings, research_run
+from scripts.analysis import monitor_warnings, research_followup, research_run, research_watch
 from scripts.analysis import triage_brief as triage
 from scripts.analysis.price_shocks import compute_latest_move, parse_price_series
 from scripts.analysis.risk_alerts import reference_status, valuation_digest
@@ -259,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         "warnings",
         help="Read active WARNs at the last validated publication without opening the journal.",
     )
+    research_followup.arguments(commands.add_parser("followup"))
     capture = commands.add_parser("capture")
     capture.add_argument("--backfill", action="store_true")
     update = commands.add_parser("record")
@@ -272,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "warnings":
             head = triage._git("rev-parse", "HEAD")
-            rev, report, _ = _publication(head)
+            rev, report, configs = _publication(head)
             print(
                 json.dumps(
                     dict(
@@ -280,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
                         publication=rev,
                         asOf=report["asOf"],
                         warnings=monitor_warnings.queue(report["alerts"]),
+                        followupCandidates=research_watch.candidates(configs),
                     ),
                     indent=2,
                 )
@@ -289,9 +291,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "work":
             print(json.dumps(research_run.run(journal.parent, args), indent=2))
             return 0
+        if args.command == "followup":
+            rev, report, configs = _publication(triage._git("rev-parse", "HEAD"))
+            print(
+                json.dumps(
+                    research_followup.execute(journal, rev, report, configs, _read, args), indent=2
+                )
+            )
+            return 0
         if args.command == "capture":
             head = triage._git("rev-parse", "HEAD")
-            rev, report, _ = _publication(head)
+            rev, report, configs = _publication(head)
             if not journal.exists():
                 journal.touch(mode=0o600, exist_ok=False)
             tasks = triage.capture_inbox(
@@ -307,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
                         publication=rev,
                         asOf=report["asOf"],
                         tasks=sorted(tasks, key=_rank),
+                        followups=research_followup.execute(journal, rev, report, configs, _read),
                     ),
                     indent=2,
                 )
