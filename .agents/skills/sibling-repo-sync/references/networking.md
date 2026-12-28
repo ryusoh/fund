@@ -4,10 +4,8 @@ JS + Python; no `.pre-commit-config.yaml`. CI gate:
 `make precommit` (on macOS: `make precommit-docker`, because raw-socket
 tests fail on host; host `make test-py`/`lint`/`thinking-check` need
 `PY=/Users/lz/dev/.venv/bin/python3` when system `python3` lacks
-`pytest`/`xenon`; on host `make fmt-check` runs `prettier --check .` and
-trips on `.mypy_cache/` once mypy has run, so invoke
-`lint thinking-check bot-pr-check type test test-py sync-check` directly when
-skipping Docker). `precommit-docker` exits 0 amid noisy logs — judge by
+`pytest`/`xenon`; Prettier excludes
+`.mypy_cache/`). `precommit-docker` exits 0 amid noisy logs — judge by
 exit code; the image build reuses cached apt/pip/npm layers (it no longer
 copies the source tree — the run bind-mounts it over /app), so only
 dependency-manifest changes pay a multi-minute rebuild, and the gate run
@@ -26,6 +24,6 @@ root `research/` courseware Markdown excluded from the link contract.
 Generated outputs: `coverage/`, `adblock/dist/`, `nas_proxy/out/`,
 `.claude/commands/`, command logs. No `.agents/hooks.json` (hooks live in
 `.agents/settings.json`), `xenon` excludes `tools/`, and `tools/` lacks
-`__init__.py` (`mypy --explicit-package-bases` required). No HTML entrypoints,
-no `visual-ui.md`, and single-agent `research-agent` (local courseware
+`__init__.py` (`mypy --explicit-package-bases` required). The extension UI uses
+`adblock/popup.html`. No `visual-ui.md`. Single-agent `research-agent` (local courseware
 search).

@@ -48,6 +48,7 @@ PR; sibling repos likewise):
    Title is a Conventional Commit subject ≤ 72 chars (squash merges use it
    verbatim); the body carries what & why, verification commands with
    pasted results, and "no visual surface" (or a draft visual-review note).
+   Publish PR artifacts per `docs/agents/parallel-work.md` for substantive changes and refresh after checks and review.
 2. Wait for green with
    `gh pr checks <N> --repo <owner/repo> --watch` (exits non-zero on
    failure; run it in a background task for long suites). Never parse the
