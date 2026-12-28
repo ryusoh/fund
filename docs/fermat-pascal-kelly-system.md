@@ -916,12 +916,12 @@ $$
       of at least 24, Bull below the median and Bear above it. The lower
       bound has its own `EXIT_PE_BELOW_P25` warning. `EXIT_PE_SCENARIO_RANGE`
       covers the other bounds. `EXIT_PE_ANNUAL_RANGE` independently tests
-      all four against optional `exitPeHistory` with a source and at least
-      ten consecutive `annual` rows of year, split-consistent close and
-      positive dilutedEps ending one or two years before the snapshot.
-      These retrospective observations stay separate from point-in-time
-      history. Missing coverage yields SKIP. Reconcile differences in EPS
-      basis, funding and growth duration before accepting an outlier.
+      all four against annual diluted P/E. The separate
+      [IPO coverage and dollar comparison](operations/valuation-research.md#exit-pe-since-ipo)
+      uses sourced fiscal closes and compares the total equity multiple,
+      including separate exit cash. Incomplete history stays visible and
+      blocks research approval even when a legacy range check skips.
+      These sensitivities leave the selected valuation unchanged.
     - Calibration flags large event errors of either sign and tests signed
       surprises grouped by independenceGroup. Positive surprise means a
       better investment outcome than forecast. Strong one-way evidence

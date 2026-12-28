@@ -141,6 +141,31 @@ multiples. Report the prior, independent, reviewed and proposed live values,
 the drivers of disagreement and any unmatched horizons. Report the result
 even when the best-supported decision is to leave the model unchanged.
 
+**Required exit P/E table in every final answer, including gap and offline
+reviews.** After freezing, run the targeted verifier below. Repeat after sync
+on the selected model. Read `tickers[0].exitPeAudit` even on PASS. Show:
+
+- IPO year and source, last completed fiscal year, positive observations,
+  missing years, losses and basis exceptions. Retrieve missing fiscal closes
+  and matching split-adjusted diluted EPS from public records. Record sources
+  in `valuation/pe-history/<TICKER>.json` per the research guide. Never call
+  a partial series complete or an annual minimum an intraday low.
+- Annual minimum and year, P25/median/P75, and the separate recent window.
+  For Bull/Base/Bear show stated P/E, cash credit, equity P/E, historical
+  boundary and signed weighted dollars per share. Give selected fair value,
+  annual and recent alternative fair values and signed gaps, even if zero.
+  Show Base at the annual minimum and median as separate sensitivities.
+  Use the available partial sample and label gaps if history is incomplete.
+- Reprice the historical alternative before deciding. Identify the operating
+  evidence, duration or return assumption and falsifier that favor the
+  selected level. Rebuild unsupported assumptions. Leave unresolved cases
+  on HOLD. Never add cash twice or impose a historical floor.
+
+Archive the exact final `exitPeAudit` in private `validation.json` alongside
+`requests`. Reconcile `decisions.exitPeAudit` against `terminal` or `rates`.
+Missing numerical comparisons, stale results and incomplete coverage block
+approval. A qualitative explanation alone cannot clear the review.
+
 Use the same baseline for every check. Require
 `verify_thesis --ticker <TICKER> --base-ref <sha> --underwriting-run <dated-run> --json`
 and `researchStatus=REVIEWED` before sizing. Preserve risk limits. A gap
@@ -484,7 +509,8 @@ basis or position sizing. **Freeze the operating cases first.** If the
 trigger already revealed price or weight, have a fresh analyst build
 from primary facts. For a price-only diagnostic label the result
 price-aware and leave fundamental inputs untouched. Keep any missing
-independent coverage explicit.
+independent coverage explicit. Include the required exit P/E table from
+`exitPeAudit` in the final answer even when no assumption changes.
 
 1. **Check the data and compare the market.** Inspect `DEEP_VALUE`,
    `OVERVALUED`, sizing and journal conflicts in both directions.
@@ -618,7 +644,8 @@ old authored anchors as `Drift: none`.
    `guidance_calibration.py`, open FY guidance, backlog and addressable demand.
    Inspect each P/E warning by scenario and window. Low Bull or Base multiples
    can miss upside. High Base or Bear multiples can overstate resilience.
-   Check both directions against cash flows. Missing history stays `SKIP`.
+   Check both directions against cash flows. Include the required exit P/E
+   table above even if a legacy history check returns `SKIP`.
 3. Document an actual `drivers`-backed rebuild with `"reanchor": true`
    in `decision_journal`. Explain the source and arithmetic behind the
    full change. Reserve that marker for genuine rebuilds.

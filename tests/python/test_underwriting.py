@@ -342,6 +342,9 @@ def test_review(tmp_path, monkeypatch, capsys):
     }
     (tmp_path / "validation.json").write_text(json.dumps(c))
     assert r.verify(tmp_path, cfg)["shadowHorizons"]
+    missing_history = r.verify(tmp_path, cfg, exit_pe_audit={"holds": []})
+    assert "refresh validation.exitPeAudit from the targeted verifier" in missing_history["holds"]
+    assert "shadowHorizons" not in missing_history
     assert gate._handle_check(args) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["researchStatus"] == "REVIEWED"

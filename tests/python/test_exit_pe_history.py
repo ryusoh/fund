@@ -1,0 +1,202 @@
+"""IPO coverage, signed equity repricing and independent research holds."""
+
+import json
+from copy import deepcopy
+
+import pytest
+
+from scripts.analysis import (
+    belief_gap,
+    underwriting_review,
+    verify_thesis,
+)
+from scripts.analysis import exit_pe_history as history
+
+
+def company():
+    return dict(
+        symbol="XYZ",
+        meta=dict(asOf="2026-12-27T18:00:00Z"),
+        model=dict(preferences=dict(horizon=5, benchmark=dict(value=0.065))),
+        market=dict(
+            price=35,
+            eps=2.0,
+            dividendYield=2,
+            historicalMultiples=dict(peP25=10, peMedian=15, peP75=20, sampleCount=105),
+        ),
+        scenarios=[
+            dict(
+                id=name,
+                name=name.capitalize(),
+                prob=prob,
+                growth=dict(epsCagr=0),
+                valuation=dict(exitPe=pe, exitCashPerShare=cash),
+            )
+            for name, prob, pe, cash in [
+                ("bull", 0.25, 18, 4),
+                ("base", 0.5, 10, 6),
+                ("bear", 0.25, 8, 2),
+            ]
+        ],
+        exitPeHistory=dict(
+            ipoYear=2015,
+            fiscalEndMonth=12,
+            ipoSource="https://example.com/ipo",
+            source="Split-adjusted issuer statements and fiscal closes",
+            annual=[dict(year=2015 + i, close=2 * (16 + i), dilutedEps=2) for i in range(11)],
+        ),
+    )
+
+
+def test_dollar_gap_removes_cash_once_and_never_changes_the_selected_forecast(tmp_path):
+    cfg = company()
+    snapshot = deepcopy(cfg)
+    audit = history.audit(cfg, "XYZ", tmp_path)
+    assert audit["holds"] == [] and cfg == snapshot
+    multiplier = (1.02 / 1.065) ** 5
+    assert audit["fair"] == pytest.approx((0.25 * 40 + 0.5 * 26 + 0.25 * 18) * multiplier)
+    annual = audit["annual"]
+    assert (annual["minimumYear"], annual["minimum"], annual["through"]) == (2015, 16, 2025)
+    assert [annual[k] for k in ("p25", "median", "p75")] == [18.5, 21, 23.5]
+    assert annual["belowMinimum"] == ["base", "bear"]
+    assert annual["minimumBaseDelta"] == pytest.approx(3 * multiplier)
+    assert annual["medianBaseDelta"] == pytest.approx(8 * multiplier)
+    assert annual["gaps"]["base"]["targetPe"] == 18.5
+    assert annual["gaps"]["base"]["turns"] == pytest.approx(5.5)
+    assert annual["gaps"]["bull"]["delta"] == pytest.approx(0.5 * multiplier)
+    assert annual["delta"] == pytest.approx(6 * multiplier)
+    assert annual["alternativeFair"] == pytest.approx(
+        (0.25 * 42 + 0.5 * 37 + 0.25 * 18) * multiplier
+    )
+    assert audit["recent"]["delta"] == 0
+    assert audit["cases"]["base"]["statedPe"] == 10
+    assert audit["cases"]["base"]["cash"] == 6
+    assert audit["cases"]["base"]["equityPe"] == pytest.approx(13)
+    assert "IPO 2015" in history.summary(audit)
+
+
+def test_offsetting_and_negative_effects_keep_their_signs(tmp_path):
+    cfg = company()
+    for s, pe in zip(cfg["scenarios"], (19, 21, 23), strict=True):
+        s["valuation"] = dict(exitPe=pe)
+    audit = history.audit(cfg, "XYZ", tmp_path)
+    annual = audit["annual"]
+    assert annual["gaps"]["bull"]["delta"] > 0
+    assert annual["gaps"]["bear"]["delta"] < 0
+    assert annual["delta"] == pytest.approx(0)
+    assert annual["minimumBaseDelta"] < 0
+    assert audit["recent"]["gaps"]["base"]["turns"] == pytest.approx(-1)
+    assert audit["recent"]["alternativeFair"] < audit["fair"]
+
+
+def test_fiscal_year_losses_dilution_and_partial_window(tmp_path):
+    cfg = company()
+    raw = cfg.pop("exitPeHistory")
+    raw.update(symbol="XYZ", ipoYear=2010, fiscalEndMonth=10)
+    raw["annual"] += [dict(year=y, close=3, dilutedEps=e) for y, e in [(2012, 0), (2013, -1)]]
+    raw["annual"].append(dict(year=2014, close=10, legacyEps=0.5))
+    cfg["model"]["preferences"].update(dilutionRate=0.02, horizon=4.75, cashHaircut=0.5)
+    cfg["market"]["netCashPerShare"] = 12
+    cfg["scenarios"][1]["valuation"].pop("exitCashPerShare")
+    (tmp_path / "XYZ.json").write_text(json.dumps(raw))
+    result = history.audit(cfg, "XYZ", tmp_path)
+    annual = result["annual"]
+    assert result["holds"] and annual["count"] == 11
+    assert annual["through"] == 2026
+    assert annual["missingYears"] == [2010, 2011, 2026]
+    assert annual["nonpositiveYears"] == [2012, 2013]
+    assert annual["legacyPe"] == {"2014": 20}
+    assert annual["median"] == 21
+    assert result["cases"]["base"]["eps"] == pytest.approx(2 / 1.02**4.75)
+    assert result["cases"]["base"]["cash"] == pytest.approx(6)
+    assert result["cases"]["bear"]["cash"] == pytest.approx(2)
+    assert result["cases"]["base"]["pvPerTurn"] == pytest.approx(1 / 1.065**4.75)
+    assert verify_thesis.check_exit_pe_range(cfg, annual=True, sample=annual)["status"] == "WARN"
+
+
+def test_losses_are_coverage_and_partial_observations_stay_visible(tmp_path):
+    cfg = company()
+    data = cfg["exitPeHistory"]
+    data["annual"][0]["dilutedEps"] = -1
+    assert not history.audit(cfg, "XYZ", tmp_path)["holds"]
+    data["annual"] = data["annual"][:2]
+    audit = history.audit(cfg, "XYZ", tmp_path)
+    assert audit["holds"] and audit["annual"]["minimum"] == 17
+    assert "delta" not in audit["annual"] and "delta" in audit["recent"]
+    data["annual"] = []
+    empty = history.audit(cfg, "XYZ", tmp_path)
+    assert empty["holds"] and not empty["annual"]["count"]
+    assert "lowest annual" not in history.summary(empty)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(ipoSource=""),
+        dict(ipoSource="unsourced"),
+        dict(source=" "),
+        dict(ipoYear=True),
+        dict(ipoYear=2027),
+        dict(fiscalEndMonth=0),
+        dict(annual="none"),
+        dict(annual=[dict(year=2026)]),
+        dict(annual=[dict(year=2015, close=1, dilutedEps=1)] * 2),
+        dict(annual=[dict(year=2015, close=0, dilutedEps=1)]),
+        dict(annual=[dict(year=2015, close=1, dilutedEps=True)]),
+        dict(annual=[dict(year=2015, close=1, legacyEps=1, dilutedEps=1)]),
+        dict(annual=[dict(year=2015, close=float("inf"), dilutedEps=1)]),
+    ],
+)
+def test_bad_history_cannot_be_passed_off_as_since_ipo(tmp_path, change):
+    cfg = company()
+    cfg["exitPeHistory"].update(change)
+    report = history.audit(cfg, "XYZ", tmp_path)
+    assert report["holds"] and "annual" not in report and "recent" in report
+
+
+def test_archive_is_issuer_specific_and_failures_leave_independent_windows(tmp_path):
+    cfg = company()
+    path = tmp_path / "XYZ.json"
+    path.write_text('{"symbol":"OTHER"}')
+    assert "wrong issuer" in history.summary(history.audit(cfg, "XYZ", tmp_path))
+    path.write_text('{"symbol":"XYZ","symbol":"OTHER"}')
+    assert "duplicate key" in history.summary(history.audit(cfg, "XYZ", tmp_path))
+    path.unlink()
+    for bad in (["bad"], {}, dict(sampleCount=10, peP25=1, peMedian=2, peP75=3)):
+        cfg["market"]["historicalMultiples"] = bad
+        result = history.audit(cfg, "XYZ", tmp_path)
+        assert "recent" not in result and result["annual"]["delta"] > 0
+    cfg["model"]["preferences"]["benchmark"]["value"] = -1
+    assert "invalid benchmark" in history.summary(history.audit(cfg, "XYZ", tmp_path))
+    cfg["scenarios"] = []
+    result = history.audit(cfg, "XYZ", tmp_path)
+    assert result["holds"] and "fair" not in result and "minimum" in result["annual"]
+
+
+def test_private_review_rejects_prose_wrong_driver_stale_prices_and_incomplete_history(tmp_path):
+    cfg = company()
+    audit = history.audit(cfg, "XYZ", tmp_path)
+    check = underwriting_review.history_holds
+    assert check({"reason": "looks cheap but returns fade"}, audit)
+    controls = dict(exitPeAudit=deepcopy(audit), decisions=dict(exitPeAudit=dict(driver="service")))
+    assert check(controls, audit)
+    controls["decisions"]["exitPeAudit"]["driver"] = "terminal"
+    assert check(controls, audit) == []
+    changed = deepcopy(cfg)
+    changed["scenarios"][1]["valuation"]["exitCashPerShare"] += 1
+    assert check(controls, history.audit(changed, "XYZ", tmp_path))
+    cfg["exitPeHistory"]["annual"].pop(0)
+    partial = history.audit(cfg, "XYZ", tmp_path)
+    assert check(dict(controls, exitPeAudit=partial), partial) == partial["holds"] != []
+
+
+def test_single_ticker_cli_reprices_counterfactual_without_changing_original(tmp_path, capsys):
+    cfg = company()
+    (tmp_path / "XYZ.json").write_text(json.dumps(cfg))
+    args = ["--ticker", "XYZ", "--data-dir", str(tmp_path)]
+    assert belief_gap.main([*args, "--json", "--eps", "3"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["exitPeAudit"]["cases"]["base"]["eps"] == 3
+    assert report["exitPeAudit"]["fair"] == pytest.approx(report["valuation"]["bands"]["fair"])
+    assert belief_gap.main(args) == 0
+    assert "lowest annual close P/E 16.00x" in capsys.readouterr().out

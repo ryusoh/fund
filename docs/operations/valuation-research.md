@@ -84,6 +84,45 @@ For period studies also count non-overlapping windows. With no outcomes,
 a zero difference between identical predictions says nothing about accuracy.
 A missing metric can coexist with a valid score for another metric.
 
+## Exit P/E since IPO
+
+After freezing the forecast, run `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`.
+Repeat with the final model. The same calculation appears in the single-ticker
+`belief_gap` report. The verifier's `tickers[0].exitPeAudit` is authoritative.
+
+Use a sourced `valuation/pe-history/<TICKER>.json` with `symbol`, `ipoYear`,
+`ipoSource`, and `fiscalEndMonth` (1–12). Supply `source` and `annual` there
+or reuse the issuer's existing `exitPeHistory`. Archive fields take precedence.
+Record the last trading close of each fiscal year from the IPO and diluted EPS
+for that fiscal year in the same currency and split basis. Identify the
+filings and price source. The GOOG file reuses existing observations.
+The PLAB file demonstrates gaps, losses and a change of EPS definition.
+
+Each row contains `year`, `close` and `dilutedEps`. Include zero and negative
+earnings. They establish coverage but yield no meaningful P/E. Label earlier
+incompatible positive earnings as `legacyEps` instead. Leave unavailable years
+absent. The window ends at the last fiscal month completed before the snapshot
+month. Use only reported data available at the snapshot. Do not mix the
+retrospective annual closes into weekly point-in-time prices. The observed
+annual minimum is neither a daily trading low nor a valuation floor.
+
+Use each scenario's diluted terminal EPS. Divide the total exit equity value
+before dividends by that EPS, including separate cash exactly once. For each
+window move a deficient Bull up to the median, an excessive Bear down to the
+median and Base to the closest point inside P25–P75. Hold all other inputs
+fixed. Each `delta` equals signed turns times EPS times probability times
+the dividend factor divided by the benchmark factor over the same horizon.
+Sum the three signed deltas to get the change in fair value. Show each case
+even when changes cancel. Base alone at the minimum and at the median are
+separate experiments. Explain any difference in earnings basis.
+
+Copy the final `exitPeAudit` to private `validation.json` and refresh
+`requests` from the same verifier output. Provide the sourced retain or
+revise decision in `decisions.exitPeAudit` for `terminal` or `rates`. Recheck
+the economics and document a falsifier. A stale archive, missing coverage,
+fewer than ten meaningful annual observations or an unpriced model keeps
+research on hold. Report available comparisons even while on hold.
+
 ## Daily run
 
 The persistent checkout must be clean, on `main`, and synchronized with

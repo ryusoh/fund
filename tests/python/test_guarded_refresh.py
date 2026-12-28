@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -279,6 +279,14 @@ def test_guarded_sync_passes_share_basis_to_filings(
     monkeypatch.setattr(
         sync_configs, "fetch_xbrl_fundamentals", lambda _: dict(ttmShares=shares, pitEps=[])
     )
+
+    # Keep the fixture quote current so the share-basis check sees the market cap.
+    class FixtureClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> FixtureClock:
+            return cls.fromtimestamp(NOW.timestamp(), tz)
+
+    monkeypatch.setattr(sync_configs, "datetime", FixtureClock)
     sync_configs.main()
     issues = json.loads(path.read_text())["refresh"]["issues"]
     assert any("share count mismatch" in issue for issue in issues) is mismatch
