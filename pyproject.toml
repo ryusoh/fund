@@ -71,6 +71,7 @@ also_copy = [
   # The directory entries create parents before mutmut copies nested files.
   # Keep private .agents/state outside the sandbox.
   ".agents/skills/verify/",
+  ".agents/skills/thesis-update/",
   ".agents/settings.json",
   ".claude/commands/",
   ".codex/agents/",
