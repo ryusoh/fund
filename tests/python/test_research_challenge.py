@@ -24,7 +24,10 @@ def test_blind_rank_and_registration(tmp_path):
     assert questions[0]["priority"] == pytest.approx(4)
     p["evidence"]["service"].update(hours=4, uncertainty=0.5)
     updated = challenge.rank(p)
-    assert updated[0]["driver"] == "rates" and updated[1]["priority"] == pytest.approx(0.5)
+    assert next(r for r in updated if r["driver"] == "service")["priority"] == pytest.approx(0.5)
+    assert next(r for r in updated if r["driver"] == "probabilities")["priority"] == pytest.approx(
+        4 / 3
+    )
     p["evidence"]["service"]["uncertainty"] = 1.1
     with pytest.raises(ValueError):
         challenge.rank(p)
@@ -40,15 +43,15 @@ def test_separate_investigators():
     with pytest.raises(ValueError, match="downside"):
         challenge.investigations(p, names)
     p["investigations"] = discoveries()
-    assert challenge.investigations(p, names) == {"service"}
-    assert names == {"author", "alpha analyst", "downside analyst"}
+    assert challenge.investigations(p, names) == {"service", "probabilities"}
+    assert names == {"author", "alpha analyst", "downside analyst", "odds analyst"}
     assert underwriting_review.terminal_peers(p, {})
     with pytest.raises(ValueError, match="identities"):
         underwriting_review.terminal_peers(p, dict(terminalPeers=[dict(symbol="abc")]))
 
 
 def test_retain_must_match_actual_driver_and_be_sourced():
-    original = plan()
+    original = dict(plan(), investigations=discoveries())
     revised = deepcopy(original)
     ranking = challenge.rank(original)
     issue = "driver:service"
@@ -91,7 +94,9 @@ def test_require_real_operating_scenarios_and_coverage_of_other_revisions():
     current = deepcopy(initial)
     current["shares"] = 20
     needed = challenge.decisions(initial, current, targets, {})
-    assert set(needed) == {"driver:" + k for k in ("service", "accounting", "terminal", "rates")}
+    assert set(needed) == {
+        "driver:" + k for k in ("service", "accounting", "terminal", "rates", "probabilities")
+    }
     assert "reconcile driver:accounting" in challenge.reconcile(
         initial, current, {}, needed, ranked
     )
@@ -258,3 +263,29 @@ def test_rank_tailors_checks_without_changing_economics(tmp_path):
     p["drivers"]["service"].update(businessModel="marketplace", constraints=["unknown"])
     with pytest.raises(ValueError, match="constraint"):
         challenge.brief(p)
+
+
+def test_probability_research_needs_separate_analyst_and_review_even_if_unchanged():
+    p = dict(plan(), investigations=discoveries())
+    odds = p["investigations"]["probabilities"]
+    original = deepcopy(p)
+    ranking, targets = challenge.questions(p, {"author"})
+    required = challenge.decisions(p, p, targets, {})
+    assert "driver:probabilities" in required
+    weights = next(row for row in ranking if row["driver"] == "probabilities")
+    assert weights["bullDelta"] == pytest.approx(-weights["bearDelta"])
+    matched = challenge.matched_effects(p, ranking)
+    assert matched["probabilityDelta"] == pytest.approx(weights["bullDelta"] / 2)
+    assert matched["alpha"]["delta"] == pytest.approx(4)
+    assert matched["downside"]["delta"] == pytest.approx(-4)
+    assert p == original
+    issue = "driver:probabilities"
+    for changes in [dict(symbol="OTHER"), dict(independentWeights={}), dict(reason="habit")]:
+        controls = dict(decisions={issue: decision("probabilities") | changes})
+        assert challenge.reconcile(p, p, controls, {issue: "check odds"}, ranking)
+    odds["author"] = " Alpha Analyst "
+    with pytest.raises(ValueError, match="probability analyst"):
+        challenge.questions(p, {"author"})
+    del p["investigations"]["probabilities"]
+    with pytest.raises(ValueError, match="independent issuer"):
+        challenge.questions(p, {"author"})

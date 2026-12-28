@@ -18,6 +18,7 @@
             },
             "kellyScale": 0.35,
             "targetCagr": 0.12,
+            "researchHold": "Verify capacity utilization, parent cash after investment and JV distributions, then complete independent underwriting before sizing.",
             "overrides": {
                 "eps": 1.92,
                 "epsAsOf": "2026-12-24"

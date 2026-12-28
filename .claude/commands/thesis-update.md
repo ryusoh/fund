@@ -37,7 +37,12 @@ phase in a change to avoid a warning or make a token edit to show activity.
 Weak, duplicate or already modeled evidence can warrant zero.
 Show where the old build already includes it or what evidence refutes it.
 
-A research hold blocks sizing. Still deliver the supported parameter
+A research hold blocks sizing. Record an active issuer restriction and
+release criteria in the authored `model.preferences.researchHold`. Verify
+the synced snapshot carries the reason and a simulated price below the
+entry boundary yields no target. Keep it through the next refresh until
+a reviewed change clears the restriction. Report economic review and
+sizing status separately. Still deliver the supported parameter
 proposal and quantify any missing bridge. When coverage is incomplete,
 label the sensitivity and what would settle it. Preserve unsupported
 fields and read-only audit scope. A stable action, small net valuation
@@ -105,7 +110,11 @@ even if every verifier check passes. After the independent forecast is frozen,
 compare it with what the prior model already credits. Label any price-aware
 review. For each material opportunity show the evidence, incremental cash
 after costs and reinvestment, overlap, dollars per share and reversal trigger.
-Hold probabilities and discount rates fixed for this comparison. Reconcile
+Hold probabilities and discount rates fixed for this comparison. Show a
+matched exit at the identical operating forecast before changing demand.
+For accessible cash remove overlapping interest, reserve required funds
+and deduct minority claims. For duration vary only the fade period.
+Report the joint return range from `belief_gap` alongside isolated effects. Reconcile
 the upside separately from required corrections, rate changes and the net
 revision. A lower total can coexist with missed upside. If the prior already
 credits the cash, show where and count zero additional value.
@@ -266,8 +275,9 @@ If the prior is already visible, give the operating build to a fresh analyst
 with only primary facts. Preserve read-only scope for audit requests.
 
 Run `rank` on provisional seven-year scenarios before committing search
-time. Use the independent alpha and downside roles in `deep-research`.
-Freeze both hypotheses, falsifiers, operating plan and five-year path with
+time. Use the independent alpha, downside and probability roles in
+`deep-research`. Freeze the hypotheses, issuer probabilities, falsifiers,
+operating plan and five-year path with
 `register` before opening the old scenarios, market data or consensus. If
 independent coverage is unavailable, identify it and keep the hold. After
 registration compare the business with two or more peers on incremental
@@ -765,7 +775,10 @@ old authored anchors as `Drift: none`.
 0. **Test missed upside first.** Before reviewing downside, identify the
    strongest ways cash flows could exceed expectations and what would
    disprove each. Hide prior `epsCagr`, `exitPe` and the quote for a fresh build.
-   Freeze independent alpha and downside investigations before comparison.
+   Freeze independent alpha, downside and probability investigations before comparison.
+   Reconcile even retained probabilities to issuer evidence. Report signed
+   forecast errors and missed upside and downside on eligible outcomes.
+   Flag small or empty samples and preserve the original forecast.
 1. **Build and freeze** a bottom-up segment `drivers` block
    (`revenueBuild`, `derivedRevenueB`, `netMargin`, `sharesM`, `derivedEps`,
    `horizonYears`, `falsifiers`) from primary 10-Q/10-K/transcript disclosures.

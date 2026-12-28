@@ -82,9 +82,17 @@ def _annual(config: Row, symbol: str, folder: Path) -> Row:
     last = as_of.year - int(as_of.month <= month)
     if type(first) is not int or not 1800 <= first <= last:
         raise ValueError("invalid IPO year or no completed fiscal year")
-    stats = _annual_rows(history, first, last)
+    start = first
+    if "ipoDate" in history:
+        ipo = date.fromisoformat(history["ipoDate"])
+        if ipo.year != first or ipo > as_of:
+            raise ValueError("inconsistent IPO date")
+        # A listing after the fiscal month cannot have a traded close in that year.
+        start += int(ipo.month > month)
+    stats = _annual_rows(history, start, last)
     return dict(
         ipoYear=first,
+        firstTradedFiscalYear=start,
         through=last,
         ipoSource=history["ipoSource"],
         source=history["source"],
@@ -174,11 +182,16 @@ def _compare(window: Row, model: Row) -> None:
 
 def audit(config: Row, symbol: str, folder: Path, override: float | None = None) -> Row:
     """Keep partial and recent samples visible even when the annual review is blocked."""
-    result: Row = {"holds": []}
+    result: Row = {"holds": [], "coverageLimits": []}
     try:
         annual = result["annual"] = _annual(config, symbol, folder)
-        if annual["missingYears"] or annual["legacyPe"] or annual["count"] < 10:
-            result["holds"].append("incomplete IPO-to-date diluted P/E coverage")
+        if annual["missingYears"]:
+            result["holds"].append("missing traded fiscal years")
+        if annual["legacyPe"]:
+            result["holds"].append("legacy EPS basis")
+        if annual["count"] < 10:
+            result["holds"].append("fewer than ten positive diluted observations")
+        result["coverageLimits"] = list(result["holds"])
     except (ValueError, KeyError, TypeError, ArithmeticError, OSError) as exc:
         result["holds"].append(f"IPO history unavailable: {exc}")
     try:
@@ -200,7 +213,7 @@ def summary(result: Row) -> str:
     a = result.get("annual", {})
     if a:
         parts.append(
-            f"IPO {a['ipoYear']} through FY{a['through']} n={a['count']} "
+            f"IPO {a['ipoYear']} first traded FY{a['firstTradedFiscalYear']} through FY{a['through']} n={a['count']} "
             f"missing={a['missingYears']} legacy={list(a['legacyPe'])} nonpositive={a['nonpositiveYears']}"
         )
     if "minimum" in a:

@@ -385,3 +385,23 @@ def test_calibration_filters_known_future_invalid_and_unverified_answers() -> No
     assert report["count"] == 1
     assert report["eventRate"] == 0.0
     assert report["brierScore"] == 0.01
+
+
+def test_directional_surprises_weight_each_group_once_and_obey_vintage():
+    rows = [
+        dict(RESOLUTION, direction=direction, probability=p, outcome=hit, independenceGroup=group)
+        for direction, p, hit, group in [("bullish", 0.2, True, "A"), ("bearish", 0.8, False, "A")]
+        * 4
+        + [("bullish", 0.4, False, "B"), ("bearish", 0.6, True, "B")]
+    ]
+    rows += [
+        dict(rows[0], id="checkpoint:T:fy2025:base", independenceGroup="C"),
+        dict(rows[0], registered_date="2025-02-01", independenceGroup="D"),
+    ]
+    errors = calibration_report.signed_surprises(rows, as_of=datetime.date(2026, 1, 1))
+    result = calibration_report.directional_summary(errors, 5)
+    assert result == dict(
+        groups=2, meanSurprise=pytest.approx(0.2), missedUpside=1, missedDownside=1, lowSample=True
+    )
+    assert not calibration_report.signed_surprises(rows, as_of=datetime.date(2024, 1, 1))
+    assert calibration_report.directional_summary([], 5)["meanSurprise"] is None

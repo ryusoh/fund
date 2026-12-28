@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from copy import deepcopy
 from datetime import date
 
 from scripts.analysis.belief_gap import _build_scenario_outcomes, _extract_model_inputs
-from scripts.analysis.underwriting import CASES, CashDeficit, amount, need, rates, validate
+from scripts.analysis.underwriting import CASES, CashDeficit, amount, dated, need, rates, validate
 from scripts.analysis.underwriting_validation import present
 from scripts.analysis.valuation_consensus import Row
 
@@ -96,6 +97,14 @@ def _substitute(base: Row, other: Row, driver: str) -> None:
 
 def _stress(plan: Row, driver: str, case: str, reference: float) -> tuple[float | None, str]:
     """Measure a single change with the base probability in either context."""
+    if driver == "probabilities":
+        work = deepcopy(plan)
+        donor = "bear" if case == "bull" else "bull"
+        cases = work["cases"]
+        move = min(0.1, cases[donor]["prob"] / 2)
+        cases[donor]["prob"] -= move
+        cases[case]["prob"] += move
+        return present(work) - reference, f"{donor} to {case} {move:.2%}"
     if driver == "rates":
         shift = -0.01 if case == "bull" else 0.01
         base = plan["cases"]["base"]
@@ -130,9 +139,9 @@ def rank(plan: Row) -> list[Row]:
     """Prioritize expensive disagreements. Never sum overlapping one-factor tests."""
     validate(plan)
     reference = present(plan)
-    factors = ("accounting", "terminal", "rates")
+    factors = ("accounting", "terminal", "rates", "probabilities")
     need(
-        not set((*factors, "probabilities")).intersection(plan["drivers"]),
+        not set(factors).intersection(plan["drivers"]),
         "reserved research driver name",
     )
     ranked = []
@@ -243,8 +252,29 @@ def _cases(plan: Row) -> list[Row]:
     return [plan["cases"][k] for k in CASES]
 
 
+def probability_estimate(item: Row, as_of: date, symbol: str) -> Row:
+    """An independent estimate is conditional on survival, as are the three cases."""
+    from scripts.analysis.valuation_anchors import _source_ok, _text
+
+    weights = item.get("weights", {})
+    need(
+        set(item)
+        == {"symbol", "weights", "author", "source", "locator", "date", "reason", "falsifier"}
+        and item["symbol"] == symbol
+        and _text(item["author"])
+        and _source_ok(item, as_of)
+        and _text(item["reason"], 6)
+        and _text(item["falsifier"], 6)
+        and isinstance(weights, dict)
+        and set(weights) == set(CASES)
+        and math.isclose(sum(amount(v, 1e-12, 1) for v in weights.values()), 1),
+        "independent issuer probabilities, dated evidence and falsifier required",
+    )
+    return dict(weights)
+
+
 def investigations(plan: Row, authors: set[str]) -> set[str]:
-    """Two independent hypotheses must be frozen before market comparison."""
+    """Freeze two operating hypotheses and an independent distribution before pricing."""
     from scripts.analysis.valuation_anchors import _text
 
     names = {a.strip().casefold() for a in authors}
@@ -262,8 +292,40 @@ def investigations(plan: Row, authors: set[str]) -> set[str]:
         )
         names.add(name)
         targets.add(case["driver"])
+    odds = plan["investigations"].get("probabilities", {})
+    probability_estimate(odds, date.fromisoformat(plan["asOf"]), plan["symbol"])
+    analyst = odds["author"].strip().casefold()
+    need(analyst not in names, "independent probability analyst required")
+    names.add(analyst)
     authors.update(names)
+    targets.add("probabilities")
     return targets
+
+
+def matched_effects(plan: Row, ranking: list[Row]) -> Row:
+    """Reprice one mechanism at a time on the registered direct DCF."""
+    reference = present(plan)
+    work = deepcopy(plan)
+    odds = plan["investigations"]["probabilities"]["weights"]
+    for name, weight in odds.items():
+        work["cases"][name]["prob"] = weight
+    effects = {
+        "reference": reference,
+        "independentWeights": odds,
+        "probabilityDelta": present(work) - reference,
+        "cashAccessDelta": None,
+    }
+    if dated(plan):
+        work = deepcopy(plan)
+        # Preserve required operating balances, legal restrictions and every annual flow.
+        work["access"].update(delay=0, recovery=1)
+        effects["cashAccessDelta"] = present(work) - reference
+    by_driver = {r["driver"]: r for r in ranking}
+    for key, side in (("alpha", "bull"), ("downside", "bear")):
+        driver = plan["investigations"][key]["driver"]
+        row = by_driver[driver]
+        effects[key] = dict(driver=driver, delta=row[side + "Delta"], context=row[side + "Context"])
+    return effects
 
 
 def questions(plan: Row, authors: set[str]) -> tuple[list[Row], set[str]]:
@@ -311,6 +373,14 @@ def reconcile(first: Row, last: Row, controls: Row, requests: Row, ranking: list
         ):
             holds.append(f"reconcile {key}")
             continue
+        if key == "driver:probabilities":
+            estimate = first["investigations"]["probabilities"]
+            if (
+                item.get("symbol") != first["symbol"]
+                or item.get("independentWeights") != estimate["weights"]
+            ):
+                holds.append("reconcile driver:probabilities with frozen issuer estimate")
+                continue
         changed = _assumption(first, driver) != _assumption(last, driver)
         expected = "revise" if changed else "retain"
         if item.get("decision") != expected:

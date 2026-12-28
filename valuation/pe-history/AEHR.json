@@ -1,0 +1,197 @@
+{
+    "symbol": "AEHR",
+    "ipoYear": 1997,
+    "ipoDate": "1997-08-15",
+    "ipoSource": "https://www.sec.gov/Archives/edgar/data/1040470/000104047098000015/0001040470-98-000015.txt",
+    "fiscalEndMonth": 6,
+    "source": "Aehr Forms 10-K, reported GAAP diluted EPS, and Yahoo Finance final daily fiscal closes in USD. No split events returned since IPO.",
+    "prices": "https://query1.finance.yahoo.com/v8/finance/chart/AEHR?interval=1d&period1=864000000&period2=1798416000&events=splits",
+    "sources": {
+        "1998–2002": "https://www.sec.gov/Archives/edgar/data/1040470/000104047002000010/fy02-e10k.txt",
+        "2003–2005": "https://www.sec.gov/Archives/edgar/data/1040470/000104047005000030/fy05-e10k.txt",
+        "2006–2008": "https://www.sec.gov/Archives/edgar/data/1040470/000104047008000086/fy08-e10k.txt",
+        "2009–2013": "https://www.sec.gov/Archives/edgar/data/1040470/000135448813004932/aehr_10k.htm",
+        "2014–2018": "https://www.sec.gov/Archives/edgar/data/1040470/000165495418009628/aehr_10k.htm",
+        "2019–2020": "https://www.sec.gov/Archives/edgar/data/1040470/000165495420009618/aehr_10k.htm",
+        "2021–2023": "https://www.sec.gov/Archives/edgar/data/1040470/000165495423011271/aehr_10k.htm",
+        "2024–2026": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+        "FY2027 calendar": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm"
+    },
+    "notes": "The August 15, 1997 IPO followed the FY1997 close. FY1998 is the first traded fiscal close. May year-ends through FY2026, then a separate four-week transition and June fiscal years from FY2027. FY2001 includes the accounting change. FY2011 uses the FY2013 comparative loss of $0.39 per share. Losses have no meaningful P/E.",
+    "annual": [
+        {
+            "year": 1998,
+            "closeDate": "1998-05-29",
+            "close": 6.0625,
+            "dilutedEps": 0.36
+        },
+        {
+            "year": 1999,
+            "closeDate": "1999-05-28",
+            "close": 4.0,
+            "dilutedEps": -0.34
+        },
+        {
+            "year": 2000,
+            "closeDate": "2000-05-31",
+            "close": 5.765625,
+            "dilutedEps": -0.38
+        },
+        {
+            "year": 2001,
+            "closeDate": "2001-05-31",
+            "close": 4.0,
+            "dilutedEps": -0.02
+        },
+        {
+            "year": 2002,
+            "closeDate": "2002-05-31",
+            "close": 5.94,
+            "dilutedEps": -0.74
+        },
+        {
+            "year": 2003,
+            "closeDate": "2003-05-30",
+            "close": 2.87,
+            "dilutedEps": -0.63
+        },
+        {
+            "year": 2004,
+            "closeDate": "2004-05-28",
+            "close": 4.11,
+            "dilutedEps": -0.55
+        },
+        {
+            "year": 2005,
+            "closeDate": "2005-05-31",
+            "close": 3.02,
+            "dilutedEps": -0.66
+        },
+        {
+            "year": 2006,
+            "closeDate": "2006-05-31",
+            "close": 6.43,
+            "dilutedEps": 0.11
+        },
+        {
+            "year": 2007,
+            "closeDate": "2007-05-31",
+            "close": 6.05,
+            "dilutedEps": 0.3
+        },
+        {
+            "year": 2008,
+            "closeDate": "2008-05-30",
+            "close": 8.7,
+            "dilutedEps": 1.24
+        },
+        {
+            "year": 2009,
+            "closeDate": "2009-05-29",
+            "close": 0.93,
+            "dilutedEps": -3.55
+        },
+        {
+            "year": 2010,
+            "closeDate": "2010-05-28",
+            "close": 2.34,
+            "dilutedEps": -0.06
+        },
+        {
+            "year": 2011,
+            "closeDate": "2011-05-31",
+            "close": 1.48,
+            "dilutedEps": -0.39
+        },
+        {
+            "year": 2012,
+            "closeDate": "2012-05-31",
+            "close": 1.27,
+            "dilutedEps": -0.38
+        },
+        {
+            "year": 2013,
+            "closeDate": "2013-05-31",
+            "close": 1.44,
+            "dilutedEps": -0.36
+        },
+        {
+            "year": 2014,
+            "closeDate": "2014-05-30",
+            "close": 2.26,
+            "dilutedEps": 0.04
+        },
+        {
+            "year": 2015,
+            "closeDate": "2015-05-29",
+            "close": 2.4,
+            "dilutedEps": -0.55
+        },
+        {
+            "year": 2016,
+            "closeDate": "2016-05-31",
+            "close": 1.01,
+            "dilutedEps": -0.52
+        },
+        {
+            "year": 2017,
+            "closeDate": "2017-05-31",
+            "close": 4.58,
+            "dilutedEps": -0.35
+        },
+        {
+            "year": 2018,
+            "closeDate": "2018-05-31",
+            "close": 2.6,
+            "dilutedEps": 0.02
+        },
+        {
+            "year": 2019,
+            "closeDate": "2019-05-31",
+            "close": 1.75,
+            "dilutedEps": -0.23
+        },
+        {
+            "year": 2020,
+            "closeDate": "2020-05-29",
+            "close": 1.65,
+            "dilutedEps": -0.12
+        },
+        {
+            "year": 2021,
+            "closeDate": "2021-05-28",
+            "close": 2.25,
+            "dilutedEps": -0.09
+        },
+        {
+            "year": 2022,
+            "closeDate": "2022-05-31",
+            "close": 8.38,
+            "dilutedEps": 0.34
+        },
+        {
+            "year": 2023,
+            "closeDate": "2023-05-31",
+            "close": 33.02,
+            "dilutedEps": 0.5
+        },
+        {
+            "year": 2024,
+            "closeDate": "2024-05-31",
+            "close": 11.51,
+            "dilutedEps": 1.12
+        },
+        {
+            "year": 2025,
+            "closeDate": "2025-05-30",
+            "close": 9.54,
+            "dilutedEps": -0.13
+        },
+        {
+            "year": 2026,
+            "closeDate": "2026-05-29",
+            "close": 92.330002,
+            "dilutedEps": -0.23
+        }
+    ]
+}

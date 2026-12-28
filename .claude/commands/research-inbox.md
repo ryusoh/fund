@@ -126,8 +126,10 @@ research outside `RESEARCH_PENDING`. Pipeline repair has its own limit.
 - For filings or full underwriting, follow `docs/operations/valuation-research.md`.
   Give an independent forecaster only the issuer and dated primary sources.
   Rank operating questions by uncertain per-share impact per hour before
-  allocating the deep review budget. Commission independent alpha and
-  downside investigations as in `deep-research`. Preserve both falsifiers.
+  allocating the deep review budget. Commission independent alpha,
+  downside and probability investigations as in `deep-research`. Attach
+  the probability estimate to the private underwriting plan before
+  registration. Preserve all three falsifiers.
   Freeze the operating forecast before disclosing alerts, prices, consensus
   or valuation diagnostics. Keep any subsequent zone diagnosis separate.
   For multi-role underwriting, follow “Resume a private research run” in

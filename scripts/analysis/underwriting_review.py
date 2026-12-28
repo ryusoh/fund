@@ -170,9 +170,10 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
         rows = reconstruct(panel, plan["symbol"], plan["asOf"])
         test = score_quarters(rows, plan["asOf"], controls["holdout"])
         test.update(kind="retrospective", method=panel["method"], builtOn=panel["builtOn"])
+    restrictions = []
     if not test or test["holdout"]["curve"]["n"] < 4:
-        holds.append("limited quarterly holdout")
-    elif test["holdout"]["curve"]["mape"] > test["holdout"]["flat"]["mape"]:
+        restrictions.append("limited quarterly holdout")
+    if test and test["holdout"]["curve"]["mape"] > test["holdout"]["flat"]["mape"]:
         holds.append("curve trails flat control")
     sensitivity = {
         k: {
@@ -184,6 +185,7 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     return dict(
         holds=holds,
         history=test,
+        sizingRestrictions=restrictions,
         direct=present(plan),
         flat=present(plan, 0.1),
         impliedRate=implied,
@@ -274,9 +276,19 @@ def verify(
     authors = {first["plan"]["author"], last["plan"]["author"]}
     authors.update(comparison.get("agents", []))
     ranking, targets = challenge.questions(first["plan"], authors)
+    if first["plan"]["investigations"]["probabilities"] != last["plan"].get(
+        "investigations", {}
+    ).get("probabilities"):
+        result["holds"].append("restore frozen independent probabilities")
+    result["matchedEffects"] = challenge.matched_effects(first["plan"], ranking)
     archived = controls.get("requests", {})
+    eligibility = result["sizingRestrictions"]
     if "exitPeAudit" in archived or exit_pe_audit is not None:
-        result["holds"] += history_holds(controls, exit_pe_audit)
+        for issue in history_holds(controls, exit_pe_audit):
+            if issue in (exit_pe_audit or {}).get("coverageLimits", []):
+                eligibility.append(issue)
+            else:
+                result["holds"].append(issue)
     if requests is not None and requests != archived:
         result["holds"].append("refresh research requests from the ticker check")
     needed = challenge.decisions(
@@ -294,6 +306,8 @@ def verify(
     )
     if not (pinned.get("prior") or pinned.get("initial")) or not result["valueBridge"]["live"]:
         result["holds"].append("missing prior or live comparison")
+    if restriction := config["model"]["preferences"].get("researchHold"):
+        eligibility.append(restriction)
     key = digest(dict(original=original, review=reviewed, controls=controls, diagnostics=result))
     horizons = last["valuation"]["horizons"]
     result["holds"] += approvals(
@@ -303,6 +317,8 @@ def verify(
         horizons["7"]["summary"]["bands"]["fair"],
     )
     result["digest"] = key
+    result["economicReviewComplete"] = not result["holds"]
+    result["holds"] += eligibility
     if not result["holds"]:
         result["shadowHorizons"] = horizons
     return result

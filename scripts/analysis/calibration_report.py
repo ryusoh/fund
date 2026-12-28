@@ -14,6 +14,7 @@ import argparse
 import datetime
 import json
 import math
+import statistics
 import sys
 from pathlib import Path
 from typing import Any
@@ -187,6 +188,35 @@ def compute_calibration_buckets(resolved: list[dict[str, Any]]) -> list[dict[str
     return buckets
 
 
+def signed_surprises(
+    predictions: list[dict[str, Any]], *, as_of: datetime.date | None = None
+) -> list[float]:
+    """Equal weight per independent group. Positive means better than forecast."""
+    groups: dict[tuple[str, str], list[float]] = {}
+    for i, pred in enumerate(
+        _resolved_predictions(predictions, include_checkpoints=False, as_of=as_of)
+    ):
+        sign = {"bullish": 1, "bearish": -1}.get(str(pred.get("direction")).lower())
+        if sign is None:
+            continue
+        group = pred.get("independenceGroup")
+        key = ("group", str(group)) if group else ("single", str(i))
+        error = sign * (float(pred["outcome"]) - float(pred["probability"]))
+        groups.setdefault(key, []).append(error)
+    return [statistics.fmean(values) for values in groups.values()]
+
+
+def directional_summary(errors: list[float], threshold: int) -> dict[str, Any]:
+    """Positive signed surprises indicate outcomes better than expected."""
+    return dict(
+        groups=len(errors),
+        meanSurprise=statistics.fmean(errors) if errors else None,
+        missedUpside=sum(x > 0 for x in errors),
+        missedDownside=sum(x < 0 for x in errors),
+        lowSample=len(errors) < threshold,
+    )
+
+
 def extract_numeric_forecast_errors(
     ticker: str, predictions: list[Any], *, as_of: datetime.date | None = None
 ) -> list[dict[str, Any]]:
@@ -332,6 +362,7 @@ def build_calibration_report(
     driver_audits: list[dict[str, Any]] = []
 
     excluded = 0
+    surprises: list[float] = []
     for sym in symbols:
         cfg = configs.get(sym)
         if not isinstance(cfg, dict):
@@ -343,6 +374,8 @@ def build_calibration_report(
         manual_preds = _resolved_predictions(raw_manual, as_of=today)
         unverified = sum(p.get("resolved") is True for p in raw_manual) - len(manual_preds)
         excluded += unverified
+        signed = signed_surprises(manual_preds, as_of=today)
+        surprises.extend(signed)
         all_predictions.extend(manual_preds)
         all_checkpoints.extend(ckpt_preds)
         summary = compute_brier_summary(
@@ -355,6 +388,7 @@ def build_calibration_report(
         per_ticker.append(
             {
                 "symbol": sym,
+                "directional": directional_summary(signed, TICKER_LOW_N_THRESHOLD),
                 "totalPredictions": len(raw_manual),
                 "excludedResolutions": unverified,
                 "resolved": resolved_count,
@@ -392,6 +426,7 @@ def build_calibration_report(
         "asOf": today.isoformat(),
         "tickerFilter": ticker.upper() if ticker else None,
         "portfolio": portfolio_summary,
+        "directional": directional_summary(surprises, PORTFOLIO_LOW_N_THRESHOLD),
         "excludedResolutions": excluded,
         "checkpointSummary": checkpoint_summary,
         "buckets": buckets,
@@ -458,6 +493,13 @@ def format_calibration_report(report: dict[str, Any]) -> str:
             f"{_fmt_num(row['brierScore']):>8} {_fmt_pct(row['meanBias'], signed=True):>8}"
         )
 
+    if direction := report.get("directional"):
+        lines.append(
+            f"Favorable surprise {_fmt_pct(direction['meanSurprise'],signed=True)} "
+            f"across {direction['groups']} independent groups | "
+            f"missed upside {direction['missedUpside']}, downside {direction['missedDownside']}"
+            + (" (limited sample)" if direction["lowSample"] else "")
+        )
     if report["numericForecastErrors"]:
         lines.extend(["", "Numeric Forecast Errors:"])
         for err in report["numericForecastErrors"]:
