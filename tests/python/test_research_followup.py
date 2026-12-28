@@ -450,3 +450,55 @@ def test_postponement_preserves_both_dates_until_resolution(desk):
     clock[0] += timedelta(days=8)
     task = call()["queue"]["ABC"]
     assert task["research"] == "TRACK" and task["openPredictions"] == 0
+
+
+@pytest.mark.parametrize("early_event", [False, True])
+def test_later_exit_and_early_event_have_independent_clocks(desk, tmp_path, early_event):
+    call, clock, configs, _, journal = desk
+    first = call("confirm", review(call("draft", freeze(call))))
+    assert set(call()["queue"]) == {"ABC"}
+    clock[0] += timedelta(days=1)
+    configs["XYZ"]["decision_journal"] = [dict(date="2026-05-13", action="EXIT")]
+    queue = call()["queue"]
+    assert queue["XYZ"]["research"] == "DUE"
+    assert queue["ABC"]["research"] == "TRACK"
+
+    def second(action, payload=None):
+        return call(action, payload, symbol="XYZ")
+
+    other = second("confirm", review(second("draft", freeze(second))))
+    assert other["version"] == first["version"] == 1
+    assert other["reviewId"] != first["reviewId"]
+
+    def rows():
+        with closing(sqlite3.connect(journal)) as db:
+            return db.execute("SELECT rowid,body,digest FROM followups ORDER BY rowid").fetchall()
+
+    if early_event:
+        (tmp_path / "later.txt").write_text("Later customer disclosure")
+        source = dict(SOURCE, eventId="later", url="https://issuer.example/later", file="later.txt")
+        event = second("event", source)
+        changed = rows()
+        assert second("event", source) == event
+        queue = call()["queue"]
+        assert queue["XYZ"]["research"] == "DUE"
+        assert queue["XYZ"]["pendingSignals"] == [event["signal"]]
+        assert queue["ABC"]["research"] == "TRACK"
+        assert queue["ABC"]["nextReview"] == "2026-06-11"
+        assert rows() == changed
+        return
+
+    confirmed = rows()
+    for _ in range(29):
+        queue = call()["queue"]
+        assert queue["ABC"]["nextReview"] == "2026-06-11"
+        assert queue["XYZ"]["nextReview"] == "2026-06-12"
+        assert all(item["research"] == "TRACK" for item in queue.values())
+        clock[0] += timedelta(days=1)
+    assert rows() == confirmed
+    queue = call()["queue"]
+    assert queue["ABC"]["research"] == "DUE"
+    assert queue["XYZ"]["research"] == "TRACK"
+    assert call("history")["versions"] == [first]
+    assert second("history")["versions"] == [other]
+    assert rows() == confirmed

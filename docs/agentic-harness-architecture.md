@@ -95,13 +95,13 @@ keep the issuer review open.
 ### Routing recurring warnings
 
 The [warning policy](../scripts/analysis/monitor_warnings.py) is shared by
-the issue renderer and the hourly read-only `research_inbox warnings`
+the issue renderer and the daily read-only `research_inbox warnings`
 command. It groups matching fiscal or fund-basis diagnostics under one
 issuer row. Every original ID remains visible. Counts, transitions and the
 journal still use the individual conditions. A pending observation keeps
 its own row. No grouping can clear an alert.
 
-The hourly coordinator checks all active warnings against a validated
+The daily coordinator checks all active warnings against a validated
 publication, including those unchanged since the last research slot.
 `OWNER_DECISION` routes limits and unknowns to the owner. `AUTO_FIX` sends
 stale data to pipeline diagnosis. `RESEARCH_PENDING` queues source checks.
@@ -135,9 +135,50 @@ inputs, the publication digest and the live issue. Report partial
 recoveries separately. The case stays open while any original condition
 remains unresolved or lacks comparable evidence.
 
+### Independent follow-up after thesis closure
+
+The daily coordinator runs capture on weekends and on unchanged publications.
+It reads `followups.queue` separately from the alert queue. The
+[discovery rules](../scripts/analysis/research_watch.py) examine every issuer
+in the validated publication for Gate 1 conditions and historical
+`CLOSE_LONG` or `EXIT` decisions. The private roster retains previously
+enrolled issuers across coverage gaps. No ticker list, active position,
+warning or new publication is required. An explicit purchase separates
+closure episodes. Reaffirming a close leaves the original date intact.
+
+The [follow-up journal](../scripts/analysis/research_followup.py) maintains
+a separate clock and version history for each issuer. Discovery makes the
+first review due immediately. On every pass check issuer, customer and
+filing sources, including on `TRACK` days. Register material changes once
+before evaluating the queue again. A new filing, change in a prediction,
+dated review or earlier deadline can bring work forward. Preserve both the
+original and postponed deadlines. A quiet check cannot move the deadline
+past 30 calendar days from the confirmed version’s frozen UTC date.
+
+For `IN_PROGRESS`, resume the frozen packet and request only missing work.
+For `DUE`, follow the [independent review procedure](operations/valuation-research.md#independent-research-after-thesis-closure).
+Run the strongest new business case and downside analysis in separate blind
+contexts. Freeze both before disclosing prior assumptions. A third reviewer
+checks the exact draft and primary evidence. Only confirmation advances
+the version. Carry unresolved milestones into the next review. Evidence
+arriving after the freeze remains pending. Research stays private and
+shadow-only. It cannot reopen the old thesis or authorize trades or sizing.
+
+The coordinator holds one lock across the production pass. Compare the
+read-only journal, verified backup and prior handoff before capture.
+After capture and every change, back up and verify the complete ordered
+follow-up history, including changes confined to SQLite. Reconcile each
+issuer’s `history` and `list` with the stored receipt, evidence hashes and
+dated next-check note. Check intermediate rows for duplicate starts even
+when the final version count is unchanged. Record earlier triggers separately
+from the date computed at confirmation. On disposable copies, replay quiet
+days through the deadline and verify that an earlier event wakes only the
+affected issuer. Preserve the production clock and all unrelated cursors.
+Missing evidence, lost continuity or failed isolation blocks completion.
+
 ### Verified prediction outcomes
 
-The hourly coordinator checks due and overdue manual predictions and
+The daily coordinator checks due and overdue manual predictions and
 scenario checkpoints in UTC. A deadline starts research. Only a public
 observation that settles the entire original claim can supply an answer.
 Record the evidence and independent assessment privately. Use the
