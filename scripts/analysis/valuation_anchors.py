@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
+from scripts.analysis.operating_parameters import matched_exit, parameter_bridge
 from scripts.analysis.valuation_attribution import includes_tax
 from scripts.analysis.valuation_consensus import (
     Row,
@@ -20,6 +21,7 @@ from scripts.analysis.valuation_consensus import (
     revenue_proxy,
     validate_export,
 )
+from scripts.analysis.valuation_inputs import compose
 from scripts.analysis.valuation_scorecard import freeze, registration_blends, score_archive
 
 
@@ -401,23 +403,10 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
 
         record = register(reference, config, proposal)
         result["underwriting"] = record
-        horizons = record["valuation"]["horizons"]
         horizon = snapshot["horizon"]
         if times and horizon < 5:
             gaps["shadow.horizon"] = "reconcile live horizon to the nearest dated operating exit"
-        if prefs.get("fiscalEnds"):
-            exit_row: Row = next(
-                (
-                    row
-                    for row in horizons.values()
-                    if row.get("exitDate") == prefs["fiscalEnds"][-1]
-                ),
-                {},
-            )
-        elif times and horizon < 5:
-            exit_row = min(horizons.values(), key=lambda row: abs(row["elapsedYears"] - horizon))
-        else:
-            exit_row = horizons.get(f"{horizon:g}", {})
+        exit_row = matched_exit(record, horizon, prefs.get("fiscalEnds"))
         exit_cases = exit_row.get("cases", {})
         duration = float(exit_row["elapsedYears"]) if "elapsedYears" in exit_row else horizon
         loss = record["plan"].get("totalLossProbability", 0)
@@ -569,11 +558,20 @@ def outlook_gaps(evidence: Row, symbol: str, today: date) -> list[str]:
 def review(record: Row, evidence: Row, today: date) -> list[str]:
     """Require a dated, attributable explanation for each individual departure."""
     unresolved = []
-    for key in record["requiresEvidence"]:
+    residuals = {
+        f"parameters.{name}": row["residual"]
+        for name, row in parameter_bridge(record).items()
+        if "residual" in row and (row["residual"] or row["unmatched"])
+    }
+    for key in (*record["requiresEvidence"], *residuals):
         item = evidence.get(key, {})
         if not isinstance(item, dict):
             raise ValueError(f"expected an evidence object for {key}")
-        if not _source_ok(item, today) or not _text(item.get("reason"), 6):
+        if (
+            not _source_ok(item, today)
+            or not _text(item.get("reason"), 6)
+            or (key in residuals and item.get("residual") != residuals[key])
+        ):
             unresolved.append(key)
     return unresolved + outlook_gaps(evidence, record["symbol"], today)
 
@@ -591,7 +589,8 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):
         raise ValueError("supply a listed ticker")
     symbol = args.symbol
-    config = _read(root / "data" / "analysis" / f"{symbol}.json")
+    ticker = root / "data" / "analysis" / f"{symbol}.json"
+    config = _read(ticker)
     run = archive / symbol / today.isoformat()
     ref = run / "reference.json"
     forecast = run / "forecast.json"
@@ -619,9 +618,26 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         freeze(forecast, result)
         return result
     original = _read(forecast)
+    if args.action == "parameters":
+        if "underwriting" not in original:
+            raise ValueError("parameters require a registered operating plan")
+        frozen = original["underwriting"]["frozenConfig"]
+        market_changed = any(
+            config["market"].get(field) != frozen["market"].get(field)
+            for field in ("price", "marketDataUpdatedAt")
+        )
+        # Standalone fixtures can keep their authored sections in the ticker itself.
+        config = compose(ticker, dict(frozen, model=config["model"], scenarios=config["scenarios"]))
     current = audit(_read(ref), config, _read(Path(args.input)))
     if ("underwriting" in original) != ("underwriting" in current):
         raise ValueError("inconsistent registration")
+    if args.action == "parameters":
+        return dict(
+            registeredMarketAsOf=original["priceAsOf"],
+            marketChanged=market_changed,
+            independent=parameter_bridge(original),
+            reviewed=parameter_bridge(current),
+        )
     evidence = _read(Path(args.evidence))
     if (
         current.get("underwriting") != original.get("underwriting")
@@ -640,7 +656,9 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "rank", "register", "review", "score"])
+    parser.add_argument(
+        "action", choices=["prepare", "rank", "register", "parameters", "review", "score"]
+    )
     parser.add_argument("--symbol")
     parser.add_argument("--input")
     parser.add_argument("--drivers")

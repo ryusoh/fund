@@ -8,6 +8,7 @@ import math
 from datetime import date
 from pathlib import Path
 
+from scripts.analysis import blind_exit
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.underwriting import CASES, evaluate, fraction, need, validate
 from scripts.analysis.underwriting_replay import reconstruct
@@ -211,8 +212,23 @@ def approvals(reviews: Row, authors: set[str], key: str, fair: float) -> list[st
     return holds
 
 
+def history_holds(controls: Row, current: Row | None) -> list[str]:
+    """Bind the signed scenario comparisons to the same independently reviewed payload."""
+    if not current or controls.get("exitPeAudit") != current:
+        return ["refresh validation.exitPeAudit from the targeted verifier"]
+    driver = controls.get("decisions", {}).get("exitPeAudit", {}).get("driver")
+    if driver not in ("terminal", "rates"):
+        return ["reconcile exitPeAudit with terminal economics or discount rates"]
+    return list(current["holds"])
+
+
 def verify(
-    run: Path, config: Row, *, requests: Row | None = None, baseline: Row | None = None
+    run: Path,
+    config: Row,
+    *,
+    requests: Row | None = None,
+    baseline: Row | None = None,
+    exit_pe_audit: Row | None = None,
 ) -> Row:
     def read(name: str) -> Row:
         return dict(json.loads((run / f"{name}.json").read_text()))
@@ -251,11 +267,16 @@ def verify(
         "unresolved anchors",
     )
     result = diagnostics(first, last, config, controls)
+    comparison = result["exitReview"] = blind_exit.audit(first["plan"], last["plan"])
+    result["holds"] += comparison["holds"]
     if last["plan"]["version"] == 1:
         result["holds"] += terminal_peers(last["plan"], controls)
     authors = {first["plan"]["author"], last["plan"]["author"]}
+    authors.update(comparison.get("agents", []))
     ranking, targets = challenge.questions(first["plan"], authors)
     archived = controls.get("requests", {})
+    if "exitPeAudit" in archived or exit_pe_audit is not None:
+        result["holds"] += history_holds(controls, exit_pe_audit)
     if requests is not None and requests != archived:
         result["holds"].append("refresh research requests from the ticker check")
     needed = challenge.decisions(

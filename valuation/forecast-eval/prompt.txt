@@ -1,0 +1,1 @@
+Work only in {dir}. Read task.txt there, complete its assignment and save forecast.json. Use standard local tools only. No network, other files, delegation, questions or messages. Return only file status.

@@ -1,6 +1,6 @@
 ---
 name: thesis-update
-description: Audit missed upside and downside independently, challenge valuation assumptions and update an investment thesis from primary sources. Log evidence in sequence without external API keys.
+description: Rebuild investment thesis parameters from primary evidence, test upside and downside independently and reconcile the proposed levels with the prior model.
 ---
 
 # Thesis Update Skill (/thesis-update)
@@ -20,6 +20,30 @@ first close, predictions and evidence when reaffirming a decision. Check
 Keep each replacement case private until separately underwritten.
 Distinguish failure of the original milestone, lost cash flows and the
 evidence needed for a new business thesis.
+
+## Choose levels before comparing changes
+
+For **every** update, including a single clip, quarterly follow-up or gap
+review, identify the operating assumptions the material could overturn.
+Trace each claim to a dated source, units, scenario and period. For each
+affected driver, estimate the level you would use if the old value were
+missing. Carry it through revenue, costs, reinvestment, diluted EPS and
+exit value. Freeze the estimates, range, base rates and falsifiers before
+opening the prior. Give a fresh analyst just the source material if needed.
+
+Use the best-supported reviewed levels in the model in one revision, in
+either direction. There is **no 5% cap or minimum**. A large change needs
+the same evidence as a small one. Never average toward the old number,
+phase in a change to avoid a warning or make a token edit to show activity.
+Weak, duplicate or already modeled evidence can warrant zero.
+Show where the old build already includes it or what evidence refutes it.
+
+A research hold blocks sizing. Still deliver the supported parameter
+proposal and quantify any missing bridge. When coverage is incomplete,
+label the sensitivity and what would settle it. Preserve unsupported
+fields and read-only audit scope. A stable action, small net valuation
+change or unchanged position limit tells you nothing about whether the
+underlying drivers changed.
 
 ## Ownership & data boundaries
 
@@ -97,9 +121,125 @@ Record the parent key, intent, review dates and source. Register scoreable
 forecasts and matched controls with `research_trials` before the outcome.
 Keep hypothetical anchor trials separate. Treat SKIP as missing evidence.
 
+### Build the operating path from quarterly evidence
+
+Before fixing any operating estimates, reconstruct the latest demand and
+cost trajectory. Compare the last two quarterly year-on-year changes with
+the earlier two. Separate seasonality, rolling comparisons, one-offs and
+changes in capacity or mix. Bridge next-quarter guidance into a full year
+using comparable quarters. Show what the remaining quarters must deliver.
+
+Build a continuation path and a break path, both quantified. On each path
+carry sales through gross profit, fixed and variable expenses, investment
+and cash conversion where disclosed. Use recent incremental or decremental
+margins to check the profit swing. Test them against utilization, mix and
+cost commitments. With separately indexed series, compare growth and
+relative margin changes only. Never subtract incompatible index levels.
+
+Assign the timing and likelihood of persistence or reversal from the
+evidence. Select the median outcome across plausible paths. Carry the
+resulting exit run rate into year two. A fade or acceleration needs an
+identified mechanism, onset and magnitude. Compare the implied profit
+change with the range of observed swings in both directions. If smaller,
+identify what absorbs the shock. If larger, identify what amplifies it.
+Quantify an upside and a downside surprise when sizing uncertainty.
+Keep missing drivers explicit. Do not force a direction or minimum move.
+
+Apply this procedure in every update, including gap and offline reviews.
+Include the full section above verbatim in the independent operating
+analyst's brief. Freeze both paths, the preferred annual levels and the
+reversal conditions before registration. Show the difference in dollars
+and percentage points, then reconcile diluted EPS and funding. If only
+annual data exist, use the available periods and disclose the limitation.
+Keep the existing evidence, blind exit and sizing gates. Use
+`historical-forecast-eval` to evaluate changes to this procedure privately.
+
+### Check operating forecasts independently
+
+Freeze the analyst's estimates before showing the benchmark. Where the
+quarterly inputs are comparable, use the independent operating model in
+`scripts.analysis.operating_forecast` as described in
+`docs/operations/valuation-research.md`. Compare years one and two in
+dollars. Show the model, analyst and equal blend before and after lagged
+error calibration, eligible count, last disclosure and signed adjustment.
+With no eligible records show zero correction. Identify missing inputs if
+the benchmark cannot run. Never use backfilled forecasts, unpublished
+results or retrospective study errors in a live update.
+
+Also run the point-in-time persistence and reversal check in
+`scripts.analysis.operating_regime` following the operating state procedure
+in the same guide. Keep the sealed analyst brief unchanged. Report the
+earlier and recent scores, direction, supporting quarters, turn flag and
+implied profit at each horizon. Test the flag against capacity, mix,
+committed costs and exceptional items using only contemporaneous sources.
+Compare raw, unconditional, trend, state-only and joint estimates. For
+state corrections use only forecasts whose state was frozen at issue and
+whose first result was published strictly before this decision. With no
+matches give the adjustment zero weight. Never classify a period from
+its eventual outcome. The classification band cannot limit revisions.
+
+Reconcile material gaps on sales, gross margin and expenses from the
+sources. Retain both original paths and explain the adopted estimate.
+Treat adjustments as diagnostics. They cannot set a price, override a
+registered forecast or relax a review or sizing gate.
+
+### Blind discount rates and terminal economics before pricing
+
+**Mandatory in every valuation, gap and offline review.** Before ranking,
+registration, market comparison or pricing, obtain a private sealed
+`scratch/blind-exit.json` for this issuer and vintage. If the coordinator
+supplied one, use it unchanged. Otherwise follow the blind exit procedure
+in `docs/operations/valuation-research.md` with **three fresh subagents**
+without conversation history. This is separate from the Blind Checker,
+the operating analyst, independent investigations and the approval panel.
+
+1. Give each role only its own clean directory, task and identical primary
+   documents. Omit the prior, ticker JSON, quote, P/E history, desired
+   outcome, ownership, other conversations and analyst identities. The
+   reviewer first freezes independent evidence intervals and falsifiers
+   before either analyst receives the assignment.
+2. Each analyst independently derives **one** operating cost of capital
+   and one funded bear/base/bull terminal path. Rebuild Treasury, premium,
+   operating beta, financing adjustments and fades. Test duration, growth,
+   incremental ROIC and reinvestment against competitive entry, replacement
+   cycles and margins. Use no opinion about valuation direction. Do not
+   manufacture a spread or force disagreements.
+3. Release the anonymous, separately shuffled alternatives to the original
+   reviewer. Require a reason, reversal test and independent evidence check
+   for each choice. Freeze the decision **before** any price or valuation
+   is available. No rerolls, steering or changes after seeing the spread.
+   If a role is unavailable, record the gap, give a conditional sensitivity
+   and HOLD. Never invent a role, a vote, a source or a calibrated curve.
+4. Freeze your explicit operating forecast independently. Use a common
+   opening balance, share bridge, operating path and probabilities. Apply
+   the sealed bundle to the proposal and save all four prices.
+
+    ```bash
+    venv/bin/python -m scripts.analysis.blind_exit attach scratch/operations.json scratch/blind-exit.json scratch/proposal.json
+    venv/bin/python -m scripts.analysis.exit_review scratch/proposal.json scratch/exit-review.json
+    ```
+
+5. Keep this first proposal intact. Read `exitReview.blind.selection` for
+   the decoded pre-price pick, rate first and terminal second. A and B map
+   to the two analysts. Use `exit_review.alternative(plan, selection)` for
+   the reviewed inputs. Compare with the independent interval verdict.
+   A `?`, overlapping evidence, contradiction or flat rate requires HOLD.
+   Show the full range and any quote crossings. Carry the conditional pick
+   into the provisional calculation. On conflict report the evidence case
+   separately and reopen research. Do not switch after pricing. If later
+   evidence invalidates a test, retain the original and open a new vintage.
+
+**Required in the answer:** show each build, bounds, verdict, sealed pick,
+all four direct and matched sale values AA/BA/AB/BB, effect of rate,
+terminal and interaction, initial and selected duration, growth, ROIC,
+multiple and value, and evidence that could reverse the choice. Write
+`scratch/exit-sales.json` as the four keys AA, BA, AB, BB with numeric
+probability-weighted present values at the live horizon. Reconcile to the
+proposed EPS, cash and P/E at that horizon. Preserve all other checks.
+
 ### Independent cash-flow check
 
-For onboarding, a full update, an alpha audit or a material warning,
+For onboarding, any operating or valuation review, or a material warning,
 pin the pre-edit commit with `git rev-parse HEAD` (use the merge base for
 an existing PR). Follow `docs/operations/valuation-research.md`. Have the
 coordinator run `valuation_anchors prepare` and leave the output closed.
@@ -116,6 +256,31 @@ returns including acquisitions. Derive terminal economics before choosing
 multiples. Report the prior, independent, reviewed and proposed live values,
 the drivers of disagreement and any unmatched horizons. Report the result
 even when the best-supported decision is to leave the model unchanged.
+
+**Required exit P/E table in every final answer, including gap and offline
+reviews.** After freezing, run the targeted verifier below. Repeat after sync
+on the selected model. Read `tickers[0].exitPeAudit` even on PASS. Show:
+
+- IPO year and source, last completed fiscal year, positive observations,
+  missing years, losses and basis exceptions. Retrieve missing fiscal closes
+  and matching split-adjusted diluted EPS from public records. Record sources
+  in `valuation/pe-history/<TICKER>.json` per the research guide. Never call
+  a partial series complete or an annual minimum an intraday low.
+- Annual minimum and year, P25/median/P75, and the separate recent window.
+  For Bull/Base/Bear show stated P/E, cash credit, equity P/E, historical
+  boundary and signed weighted dollars per share. Give selected fair value,
+  annual and recent alternative fair values and signed gaps, even if zero.
+  Show Base at the annual minimum and median as separate sensitivities.
+  Use the available partial sample and label gaps if history is incomplete.
+- Reprice the historical alternative before deciding. Identify the operating
+  evidence, duration or return assumption and falsifier that favor the
+  selected level. Rebuild unsupported assumptions. Leave unresolved cases
+  on HOLD. Never add cash twice or impose a historical floor.
+
+Archive the exact final `exitPeAudit` in private `validation.json` alongside
+`requests`. Reconcile `decisions.exitPeAudit` against `terminal` or `rates`.
+Missing numerical comparisons, stale results and incomplete coverage block
+approval. A qualitative explanation alone cannot clear the review.
 
 Use the same baseline for every check. Require
 `verify_thesis --ticker <TICKER> --base-ref <sha> --underwriting-run <dated-run> --json`
@@ -145,7 +310,26 @@ bridge. If no material claims apply, cite the passages supporting that
 conclusion. Check the inventory for omitted claims before accepting a pass.
 Keep the independent forecast frozen.
 
-After final edits, run `review` on the revised path and current scenarios.
+After registration and again after editing assumptions, before syncing, run
+`venv/bin/python -m scripts.analysis.valuation_anchors parameters --symbol <TICKER> --input <proposal.json>`.
+Start with the operating plan's implied levels. Show **prior → independent
+→ reviewed → proposed** by case for affected sales lines, margins, shares,
+starting EPS, each growth stage, probability and exit valuation. Show the
+signed remaining gaps even if the total is flat. Check fiscal dates, cash,
+dilution, omitted segments and accounting basis. For unlike bases rebuild
+the comparison by hand. Follow the guide for `parameters.<case>` evidence.
+
+For each material driver disagreement, substitute the new level alone,
+show the EPS and valuation effect and solve for the offset required to
+keep the old forecast. For example, a smaller segment at unchanged
+margins cuts earnings. Quantify and source any margin expansion needed
+to offset it. Update the driver and all dependent fields together or
+document why the evidence supports another level.
+
+The preview uses the registered market snapshot. After syncing, check
+`marketChanged`. If the quote or timestamp changed, keep sizing on hold
+and use a fresh registration for live review. Keep the original snapshot.
+Run `review` on the revised path and matching live scenarios.
 Require dated evidence for every flagged difference, both optimistic and
 pessimistic. Inspect source passages, reconcile GAAP to modeled EPS, and
 explain the probability base rates and exit multiple. Treat an incomplete
@@ -153,12 +337,11 @@ registration or unresolved review as a research hold before sizing. Report
 missing data and unsupported company types explicitly. Keep the archive
 private. Run `score` against new first filings and report paired counts.
 
-### 1. Gather inputs & confirm facts (Phase A: Price-Blind Fundamental Posterior)
+### 1. Gather inputs and confirm facts
 
-Except in explicit `/thesis-update <TICKER> gap` mode, complete **Phase A before
-inspecting live `market.price`, `derived.expectedCagr`, `V_buy`, or running
-`belief_gap`** so current price does not anchor parameter estimates toward
-false neutrality. Only after registration read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
+**Phase A (independent estimate).** Freeze the operating forecast before
+inspecting `market.price`, `derived.expectedCagr`, `V_buy`, positions or
+`belief_gap`. This applies in gap mode too. Only after registration read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
 `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` /
 `FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (read only scenarios,
 prior sigmas, `belief_state`, `predictions`, `open_questions`), and
@@ -173,16 +356,18 @@ balance-sheet fair-value liabilities and overlap caveats. Check
 `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
 triaging sharp post-print moves against the ticker's historical reaction
 function.
-Encode substantive new primary evidence as deep-linked numerical observations
-(`scenarioId`, `parameter`, `estimate`, `standardError`, `independenceGroup`),
-run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02` after registration as a diagnostic,
-and derive any probability shift from outside-view base rates **before** seeing
-price. Apply an update only after comparing it with the independent build. **Phase B (Market Comparison & Sizing):** only _after_ forming the
-fundamental posterior, run
-`venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` and
-`belief_gap --ticker <TICKER>` + `parameter_proposals --ticker <TICKER>` to
-compare updated intrinsic value against live price (re-run `sync_configs` after
-editing `scenarios` or `overrides.eps` in Step 3).
+Derive probabilities from outside-view base rates before seeing price.
+After registration, use `parameter_posteriors` and `parameter_proposals`
+only as read-only cross-checks. A tight prior can absorb a large signal
+or exclude it as `CONFLICT`. Investigate conflicting observations and
+`UPDATED_WITH_CONFLICTS` against the sources and rebuilt drivers. Neither
+sigma floors nor `Drift: none` determine the revision.
+
+**Phase B (market comparison and sizing).** Compare the registered
+fundamentals with the market. After editing and previewing the inputs,
+sync in Step 3 and rerun `belief_gap --ticker <TICKER>` with the updated
+snapshot.
+
 Pull new material from the user prompt or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` already filters Form 4 to open-market `P`/`S` trades and tracks Form 144 notices separately — inspect the full 90d/365d window rather than only the newest filings before reconciling counts):
 
 ```bash
@@ -239,8 +424,8 @@ Present:
    outputs — never inherit `20/55/25` by default. Price `prob` as the **union
    (`OR`)** of paths reaching that terminal-value bucket (never stack unrelated
    `AND` conditions into `Bull`; verify each sub-path hits the target TV), and
-   when reframing `Bull`, reallocate against `Base` rather than trimming an
-   unmitigated `Bear` tail. On each quarterly review, add
+   re-estimate all three weights together. Evidence can raise or lower
+   either tail. Change a risk's weight only when its likelihood changes. On each quarterly review, add
    1–2 crisp binary next-quarter predictions (so manual calibration resolves
    within 12 months rather than waiting on multi-year checkpoints) and evaluate
    sizing against `belief_gap`'s `Prior Sensitivity` range (`p_bear ±10pp`,
@@ -259,10 +444,10 @@ Present:
    `sourceUrl` and append the next period's initial guide as `open` (verify via
    `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`).
 
-### 3. Apply surgical patches
+### 3. Write the reviewed levels
 
-Patch the smallest unique block in each file (if a match fails, re-read and
-shrink the anchor):
+Keep the diff focused on affected fields. Include every consequential
+change to the economics and the linked assumptions.
 
 1. **`valuation/assumptions/<TICKER>.json`:**
     - For watchlist / initial coverage outside current holdings, register
@@ -285,7 +470,7 @@ shrink the anchor):
       `venv/bin/python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json`
       (run `source scripts/agents/sec_user_agent.sh` first), and report any
       `edgarSkippedReason` as skipped EDGAR coverage, not a clean no-filings result.
-    - After editing assumptions or applying checkpoints, proposals or posteriors, regenerate `data/analysis/<TICKER>.json` with
+    - After editing assumptions or applying checkpoints, regenerate `data/analysis/<TICKER>.json` with
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       (run `source scripts/agents/sec_user_agent.sh` before refreshing SEC XBRL
       fundamentals such as `fcfPerShare`, `netShareChange3y`,
@@ -319,14 +504,14 @@ shrink the anchor):
    newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`). Verify
    management non-GAAP ROIC/`EBIAT` numerators against tax and SBC lines (and
    invested-capital deductions against provisions/taxes payable) before citing.
-   When new evidence shifts growth or valuation expectations, ensure scenarios
-   carry prior sigmas (`epsCagrSigma`, `nearTermCagrSigma`, `exitPeSigma`), log
-   deep-linked numerical observations (`scenarioId`, `parameter`, `estimate`,
-   `standardError`, `independenceGroup`), run
-   `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02 --apply`
-   to write accepted posteriors directly to `valuation/assumptions/<TICKER>.json` and stamp
-   `"incorporated_at": "<YYYY-MM-DD>"` onto accepted rows so future runs do not
-   double-count them.
+   Reassess uncertainty (`epsCagrSigma`, `nearTermCagrSigma`, `exitPeSigma`)
+   from the supported range. For genuine same-unit estimates log
+   `scenarioId`, `parameter`, `estimate`, `standardError`, `independenceGroup`.
+   Compare using
+   `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02`
+   before editing the prior. Stamp only evidence actually used in the
+   reviewed model with `incorporated_at` (ISO date) to prevent reuse.
+   Keep unresolved observations open. Never bulk-apply either diagnostic.
 
 ### 4. Deterministic Gate & Blind Checker Pass
 
@@ -353,6 +538,9 @@ shrink the anchor):
    assumption require a specific source, mechanism and falsifier. Require
    the same support for a change. Never target a particular direction or
    minimum valuation move. Keep any unsupported conclusion on hold.
+   Check the numerical comparison even on a clean legacy report.
+   `SCENARIO_EDIT_SHOCK` requests review at a five **percentage point**
+   growth change. Keep the supported level and explain the change.
    Include all clean-sheet triggers below. Splitting an already-incorporated
    evidence row vs `HEAD` can trigger `UNABSORBED_EVIDENCE_INERTIA`. Inspect
    the diff and preserve the evidence strength. Keeping an
@@ -375,6 +563,9 @@ shrink the anchor):
       supplement truncated, unrelated, low-coverage, or `UNANCHORED` results with
       direct filing excerpts. A retrieval `PASS`/confidence score alone is not
       sufficient, and do not submit raw adapter logs without this coverage check.
+    - The numeric `parameters` comparison and independent operating inputs.
+      Check both unexplained retention and unsupported changes. Recompute
+      the effect of the biggest disputed driver on EPS and value per share.
     - `data/analysis/risk_policy.json`
     - **Two-sided evidence & under-crediting check:** Audit **both** failure
       modes equally:
@@ -429,21 +620,24 @@ Suggest `/anki-capture` to convert the new thesis insights into 金融 deck flas
 
 ## Gap-audit mode (`/thesis-update <TICKER> gap`)
 
-Use when `plot decision` shows a sharp valuation or Kelly sizing divergence
-(`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
-`WATCH` journal conflict). Pull at least one fresh primary earnings-call
-transcript / IR PDF / peer filing and run `guidance_calibration --ticker <TICKER>`
-before concluding "no change" — do **not** defend an arbitrary prior from local
-JSON alone:
+A valuation gap can come from the business, the quote, the earnings
+basis or position sizing. **Freeze the operating cases first.** If the
+trigger already revealed price or weight, have a fresh analyst build
+from primary facts. For a price-only diagnostic label the result
+price-aware and leave fundamental inputs untouched. Keep any missing
+independent coverage explicit. Include the required exit P/E table from
+`exitPeAudit` in the final answer even when no assumption changes.
 
-1. **Deterministic Step 0 (`belief_gap.py` + `verify_thesis.py` + `anki_prior.py`):**
+1. **Check the data and compare the market.** Inspect `DEEP_VALUE`,
+   `OVERVALUED`, sizing and journal conflicts in both directions.
+   Check a fresh primary release, call, filing or peer disclosure and
+   run `guidance_calibration --ticker <TICKER>` before concluding no change.
    If `marketDataUpdatedAt` is stale or `market.price` lags `data/fund_data.json`,
    refresh first via
    `source scripts/agents/sec_user_agent.sh && venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
    (if no approved contact is available, omit `source` and report skipped
-   XBRL fundamentals) **before** drafting dated snapshots so numbers aren't written
-   twice (and check `drivers.horizonYears` when `DRIVER_EPS_DRIFT` passes). Then
-   run:
+   XBRL fundamentals). Refresh before preparing the reference. Preserve the
+   registered market vintage for the joint check. After registration run:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
       0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
       guidance realization line, EIG driver sensitivities, and hygiene flags).
@@ -454,11 +648,9 @@ JSON alone:
     - `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`
       (when reviewing FY/Q beat-rate history and open-guide adjustment).
     - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
-      (Step 0A-prop: read-only candidate proposal card; `--apply --ticker <TICKER>`
-      applies non-interactively to `valuation/assumptions/<SYM>.json` for human `git diff` review, and
-      `--interactive` prompts `y`/`n`/`q` — after an accepted run, run
-      `verify_thesis --ticker <TICKER>` first to reconcile `THESIS_MD_SCENARIO_PARITY`, `CHECKPOINT_SCENARIO_PARITY`, and
-      any `TERMINAL_PEG_CONSISTENCY` warning).
+      (read-only diagnostic for the coordinator). Keep this and the
+      price-aware gap analysis out of the independent forecast. Any
+      proposed revision follows the same operating comparison above.
     - `venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>` (Step
       0B: offline `金融` deck prior brief, failing open cleanly if `~/dev/anki`
       exports are absent). Surfaces **Consolidated** hubs
@@ -485,36 +677,30 @@ JSON alone:
     non-operating gains such as equity-securities marks inflating GAAP EPS —
     build a 4-quarter SEC operating-EPS bridge and pin it in `overrides.eps`).
 
-2. **Three-Way Surprisal Triangulation & Bayesian Hypothesis Reversal**
-   ($P_0 \times q_{\text{json}} \times q_{\text{anki}}$):
-   Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
-   `exitPe*`, `σ*`, `½K(fwdEps)`) and prioritize inline checks by
-   `driverSensitivity × PriorFragility` (uncovered drivers and fragile/lapsed
-   `金融` hubs first). **Steel-Man Bull / Market / Street first:** before
-   evaluating downside risks or classifying a gap as `Unanchored Sizing Drift`,
-   decompose what segment revenue, margin, guidance beat-rate
-   (`guidance_calibration.py`), or CapEx-ROI assumptions produce FY+1 consensus
-   and justify `w_curr`, explicitly stating which assumptions you accept vs.
-   reject. Inspect `filings_adapter`, `industry_thesis` peer/customer
-   disclosures, and primary IR/regulatory sources since `belief_state.as_of`;
-   weight verified bottom-up priors (`drivers.revenueBuild`) over unverified
-   top-down Day-1 guesses — never grant inertia to an arbitrary initial anchor.
-   Classify the gap into one of four regimes:
-    - **Uncompiled Prior (Projection Loss):** Consolidated `金融` mechanisms
-      explain `w_curr` and pass primary-source verification (`>= 0.60`), but
-      `<TICKER>.json` omitted them → compile into `scenarios`, `drivers`,
-      `exitPe` anchors, or `thesis_intact_probability` (keep `risk.volatility`
-      market-derived — never lower `volatility` from qualitative conviction).
-    - **Falsified Legacy Prior:** Market + recent primary disclosures refute a
-      causal rule in a pre-system `金融` card → update `valuation/assumptions/<TICKER>.json` **and**
-      stage a human-gated `金融` reconsolidation action.
-    - **High-Precision Market Mispricing:** Both `q_anki` and `q_json` align and
-      survive the "Prove Market Right" confirm pass → log conviction in
-      `decision_journal`.
-    - **Unanchored Sizing Drift:** Neither `金融` priors nor primary filings
-      justify `σ*` / `Δg_kelly*` → flag governance `TRIM` / cap override without
-      bending scenario parameters solely to chase price. Still investigate
-      the clean-sheet triggers below.
+2. **Explain the gap in both directions.** Compare the frozen operating
+   forecast, prior model and market-implied expectations (`p_bear*`,
+   `g_base*`, `exitPe*`). Test what volumes, margins and returns on
+   investment would have to hold. Probe the strongest omitted upside and
+   downside against the same standard of primary evidence. Cross-check
+   customers and peers. A stale trailing cash conversion ratio, a Bear
+   haircut and a lower multiple can all charge for the same investment.
+   Check for duplicated upside in EPS, exit cash and multiples as well.
+
+    - **Business assumptions.** Recompute the case from the evidence.
+      Test growth, duration, margins and probability separately. Treat
+      diagnostic probability floors, peer weights and P/E bands as
+      cross-checks. Explain any rejected opportunity and any rejected risk.
+    - **Comparability.** Hold the quote, horizon and discount convention
+      fixed while measuring operating changes. Separate basis corrections,
+      calendar changes, rate changes and probability effects. Show both
+      gross gains and losses before netting.
+    - **Market disagreement.** A supported forecast may widen the gap.
+      Recheck both sides and record a falsifier. A higher quote alone
+      lowers expected return at fixed payoffs without reducing fair value.
+    - **Sizing.** Compare `w_curr` with `w_rec` last. Report overweights
+      and underweights symmetrically. Keep volatility market-derived.
+      Preserve risk caps and research holds. A sizing discrepancy by
+      itself warrants neither a valuation edit nor a trade recommendation.
 
     If `UNMODELED_LEFT_TAIL` or `UNMODELED_RIGHT_TAIL` fires or evidence spans
     multiple un-ingested filings or peers, **ask the user before escalating** to
@@ -548,12 +734,13 @@ JSON alone:
 
 ## Clean-sheet / zero-base re-underwriting mode
 
-Use **automatically** (instead of incremental `parameter_posteriors`
-micro-updates) whenever **any** of `SCENARIO_CONSENSUS_GAP`,
+Rebuild **all linked assumptions** on annual reviews, for holdings without
+bottom-up `drivers`, when a driver, accounting basis or business regime
+changes, or when primary evidence or independent work disputes a material
+input. Also rebuild when any of `SCENARIO_CONSENSUS_GAP`,
 `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
 `EXIT_PE_SCENARIO_RANGE`, `EXIT_PE_ANNUAL_RANGE`, `TERMINAL_PEG_CONSISTENCY`
-or `UNABSORBED_EVIDENCE_INERTIA` warns, on an annual rebuild, or when a holding
-lacks a bottom-up `drivers` block. Without drivers, `parameter_proposals` echoes
+or `UNABSORBED_EVIDENCE_INERTIA` warns. Without drivers, `parameter_proposals` echoes
 old authored anchors as `Drift: none`.
 
 0. **Test missed upside first.** Before reviewing downside, identify the
@@ -573,9 +760,10 @@ old authored anchors as `Drift: none`.
    `guidance_calibration.py`, open FY guidance, backlog and addressable demand.
    Inspect each P/E warning by scenario and window. Low Bull or Base multiples
    can miss upside. High Base or Bear multiples can overstate resilience.
-   Check both directions against cash flows. Missing history stays `SKIP`.
-3. **Set `"reanchor": true`** on the `decision_journal` entry so
-   `SCENARIO_EDIT_SHOCK` records the clean-sheet `drivers`-backed rebuild as
-   `PASS` rather than penalizing large justified recalibrations.
+   Check both directions against cash flows. Include the required exit P/E
+   table above even if a legacy history check returns `SKIP`.
+3. Document an actual `drivers`-backed rebuild with `"reanchor": true`
+   in `decision_journal`. Explain the source and arithmetic behind the
+   full change. Reserve that marker for genuine rebuilds.
 4. Run `scenario_checkpoints --ticker <TICKER> --apply --refresh`,
    `sync_configs --ticker <TICKER>`, and the two-sided Blind Checker pass.

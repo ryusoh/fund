@@ -6,6 +6,8 @@ from datetime import date
 
 import pytest
 
+from scripts.analysis import blind_exit as panel
+from scripts.analysis import exit_review
 from scripts.analysis import underwriting as u
 from scripts.analysis import underwriting_review as r
 from scripts.analysis import underwriting_validation as v
@@ -238,11 +240,69 @@ def decision(driver, action="retain"):
     )
 
 
+def competing_plan(p, *, prefer_rate_b=False):
+    rates = deepcopy(p["rates"])
+    rates["betaYears"] = 3
+    for pair in rates["pairs"]:
+        pair["erp"] = 0.045
+    cases = {
+        k: dict(stages=c["stages"], terminal=dict(growth=0.02, roic=0.15))
+        for k, c in p["cases"].items()
+    }
+    note = dict(
+        p["evidence"]["rates"],
+        basis="proxy",
+        falsifier="Reject if the next filing contradicts the interval",
+    )
+    target = 0.085 if prefer_rate_b else 0.10
+    p["exitReview"] = dict(
+        rates=rates,
+        cases=cases,
+        tests=[
+            dict(note, metric="matureRate", low=target - 0.002, high=target + 0.002),
+            dict(note, metric="base.roic", low=0.19, high=0.21),
+        ],
+    )
+    return p
+
+
+def panel_plan(p, *, prefer_rate_b=False):
+    competing_plan(p, prefer_rate_b=prefer_rate_b)
+    trial = p["exitReview"]
+    tests = trial["tests"]
+    for row in tests:
+        del row["strength"], row["countercase"]
+    tests.extend(
+        [
+            dict(tests[1], metric="base.years", low=0, high=10),
+            dict(tests[1], metric="base.growth", low=0, high=0.08),
+        ]
+    )
+    note = {k: tests[0][k] for k in ("source", "date", "locator", "reason", "falsifier")}
+    estimates = [
+        dict(rates=p["rates"], cases=exit_review.terminal(p), rateNote=note, terminalNote=note),
+        dict(rates=trial["rates"], cases=trial["cases"], rateNote=note, terminalNote=note),
+    ]
+    locked = {k: p[k] for k in ("symbol", "asOf", "baseYear")}
+    locked.update(tests=tests, agents=["first", "second", "judge"], sources={"document": "a" * 64})
+    record = dict(lock=locked, estimates=estimates, order=dict(rates="BA", terminal="AB"))
+    answer = dict(reason=note["reason"], falsifier=note["falsifier"], independent=True)
+    vote = dict(
+        packet=panel.packet(record)["packet"],
+        rates=dict(answer, pick="X" if prefer_rate_b else "Y"),
+        terminal=dict(answer, pick="X"),
+    )
+    panel.attach(p, panel.build(record, vote))
+    return p
+
+
 def test_review(tmp_path, monkeypatch, capsys):
     settings, cfg, proposal = inputs()
     cfg["market"]["volatility"] = 0.3
     cfg["scenarios"][0]["prob"] = 1
-    proposal["underwriting"] = dict(plan(), investigations=discoveries())
+    proposal["underwriting"] = panel_plan(
+        dict(plan(), investigations=discoveries()), prefer_rate_b=True
+    )
     day = date(2025, 3, 1)
     ref = a.prepare(cfg, settings, rows(), day)
     original = a.audit(ref, cfg, deepcopy(proposal))
@@ -256,7 +316,7 @@ def test_review(tmp_path, monkeypatch, capsys):
         price=20,
     )
     assert len(v.outcomes(original["underwriting"], [event, event], date(2028, 2, 1))) == 1
-    proposal["underwriting"]["rates"]["betaYears"] = 3
+    proposal["underwriting"]["rates"] = proposal["underwriting"]["exitReview"]["rates"]
     current = a.audit(ref, cfg, proposal)
     current["requiresEvidence"]["revision"] = "change since blind registration"
     evidence = dict.fromkeys(current["requiresEvidence"], plan()["evidence"]["rates"])
@@ -328,6 +388,9 @@ def test_review(tmp_path, monkeypatch, capsys):
     assert gate._handle_check(args) == 2
     assert "unresolved anchors" in capsys.readouterr().err
     evidence["outlook"] = outlook()
+    evidence["parameters.base"] = dict(
+        plan()["evidence"]["service"], residual=a.parameter_bridge(current)["base"]["residual"]
+    )
     (tmp_path / "review.json").write_text(json.dumps(data["review"]))
     assert gate._handle_check(args) == 1
     check = json.loads(capsys.readouterr().out)["underwriting"]
@@ -339,6 +402,9 @@ def test_review(tmp_path, monkeypatch, capsys):
     }
     (tmp_path / "validation.json").write_text(json.dumps(c))
     assert r.verify(tmp_path, cfg)["shadowHorizons"]
+    missing_history = r.verify(tmp_path, cfg, exit_pe_audit={"holds": []})
+    assert "refresh validation.exitPeAudit from the targeted verifier" in missing_history["holds"]
+    assert "shadowHorizons" not in missing_history
     assert gate._handle_check(args) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["researchStatus"] == "REVIEWED"
@@ -514,21 +580,23 @@ def test_parent_forecast_does_not_score_or_blend_consolidated_cash():
     assert len(settle(forecast, statement, date(2026, 3, 1))) == 2
 
 
-def dated_plan():
-    p = plan()
+def dated_plan(p=None):
+    if p is None:
+        p = plan()
+        p["asOf"] = "2025-12-25"
+    first = p["baseYear"] + 1
     access = dict(operating=2, restricted=1, delay=2, required=0.1, recovery=0.8, **{"yield": 0})
     p.update(
         version=2,
-        asOf="2025-12-25",
-        stubThrough="2025-12-25",
+        stubThrough=p["asOf"],
         currentNetCash=10,
         access=access,
         elapsedFlow=7,
         paidDividends=0,
-        fiscalEnds=[f"{i}-12-31" for i in range(2025, 2033)],
+        fiscalEnds=[f"{i}-12-31" for i in range(first, first + 8)],
     )
     for case in p["cases"].values():
-        case["years"].append(dict(case["years"][-1], year=2032))
+        case["years"].append(dict(case["years"][-1], year=first + 7))
         for y in case["years"]:
             y["access"] = access
     return p

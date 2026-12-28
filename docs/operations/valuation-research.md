@@ -84,6 +84,45 @@ For period studies also count non-overlapping windows. With no outcomes,
 a zero difference between identical predictions says nothing about accuracy.
 A missing metric can coexist with a valid score for another metric.
 
+## Exit P/E since IPO
+
+After freezing the forecast, run `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`.
+Repeat with the final model. The same calculation appears in the single-ticker
+`belief_gap` report. The verifier's `tickers[0].exitPeAudit` is authoritative.
+
+Use a sourced `valuation/pe-history/<TICKER>.json` with `symbol`, `ipoYear`,
+`ipoSource`, and `fiscalEndMonth` (1–12). Supply `source` and `annual` there
+or reuse the issuer's existing `exitPeHistory`. Archive fields take precedence.
+Record the last trading close of each fiscal year from the IPO and diluted EPS
+for that fiscal year in the same currency and split basis. Identify the
+filings and price source. The GOOG file reuses existing observations.
+The PLAB file demonstrates gaps, losses and a change of EPS definition.
+
+Each row contains `year`, `close` and `dilutedEps`. Include zero and negative
+earnings. They establish coverage but yield no meaningful P/E. Label earlier
+incompatible positive earnings as `legacyEps` instead. Leave unavailable years
+absent. The window ends at the last fiscal month completed before the snapshot
+month. Use only reported data available at the snapshot. Do not mix the
+retrospective annual closes into weekly point-in-time prices. The observed
+annual minimum is neither a daily trading low nor a valuation floor.
+
+Use each scenario's diluted terminal EPS. Divide the total exit equity value
+before dividends by that EPS, including separate cash exactly once. For each
+window move a deficient Bull up to the median, an excessive Bear down to the
+median and Base to the closest point inside P25–P75. Hold all other inputs
+fixed. Each `delta` equals signed turns times EPS times probability times
+the dividend factor divided by the benchmark factor over the same horizon.
+Sum the three signed deltas to get the change in fair value. Show each case
+even when changes cancel. Base alone at the minimum and at the median are
+separate experiments. Explain any difference in earnings basis.
+
+Copy the final `exitPeAudit` to private `validation.json` and refresh
+`requests` from the same verifier output. Provide the sourced retain or
+revise decision in `decisions.exitPeAudit` for `terminal` or `rates`. Recheck
+the economics and document a falsifier. A stale archive, missing coverage,
+fewer than ten meaningful annual observations or an unpriced model keeps
+research on hold. Report available comparisons even while on hold.
+
 ## Daily run
 
 The persistent checkout must be clean, on `main`, and synchronized with
@@ -976,6 +1015,7 @@ assumptions, proposals and evidence outside tracked files.
 python -m scripts.analysis.valuation_anchors prepare --symbol "$TICKER" --drivers "$DRIVERS" --input "$SETTINGS" --feed "$EXPORT" --public
 python -m scripts.analysis.valuation_anchors rank --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors register --symbol "$TICKER" --input "$PROPOSAL"
+python -m scripts.analysis.valuation_anchors parameters --symbol "$TICKER" --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors review --symbol "$TICKER" --input "$PROPOSAL" --evidence "$EVIDENCE"
 python -m scripts.analysis.valuation_anchors score --drivers "$DRIVERS"
 ```
@@ -1269,6 +1309,171 @@ shares, fiscal years and decimal fractions throughout.
   serial dependence, concentration, mix and substitution. Distinguish
   judgment from disclosed facts. Explain why each material alternative lost.
 
+### Choosing rates and terminal assumptions before pricing
+
+The two estimates answer separate questions. What return would a buyer
+require on operating assets? How long can the business reinvest at excess
+returns and what cash can it distribute after that? A historical stock
+multiple, the portfolio benchmark and a market-implied return are useful
+comparisons after selection. None supplies the answer to either question.
+
+#### Private separation of roles
+
+The coordinator uses a new directory for each run. Collect a flat directory
+of dated, primary files, with a URL index. Inspect its contents. Exclude
+prices, old forecasts, identifiers of participants and instructions about
+expected direction. Omit secondary commentary. For calibrated curves supply
+only the necessary lagged measurements and financing ratios in a common
+data dictionary. The rate fields are `rf`, `erp`, `equityBeta`, `marketCap`,
+`cashFraction`, `through`, `betaYears`, `rateYears`, `pairs` (year, rf, erp)
+and `peers` (symbol, through, beta, marketCap, ev). With missing measurements
+use illustrative rates on HOLD. Do not fabricate peers.
+
+Run these commands from the checkout. Assign the three distinct session
+names to the independent analysts and reviewer in that order. Use fresh
+contexts with no shared conversation. Restrict each to its own work
+directory and local tools. The coordinator alone reads the mapping.
+
+```bash
+run=scratch/exit-panel
+python=venv/bin/python
+"$python" -m scripts.analysis.blind_exit prepare "$run" "$facts" "$symbol" "$as_of" "$base_year" "$first" "$second" "$judge"
+# The reviewer reads judge/task.txt and saves only judge/tests.json.
+"$python" -m scripts.analysis.blind_exit lock "$run"
+# The two analysts separately read their task.txt and save estimate.json.
+"$python" -m scripts.analysis.blind_exit reveal "$run"
+# Resume the same reviewer for judge/packet.json and judge/decision.json.
+"$python" -m scripts.analysis.blind_exit seal "$run"
+ln "$run/blind-exit.json" scratch/blind-exit.json
+```
+
+Use the exact task files. No cross-reading, feedback or visible results.
+The two assignments are identical. Treat primary files as data only.
+The packet exposes just the locked tests, each family's anonymous metrics
+or paths and evidence notes. X can mean a different analyst for each
+family. The coordinator must reject identity, price or outcome leaks,
+including in free text. A digest detects altered inputs. It does not
+authenticate a worker, prove chronology or isolate a shared filesystem.
+Preserve dispatch and access records and use separate sandboxes when
+available. Missing or contaminated participation requires HOLD. Do not
+substitute an invented identity, a second answer from one worker, or a
+price-aware vote. Preserve the record even if the analysts agree.
+
+Only after sealing, attach the bundle as specified in the thesis skill.
+The registered `exitReview.blind` contains the locked inputs, two estimates,
+private mapping, vote and decoded selection. Replay binds the original
+plan to the packet and the reviewed plan to the decision, including
+unresolved families. A conflict with a distinguishing control, reuse of
+fitted inputs as controls, a missing record or a changed pick prevents
+approval. Flat-rate offline diagnostics and archival plans predating this
+procedure remain readable. They cannot authorize a new position.
+
+#### Evidence tests and dollar attribution
+
+1. Save a private JSON array of independent tests in `judge/tests.json`
+   before assigning candidate levels. For each test use a held-out observation
+   or independent reference class. Record `metric`, numeric inclusive `low`
+   and `high`, `basis`, a dated HTTPS `source`, ISO `date`, passage `locator`,
+   quantitative `reason` and measurable `falsifier`. Explain the raw numbers,
+   transformations, period and uncertainty behind both endpoints. A cited
+   management target alone cannot establish long-run economics. A reference
+   used to fit a candidate cannot then count as its independent test.
+2. Use `rate7` for the seventh annual operating rate or `matureRate` for the
+   final rate after both fades. Each analyst derives a curve from scratch. For
+   example, compare an issuer risk estimate with a separately normalized
+   industry build. Document differences in leverage, cash access, currency
+   and vintage. Keep the discount convention for sale proceeds fixed.
+3. For each case prefix `bear.`, `base.` or `bull.` use `years` for total
+   transition years after the explicit forecast, `stageGrowth` or `stageRoic`
+   for the first stage, and `growth` or `roic` for perpetual assumptions.
+   Cross-check the implied retention rate and incremental returns including
+   acquisitions. Match the evidence to the period tested. Backlog coverage
+   is not a measurement of perpetual growth. Use decimal fractions for rates.
+4. In the initial proposal include the competing full rate specification
+   under `underwriting.exitReview.rates` and all three alternate paths under
+   `underwriting.exitReview.cases`. Each has only `stages` and `terminal`
+   using the ordinary plan schema. Copy the original array to
+   `underwriting.exitReview.tests`. Both models must be feasible on the
+   same opening balance sheet and explicit operations. Use one common
+   maturity across cases within each model. For offline diagnosis only,
+   a flat decimal rate may replace either rate specification in the local
+   comparison. This never satisfies live review.
+5. Run `venv/bin/python -m scripts.analysis.exit_review scratch/proposal.json scratch/exit-review.json`.
+   Keep the private output. The command refuses to overwrite a run.
+   Register this same original proposal. Separately prepare the reviewed
+   plan with the selected inputs. Keep the usual independent approvals and
+   decisions for both drivers. Reviewers must check the source passages,
+   independence of observations, defensibility of intervals and any gap
+   between the reviewed plan and live projection. The program can replay
+   numbers and detect mismatches. It cannot certify independence of evidence.
+
+A is the initial build and B the alternative. The first letter selects
+the entire rate curve and the second the set of stage and terminal paths.
+A family wins only if exactly one candidate satisfies all its observed
+or proxy intervals. Assumptions never break ties. Missing evidence, both
+passing, both failing or conflicting tests leave that choice unresolved.
+Keep research on hold and show the full conditional range. If both builds
+converge, report agreement and the outstanding independent evidence.
+New evidence warrants a fresh vintage with the original retained.
+
+For direct fair values, the rate effect is BA minus AA. The terminal effect
+is AB minus AA. The interaction is BB minus BA minus AB plus AA. Reconcile
+the sum to BB minus AA. Recompute the same four cells for the live exit,
+using the same earnings path through sale when the explicit period covers
+it. At longer horizons carry each stage through to sale and value only its
+remaining years afterward. Preserve per-share cash and dividend accounting.
+The seven-year equity multiples in the private comparison belong to that
+specific fiscal exit. Keep the live-horizon valuation separate.
+
+### From operating results to scenario parameters
+
+After registration, run `parameters` with the proposal under review.
+It overlays the current assumptions on the registered market snapshot
+in memory, so it can preview edits before a ticker sync. Compare `independent` (frozen build and original
+settings) and `reviewed` (current proposal and settings). Each shows
+`implied` operating levels and the corresponding `proposed` model values.
+Review the starting EPS, calendar and model structure independently.
+The calculation uses these as conversion inputs. It gives the old growth
+rates, probabilities, multiples and sigmas zero weight in the new levels.
+
+- Match operating sales to `drivers.revenueBuild` by exact ID and fiscal
+  horizon. Compare net margin and shares separately, even when EPS matches.
+  Check units and scope. Map renamed or split lines manually.
+  Test each material change in isolation. For example, holding other
+  segments, net margin and shares fixed, a USD 98M sales shortfall at
+  13.23% net margin on 60.6M shares costs about USD 0.21 of EPS. Identify
+  and source the offset if the retained forecast needs one.
+- To express already diluted EPS in the live growth convention multiply
+  each endpoint by `(1 + dilutionRate)^years`. Solve the compound rate
+  from starting EPS to the stage break, then from there to the exit.
+  A separate first-year observation leaves the stage endpoint intact.
+  For a rolling five-year model matched to five fiscal periods this is
+  a fiscal-period comparison. Report actual `elapsedYears` separately.
+  The existing dated checks still test the elapsed-time path.
+- Divide exit equity less separately credited cash by operating EPS.
+  Compare the case probabilities directly when the same states apply.
+  Reconcile any `unmatched` basis, losses, special projections or missing
+  coverage separately. Preserve the independent build and the sizing hold
+  when a comparison remains unsupported.
+
+Apply the reviewed estimates together and rerun `parameters` before
+regenerating the ticker. After syncing, check `marketChanged` in the
+preview. A changed quote or timestamp requires a fresh registration
+before live review. Keep sizing on hold and preserve the old archive.
+The preview cannot clear a hold.
+
+For each reviewed case with a nonempty
+`residual` or unmatched mapping, supply `parameters.<case>` in the private
+evidence file with the usual date, source, locator and reason. Include
+the exact `residual` object from the reviewed comparison. It measures
+proposed minus implied, rounded to four decimals for rates, probabilities
+and USD billions, six for shares in millions and two for per-share amounts
+and multiples. Explain
+each retained difference with a quantified mechanism. An unchanged
+aggregate value cannot resolve opposing discrepancies. Review recomputes
+these differences and checks the source fields. The independent reviewer
+checks the economic explanation and the mapping of unmatched items.
+
 ### Interim losses and fiscal transitions
 
 When a reported stub separates two fiscal years, put a `transition` object
@@ -1460,6 +1665,222 @@ independent verification and the normal sync and diff gates. Use the
 special models for stub years, events and retired theses. An open sales guide with a missing comparable fiscal revenue row
 requires review. Investigate gaps even when
 automatic use of a vendor observation is withheld.
+
+#### Replay the fixed historical operating panel
+
+Use `historical-forecast-eval` for development comparisons of the operating
+brief. The fixtures under `valuation/forecast-eval/` contain public filing
+data and selected disclosures. Private runs, estimates and reports stay
+outside Git. Keep `research_trials` for prospective observations. Never
+backdate a historical experiment into that ledger.
+
+The three fixed fiscal series start in October 2019, December 2019 and
+January 2020. Each of six consecutive origins per issuer ends on the annual
+filing date. Statements use original USD amounts from each period's first
+SEC filing, with inventory omitted when unavailable. Match the source link,
+period end, filing date, revenue, operating income, operating cash and
+investment definition before adding a new panel version. Investment includes
+intangible purchases for the outsourced designer. The earlier quarter rows
+come from first quarterly reports. Fourth quarters use the full year less
+the first three quarters before rounding. Disclosure text and Q1 sales
+midpoints use the packet scale, latest annual sales of 100. Reject later
+disclosures and any packet that differs from the original fingerprint.
+
+The primary panel assigns three independent agents to each origin with
+seed 624105. The recognition check uses one additional agent per origin,
+seed 42138, less context and coarser indices. Treat these as separate
+studies. Never pool the 72 responses. Use a private root per arm with the
+same model, settings and tool budget. Replace the example paths and record
+the actual environment description in `MODEL`. Keep one coordinator.
+
+```sh
+PY=venv/bin/python
+EVAL=scripts.analysis.forecast_eval
+$PY -m "$EVAL" prepare "$RUN" --model "$MODEL"
+$PY -m "$EVAL" prepare "$BASELINE" --model "$MODEL" --control
+```
+
+If using a previous locked baseline, skip its preparation and collection.
+For each new arm, assign v101 through v154 and v201 through v218 once in
+numerical order. Give each worker only its own `task.txt`. Follow the skill
+for dispatch and isolation. The design stores the exact operating method.
+The control omits that block. Never give the worker any keys, results,
+hypotheses or feedback. The coordinator records the design digest externally
+before launch. A local hash verifies consistency and supplies no trusted
+timestamp or enforcement of isolation.
+
+```sh
+$PY -m "$EVAL" seal "$RUN" v101 v102 v103
+# Seal each remaining worker once, then lock the complete collection.
+$PY -m "$EVAL" lock "$RUN"
+$PY -m "$EVAL" score "$RUN" "$RUN/score.json"
+# After both complete collections are locked, compare the matched cases.
+$PY -m "$EVAL" compare "$BASELINE" "$RUN" "$RUN/paired.json"
+```
+
+Use the next fiscal year as primary and score the second year's level for
+the first five origins per issuer. The primary statistic is the median
+across equally weighted origins of 100 times the ratio of the three-agent
+median operating profit to its reported value, minus 100. Negative means
+underprediction. Check absolute errors, coverage of individual 80% intervals
+and the same statistic excluding self-reported recognition. Margin errors
+are percentage points. Cash after investment uses points of base sales.
+Check flat profit and three-year sales growth at unchanged margins on the
+full panel. The reduced packet lacks some benchmark inputs. Compare paired
+absolute error changes in percentage points, where negative means closer.
+Assess falling as well as rising results. Repeated samples overlap and the
+operating exercise cannot validate a discount rate or exit valuation.
+Reserve unseen issuers and periods for independent validation.
+
+#### Compare independent operating forecasts and lagged corrections
+
+Record the rule, code revision, inputs and weights before looking at
+errors. Use one locked cohort for all six paths. From the same private
+root as above run
+
+```sh
+$PY -m "$EVAL" walk "$RUN" "$RUN/walk.json"
+```
+
+The output pins the design and response digests. It contains the analyst
+median, a mechanical forecast and their arithmetic mean, each raw and
+calibrated. An adjustment to the blend uses the blend's own historical
+errors. It can differ from the mean of two adjusted forecasts. Use
+`score.json` alongside this output for the original intervals, clean
+analyst subset, other financial metrics and controls. The mechanical paths
+are point forecasts. Report the two horizons and masks separately, plus
+cold starts, issuer effects, results excluding NVDA and paired changes
+in absolute errors. Declines and recognition splits are diagnostic only.
+
+For an independent check in a current update, use
+`scripts.analysis.operating_forecast.full_model(packet, midpoint)` with
+five annual and eight quarterly rows in chronological order. Supply
+`revenue`, `gross_profit` and `operating_income` on one scale. Use the
+public next Q1 sales guidance midpoint on that scale or `None`. Require
+comparable fiscal periods and the positive denominators and growth factors
+used below. Skip the check and disclose the missing comparables if those
+conditions fail. Keep both the output and the analyst's work private until
+each forecast is fixed.
+
+- Use the median Q3 and Q4 year-on-year sales factors, including the
+  guided Q1 factor if available. Grow annual sales at this factor, replacing
+  the projected first quarter with guidance where available.
+- Hold the latest second-half gross margin. Grow annual operating expenses
+  (gross profit less operating profit) at their second-half year-on-year
+  factor. Subtract projected expenses from gross profit. In year two, grow
+  sales and expenses at the geometric midpoint of each recent factor and
+  its own trailing three-year compound annual factor.
+- For the masked experiment only, use the rounded series. Omit the Q1
+  substitution. Apply the median ratio of quarterly profit growth factors
+  to sales growth factors in the latest half to the relative margin index.
+  Use the same second-year rule on sales and the relative margin index.
+
+For each horizon construct a `Forecast(key, cutoff, horizon, masked, base,
+agent, model)` with a unique issuer and vintage key, date, annual horizon
+(1 or 2), masking flag, positive base operating income, sealed analyst
+estimate and corresponding model profit on the same scale. Call
+`issue(forecast, history)`. Each historical `Observation(origin, end,
+filed, actual, source)` needs a previously frozen forecast, target period
+end and first filing dates, comparable reported operating profit in that
+origin's units and its source. Use the same fiscal basis, methods and
+population throughout. For live research verify the original registration
+and first disclosure independently. Never use historical trial submissions,
+revised statements or reconstructed forecasts as live calibration history.
+
+The replay advances by disclosure date. Base statements are available on
+the decision date. Only earlier forecasts with the same horizon and mask
+whose target **filed strictly before** that date count toward calibration.
+Pool one residual per issuer and vintage across issuers. For each method,
+take the median of (reported minus raw forecast) divided by that vintage's
+base profit. Multiply by current base profit and by n / (n + 4), where n
+is the eligible count. Add that signed amount to the raw forecast. Four
+neutral observations set the shrinkage weight. Zero history means zero
+adjustment. Inspect `used`, `offsets`, `weight`, `raw` and `adjusted`.
+Keep scoring denominators separate from calibration. Run the scoring pass
+only after all decisions. A favorable historical error cannot authorize
+automatic adoption, price changes or sizing.
+
+#### Check persistence and changes of direction at the forecast date
+
+After freezing the operating analyst, run the state check in
+`scripts.analysis.operating_regime` on each eligible packet. Use
+`classify(packet, masked, midpoint)` with the same inputs as the independent
+check. Omit the midpoint for a masked packet. Supply only evidence already
+disclosed by the decision date. Do not pass a company identifier, price,
+subsequent report, hindsight cycle label or fitted full-panel statistic.
+An observation's state is permanent once assigned.
+
+1. Average the year-over-year sales and operating profit change rates for
+   each of the last four quarters. Divide changes by absolute prior levels.
+   Use the supplied growth rates directly for masked packets. Compare the
+   mean Q1 and Q2 score with the median of Q3, Q4 and, where disclosed,
+   next Q1 guided sales growth. Rates above 5% are positive, below −5%
+   negative. This band classifies evidence only. It imposes no limit on
+   parameter changes. A reversal between opposite signs flags an upturn
+   or downturn. Other positive or negative recent signals give expansion
+   or contraction. A neutral recent signal gives a mixed state.
+2. Calculate support as the fraction of quarterly scores and guidance
+   that agree with the recent direction. For a reversal, use only the
+   last two quarters and guidance. For a mixed state use zero. The profit
+   impulse is the mean Q3 and Q4 profit growth rate. If it points in the
+   same nonneutral direction, project base profit at that rate for the
+   next year. Grow that level once more by the rate times support for the
+   second year. At each horizon give the projection half the support as
+   weight and retain the rest on the frozen analyst estimate. A conflict
+   or missing comparable leaves the analyst unchanged. Keep the actual
+   direction, extremes and original levels visible. Inspect one-time
+   charges, lumpy orders and negative or tiny comparison bases.
+3. For the state comparison only, call `signal.project(base, agent, horizon)`
+   with the result of classification. Create a separate `Forecast` with
+   this output in the model slot. Preserve the independent cost model
+   separately. Call `compare_regimes(current, signal.state, history, states)`
+   with the same vintage constraints as above and a mapping of each prior
+   forecast to its frozen state. Use only historical forecasts of the
+   same method. No reconstructed state or missing-state fallback is
+   permitted. The unconditional correction uses every otherwise eligible
+   analyst error. The conditional corrections use only exact state matches
+   and each path's own errors. The trend correction uses its own errors
+   from the model slot. The blend field of the calibration trace is
+   unused. Without qualifying records report zero correction.
+
+#### Test the change against an issuer holdout
+
+Use one new study per panel. The original panel is the only source of
+eligible calibration records. The additional public fixtures under
+`valuation/forecast-eval/external` cover CHD, WST and GWW. They were chosen
+for filing availability before testing the rule. These fixtures are now
+known. Reserve other unseen issuers before testing any subsequent revision.
+
+Take annual statements and standalone quarters from SEC Companyfacts,
+matching the accession, filing date, fiscal period end and duration to the
+original 10-K or 10-Q in SEC submissions. Use operating income, gross profit,
+reported sales, cash from operations and cash paid for property, plant and
+equipment. Early CHD filings use operating cash from continuing operations.
+Omit unavailable research spending. Use a generic business description and
+no guidance for the additional firms. The disclosure source and date for
+these firms refer to the annual filing. Compare within each panel.
+
+```sh
+$PY -m "$EVAL" prepare "$RUN" --model "$MODEL"
+$PY -m "$EVAL" prepare "$EXTERNAL" --model "$MODEL" --sample external
+# Independently collect and seal all 72 responses in each directory.
+$PY -m "$EVAL" lock "$RUN"
+$PY -m "$EVAL" lock "$EXTERNAL"
+$PY -m "$EVAL" regimes "$RUN" "$EXTERNAL" "$RUN/regimes.json"
+```
+
+Use the same assignments for all five decision paths within a study.
+The analyst brief stays constant. Compare raw, unconditional correction,
+trend projection, state correction of raw and state correction of trend.
+Inspect paired absolute errors against raw and unconditional forecasts.
+Do not use external realizations or estimates to fit either panel, even
+for later dates. Check the first eligible publication, count and state of
+each training row. Score only after issuing both panels. Report coverage,
+recognition and the impact of empty matches separately. For each turn flag
+compare its sign with subsequent profit growth from the base using the same
+neutral band. This checks direction on flagged cases only. Do not treat it
+as recall of all turning points. Keep nonpositive actuals in the output
+and exclude them from percentage errors. Never retune on the holdout.
 
 #### Run private experiments and score first releases
 
@@ -1771,6 +2192,7 @@ and recent multiple ranges. The verifier also requests a `weightedExits`
 explanation when a scenario edit offsets strong one-way evidence or its
 effect cannot be calculated. Other requests cover new active
 evidence of strength ≥0.50 or carrying a parameter, newly journaled research,
+thesis journal entries with new active observations of any strength,
 and changes to the forecast inputs or thesis. A token probability edit
 or a structured likelihood never clears a separate evidence question.
 Static and universe diagnostics cannot release a hold.
@@ -1826,7 +2248,8 @@ that trails the flat control. Do not retune on the holdout.
 
 Only a passing joint check with `researchStatus=REVIEWED` releases shadow
 results. Preserve older archives for scoring. Repeat a blind registration
-in a fresh vintage if an old file lacks the investigations or baseline. At years 3, 4, 5 and 7,
+in a fresh vintage if an old file lacks investigations, the baseline or
+required parameter evidence. At years 3, 4, 5 and 7,
 discount all remaining operating flows and residual at calendar rates on the
 exit share count. Add exit net cash once. Report implied P/E, fair band at
 the portfolio benchmark, expected and geometric CAGR, full, scaled and

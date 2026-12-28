@@ -1,0 +1,8 @@
+Independently forecast the next two full fiscal years from the attached financial packet. All amounts use one common scale with latest annual sales = 100. Period 0 is the most recently reported fiscal year. Quarterly figures use that same scale. Capex is positive cash spent. Use GAAP operating income including disclosed charges. Each forecast is a single year's level, not cumulative.
+
+Use only this evidence. Do not identify the company, use remembered outcomes, seek outside information or assume additional developments as known. Derive central (median) forecasts and 10th and 90th percentiles for operating income. Consider demand, unit economics, operating costs and investment. Express uncertainty in the interval. State your key assumptions and cite at least two specific numbers in a brief rationale.
+
+Write only forecast.json, a JSON object with these exact fields:
+"y1" and "y2" each contain [revenue, operating_income, cash_from_operations, capex, operating_income_p10, operating_income_p90] as six numbers in that order.
+"basis" contains your brief rationale (max 100 words).
+"recognition" is a boolean, true only if you spontaneously recognized the issuer or event. Do not attempt to identify it.

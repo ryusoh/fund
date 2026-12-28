@@ -31,6 +31,11 @@ def present(plan: Row, flat: float | None = None, *, shift: float = 0) -> float:
     if flat is not None:
         curve = [amount(flat, 1e-12)] * len(curve)
     curve = [amount(r + shift, 1e-12) for r in curve]
+    return discounted(plan, data, curve)
+
+
+def discounted(plan: Row, data: Row, curve: list[float]) -> float:
+    """Discount a fresh operating path, consuming its first stub in place."""
     initial = dict(
         year=plan["baseYear"],
         shares=plan["shares"],

@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Iterator
 
+from scripts.analysis import exit_pe_history
 from scripts.analysis.belief_gap import _compute_valuation_summary, _extract_model_inputs
 from scripts.analysis.underwriting import (
     CASES,
@@ -21,6 +22,7 @@ from scripts.analysis.underwriting import (
 )
 from scripts.analysis.underwriting_review import controls_v2, digest, verify
 from scripts.analysis.underwriting_validation import historical_price, present
+from scripts.analysis.valuation_inputs import ROOT
 from scripts.analysis.valuation_scorecard import freeze
 
 
@@ -147,8 +149,9 @@ def reviewed(tree: Row, runs: dict[str, Path], config: Row, approval: Row | None
     authors = set()
     need(len({p.resolve() for p in runs.values()}) == len(runs), "duplicate archive")
     holds: list[str] = []
+    audit = exit_pe_history.audit(config, config["symbol"], ROOT / "valuation" / "pe-history")
     for key, run in runs.items():
-        result = verify(run, config)
+        result = verify(run, config, exit_pe_audit=audit)
         digests[key] = result["digest"]
         holds.extend(f"{key}: {reason}" for reason in result["holds"])
         plans[key] = json.loads((run / "review.json").read_text())["reviewed"]["underwriting"][

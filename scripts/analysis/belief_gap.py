@@ -2317,7 +2317,16 @@ def main(argv: list[str] | None = None) -> int:
         price_override=args.price,
         screener_scores=screener_scores,
     )
+    from scripts.analysis import exit_pe_history
+    from scripts.analysis.valuation_inputs import valuation_dir
+
+    if report.get("valuation"):
+        report["exitPeAudit"] = exit_pe_history.audit(
+            configs[sym], sym, valuation_dir(args.data_dir) / "pe-history", args.eps
+        )
     print(json.dumps(report, indent=2) if args.json else format_ticker_report(report))
+    if not args.json and "exitPeAudit" in report:
+        print("Exit P/E: " + exit_pe_history.summary(report["exitPeAudit"]))
     return 0
 
 

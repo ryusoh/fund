@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import annual_plan, burn_in
+from scripts.analysis import annual_plan, burn_in, exit_pe_history
 from scripts.analysis.belief_gap import (
     _active_scenarios,
     evaluate_scenario_consensus_gap,
@@ -1721,7 +1721,9 @@ def _annual_pe_band(config: dict[str, Any]) -> tuple[float, float, float, str] |
     return low, med, high, f"FY{first}-{last} retrospective diluted P/E (n={len(years)})"
 
 
-def check_exit_pe_range(config: dict[str, Any], *, annual: bool = False) -> dict[str, Any]:
+def check_exit_pe_range(
+    config: dict[str, Any], *, annual: bool = False, sample: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Test each window separately. Preserve the weekly Base lower-bound gate."""
     gate = "EXIT_PE_ANNUAL_RANGE" if annual else "EXIT_PE_SCENARIO_RANGE"
     low: float | None
@@ -1729,6 +1731,11 @@ def check_exit_pe_range(config: dict[str, Any], *, annual: bool = False) -> dict
     high: float | None
     if annual:
         band = _annual_pe_band(config)
+        if sample and sample["count"] >= 10:
+            label = (
+                f"observed annual diluted P/E through FY{sample['through']} (n={sample['count']})"
+            )
+            band = (sample["p25"], sample["median"], sample["p75"], label)
         if band is None:
             return _make_check(
                 gate,
@@ -1890,7 +1897,9 @@ def check_prior_sigma_coverage(config: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str, Any]) -> bool:
+def _has_new_research_artifact(
+    config: dict[str, Any], baseline_config: dict[str, Any], *, new_evidence: bool
+) -> bool:
     curr_journal = config.get("decision_journal")
     base_journal = baseline_config.get("decision_journal")
     if not isinstance(curr_journal, list):
@@ -1899,7 +1908,9 @@ def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str
         if isinstance(base_journal, list) and entry in base_journal:
             continue
         rel = entry.get("artifact_path") if isinstance(entry, dict) else None
-        if isinstance(rel, str) and rel.startswith("docs/research/"):
+        if isinstance(rel, str) and (
+            rel.startswith("docs/research/") or (new_evidence and rel.startswith("docs/thesis/"))
+        ):
             return True
     return False
 
@@ -1970,7 +1981,7 @@ def check_unabsorbed_evidence_inertia(
         issue = _evidence_move_issue(new_active, config, baseline_config)
         if issue:
             requests["weightedExits"] = issue
-    if _has_new_research_artifact(config, baseline_config):
+    if _has_new_research_artifact(config, baseline_config, new_evidence=bool(new_active)):
         requests["dossier"] = "reconcile the new research with operating assumptions"
     return dict(
         _make_check(
@@ -1978,7 +1989,7 @@ def check_unabsorbed_evidence_inertia(
             "WARN" if requests else "PASS",
             "WARN",
             (
-                f"{len(requests)} evidence decisions required {requests.get('weightedExits','')}".strip()
+                f"Evidence decisions required: {len(requests)} {requests.get('weightedExits','')}".strip()
                 if requests
                 else "no new material evidence"
             ),
@@ -1987,11 +1998,13 @@ def check_unabsorbed_evidence_inertia(
     )
 
 
-def _credit_checks(config: dict[str, Any]) -> list[dict[str, Any]]:
+def _credit_checks(
+    config: dict[str, Any], sample: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     return [
         check_exit_pe_below_p25(config),
         check_exit_pe_range(config),
-        check_exit_pe_range(config, annual=True),
+        check_exit_pe_range(config, annual=True, sample=sample),
         check_terminal_peg_consistency(config),
         check_rev_horizon_inversion(config),
         check_base_under_guide(config),
@@ -2546,7 +2559,8 @@ def verify_ticker(
             rolling_base_cfg = None
 
     is_held = sym in holdings
-    credit = _credit_checks(config)
+    pe = exit_pe_history.audit(config, sym, repo_root / "valuation" / "pe-history")
+    credit = _credit_checks(config, pe.get("annual"))
     checks: list[dict[str, Any]] = [
         check_scenario_prob_sum(config),
         check_scenario_monotonicity(config),
@@ -2587,6 +2601,12 @@ def verify_ticker(
         check_prob_skew_guard(config),
         check_exit_pe_anchor_drift(config),
         *credit,
+        _make_check(
+            "EXIT_PE_IPO_COVERAGE",
+            "WARN" if pe["holds"] else "PASS",
+            "WARN",
+            exit_pe_history.summary(pe),
+        ),
         check_horizon_tier_alignment(config, current_policy),
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
@@ -2609,6 +2629,10 @@ def verify_ticker(
     ]
 
     requests = _research_requests(credit, base_cfg)
+    if use_git_diff:
+        requests["exitPeAudit"] = (
+            "Review signed equity P/E sensitivities and IPO coverage: " + exit_pe_history.digest(pe)
+        )
     for row in checks:
         requests.update(row.get("requests", {}))
     if use_git_diff and (
@@ -2628,6 +2652,7 @@ def verify_ticker(
     return {
         "ticker": sym,
         "found": True,
+        "exitPeAudit": pe,
         "researchRequests": requests,
         "researchBaseline": (
             dict(
@@ -3042,6 +3067,7 @@ def _handle_check(args: argparse.Namespace) -> int:
                 args.underwriting_run,
                 config,
                 requests=requests,
+                exit_pe_audit=report["tickers"][0].get("exitPeAudit"),
                 baseline=report["tickers"][0]["researchBaseline"],
             )
             report["passed"] = report["passed"] and not check["holds"]
