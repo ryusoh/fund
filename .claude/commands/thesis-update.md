@@ -120,61 +120,59 @@ Record the parent key, intent, review dates and source. Register scoreable
 forecasts and matched controls with `research_trials` before the outcome.
 Keep hypothetical anchor trials separate. Treat SKIP as missing evidence.
 
-### Choose discount rates and terminal economics before pricing
+### Blind discount rates and terminal economics before pricing
 
-**Mandatory in every valuation, gap and offline review.** Do this before
-`rank`, registration output, market comparison or pricing either forecast.
-The first estimate is a hypothesis. Give it no preference. In private
-`scratch/exit-tests.json`, save the independent tests described below
-**before choosing numbers for either model**. Use only facts available
-by the research date. If evidence is missing, record the gap.
+**Mandatory in every valuation, gap and offline review.** Before ranking,
+registration, market comparison or pricing, obtain a private sealed
+`scratch/blind-exit.json` for this issuer and vintage. If the coordinator
+supplied one, use it unchanged. Otherwise follow the blind exit procedure
+in `docs/operations/valuation-research.md` with **three fresh subagents**
+without conversation history. This is separate from the Blind Checker,
+the operating analyst, independent investigations and the approval panel.
 
-1. With the operating path fixed, derive two competing cost-of-capital
-   estimates A and B from different methods or reference classes. Rebuild
-   Treasury, equity premium, operating beta, cash/debt adjustments and
-   fade dates. Separately derive two funded terminal paths for each case.
-   Test a competing duration, incremental ROIC and sustainable growth
-   against observed replacement cycles, competitive entry, margins and
-   reinvestment. Use a fresh second estimator without A when available.
-   A spread around A, a desired multiple or an unexplained round rate
-   cannot qualify as an independent estimate.
-2. Save the original proposal with ordinary `underwriting` plan A plus
-   `underwriting.exitReview = {rates, cases, tests}`. Supply B's rates,
-   and B's bear/base/bull cases each containing only `stages` and
-   `terminal`. Copy the frozen tests array exactly. Offline, if genuine
-   curve inputs are unavailable, use decimal numbers for both rates
-   in this private comparison and disclose their derivations and HOLD.
-   Never invent peers or rate observations.
-3. Run this before viewing the prior, quote or P/E history. The command
-   uses the standard operating plan, including seven annual years
-   (eight with a short stub), without reading ticker data.
+1. Give each role only its own clean directory, task and identical primary
+   documents. Omit the prior, ticker JSON, quote, P/E history, desired
+   outcome, ownership, other conversations and analyst identities. The
+   reviewer first freezes independent evidence intervals and falsifiers
+   before either analyst receives the assignment.
+2. Each analyst independently derives **one** operating cost of capital
+   and one funded bear/base/bull terminal path. Rebuild Treasury, premium,
+   operating beta, financing adjustments and fades. Test duration, growth,
+   incremental ROIC and reinvestment against competitive entry, replacement
+   cycles and margins. Use no opinion about valuation direction. Do not
+   manufacture a spread or force disagreements.
+3. Release the anonymous, separately shuffled alternatives to the original
+   reviewer. Require a reason, reversal test and independent evidence check
+   for each choice. Freeze the decision **before** any price or valuation
+   is available. No rerolls, steering or changes after seeing the spread.
+   If a role is unavailable, record the gap, give a conditional sensitivity
+   and HOLD. Never invent a role, a vote, a source or a calibrated curve.
+4. Freeze your explicit operating forecast independently. Use a common
+   opening balance, share bridge, operating path and probabilities. Apply
+   the sealed bundle to the proposal and save all four prices.
 
     ```bash
+    venv/bin/python -m scripts.analysis.blind_exit attach scratch/operations.json scratch/blind-exit.json scratch/proposal.json
     venv/bin/python -m scripts.analysis.exit_review scratch/proposal.json scratch/exit-review.json
     ```
 
-4. Each test has `metric`, `low`, `high`, `basis` (observed, proxy or
-   assumption), HTTPS `source`, ISO `date`, `locator`, `reason` deriving
-   the interval and a concrete `falsifier`. Use at least one rate test
-   (`rate7` or `matureRate`) and terminal tests such as `base.years`
-   (total stage years), `base.growth` and `base.roic`. Use decimal rates.
-   Control observations must be separate from the fitted inputs. Cite
-   the actual observation, label every judgment and never tailor bounds
-   to either candidate. See the research guide for the full contract.
-5. Apply the evidence choice separately to each family. First letter is
-   rates, second is terminal. Carry supported choices into the reviewed
-   operating plan, live-horizon EPS, cash, P/E and fair value. Calculate
-   all four combinations at that horizon too. A `?` means no winner.
-   In that case show the conditional range and quote crossings, name the
-   missing measurement and label any point estimate provisional on HOLD.
-   Never fall back to A by default. Keep the original plan intact.
+5. Keep this first proposal intact. Read `exitReview.blind.selection` for
+   the decoded pre-price pick, rate first and terminal second. A and B map
+   to the two analysts. Use `exit_review.alternative(plan, selection)` for
+   the reviewed inputs. Compare with the independent interval verdict.
+   A `?`, overlapping evidence, contradiction or flat rate requires HOLD.
+   Show the full range and any quote crossings. Carry the conditional pick
+   into the provisional calculation. On conflict report the evidence case
+   separately and reopen research. Do not switch after pricing. If later
+   evidence invalidates a test, retain the original and open a new vintage.
 
-**Required in the answer:** show the two numerical builds, independent
-bounds, evidence verdict, all four direct values AA/BA/AB/BB and matched
-sale values. Attribute rate, terminal and interaction effects separately.
-Show initial → selected rate, duration, growth, ROIC, multiple and value.
-Name the observation that would reverse each choice. If later evidence
-invalidates a test, preserve this record and register a new comparison.
+**Required in the answer:** show each build, bounds, verdict, sealed pick,
+all four direct and matched sale values AA/BA/AB/BB, effect of rate,
+terminal and interaction, initial and selected duration, growth, ROIC,
+multiple and value, and evidence that could reverse the choice. Write
+`scratch/exit-sales.json` as the four keys AA, BA, AB, BB with numeric
+probability-weighted present values at the live horizon. Reconcile to the
+proposed EPS, cash and P/E at that horizon. Preserve all other checks.
 
 ### Independent cash-flow check
 

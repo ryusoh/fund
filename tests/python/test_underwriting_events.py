@@ -8,11 +8,11 @@ from scripts.analysis import underwriting_events as e
 from scripts.analysis import underwriting_review as r
 from scripts.analysis import valuation_anchors as a
 from tests.python.test_underwriting import (
-    competing_plan,
     controls,
     dated_plan,
     decision,
     discoveries,
+    panel_plan,
 )
 from tests.python.test_valuation_anchors import inputs, outlook, rows
 
@@ -175,7 +175,7 @@ def test_replay_approved_history(tmp_path, monkeypatch):
     ]
     plan = dated_plan()
     plan.update(asOf=day.isoformat(), stubThrough=day.isoformat(), investigations=discoveries())
-    proposal["underwriting"] = competing_plan(plan)
+    proposal["underwriting"] = panel_plan(plan)
     ref = a.prepare(cfg, settings, rows(), day)
     current = a.audit(ref, cfg, proposal)
     evidence = dict.fromkeys(current["requiresEvidence"], plan["evidence"]["rates"])

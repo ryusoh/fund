@@ -6,6 +6,8 @@ from datetime import date
 
 import pytest
 
+from scripts.analysis import blind_exit as panel
+from scripts.analysis import exit_review
 from scripts.analysis import underwriting as u
 from scripts.analysis import underwriting_review as r
 from scripts.analysis import underwriting_validation as v
@@ -264,11 +266,41 @@ def competing_plan(p, *, prefer_rate_b=False):
     return p
 
 
+def panel_plan(p, *, prefer_rate_b=False):
+    competing_plan(p, prefer_rate_b=prefer_rate_b)
+    trial = p["exitReview"]
+    tests = trial["tests"]
+    for row in tests:
+        del row["strength"], row["countercase"]
+    tests.extend(
+        [
+            dict(tests[1], metric="base.years", low=0, high=10),
+            dict(tests[1], metric="base.growth", low=0, high=0.08),
+        ]
+    )
+    note = {k: tests[0][k] for k in ("source", "date", "locator", "reason", "falsifier")}
+    estimates = [
+        dict(rates=p["rates"], cases=exit_review.terminal(p), rateNote=note, terminalNote=note),
+        dict(rates=trial["rates"], cases=trial["cases"], rateNote=note, terminalNote=note),
+    ]
+    locked = {k: p[k] for k in ("symbol", "asOf", "baseYear")}
+    locked.update(tests=tests, agents=["first", "second", "judge"], sources={"document": "a" * 64})
+    record = dict(lock=locked, estimates=estimates, order=dict(rates="BA", terminal="AB"))
+    answer = dict(reason=note["reason"], falsifier=note["falsifier"], independent=True)
+    vote = dict(
+        packet=panel.packet(record)["packet"],
+        rates=dict(answer, pick="X" if prefer_rate_b else "Y"),
+        terminal=dict(answer, pick="X"),
+    )
+    panel.attach(p, panel.build(record, vote))
+    return p
+
+
 def test_review(tmp_path, monkeypatch, capsys):
     settings, cfg, proposal = inputs()
     cfg["market"]["volatility"] = 0.3
     cfg["scenarios"][0]["prob"] = 1
-    proposal["underwriting"] = competing_plan(
+    proposal["underwriting"] = panel_plan(
         dict(plan(), investigations=discoveries()), prefer_rate_b=True
     )
     day = date(2025, 3, 1)

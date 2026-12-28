@@ -8,7 +8,7 @@ import math
 from datetime import date
 from pathlib import Path
 
-from scripts.analysis import exit_review
+from scripts.analysis import blind_exit
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.underwriting import CASES, evaluate, fraction, need, validate
 from scripts.analysis.underwriting_replay import reconstruct
@@ -267,11 +267,12 @@ def verify(
         "unresolved anchors",
     )
     result = diagnostics(first, last, config, controls)
-    comparison = result["exitReview"] = exit_review.replay(first["plan"], last["plan"])
+    comparison = result["exitReview"] = blind_exit.audit(first["plan"], last["plan"])
     result["holds"] += comparison["holds"]
     if last["plan"]["version"] == 1:
         result["holds"] += terminal_peers(last["plan"], controls)
     authors = {first["plan"]["author"], last["plan"]["author"]}
+    authors.update(comparison.get("agents", []))
     ranking, targets = challenge.questions(first["plan"], authors)
     archived = controls.get("requests", {})
     if "exitPeAudit" in archived or exit_pe_audit is not None:
