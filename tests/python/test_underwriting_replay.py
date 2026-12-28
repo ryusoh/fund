@@ -170,10 +170,15 @@ def test_may_year_end_june_close_uses_latest_published_release():
     rows_out = reconstruct(may_panel, "ABC", "2023-10-01", fiscal_end_month=5)
     assert [r["close"] for r in rows_out] == ["2023-06-30", "2023-09-30"]
 
-    # Boundary continuity: lag=0, stub=0 matches lag=1, stub=1.
+    # Boundary continuity: lag=0, stub=0 matches lag=1, stub=1 on a flat curve.
     facts = q_jun["facts"]
     curve = [0.09] * 10
     assert _value(facts, curve, 0.0, lag=0) == pytest.approx(_value(facts, curve, 1.0, lag=1))
+
+    # Non-flat curve: lag=1 must discount the first future stub with curve[0], not curve[1].
+    low_first = [0.05] + [0.09] * 9
+    high_first = [0.30] + [0.09] * 9
+    assert _value(facts, low_first, 0.9, lag=1) > _value(facts, high_first, 0.9, lag=1)
 
     # August FY2023 release cannot be used at June 30 close.
     future = dict(may_panel, quarters=[dict(q_jun, facts=q_sep["facts"]), q_sep])

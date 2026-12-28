@@ -1659,6 +1659,25 @@ def _pe_sample(config: dict[str, Any]) -> dict[str, Any]:
     return hm if n is not None and n.is_integer() and n >= 24 else {}
 
 
+_EX_INTEREST_EPS_BASES = {"operatingExInterest", "taxedOperating"}
+_UNRECONCILED_PE_BASIS_MSG = (
+    "ex-interest operating EPS plus explicit exit cash lacks after-tax interest "
+    "reconciliation to reported-EPS history"
+)
+
+
+def _has_unreconciled_ex_interest_basis(config: dict[str, Any]) -> bool:
+    overrides = _as_dict(
+        _as_dict(_as_dict(config.get("model")).get("preferences")).get("overrides")
+    )
+    if overrides.get("epsBasis") not in _EX_INTEREST_EPS_BASES:
+        return False
+    return any(
+        _as_dict(_as_dict(s).get("valuation")).get("exitCashPerShare") is not None
+        for s in config.get("scenarios") or []
+    )
+
+
 def _comparable_exit_pe(
     scenario: dict[str, Any] | None,
     cases: dict[str, Any] | None,
@@ -1680,10 +1699,12 @@ def check_exit_pe_below_p25(
     config: dict[str, Any], *, cases: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Warn at the lower quartile itself, independent of the spot P/E."""
+    gate = "EXIT_PE_BELOW_P25"
+    if _has_unreconciled_ex_interest_basis(config):
+        return _make_check(gate, "SKIP", "WARN", _UNRECONCILED_PE_BASIS_MSG)
     hm = _pe_sample(config)
     p25 = _positive_float(hm.get("peP25"))
     base = _comparable_exit_pe(_scenario_map(config).get("base"), cases, "base")
-    gate = "EXIT_PE_BELOW_P25"
     if p25 is None or base is None:
         return _make_check(gate, "SKIP", "WARN", "need Base, P25 and at least 24 observations")
     detail = f"Base {base:.2f}x vs reported P25 {p25:.2f}x (n={hm['sampleCount']})"
@@ -1735,6 +1756,8 @@ def check_exit_pe_range(
 ) -> dict[str, Any]:
     """Test each window separately. Preserve the weekly Base lower-bound gate."""
     gate = "EXIT_PE_ANNUAL_RANGE" if annual else "EXIT_PE_SCENARIO_RANGE"
+    if _has_unreconciled_ex_interest_basis(config):
+        return _make_check(gate, "SKIP", "WARN", _UNRECONCILED_PE_BASIS_MSG)
     low: float | None
     median: float | None
     high: float | None

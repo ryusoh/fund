@@ -43,7 +43,7 @@ def _value(facts: Row, curve: list[float], stub: float, *, lag: int = 0) -> floa
     nopat = amount(facts["ebit"], 1) * 0.79
     value = amount(facts["netCash"], -math.inf)
     discount = 1.0
-    for i, rate in enumerate(curve):
+    for i in range(len(curve)):
         g = slope(growth, 0.025, i, 9)
         nopat *= 1 + g
         if i == 0:
@@ -59,6 +59,7 @@ def _value(facts: Row, curve: list[float], stub: float, *, lag: int = 0) -> floa
             # Completed fiscal years before close remain in cash without discounting.
             value += flow
             continue
+        rate = curve[i - lag]
         if i == lag:
             # Interim changes remain in cash until the first fiscal close after `close`.
             value += flow * (1 - stub)

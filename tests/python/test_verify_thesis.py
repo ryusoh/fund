@@ -2129,3 +2129,29 @@ def test_eps_only_refresh_preserves_baseline_exit_pe_warning(
     assert by_gate["EXIT_PE_BELOW_P25"] == "PASS"
     assert "EXIT_PE_BELOW_P25" in result["researchRequests"]
     assert "18.25x" in result["researchRequests"]["EXIT_PE_BELOW_P25"]
+
+
+def test_ex_interest_eps_with_exit_cash_skips_reported_pe_history() -> None:
+    cfg = _base_config(base_cagr=0.0)
+    cfg["model"]["preferences"] = {
+        "overrides": {"eps": 1.75, "epsAsOf": "2026-12-28", "epsBasis": "operatingExInterest"}
+    }
+    cfg["market"].update(
+        price=19.0,
+        eps=2.09,
+        dividendYield=0.0,
+        historicalMultiples={"peP25": 9.97, "peMedian": 11.21, "peP75": 13.79, "sampleCount": 105},
+    )
+    cfg["scenarios"][0]["valuation"] = {"exitPe": 15.5, "exitCashPerShare": 9.54}
+    cfg["scenarios"][1]["valuation"] = {"exitPe": 11.5, "exitCashPerShare": 7.95}
+    cfg["scenarios"][2]["valuation"] = {"exitPe": 8.0, "exitCashPerShare": 2.94}
+    cases = {"base": {"equityPe": 14.95}, "bull": {"equityPe": 18.26}, "bear": {"equityPe": 10.27}}
+    sample = {"count": 28, "through": 2026, "p25": 14.62, "median": 18.20, "p75": 23.84}
+
+    for check in (
+        verify_thesis.check_exit_pe_below_p25(cfg, cases=cases),
+        verify_thesis.check_exit_pe_range(cfg, annual=False, cases=cases),
+        verify_thesis.check_exit_pe_range(cfg, annual=True, sample=sample, cases=cases),
+    ):
+        assert check["status"] == "SKIP"
+        assert "after-tax interest reconciliation" in check["detail"]
