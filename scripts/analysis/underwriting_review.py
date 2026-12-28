@@ -8,6 +8,7 @@ import math
 from datetime import date
 from pathlib import Path
 
+from scripts.analysis import exit_review
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.underwriting import CASES, evaluate, fraction, need, validate
 from scripts.analysis.underwriting_replay import reconstruct
@@ -266,6 +267,8 @@ def verify(
         "unresolved anchors",
     )
     result = diagnostics(first, last, config, controls)
+    comparison = result["exitReview"] = exit_review.replay(first["plan"], last["plan"])
+    result["holds"] += comparison["holds"]
     if last["plan"]["version"] == 1:
         result["holds"] += terminal_peers(last["plan"], controls)
     authors = {first["plan"]["author"], last["plan"]["author"]}

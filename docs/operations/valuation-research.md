@@ -1309,6 +1309,69 @@ shares, fiscal years and decimal fractions throughout.
   serial dependence, concentration, mix and substitution. Distinguish
   judgment from disclosed facts. Explain why each material alternative lost.
 
+### Choosing rates and terminal assumptions before pricing
+
+The two estimates answer separate questions. What return would a buyer
+require on operating assets? How long can the business reinvest at excess
+returns and what cash can it distribute after that? A historical stock
+multiple, the portfolio benchmark and a market-implied return are useful
+comparisons after selection. None supplies the answer to either question.
+
+1. Save a private JSON array of independent tests in `scratch/exit-tests.json`
+   before assigning candidate levels. For each test use a held-out observation
+   or independent reference class. Record `metric`, numeric inclusive `low`
+   and `high`, `basis`, a dated HTTPS `source`, ISO `date`, passage `locator`,
+   quantitative `reason` and measurable `falsifier`. Explain the raw numbers,
+   transformations, period and uncertainty behind both endpoints. A cited
+   management target alone cannot establish long-run economics. A reference
+   used to fit a candidate cannot then count as its independent test.
+2. Use `rate7` for the seventh annual operating rate or `matureRate` for the
+   final rate after both fades. Derive a second curve from scratch. For
+   example, compare an issuer risk estimate with a separately normalized
+   industry build. Document differences in leverage, cash access, currency
+   and vintage. Keep the discount convention for sale proceeds fixed.
+3. For each case prefix `bear.`, `base.` or `bull.` use `years` for total
+   transition years after the explicit forecast, `stageGrowth` or `stageRoic`
+   for the first stage, and `growth` or `roic` for perpetual assumptions.
+   Cross-check the implied retention rate and incremental returns including
+   acquisitions. Match the evidence to the period tested. Backlog coverage
+   is not a measurement of perpetual growth. Use decimal fractions for rates.
+4. In the initial proposal include the competing full rate specification
+   under `underwriting.exitReview.rates` and all three alternate paths under
+   `underwriting.exitReview.cases`. Each has only `stages` and `terminal`
+   using the ordinary plan schema. Copy the original array to
+   `underwriting.exitReview.tests`. Both models must be feasible on the
+   same opening balance sheet and explicit operations. Use one common
+   maturity across cases within each model. For offline diagnosis only,
+   a flat decimal rate may replace either rate specification in the local
+   comparison. This never satisfies live review.
+5. Run `venv/bin/python -m scripts.analysis.exit_review scratch/proposal.json scratch/exit-review.json`.
+   Keep the private output. The command refuses to overwrite a run.
+   Register this same original proposal. Separately prepare the reviewed
+   plan with the selected inputs. Keep the usual independent approvals and
+   decisions for both drivers. Reviewers must check the source passages,
+   independence of observations, defensibility of intervals and any gap
+   between the reviewed plan and live projection. The program can replay
+   numbers and detect mismatches. It cannot certify independence of evidence.
+
+A is the initial build and B the alternative. The first letter selects
+the entire rate curve and the second the set of stage and terminal paths.
+A family wins only if exactly one candidate satisfies all its observed
+or proxy intervals. Assumptions never break ties. Missing evidence, both
+passing, both failing or conflicting tests leave that choice unresolved.
+Keep research on hold and show the full conditional range. If both builds
+converge, report agreement and the outstanding independent evidence.
+New evidence warrants a fresh vintage with the original retained.
+
+For direct fair values, the rate effect is BA minus AA. The terminal effect
+is AB minus AA. The interaction is BB minus BA minus AB plus AA. Reconcile
+the sum to BB minus AA. Recompute the same four cells for the live exit,
+using the same earnings path through sale when the explicit period covers
+it. At longer horizons carry each stage through to sale and value only its
+remaining years afterward. Preserve per-share cash and dividend accounting.
+The seven-year equity multiples in the private comparison belong to that
+specific fiscal exit. Keep the live-horizon valuation separate.
+
 ### From operating results to scenario parameters
 
 After registration, run `parameters` with the proposal under review.

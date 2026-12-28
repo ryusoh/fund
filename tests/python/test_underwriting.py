@@ -238,11 +238,39 @@ def decision(driver, action="retain"):
     )
 
 
+def competing_plan(p, *, prefer_rate_b=False):
+    rates = deepcopy(p["rates"])
+    rates["betaYears"] = 3
+    for pair in rates["pairs"]:
+        pair["erp"] = 0.045
+    cases = {
+        k: dict(stages=c["stages"], terminal=dict(growth=0.02, roic=0.15))
+        for k, c in p["cases"].items()
+    }
+    note = dict(
+        p["evidence"]["rates"],
+        basis="proxy",
+        falsifier="Reject if the next filing contradicts the interval",
+    )
+    target = 0.085 if prefer_rate_b else 0.10
+    p["exitReview"] = dict(
+        rates=rates,
+        cases=cases,
+        tests=[
+            dict(note, metric="matureRate", low=target - 0.002, high=target + 0.002),
+            dict(note, metric="base.roic", low=0.19, high=0.21),
+        ],
+    )
+    return p
+
+
 def test_review(tmp_path, monkeypatch, capsys):
     settings, cfg, proposal = inputs()
     cfg["market"]["volatility"] = 0.3
     cfg["scenarios"][0]["prob"] = 1
-    proposal["underwriting"] = dict(plan(), investigations=discoveries())
+    proposal["underwriting"] = competing_plan(
+        dict(plan(), investigations=discoveries()), prefer_rate_b=True
+    )
     day = date(2025, 3, 1)
     ref = a.prepare(cfg, settings, rows(), day)
     original = a.audit(ref, cfg, deepcopy(proposal))
@@ -256,7 +284,7 @@ def test_review(tmp_path, monkeypatch, capsys):
         price=20,
     )
     assert len(v.outcomes(original["underwriting"], [event, event], date(2028, 2, 1))) == 1
-    proposal["underwriting"]["rates"]["betaYears"] = 3
+    proposal["underwriting"]["rates"] = proposal["underwriting"]["exitReview"]["rates"]
     current = a.audit(ref, cfg, proposal)
     current["requiresEvidence"]["revision"] = "change since blind registration"
     evidence = dict.fromkeys(current["requiresEvidence"], plan()["evidence"]["rates"])

@@ -120,6 +120,62 @@ Record the parent key, intent, review dates and source. Register scoreable
 forecasts and matched controls with `research_trials` before the outcome.
 Keep hypothetical anchor trials separate. Treat SKIP as missing evidence.
 
+### Choose discount rates and terminal economics before pricing
+
+**Mandatory in every valuation, gap and offline review.** Do this before
+`rank`, registration output, market comparison or pricing either forecast.
+The first estimate is a hypothesis. Give it no preference. In private
+`scratch/exit-tests.json`, save the independent tests described below
+**before choosing numbers for either model**. Use only facts available
+by the research date. If evidence is missing, record the gap.
+
+1. With the operating path fixed, derive two competing cost-of-capital
+   estimates A and B from different methods or reference classes. Rebuild
+   Treasury, equity premium, operating beta, cash/debt adjustments and
+   fade dates. Separately derive two funded terminal paths for each case.
+   Test a competing duration, incremental ROIC and sustainable growth
+   against observed replacement cycles, competitive entry, margins and
+   reinvestment. Use a fresh second estimator without A when available.
+   A spread around A, a desired multiple or an unexplained round rate
+   cannot qualify as an independent estimate.
+2. Save the original proposal with ordinary `underwriting` plan A plus
+   `underwriting.exitReview = {rates, cases, tests}`. Supply B's rates,
+   and B's bear/base/bull cases each containing only `stages` and
+   `terminal`. Copy the frozen tests array exactly. Offline, if genuine
+   curve inputs are unavailable, use decimal numbers for both rates
+   in this private comparison and disclose their derivations and HOLD.
+   Never invent peers or rate observations.
+3. Run this before viewing the prior, quote or P/E history. The command
+   uses the standard operating plan, including seven annual years
+   (eight with a short stub), without reading ticker data.
+
+    ```bash
+    venv/bin/python -m scripts.analysis.exit_review scratch/proposal.json scratch/exit-review.json
+    ```
+
+4. Each test has `metric`, `low`, `high`, `basis` (observed, proxy or
+   assumption), HTTPS `source`, ISO `date`, `locator`, `reason` deriving
+   the interval and a concrete `falsifier`. Use at least one rate test
+   (`rate7` or `matureRate`) and terminal tests such as `base.years`
+   (total stage years), `base.growth` and `base.roic`. Use decimal rates.
+   Control observations must be separate from the fitted inputs. Cite
+   the actual observation, label every judgment and never tailor bounds
+   to either candidate. See the research guide for the full contract.
+5. Apply the evidence choice separately to each family. First letter is
+   rates, second is terminal. Carry supported choices into the reviewed
+   operating plan, live-horizon EPS, cash, P/E and fair value. Calculate
+   all four combinations at that horizon too. A `?` means no winner.
+   In that case show the conditional range and quote crossings, name the
+   missing measurement and label any point estimate provisional on HOLD.
+   Never fall back to A by default. Keep the original plan intact.
+
+**Required in the answer:** show the two numerical builds, independent
+bounds, evidence verdict, all four direct values AA/BA/AB/BB and matched
+sale values. Attribute rate, terminal and interaction effects separately.
+Show initial → selected rate, duration, growth, ROIC, multiple and value.
+Name the observation that would reverse each choice. If later evidence
+invalidates a test, preserve this record and register a new comparison.
+
 ### Independent cash-flow check
 
 For onboarding, any operating or valuation review, or a material warning,
