@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-28T08:25:18.921151+00:00",
+  "generatedAt": "2026-12-28T14:25:36.901787+00:00",
   "asOf": "2026-12-28",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "2b2c781a4d2ae0dfcef3e14c2aa891ff4e6a7a7c2c4b2e4fe6547677879224b6",
-  "dependencyDigest": "44557c0b6507a850101ed9386ff92af2f964a42ce2b62cd6c5ec7a76c0ce6b2d",
+  "valuationDigest": "ccb9486f1179315b159960baa382ebd480b621888965424b40da982181841013",
+  "dependencyDigest": "21363d8094b5944c8615c69fac18a5eafb2314a2c17c7d62000ee499e6654c3c",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -29,6 +29,14 @@
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
       "detail": "bear NAV hit 13.7383% (25.00% x -54.9531%) > 12.0000% by 173.83 bp; at current weight 18.1004%, bear NAV hit 9.9467%"
+    },
+    {
+      "id": "FILING:PLAB:2026-12-28:8-K",
+      "severity": "WARN",
+      "category": "event",
+      "ticker": "PLAB",
+      "title": "PLAB unreviewed 8-K (2026-12-28)",
+      "detail": "8-K filed 2026-12-28: https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -108,7 +116,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:TSM",
@@ -268,7 +276,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
-      "detail": "buys90d=7, sells90d=0 (asOf 2026-12-28)"
+      "detail": "buys90d=8, sells90d=0 (asOf 2026-12-28)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",

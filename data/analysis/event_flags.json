@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-28T08:19:18.526630+00:00",
-  "flags": [],
+  "generatedAt": "2026-12-28T14:19:46.273053+00:00",
+  "flags": [
+    {
+      "ticker": "PLAB",
+      "kind": "filing",
+      "form": "8-K",
+      "date": "2026-12-28",
+      "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm"
+    }
+  ],
   "errors": [],
   "edgarCheckedCount": 11
 }
