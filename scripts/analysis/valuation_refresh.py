@@ -142,7 +142,13 @@ def _review_drivers(cfg: Row, today: date) -> None:
             or set(s["growth"])
             - {"firstYearEps"}
             - {"nearTermYears", "nearTermCagr", "nearTermCagrSigma", "epsCagr", "epsCagrSigma"}
-            - ({"interimEps"} if operating else set())
+            - (
+                {"interimEps"}
+                if operating
+                or s["id"]
+                in cfg["model"].get("preferences", {}).get("annualPlan", {}).get("paths", {})
+                else set()
+            )
             or set(s["valuation"])
             - {"exitPe", "exitPeSigma"}
             - ({"exitCashPerShare"} if operating else set())
@@ -232,6 +238,8 @@ def prepare(cfg: Row, directory: Path, today: date) -> None:
         "scenarios.*.growth",
         "scenarios.*.valuation",
     ]
+    if "annualPlan" in cfg["model"]["preferences"]:
+        state["manualReview"].append("model.preferences.annualPlan")
     state["manualReview"].extend(
         "model.preferences.overrides." + key for key in cfg["model"]["preferences"]["overrides"]
     )
@@ -338,6 +346,7 @@ def estimate(
 def fiscal_anchor(cfg: Row, today: date) -> Row:
     """An issuer-reviewed mapping must agree with the current vendor period."""
     cfg["refresh"].pop("matchedGrowth", None)
+    cfg["refresh"].pop("comparableGrowth", None)
     if cfg["symbol"] == "VT":
         return {}
     prefs = cfg["model"]["preferences"]
@@ -384,7 +393,25 @@ def fiscal_anchor(cfg: Row, today: date) -> Row:
     growth: Row = next((s["growth"] for s in cfg["scenarios"] if s["id"] == "base"), {})
     if not math.isclose(years, growth.get("nearTermYears", 0), abs_tol=0.05):
         return {}
+    plan = prefs.get("annualPlan")
+    if plan and (
+        str(end) not in plan["ends"]
+        or plan["ends"].index(str(end)) + 1 != growth["nearTermYears"]
+        or plan["unit"] != contract.get("unit")
+        or plan["basis"] != contract["basis"]
+    ):
+        return {}
     rate = (fy["epsAvg"] / ov["eps"]) ** (1 / growth["nearTermYears"]) - 1
+    cfg["refresh"]["comparableGrowth"] = dict(
+        rate=round(rate, 8),
+        end=str(end),
+        years=growth["nearTermYears"],
+        eps=fy["epsAvg"],
+        basis=contract["basis"],
+        asOf=cons["asOf"],
+        start=str(start),
+        initial=ov["eps"],
+    )
     if abs(rate - growth["nearTermCagr"]) > 0.05:
         cfg["refresh"]["issues"].append("fiscal anchor drift exceeds five points")
         return {}

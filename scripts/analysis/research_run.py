@@ -21,6 +21,7 @@ from typing import Any
 
 from scripts.analysis import research_notes
 from scripts.analysis.research_review import field, require, review
+from scripts.analysis.valuation_consensus import number
 from scripts.analysis.watchlist_news import _host, _replace
 from scripts.utils.strict_json import loads
 
@@ -109,8 +110,55 @@ def _checkpoint(folder: Path, key: str) -> Row | None:
     return dict(answer)
 
 
+def _primary(sources: list[Row], specs: list[Row]) -> list[Row]:
+    """Count an original issuer event once, even across republications."""
+    events: Row = {}
+    for source, spec in zip(sources, specs, strict=True):
+        require(spec.get("kind") == "primary", "Blind sources must be primary")
+        event = field(spec, "eventId")
+        entry = dict(source, eventId=event)
+        require(events.setdefault(event, entry) == entry, "Multiple versions of a primary event")
+    require(len({s["sha256"] for s in events.values()}) == len(events), "Duplicate source content")
+    return [events[k] for k in sorted(events)]
+
+
+def _drivers(answer: Row, packet: Row) -> list[Row]:
+    evidence = {s["eventId"] for s in packet["sources"]}
+    rows = answer.get("drivers", [])
+    require(isinstance(rows, list) and rows, "Quantified drivers required")
+    seen = set()
+    for r in rows:
+        key = (field(r, "eventId"), field(r, "channel"), field(r, "end"))
+        require(key[0] in evidence and key not in seen, "Unknown or repeated transmission")
+        seen.add(key)
+        require(
+            dt.date.fromisoformat(key[2]) > dt.date.fromisoformat(packet["as_of"]), "Past target"
+        )
+        for k in ("locator", "unit", "calculation", "overlap", "reversal"):
+            field(r, k)
+        for k in ("estimate", "impactPerShare"):
+            require(number(r[k]), "Require finite estimates")
+    return list(rows)
+
+
+def _bridge(answer: Row, results: Row) -> Row:
+    """Reconcile both sides at constant probabilities, hurdle and horizon."""
+    b = answer["bridge"]
+    for k in ("baseline", "up", "down", "both", "other", "final"):
+        require(number(b[k]), "Invalid attribution")
+    require(abs(b["both"] + b["other"] - b["final"]) < 0.005, "Unreconciled net value")
+    keys = {d["eventId"] for role in ("alpha", "downside") for d in results[role]["drivers"]}
+    require(keys == b["decisions"].keys(), "Reconcile every event once")
+    for k in keys:
+        field(b["decisions"], k)
+    field(b, "otherReason")
+    return dict(b, interaction=b["both"] - b["up"] - b["down"] + b["baseline"])
+
+
 def _load(root: Path, folder: Path, plan: Row) -> tuple[Row, Row]:
     pins = _pins(plan)
+    require(plan.get("protocol", "legacy") in ("legacy", "blind-v2"), "Unknown protocol")
+    blind = plan.get("protocol") == "blind-v2"
     packets: Row = {}
     results: Row = {}
     for role in ROLES:
@@ -118,7 +166,7 @@ def _load(root: Path, folder: Path, plan: Row) -> tuple[Row, Row]:
         if not all(r in results for r in parents):
             continue
         spec = plan["roles"][role]
-        packet = dict(
+        packet: Row = dict(
             pins,
             role=role,
             worker=spec["worker"],
@@ -145,6 +193,16 @@ def _load(root: Path, folder: Path, plan: Row) -> tuple[Row, Row]:
             "Separate forecast from sources",
         )
         packet["sources"] = [_source(root, s, _utc(plan["cutoff"])) for s in sources]
+        if blind:
+            packet["protocol"] = "blind-v2"
+            if role in ANALYSTS[:4]:
+                packet["sources"] = _primary(packet["sources"], sources)
+            if role in ("alpha", "downside"):
+                packet["question"] = (
+                    f"Quantify {role} operating drivers and their falsifiers from the primary packet."
+                )
+            if role == "internal":
+                packet["locked"] = {k: _digest(results[k]) for k in ("alpha", "downside")}
         if parents:
             packet["inputs"] = {r: results[r] for r in parents}
         # Bind work to its originating assignment without revealing alert context.
@@ -168,12 +226,22 @@ def _observe(folder: Path, key: str, event: Row) -> Row:
     return {"warning": False}
 
 
-def _submit(folder: Path, role: str, answer: Row, results: Row) -> Row:
+def _submit(folder: Path, role: str, answer: Row, results: Row, packet: Row) -> Row:
     require(answer["complete"] is True, "Leave incomplete work pending")
     field(answer, "text")
     details = {}
     if role != "review":
+        original = answer
         answer = {k: answer[k] for k in ("key", "text", "complete")}
+        if packet.get("protocol") == "blind-v2":
+            if role in ("alpha", "downside"):
+                answer["drivers"] = _drivers(original, packet)
+                require(
+                    role not in results or results[role] == answer,
+                    "Frozen blind answer, use a new version",
+                )
+            if role == "synthesis":
+                answer["bridge"] = _bridge(original, results)
     if role == "review":
         details = review(results["synthesis"]["text"], answer)
         require(
@@ -228,7 +296,7 @@ def _work(root: Path, folder: Path, args: argparse.Namespace) -> Row:
     require(answer["key"] == packet["key"], "Stale or foreign assignment")
     if args.operation == "observe":
         return _observe(folder, packet["key"], answer)
-    return _submit(folder, args.role, answer, results)
+    return _submit(folder, args.role, answer, results, packet)
 
 
 @contextmanager

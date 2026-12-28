@@ -203,6 +203,12 @@ def test_history_and_fiscal_contract(tmp_path: Path) -> None:
     auto: Row = {"alerts": {}}
     auto_references.update_growth(cfg, {"base": base}, tmp_path / "e", DAY, auto)
     assert base["growth"]["nearTermCagr"] == 0.2
+    prefs["annualPlan"] = dict(ends=["2027-12-31", "2028-12-31"], unit="share", basis="adjusted")
+    prefs["consensusAnchor"]["unit"] = "share"
+    assert not refresh.fiscal_anchor(cfg, DAY) and "comparableGrowth" not in state
+    prefs["annualPlan"]["ends"] = ["2026-12-31", "2027-12-31"]
+    assert refresh.fiscal_anchor(cfg, DAY)
+    del prefs["annualPlan"]
     market["consensus"]["fy1"]["vendorMethodology"] = "unverified"
     assert not refresh.fiscal_anchor(cfg, DAY)
     prefs["consensusAnchor"]["vendorMethodology"] = "unverified"
@@ -219,8 +225,14 @@ def test_history_and_fiscal_contract(tmp_path: Path) -> None:
     market["consensus"]["fy1"]["vendorMethodology"] = "normalized"
     market["consensus"]["fy1"]["epsAvg"] = 120
     assert not refresh.fiscal_anchor(cfg, DAY)
+    from scripts.analysis.belief_gap import evaluate_scenario_consensus_gap
+
+    diag = evaluate_scenario_consensus_gap(cfg)
+    assert diag["status"] == "WARN" and "adoption withheld" in diag["detail"]
+    assert "matchedGrowth" not in state
     base["growth"]["nearTermYears"] = 1
     assert not refresh.fiscal_anchor(cfg, DAY)
+    assert "comparableGrowth" not in state
     prefs["consensusAnchor"]["basis"] = "reported"
     assert not refresh.fiscal_anchor(cfg, DAY)
 
@@ -247,6 +259,13 @@ def test_event_requires_review_and_reconciliation(tmp_path: Path) -> None:
 def test_guarded_sync_passes_share_basis_to_filings(
     sync_sandbox: Path, monkeypatch: pytest.MonkeyPatch, shares: int | None, mismatch: bool
 ) -> None:
+    # The synthetic quote must be live at the observation under test.
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "FixedClock":
+            return cls.fromtimestamp(NOW.timestamp(), tz)
+
+    monkeypatch.setattr(sync_configs, "datetime", FixedClock)
     cfg = sample()
     cfg.pop("refresh")
     cfg["symbol"] = "XYZ"

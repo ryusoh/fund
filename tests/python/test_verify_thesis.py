@@ -1638,14 +1638,17 @@ def test_under_crediting_gates_rev_horizon_guide_and_exit_pe() -> None:
         ],
         "scenarios": [{"id": "base", "growth": {"nearTermCagr": 0.25, "epsCagr": 0.15}}],
     }
-    g_warn = verify_thesis.check_base_under_guide(guide_base)
-    assert g_warn["status"] == "WARN"
-    assert "+25.0%" in g_warn["detail"] and "+39.0%" in g_warn["detail"]
-
-    guide_pass = dict(
-        guide_base, scenarios=[{"id": "base", "growth": {"nearTermCagr": 0.38, "epsCagr": 0.15}}]
+    assert verify_thesis.check_base_under_guide(guide_base)["status"] == "SKIP"
+    guide_base["guidance_history"][-1]["initialGuideRevB"] = 10
+    assert verify_thesis.check_base_under_guide(guide_base)["status"] == "WARN"
+    plan: dict[str, Any] = dict(
+        currency="USD", ends=["2027-12-31"], paths=dict(base=dict(revenueB=[9]))
     )
-    assert verify_thesis.check_base_under_guide(guide_pass)["status"] == "PASS"
+    comparable = dict(guide_base, model=dict(preferences=dict(annualPlan=plan)))
+    g_warn = verify_thesis.check_base_under_guide(comparable)
+    assert g_warn["status"] == "WARN" and "-10.00%" in g_warn["detail"]
+    plan["paths"]["base"]["revenueB"] = [10]
+    assert verify_thesis.check_base_under_guide(comparable)["status"] == "PASS"
 
     # OVER_PROMISER skips floor warning
     over_prom: dict[str, Any] = {

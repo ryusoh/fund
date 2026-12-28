@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -187,6 +188,8 @@ def _build_scenario_proposals(
     existing_ids: set[str],
     ends: list[date],
     basis: str,
+    plan: dict[str, Any],
+    registered: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     proposals = []
     growth = scenario["growth"]
@@ -197,10 +200,21 @@ def _build_scenario_proposals(
         t = horizon - math.ceil(horizon) + index + 1
         year = ends[index].year if ends else as_of.year + index + 1
         target = date(year, 12, 31)
+        if registered:
+            row = registered[index]
+            year = int(row["id"].split(":")[2][2:])
+            target = date.fromisoformat(row["target_date"])
+            label = re.match(r"^FY[0-9]{4} (.*?)EPS >=", row.get("claim", ""))
+            if label:
+                basis = label[1]
+            if target < as_of:
+                continue
         if ends:
             # Resolve at the end of the reporting quarter after the fiscal close.
             year_offset, month = divmod(ends[index].month + 3, 12)
             target = date(year + year_offset, month + 1, 1) - timedelta(days=1)
+            if plan:
+                target = date.fromisoformat(plan["reviewDates"][index])
             if target < as_of:
                 continue
         projected = resolve_scenario_eps_at_time(eps, growth, float(t), float(horizon))
@@ -218,6 +232,16 @@ def _build_scenario_proposals(
                 notes=f"auto-proposed {as_of.isoformat()} from scenario '{sid}'",
             )
         )
+        if plan:
+            mass = 0.0
+            for case in scenarios:
+                v = resolve_scenario_eps_at_time(eps, case["growth"], t, horizon)
+                if v is None:
+                    raise ValueError("Incomplete annual probability support")
+                if round(v, 2) >= checkpoint:
+                    mass += case["prob"]
+            proposals[-1]["probability"] = round(mass / total_prob, 4)
+            proposals[-1]["unit"] = "USD/" + plan["unit"]
     return proposals
 
 
@@ -318,11 +342,31 @@ def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, float, l
     return symbol, eps, horizon, fiscal_ends(preferences, horizon), basis
 
 
+def _registered_schedule(config: dict[str, Any], horizon: float) -> list[dict[str, Any]]:
+    """Retain complete pre-plan fiscal labels without guessing filing dates."""
+    prefix = f"checkpoint:{config.get('symbol')}:fy"
+    by_year = {}
+    for r in config.get("predictions") or []:
+        key = str(r.get("id", ""))
+        if key.startswith(prefix) and key.endswith(":base") and r.get("target_date"):
+            fiscal = key[len(prefix) : -5]
+            if re.fullmatch(r"[0-9]{4}", fiscal):
+                by_year[int(fiscal)] = r
+    if len(by_year) != horizon or max(by_year) - min(by_year) + 1 != horizon:
+        return []
+    return [by_year[y] for y in sorted(by_year)]
+
+
 def build_checkpoints(
     config: dict[str, Any], as_of: date, *, refresh: bool = False
 ) -> list[dict[str, Any]]:
     """Build annual EPS checkpoints above the worst-case scenario."""
     symbol, eps, horizon, ends, basis = _extract_config_params(config)
+    prefs = (config.get("model") or {}).get("preferences") or {}
+    plan = prefs.get("annualPlan", {})
+    if plan:
+        ends = fiscal_ends({"fiscalEnds": plan["ends"]}, horizon)
+        basis = plan["basis"] + " "
 
     scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios:
@@ -350,6 +394,8 @@ def build_checkpoints(
                 existing_ids,
                 ends,
                 basis,
+                plan,
+                [] if ends else _registered_schedule(config, horizon),
             )
         )
     return proposals
