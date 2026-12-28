@@ -48,6 +48,8 @@ resolve.
 | Operations    | [CLI commands](operations/cli-commands.md), [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [GitHub Actions run triage](operations/github-actions-run-triage.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md) |
 | Agent tooling | [Agent operating guide](agents/parallel-work.md), [feedback and evaluation](agents/feedback.md), [quality gate design history](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md), [subsystem landmines](agents/subsystem-landmines.md)                                                                                        |
 
+See [review and merge safeguards](agents/parallel-work.md#automatic-merge-for-nonvisual-agent-prs) for Codex approval requirements.
+
 ### Domain & archive directories
 
 Not individually indexed here (not required by `docs-check`), separated into
