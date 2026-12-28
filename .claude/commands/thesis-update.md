@@ -12,6 +12,14 @@ Update `docs/thesis/<TICKER>.md`, `valuation/assumptions/<TICKER>.json`, and
 context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-research-engine.md`,
 `docs/research/fep-belief-update-design.md`.
 
+Closing a thesis keeps the issuer under independent review. Preserve the
+first close, predictions and evidence when reaffirming a decision. Check
+**Independent research after thesis closure** in
+`docs/operations/valuation-research.md` at the next verified inbox capture.
+Keep each replacement case private until separately underwritten.
+Distinguish failure of the original milestone, lost cash flows and the
+evidence needed for a new business thesis.
+
 ## Ownership & data boundaries
 
 - **LLM authors reasoning; code owns volatile data & gates:**
