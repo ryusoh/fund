@@ -156,7 +156,7 @@ def test_evals(plan, monkeypatch, capsys):
     monkeypatch.setattr(isolated, "run", candidate)
     assert h.main(["eval", "--trials", "2", "--builder", "a", "--checker", "c"]) == 1
     scores = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert scores["total"] == 20 and scores["passed"] == 6
+    assert scores["total"] == 30 and scores["passed"] == 6
     assert not h.main(["dashboard"])
     with pytest.raises(ValueError):
         ev.suite(plan, "x", "y", 0)

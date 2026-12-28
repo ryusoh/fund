@@ -84,7 +84,7 @@ def replay(history: Row, issuer: Row, through: date, split: date) -> Row:
         for a, b in zip(rows, rows[1:], strict=False)
     ):
         raise ValueError("overlapping observation weeks")
-    scored = []
+    scored: list[Row] = []
     for i, row in enumerate(rows):
         if date.fromisoformat(row["week"]) < split or not i:
             continue

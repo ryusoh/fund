@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.analysis.kelly_math import is_finite_number
-from scripts.analysis.sync_configs import _compute_scenario_metrics
+from scripts.analysis.scenario_math import compute_scenario_metrics
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / ".agents/state/valuation_cohorts"
@@ -62,7 +62,7 @@ def _scenario_inputs(
     years = prefs.get("horizon")
     if not is_finite_number(years) or years <= 0 or not (12 * float(years)).is_integer():
         raise ValueError("Expected positive whole-month horizon")
-    metrics = _compute_scenario_metrics(cfg)
+    metrics = compute_scenario_metrics(cfg)
     if metrics is None:
         raise ValueError("Incomplete scenario")
     _, point, states = metrics

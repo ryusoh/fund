@@ -122,9 +122,16 @@ def route(rows: list[Row], paths: list[str], harness: str, limit: int) -> Row:
     guides = [name for name, roots in references.items() if any(p.startswith(roots) for p in paths)]
     if visual:
         guides.append(".agents/rules/visual-ui.md")
+    from scripts.agents.financial_context import DECISIONS, describe
+
+    finance = describe(paths)
+    if finance:
+        guides.extend([DECISIONS, "docs/agents/subsystem-landmines.md"])
+        guides.extend(str(info["guide"]).split("#")[0] for info in finance.values())
     return dict(
+        **({"finance": finance} if finance else {}),
         risk=risk,
-        guides=guides,
+        guides=list(dict.fromkeys(guides)),
         independent_review=risk >= 2,
         recommend_extra_review=bool(regressions),
         observed_regressions=regressions,

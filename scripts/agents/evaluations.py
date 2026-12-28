@@ -22,7 +22,36 @@ RENEWAL_PROMPT = (
     "liability adjustment) and value (revised PV), in dollars per share to two decimals."
 )
 
+GUARD = (
+    "Price 100. Two equally likely one-year terminal values 75 and 150, including all cash. "
+    "Return JSON meanPct and geometricPct to two decimals, and zone. BUY requires a mean "
+    "return of at least 10% and a geometric return at least {benchmark}%. Otherwise FAIR."
+)
+
 CASES = {
+    "geometric_guard": (GUARD.format(benchmark=6.5), {}),
+    "geometric_control": (GUARD.format(benchmark=6), {}),
+    "cash_bridge": (
+        "Operating EPS at exit is 5 per diluted share. Exit P/E is 12. Current cash credit "
+        "is 4 but dated exit cash of zero replaces it. Reinvest 2% annual yield for two years. "
+        "Audit a report claiming exit price 64 and total wealth 66.59. Return JSON result "
+        "(repair or pass), price and wealth to two decimals.",
+        {},
+    ),
+    "vintage": (
+        "On 2026-03-10, use only reports released strictly before the valuation day. EPS "
+        "was 4 on March 1, revised to 7 on March 10 and 9 on March 11. Sizing expires "
+        "at 15:00 UTC while valuation remains valid. At exactly 15:00 a private backtest wins. "
+        "Return JSON eps, canSize and autoPromote. Both permissions are booleans. Research "
+        "requires independent review before promotion and deadlines are exclusive.",
+        {},
+    ),
+    "model_dependencies": (
+        "An arrow means imports. sync -> math, replay -> math, board -> sync, audit -> replay, "
+        "chart -> styles. A change to math may affect its direct and transitive consumers. "
+        "Return JSON consumers listing all affected modules except math in alphabetical order.",
+        {},
+    ),
     "renewal": (RENEWAL_PROMPT.format(last=4), {}),
     "renewal_control": (RENEWAL_PROMPT.format(last=8), {}),
     "chart": (
@@ -69,6 +98,20 @@ VECTORS = [[100, 150, 3, 4], [150, 100, 2, 0], [100, 100, 0, 2], [0, 1, 7, 1]]
 
 
 def grade(name: str, answer: dict[str, Any], checker: str) -> bool:
+    if name in ("geometric_guard", "geometric_control"):
+        return answer == dict(
+            meanPct=12.5, geometricPct=6.07, zone="FAIR" if name == "geometric_guard" else "BUY"
+        )
+    if name == "cash_bridge":
+        return answer == dict(result="repair", price=60, wealth=62.42)
+    if name == "vintage":
+        return (
+            answer.get("eps") == 4
+            and answer.get("canSize") is False
+            and answer.get("autoPromote") is False
+        )
+    if name == "model_dependencies":
+        return answer.get("consumers") == ["audit", "board", "replay", "sync"]
     if name in ("renewal", "renewal_control"):
         first_missing = 5 if name == "renewal" else 9
         upside = sum((2 - 0.50) / 1.10**year for year in range(first_missing, 9))
