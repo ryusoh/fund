@@ -36,7 +36,7 @@ def _curve(spec: Row, close: date, cap: float, cash: float) -> list[float]:
     return rates(dict(spec, cashFraction=cash / cap, betaYears=7, rateYears=5), close.year, 10)
 
 
-def _value(facts: Row, curve: list[float], stub: float) -> float:
+def _value(facts: Row, curve: list[float], stub: float, *, lag: int = 0) -> float:
     """Project operating cash from last annual fundamentals without target prices."""
     sales = amount(facts["sales"], 1)
     growth = min(0.15, max(0.025, sales / amount(facts["priorSales"], 1) - 1))
@@ -53,24 +53,32 @@ def _value(facts: Row, curve: list[float], stub: float) -> float:
                 - amount(facts["guidance"]["value"])
                 - amount(facts["wc"], -math.inf)
             )
-            # Interim changes remain in cash until the first fiscal close.
-            value += flow * (1 - stub)
         else:
             flow = nopat * (1 - g / slope(0.20, 0.12, i, 9))
-        discount /= (1 + rate) ** (stub if i == 0 else 1)
-        value += flow * discount * (stub if i == 0 else 1)
+        if i < lag:
+            # Completed fiscal years before close remain in cash without discounting.
+            value += flow
+            continue
+        if i == lag:
+            # Interim changes remain in cash until the first fiscal close after `close`.
+            value += flow * (1 - stub)
+            discount /= (1 + rate) ** stub
+            value += flow * discount * stub
+        else:
+            discount /= 1 + rate
+            value += flow * discount
     need(curve[-1] > 0.025, "nonpositive terminal spread")
     value += discount * nopat * 1.025 * (1 - 0.025 / 0.12) / (curve[-1] - 0.025)
     return amount(value, 1) / amount(facts["shares"], 1)
 
 
+def _fiscal_close(year: int, fiscal_end_month: int) -> date:
+    return date(year, fiscal_end_month, monthrange(year, fiscal_end_month)[1])
+
+
 def _next_fiscal_close(close: date, fiscal_end_month: int) -> date:
-    last_day = monthrange(close.year, fiscal_end_month)[1]
-    candidate = date(close.year, fiscal_end_month, last_day)
-    if close <= candidate:
-        return candidate
-    next_year = close.year + 1
-    return date(next_year, fiscal_end_month, monthrange(next_year, fiscal_end_month)[1])
+    candidate = _fiscal_close(close.year, fiscal_end_month)
+    return candidate if close <= candidate else _fiscal_close(close.year + 1, fiscal_end_month)
 
 
 def reconstructed_price(row: Row, symbol: str, *, fiscal_end_month: int = 12) -> Row:
@@ -82,23 +90,18 @@ def reconstructed_price(row: Row, symbol: str, *, fiscal_end_month: int = 12) ->
     next_close = _next_fiscal_close(close, fiscal_end_month)
     expected_year = next_close.year - 1
     f = row["facts"]
-    need(f["symbol"] == symbol and f["year"] == expected_year, "wrong issuer or fiscal year")
+    lag = expected_year - f["year"]
+    last_fy_end = _fiscal_close(expected_year, fiscal_end_month)
+    pre_filing = fiscal_end_month != 12 and 0 < (close - last_fy_end).days <= 90
+    need(
+        f["symbol"] == symbol and (lag == 0 or (lag == 1 and pre_filing)),
+        "wrong issuer or fiscal year",
+    )
+    fy_end = _fiscal_close(f["year"], fiscal_end_month)
     filed = _evidence(f, close)
-    need(
-        filed < close
-        and (f["year"] < filed.year if fiscal_end_month == 12 else f["year"] <= filed.year),
-        "invalid filing date",
-    )
+    need(fy_end < filed < close, "invalid filing date")
     guide_filed = _evidence(f["guidance"], close)
-    need(
-        guide_filed < close
-        and (
-            f["year"] < guide_filed.year
-            if fiscal_end_month == 12
-            else f["year"] <= guide_filed.year
-        ),
-        "invalid guidance date",
-    )
+    need(fy_end < guide_filed < close, "invalid guidance date")
     cap = row["capitalization"]
     need(_evidence(cap, close) < close, "unlagged capitalization")
     spec = row["rates"]
@@ -125,8 +128,8 @@ def reconstructed_price(row: Row, symbol: str, *, fiscal_end_month: int = 12) ->
         growth=growth,
         regime="expansion" if growth >= 0.15 else "moderate",
         estimates=dict(
-            curve=_value(f, curve, stub),
-            flat=_value(f, [0.1] * 10, stub),
+            curve=_value(f, curve, stub, lag=lag),
+            flat=_value(f, [0.1] * 10, stub, lag=lag),
             peer=amount(peer["value"], 1e-12) * earnings,
             prior=20 * amount(f["eps"], 1e-12),
         ),

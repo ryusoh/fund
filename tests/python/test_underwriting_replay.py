@@ -144,3 +144,49 @@ def test_nested_cutoffs(field):
     item.update(betaThrough="2023-03-31", asOf="2023-03-31", quarters=[dict(date="2023-03-31")])
     with pytest.raises(ValueError, match="unavailable observation|future earnings|future cap"):
         reconstruct(p, "ABC", "2025-03-01")
+
+
+def test_may_year_end_june_close_uses_latest_published_release():
+    from scripts.analysis.underwriting_replay import _value
+
+    may_panel = panel()
+    may_panel["fiscalEndMonth"] = 5
+    # Keep June 30, 2023 (pre-filing window for FY2023) and Sept 30, 2023 (after Aug FY2023 release).
+    q_jun, q_sep = [dict(q) for q in may_panel["quarters"][1:3]]
+    may_panel["quarters"] = [q_jun, q_sep]
+
+    q_jun["facts"] = dict(
+        q_jun["facts"],
+        year=2022,
+        available="2022-08-15",
+        guidance=dict(available="2022-08-15", source="https://example.org/report", value=8),
+    )
+    q_sep["facts"] = dict(
+        q_sep["facts"],
+        year=2023,
+        available="2023-08-15",
+        guidance=dict(available="2023-08-15", source="https://example.org/report", value=8),
+    )
+    rows_out = reconstruct(may_panel, "ABC", "2023-10-01", fiscal_end_month=5)
+    assert [r["close"] for r in rows_out] == ["2023-06-30", "2023-09-30"]
+
+    # Boundary continuity: lag=0, stub=0 matches lag=1, stub=1.
+    facts = q_jun["facts"]
+    curve = [0.09] * 10
+    assert _value(facts, curve, 0.0, lag=0) == pytest.approx(_value(facts, curve, 1.0, lag=1))
+
+    # August FY2023 release cannot be used at June 30 close.
+    future = dict(may_panel, quarters=[dict(q_jun, facts=q_sep["facts"]), q_sep])
+    with pytest.raises(ValueError, match="future replay evidence"):
+        reconstruct(future, "ABC", "2023-10-01", fiscal_end_month=5)
+
+    # Past the 90-day filing window (Sept 30 close), FY2022 is rejected as stale.
+    stale = dict(may_panel, quarters=[q_jun, dict(q_sep, facts=q_jun["facts"])])
+    with pytest.raises(ValueError, match="wrong issuer or fiscal year"):
+        reconstruct(stale, "ABC", "2023-10-01", fiscal_end_month=5)
+
+    # Filing date before the May 31 fiscal close is rejected.
+    early_facts = dict(q_jun["facts"], available="2022-05-15")
+    early = dict(may_panel, quarters=[dict(q_jun, facts=early_facts), q_sep])
+    with pytest.raises(ValueError, match="invalid filing date"):
+        reconstruct(early, "ABC", "2023-10-01", fiscal_end_month=5)

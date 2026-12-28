@@ -2080,3 +2080,52 @@ def test_clean_unchanged_ticker_passes_without_false_hold_and_uses_equity_pe(
     assert by_gate["EXIT_PE_BELOW_P25"] == "PASS"
     assert by_gate["EXIT_PE_ANNUAL_RANGE"] == "PASS"
     assert by_gate["EXIT_PE_IPO_COVERAGE"] == "PASS"
+
+
+def test_eps_only_refresh_preserves_baseline_exit_pe_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis, data = _setup_synthetic_repo(tmp_path)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+
+    cfg = _base_config(base_cagr=0.0)
+    cfg["meta"] = {"asOf": "2026-12-28T00:00:00Z"}
+    cfg["market"].update(
+        price=100.0,
+        eps=4.0,
+        dividendYield=0.0,
+        historicalMultiples={"peP25": 20.0, "peMedian": 24.0, "peP75": 30.0, "sampleCount": 100},
+    )
+    cfg["scenarios"][0]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][1]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][2]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][0]["valuation"] = {"exitPe": 16.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][1]["valuation"] = {"exitPe": 12.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][2]["valuation"] = {"exitPe": 8.0, "exitCashPerShare": 25.0}
+    cfg_path = analysis / "TEST.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q", "-b", "baseline")
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
+
+    # Refresh market.eps only (4.0 -> 2.0): Base equity P/E rises from 18.25x (WARN) to 24.50x (PASS).
+    refreshed = dict(cfg, market=dict(cfg["market"], eps=2.0))
+    cfg_path.write_text(json.dumps(refreshed), encoding="utf-8")
+
+    result = verify_thesis.verify_ticker(
+        "TEST",
+        repo_root=tmp_path,
+        analysis_dir=analysis,
+        root_data_dir=data,
+        base_ref="HEAD",
+        use_git_diff=True,
+    )
+    by_gate = {c["gate"]: c["status"] for c in result["checks"]}
+    assert by_gate["EXIT_PE_BELOW_P25"] == "PASS"
+    assert "EXIT_PE_BELOW_P25" in result["researchRequests"]
+    assert "18.25x" in result["researchRequests"]["EXIT_PE_BELOW_P25"]

@@ -2657,11 +2657,7 @@ def verify_ticker(
         check_decision_journal_integrity(config),
     ]
 
-    base_pe = (
-        pe
-        if base_cfg is not None and _forecast_inputs(config) == _forecast_inputs(base_cfg)
-        else (exit_pe_history.audit(base_cfg, sym, pe_folder) if base_cfg else None)
-    )
+    base_pe = exit_pe_history.audit(base_cfg, sym, pe_folder) if base_cfg else None
     requests = _research_requests(
         credit,
         base_cfg,
