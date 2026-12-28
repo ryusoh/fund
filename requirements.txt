@@ -1,5 +1,5 @@
 yfinance~=1.9
-pandas~=2.3
+pandas~=3.1
 pyarrow>=27.0.0
 # Polygon backstops use stable REST endpoints, without SDK version coupling.
 requests>=2.34.2
