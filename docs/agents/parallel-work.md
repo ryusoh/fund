@@ -46,9 +46,36 @@ authority. The diagnostic is optional and does not replace the full gate.
 
 ### PR artifacts
 
-For substantive PRs the coordinator runs
-`python3 -m scripts.agents.pr_artifacts PR SHA --evidence DIR` after opening
-or updating the PR and again when checks or independent review finish.
+The [PR artifacts workflow](../../.github/workflows/pr-artifacts.yml) runs
+when CI or review workflows start and finish and when Codex posts or edits
+a review summary. Each run reconciles open same-repository PRs. A half-hourly
+schedule and manual dispatch recover missed events. A push to main also
+refreshes the merged PR matching that exact commit. Forks and unrelated
+closed PRs are excluded.
+
+The writer checks out main without persisted credentials. Only the writer
+has PR write access in this workflow. It refreshes `automatic-*` reports by
+name after checking the base and head again. It skips unchanged bot reports
+and never treats a report as approval. Failures warn without gating merges.
+Look for warnings in the workflow log and compare report SHAs with the PR.
+
+- Verification summarizes GitHub checks and measured JS and Python diff
+  coverage. Architecture groups changed files without exposing their names.
+- Review counts submissions at the current head and reports the matching
+  Codex summary. It excludes comment text and private findings.
+- Financial changes include a synthetic deposit, withdrawal and growth probe
+  using the TWRR implementation in CI. The publisher reads only bounded numbers
+  from CI artifact names for the PR, base, head and successful run attempt.
+  It never downloads the archive. Missing measurements remain unavailable.
+- Visual changes get a rendered before/after terminal palette fixture using
+  only hex colors and synthetic values. Review actual pages separately.
+  Screenshots and video still require a privacy check before upload.
+
+#### Supplemental evidence
+
+For approved extra detail use
+`python3 -m scripts.agents.pr_artifacts PR SHA --evidence DIR`.
+These `agent-*` reports remain separate from the automatic reports.
 Use the full verified head SHA. Run from a trusted checkout at that commit.
 Skip trivial PRs. Enable Pull Request Artifacts in GitHub Feature preview
 and install `gh extension install github/gh-pr-artifact` once.

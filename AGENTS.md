@@ -38,7 +38,7 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   and review PRs to `ryusoh/fund`. Verify origin and proceed without re-asking.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified
-  work with check results. Publish PR artifacts. Keep private reports local. Resolve clear base
+  work with check results. CI publishes artifacts. Keep private reports local. Resolve clear base
   conflicts preserving both edits, retest and use `--force-with-lease` pinned to the old SHA.
   Stop on ambiguity or remote edits. Mark complete agent drafts ready
   once local checks pass on the published head, even pending sign-off.
