@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-28T18:17:27.538455+00:00",
+        "asOf": "2026-12-28T22:45:45.358048+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,14 +31,14 @@
         }
     },
     "market": {
-        "price": 140.21,
+        "price": 141.85,
         "eps": 9.31,
         "forwardEps": 16.6406,
-        "pe": 15.0602,
-        "forwardPe": 8.4258,
+        "pe": 15.2363,
+        "forwardPe": 8.5243,
         "pegRatio": 0.16,
         "beta": 2.318,
-        "marketCap": 3365040291840.0,
+        "marketCap": 3404400164864.0,
         "enterpriseValue": 3365901959168.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.71,
@@ -49,7 +49,7 @@
         "averageDailyVolume10Day": 263900880.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-28T18:17:04.993442+00:00",
+        "marketDataUpdatedAt": "2026-12-28T22:45:22.924114+00:00",
         "evToEbitda": 13.8355,
         "nextEarningsDate": "2027-02-24",
         "netShareChange3y": -0.0074,
@@ -59,7 +59,7 @@
             "peP75": 50.66,
             "peP90": 54.66,
             "sampleCount": 105,
-            "currentPePercentile": 0.01
+            "currentPePercentile": 0.029
         },
         "consensus": {
             "fy0": {
@@ -108,7 +108,7 @@
                 "median": 230.0,
                 "high": 360.0
             },
-            "asOf": "2026-12-28T18:17:05.232883+00:00"
+            "asOf": "2026-12-28T22:45:23.249815+00:00"
         },
         "fcfPerShare": 6.1236,
         "sbcAdjustedFcfPerShare": 5.8076,
@@ -150,7 +150,7 @@
         }
     },
     "risk": {
-        "volatility": 0.5513,
+        "volatility": 0.5512,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -389,41 +389,41 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2545,
-        "expectedMultiple": 3.1068,
+        "expectedCagr": 0.2516,
+        "expectedMultiple": 3.0709,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.6208,
-            "scaledKelly": 0.2173
+            "fullKelly": 0.6116,
+            "scaledKelly": 0.214
         },
         "fundamental": {
             "fair": 317.94,
-            "cagr": 0.254479,
-            "kelly": 0.217281
+            "cagr": 0.251564,
+            "kelly": 0.214048
         },
         "marketAdjusted": {
             "fair": 317.94,
-            "cagr": 0.254479,
-            "kelly": 0.211123
+            "cagr": 0.251564,
+            "kelly": 0.207346
         },
         "rateSensitivity": {
             "asOf": "2026-12-28",
             "maxAgeDays": 4,
             "rates": {
-                "date": "2026-12-24",
-                "cash": 0.0446,
+                "date": "2026-12-28",
+                "cash": 0.045,
                 "ten": 0.0504,
-                "twenty": 0.0546,
+                "twenty": 0.0547,
                 "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
-                "previousDate": "2026-12-23",
+                "previousDate": "2026-12-24",
                 "changeBp": {
-                    "cash": 0.0,
-                    "ten": 1.0,
+                    "cash": 4.0,
+                    "ten": 0.0,
                     "twenty": 1.0
                 }
             },
             "held": true,
-            "price": 140.21,
+            "price": 141.85,
             "priceDate": "2026-12-28",
             "horizon": 5.0,
             "cash": 0.04,
@@ -456,8 +456,8 @@
             ],
             "ratesOnly": {
                 "fair": 317.94,
-                "cagr": 0.254479,
-                "kelly": 0.211123
+                "cagr": 0.251564,
+                "kelly": 0.207346
             },
             "auto": {
                 "alerts": {
@@ -997,36 +997,36 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-28T18:17:05.232883+00:00",
+        "observedAt": "2026-12-28T22:45:23.249815+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-28T18:17:05.232883+00:00",
-            "averageVolume": "2026-12-28T18:17:05.232883+00:00",
-            "beta": "2026-12-28T18:17:05.232883+00:00",
-            "consensus": "2026-12-28T18:17:05.232883+00:00",
-            "currency": "2026-12-28T18:17:05.232883+00:00",
-            "dividendYield": "2026-12-28T18:17:05.232883+00:00",
-            "ebitda": "2026-12-28T18:17:05.232883+00:00",
-            "enterpriseValue": "2026-12-28T18:17:05.232883+00:00",
-            "eps": "2026-12-28T18:17:05.232883+00:00",
-            "fiftyDayAverage": "2026-12-28T18:17:05.232883+00:00",
-            "fiftyTwoWeekHigh": "2026-12-28T18:17:05.232883+00:00",
-            "fiftyTwoWeekLow": "2026-12-28T18:17:05.232883+00:00",
-            "forwardEps": "2026-12-28T18:17:05.232883+00:00",
-            "forwardPe": "2026-12-28T18:17:05.232883+00:00",
-            "marketCap": "2026-12-28T18:17:05.232883+00:00",
-            "pe": "2026-12-28T18:17:05.232883+00:00",
-            "pegRatio": "2026-12-28T18:17:05.232883+00:00",
-            "price": "2026-12-28T18:17:05.232883+00:00",
-            "twoHundredDayAverage": "2026-12-28T18:17:05.232883+00:00",
-            "quote": "2026-12-28T18:17:03+00:00",
+            "averageDailyVolume10Day": "2026-12-28T22:45:23.249815+00:00",
+            "averageVolume": "2026-12-28T22:45:23.249815+00:00",
+            "beta": "2026-12-28T22:45:23.249815+00:00",
+            "consensus": "2026-12-28T22:45:23.249815+00:00",
+            "currency": "2026-12-28T22:45:23.249815+00:00",
+            "dividendYield": "2026-12-28T22:45:23.249815+00:00",
+            "ebitda": "2026-12-28T22:45:23.249815+00:00",
+            "enterpriseValue": "2026-12-28T22:45:23.249815+00:00",
+            "eps": "2026-12-28T22:45:23.249815+00:00",
+            "fiftyDayAverage": "2026-12-28T22:45:23.249815+00:00",
+            "fiftyTwoWeekHigh": "2026-12-28T22:45:23.249815+00:00",
+            "fiftyTwoWeekLow": "2026-12-28T22:45:23.249815+00:00",
+            "forwardEps": "2026-12-28T22:45:23.249815+00:00",
+            "forwardPe": "2026-12-28T22:45:23.249815+00:00",
+            "marketCap": "2026-12-28T22:45:23.249815+00:00",
+            "pe": "2026-12-28T22:45:23.249815+00:00",
+            "pegRatio": "2026-12-28T22:45:23.249815+00:00",
+            "price": "2026-12-28T22:45:23.249815+00:00",
+            "twoHundredDayAverage": "2026-12-28T22:45:23.249815+00:00",
+            "quote": "2026-12-28T21:00:00+00:00",
             "volatility": "2026-12-28",
-            "fcfPerShare": "2026-12-28T18:17:05.232883+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-28T18:17:05.232883+00:00",
-            "fcfConversion": "2026-12-28T18:17:05.232883+00:00",
-            "netShareChange3y": "2026-12-28T18:17:05.232883+00:00",
-            "fundamentalStability": "2026-12-28T18:17:05.232883+00:00",
-            "historicalMultiples": "2026-12-28T18:17:05.232883+00:00",
-            "insiderActivity": "2026-12-28T18:17:05.232883+00:00"
+            "fcfPerShare": "2026-12-28T22:45:23.249815+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-28T22:45:23.249815+00:00",
+            "fcfConversion": "2026-12-28T22:45:23.249815+00:00",
+            "netShareChange3y": "2026-12-28T22:45:23.249815+00:00",
+            "fundamentalStability": "2026-12-28T22:45:23.249815+00:00",
+            "historicalMultiples": "2026-12-28T22:45:23.249815+00:00",
+            "insiderActivity": "2026-12-28T22:45:23.249815+00:00"
         },
         "issues": [
             "forecasts need review (0 unscorable, 11 unsigned)",
@@ -1145,11 +1145,11 @@
             "exCash": null,
             "pairedVendorGrowth": 0.723861,
             "drivers": {
-                "point": 0.2544785608916711,
+                "point": 0.25156431939245727,
                 "values": [
-                    0.43673867871684635,
-                    0.2406391579959275,
-                    0.01239277738506539
+                    0.4334010342073489,
+                    0.23775706639827465,
+                    0.01004091810477381
                 ],
                 "mass": [
                     0.2,
@@ -1207,11 +1207,11 @@
                 ]
             },
             "history": {
-                "point": 0.2765559289946571,
+                "point": 0.27359040022412207,
                 "values": [
-                    0.46427678600615896,
-                    0.2678087548460837,
-                    -0.006322916160844461
+                    0.46087516854600774,
+                    0.2648635463733193,
+                    -0.008631297575098063
                 ],
                 "mass": [
                     0.2,

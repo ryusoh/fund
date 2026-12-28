@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-28T18:13:52.546330+00:00",
+        "asOf": "2026-12-28T22:42:20.497353+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -55,14 +55,14 @@
         }
     },
     "market": {
-        "price": 49.83,
+        "price": 50.23,
         "eps": -0.23,
         "forwardEps": 1.6825,
-        "forwardPe": 29.6166,
+        "forwardPe": 29.8544,
         "beta": 3.361,
-        "marketCap": 1634164608.0,
+        "marketCap": 1647282432.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-28T18:13:04.078420+00:00",
+        "marketDataUpdatedAt": "2026-12-28T22:41:33.315838+00:00",
         "enterpriseValue": 1567597952.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
@@ -120,7 +120,7 @@
                 "median": 120.0,
                 "high": 140.0
             },
-            "asOf": "2026-12-28T18:13:04.376150+00:00"
+            "asOf": "2026-12-28T22:41:33.587662+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-28",
@@ -142,7 +142,7 @@
         }
     },
     "risk": {
-        "volatility": 1.3657,
+        "volatility": 1.3656,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -1041,8 +1041,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": -0.0123,
-        "expectedMultiple": 0.9458,
+        "expectedCagr": -0.0141,
+        "expectedMultiple": 0.9383,
         "fairValueRange": [
             23,
             31
@@ -1053,32 +1053,32 @@
         },
         "fundamental": {
             "fair": 35.5,
-            "cagr": -0.012297,
+            "cagr": -0.01405,
             "kelly": 0.0
         },
         "marketAdjusted": {
             "fair": 35.5,
-            "cagr": -0.012297,
+            "cagr": -0.01405,
             "kelly": 0.0
         },
         "rateSensitivity": {
             "asOf": "2026-12-28",
             "maxAgeDays": 4,
             "rates": {
-                "date": "2026-12-24",
-                "cash": 0.0446,
+                "date": "2026-12-28",
+                "cash": 0.045,
                 "ten": 0.0504,
-                "twenty": 0.0546,
+                "twenty": 0.0547,
                 "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
-                "previousDate": "2026-12-23",
+                "previousDate": "2026-12-24",
                 "changeBp": {
-                    "cash": 0.0,
-                    "ten": 1.0,
+                    "cash": 4.0,
+                    "ten": 0.0,
                     "twenty": 1.0
                 }
             },
             "held": false,
-            "price": 49.83,
+            "price": 50.23,
             "priceDate": "2026-12-28",
             "horizon": 4.5,
             "cash": 0.04,
@@ -1111,7 +1111,7 @@
             ],
             "ratesOnly": {
                 "fair": 35.5,
-                "cagr": -0.012297,
+                "cagr": -0.01405,
                 "kelly": 0.0
             },
             "auto": {
@@ -1141,42 +1141,42 @@
             },
             "curve": {
                 "referenceTen": 0.0504,
-                "breakEvenBp": -163.0,
+                "breakEvenBp": -166.3,
                 "parallel": [
                     {
                         "bp": -100,
                         "fair": 43.21,
-                        "cagr": 0.022109,
+                        "cagr": 0.020295,
                         "kelly": 0.0
                     },
                     {
                         "bp": -50,
                         "fair": 39.01,
-                        "cagr": 0.003876,
+                        "cagr": 0.002094,
                         "kelly": 0.0
                     },
                     {
                         "bp": -25,
                         "fair": 37.18,
-                        "cagr": -0.004444,
+                        "cagr": -0.006212,
                         "kelly": 0.0
                     },
                     {
                         "bp": 25,
                         "fair": 33.96,
-                        "cagr": -0.019722,
+                        "cagr": -0.021462,
                         "kelly": 0.0
                     },
                     {
                         "bp": 50,
                         "fair": 32.53,
-                        "cagr": -0.026754,
+                        "cagr": -0.028482,
                         "kelly": 0.0
                     },
                     {
                         "bp": 100,
                         "fair": 29.98,
-                        "cagr": -0.039762,
+                        "cagr": -0.041467,
                         "kelly": 0.0
                     }
                 ]
@@ -1715,28 +1715,28 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-28T18:13:04.376150+00:00",
+        "observedAt": "2026-12-28T22:41:33.587662+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-28T18:13:04.376150+00:00",
-            "averageVolume": "2026-12-28T18:13:04.376150+00:00",
-            "beta": "2026-12-28T18:13:04.376150+00:00",
-            "consensus": "2026-12-28T18:13:04.376150+00:00",
-            "currency": "2026-12-28T18:13:04.376150+00:00",
-            "dividendYield": "2026-12-28T18:13:04.376150+00:00",
-            "ebitda": "2026-12-28T18:13:04.376150+00:00",
-            "enterpriseValue": "2026-12-28T18:13:04.376150+00:00",
-            "eps": "2026-12-28T18:13:04.376150+00:00",
-            "fiftyDayAverage": "2026-12-28T18:13:04.376150+00:00",
-            "fiftyTwoWeekHigh": "2026-12-28T18:13:04.376150+00:00",
-            "fiftyTwoWeekLow": "2026-12-28T18:13:04.376150+00:00",
-            "forwardEps": "2026-12-28T18:13:04.376150+00:00",
-            "forwardPe": "2026-12-28T18:13:04.376150+00:00",
-            "marketCap": "2026-12-28T18:13:04.376150+00:00",
-            "price": "2026-12-28T18:13:04.376150+00:00",
-            "twoHundredDayAverage": "2026-12-28T18:13:04.376150+00:00",
-            "quote": "2026-12-28T18:12:48+00:00",
+            "averageDailyVolume10Day": "2026-12-28T22:41:33.587662+00:00",
+            "averageVolume": "2026-12-28T22:41:33.587662+00:00",
+            "beta": "2026-12-28T22:41:33.587662+00:00",
+            "consensus": "2026-12-28T22:41:33.587662+00:00",
+            "currency": "2026-12-28T22:41:33.587662+00:00",
+            "dividendYield": "2026-12-28T22:41:33.587662+00:00",
+            "ebitda": "2026-12-28T22:41:33.587662+00:00",
+            "enterpriseValue": "2026-12-28T22:41:33.587662+00:00",
+            "eps": "2026-12-28T22:41:33.587662+00:00",
+            "fiftyDayAverage": "2026-12-28T22:41:33.587662+00:00",
+            "fiftyTwoWeekHigh": "2026-12-28T22:41:33.587662+00:00",
+            "fiftyTwoWeekLow": "2026-12-28T22:41:33.587662+00:00",
+            "forwardEps": "2026-12-28T22:41:33.587662+00:00",
+            "forwardPe": "2026-12-28T22:41:33.587662+00:00",
+            "marketCap": "2026-12-28T22:41:33.587662+00:00",
+            "price": "2026-12-28T22:41:33.587662+00:00",
+            "twoHundredDayAverage": "2026-12-28T22:41:33.587662+00:00",
+            "quote": "2026-12-28T21:00:01+00:00",
             "volatility": "2026-12-28",
-            "insiderActivity": "2026-12-28T18:13:04.376150+00:00"
+            "insiderActivity": "2026-12-28T22:41:33.587662+00:00"
         },
         "issues": [
             "forecasts need review (1 unscorable, 9 unsigned)",
@@ -1841,11 +1841,11 @@
             "exCash": null,
             "pairedVendorGrowth": 0.676966,
             "drivers": {
-                "point": -0.012296851900154393,
+                "point": -0.014050167000458358,
                 "values": [
-                    0.17667108985183444,
-                    -0.03553826336828936,
-                    -0.2648710484519906
+                    0.1745823294850204,
+                    -0.037250321621576155,
+                    -0.2661760080381773
                 ],
                 "mass": [
                     0.2,
@@ -1913,11 +1913,11 @@
                 ]
             },
             "history": {
-                "point": -0.012296851539748688,
+                "point": -0.014050166640692363,
                 "values": [
-                    0.17667109060417352,
-                    -0.0355382632279897,
-                    -0.26487104832006003
+                    0.1745823302360241,
+                    -0.03725032148152563,
+                    -0.2661760079064809
                 ],
                 "mass": [
                     0.2,
