@@ -12,6 +12,7 @@ import json
 import math
 import sys
 from datetime import date, datetime, timezone
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
-from scripts.analysis.valuation_consensus import eps_issue
+from scripts.analysis.valuation_consensus import Row, eps_issue
 from scripts.analysis.valuation_freshness import permitted
 from scripts.utils import strict_json
 
@@ -626,6 +627,84 @@ def _shift_bear_probability(
     if total > 0:
         probs = {k: v / total for k, v in probs.items()}
     return probs
+
+
+def return_tests(weights: Row, exits: Row, inputs: Row) -> Row:
+    """Exits include reinvested distributions. Apply each return test independently."""
+    years, price = inputs["horizon"], inputs["price"]
+    mean = sum(weights[k] * exits[k] for k in weights)
+    geometric = math.exp(sum(weights[k] * math.log(exits[k]) for k in weights))
+    discount = (1 + inputs["benchmark"]) ** years
+    hurdle = mean / (1 + inputs["targetCagr"]) ** years
+    boundary = min(hurdle, geometric / discount)
+    return dict(
+        fair=mean / discount,
+        meanBoundary=hurdle,
+        buyBoundary=boundary,
+        expectedCagr=(mean / price) ** (1 / years) - 1,
+        geometricCagr=(geometric / price) ** (1 / years) - 1,
+        clearsReturns=price <= boundary,
+    )
+
+
+def _transfers(weights: Row) -> list[Row]:
+    """Test all feasible destinations in both directions. Never clip or renormalize."""
+    moves = [weights]
+    for shift, share in product((-0.1, 0.1), (0, 0.5, 1)):
+        trial = dict(
+            bear=weights["bear"] + shift,
+            base=weights["base"] - shift * (1 - share),
+            bull=weights["bull"] - shift * share,
+        )
+        if min(trial.values()) >= 0:
+            moves.append(trial)
+    return moves
+
+
+def _joint_sensitivity(config: Row, outcomes: list[Row], inputs: Row) -> Row | None:
+    if len(outcomes) != 3 or {o["id"] for o in outcomes} != {"bear", "base", "bull"}:
+        return None
+    weights = {o["id"]: o["prob"] for o in outcomes}
+    rows = []
+    for growth in PRIOR_BASE_CAGR_DELTAS:
+        stressed = _build_scenario_outcomes(
+            config,
+            inputs["eps"],
+            inputs["price"],
+            inputs["horizon"],
+            inputs["divRate"],
+            base_id="base",
+            base_cagr_delta=growth,
+        )
+        if not stressed:
+            continue
+        base = next(o for o in stressed if o["id"] == "base")
+        exits = {o["id"]: o["terminalTotalValue"] for o in stressed}
+        for multiple in (-0.1, 0.0, 0.1):
+            # Reprice operating earnings alone. Cash already has its dividend factor.
+            exits["base"] = base["terminalTotalValue"] + multiple * (
+                base["terminalTotalValue"] - base["cashTotalValue"]
+            )
+            if exits["base"] <= 0:
+                continue
+            for mix in _transfers(weights):
+                rows.append(
+                    dict(
+                        weights=mix,
+                        growthDelta=growth,
+                        multipleChange=multiple,
+                        **return_tests(mix, exits, inputs),
+                    )
+                )
+    if not rows:
+        return None
+    bounds = [r["buyBoundary"] for r in rows]
+    return dict(
+        grid=rows,
+        boundaryRange=[min(bounds), max(bounds)],
+        crossesReturns=min(bounds) < inputs["price"] <= max(bounds),
+        researchHold=inputs.get("researchHold"),
+    )
 
 
 def _compute_prior_sensitivity(
@@ -1883,6 +1962,7 @@ def analyze_ticker_gap(
     )
     scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
     terminal_peg_eval = evaluate_terminal_peg(config)
+
     guidance_cal = evaluate_guidance_calibration(config)
     ex_cash_sotp = _compute_ex_cash_sotp(config, price)
     return {
@@ -1906,6 +1986,7 @@ def analyze_ticker_gap(
         "valuation": valuation,
         "horizonSensitivity": horizon_sensitivity,
         "priorSensitivity": prior_sensitivity,
+        "jointSensitivity": _joint_sensitivity(config, outcomes, inputs) if outcomes else None,
         "terminalPegAnchor": terminal_peg_eval.get("metrics"),
         "hygieneFlags": hygiene_flags,
         "priceInversions": price_inversions,
@@ -2147,10 +2228,17 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             c_lo, c_hi = ps["expectedCagrRange"]
             k_range = ps.get("scaledKellyRange")
             k_bit = f"{k_range[0]:.1%}–{k_range[1]:.1%}" if k_range else "n/a"
-            tag = "FRAGILE" if ps.get("fragile") else "ROBUST"
+            tag = "wide Kelly spread" if ps.get("fragile") else "limited Kelly spread"
             lines.append(
                 f"Prior Sensitivity (p_bear ±10pp, g_base ±3pp): "
                 f"E[CAGR] {c_lo:.1%}–{c_hi:.1%} | scaledK {k_bit} [{tag}]"
+            )
+        if joint := report.get("jointSensitivity"):
+            low, high = joint["boundaryRange"]
+            crossing = "return threshold crossed" if joint["crossesReturns"] else "no crossing"
+            lines.append(
+                f"Joint sensitivity (tail transfers, Base growth ±3pp, Base P/E ±10%) "
+                f"entry boundary ${low:.2f}–${high:.2f} | {crossing} | diagnostic only"
             )
         tpeg = report.get("terminalPegAnchor")
         if isinstance(tpeg, dict):
@@ -2281,7 +2369,6 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_arg_parser().parse_args(argv)
-
     as_of_date = _parse_iso_day(args.as_of) if args.as_of else None
     if args.as_of and as_of_date is None:
         sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
@@ -2320,6 +2407,8 @@ def main(argv: list[str] | None = None) -> int:
     from scripts.analysis import exit_pe_history
     from scripts.analysis.valuation_inputs import valuation_dir
 
+    if args.snapshot_only and args.price is None and args.eps is None:
+        report["snapshotDigest"] = exit_pe_history.digest(configs[sym])
     if report.get("valuation"):
         report["exitPeAudit"] = exit_pe_history.audit(
             configs[sym], sym, valuation_dir(args.data_dir) / "pe-history", args.eps

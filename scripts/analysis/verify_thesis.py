@@ -35,9 +35,9 @@ from scripts.analysis.belief_gap import (
 )
 from scripts.analysis.calibration_report import (
     _effective_eps,
-    _resolved_predictions,
     compute_brier_summary,
 )
+from scripts.analysis.calibration_report import signed_surprises as _signed_surprises
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.provenance import (
     find_social_source_url,
@@ -1323,20 +1323,6 @@ def _weighted_eps_cagr(config: dict[str, Any] | None) -> float | None:
             total += prob * cagr
             used += 1
     return total if used > 0 else None
-
-
-def _signed_surprises(predictions: list[dict[str, Any]]) -> list[float]:
-    """Equal weight per independent group. Positive means better than forecast."""
-    groups: dict[tuple[str, str], list[float]] = {}
-    for i, pred in enumerate(_resolved_predictions(predictions, include_checkpoints=False)):
-        sign = {"bullish": 1, "bearish": -1}.get(str(pred.get("direction")).lower())
-        if sign is None:
-            continue
-        group = pred.get("independenceGroup")
-        key = ("group", str(group)) if group else ("single", str(i))
-        error = sign * (float(pred["outcome"]) - float(pred["probability"]))
-        groups.setdefault(key, []).append(error)
-    return [statistics.fmean(values) for values in groups.values()]
 
 
 def check_calibration_overconfidence(
@@ -2653,6 +2639,7 @@ def verify_ticker(
         "ticker": sym,
         "found": True,
         "exitPeAudit": pe,
+        "researchHold": config.get("model", {}).get("preferences", {}).get("researchHold"),
         "researchRequests": requests,
         "researchBaseline": (
             dict(
@@ -3088,6 +3075,11 @@ def _handle_check(args: argparse.Namespace) -> int:
             return 2
     elif args.ticker and requests and not args.no_git_diff:
         report.update(passed=False, researchStatus="HOLD")
+    if args.ticker:
+        review = report.get("underwriting", {})
+        complete = review.get("economicReviewComplete") and not report.get("hardFailureCount")
+        report["economicReview"] = "COMPLETE" if complete else "PENDING"
+        report["sizingStatus"] = "REVIEWED" if complete and report["passed"] else "WITHHELD"
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:

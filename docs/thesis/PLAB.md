@@ -47,9 +47,13 @@
 
 Live valuation data is pipeline-owned and intentionally **not transcribed into this document** — see `data/analysis/PLAB.json` (`market` auto-refreshed by `sync_configs`; `derived` recomputed from scenarios and market data) and the analysis lab. Dated prices and valuations belong only in §8.2 and `decision_journal`.
 
+**Research hold.** Withhold sizing pending evidence on capacity utilization,
+parent cash after investment and JV distributions, and independent underwriting.
+A lower price alone triggers review.
+
 Valuation-relevant accounting basis:
 
-- `model.preferences.overrides.eps` is pinned to **USD 2.09**, FY2026 GAAP and non-GAAP diluted EPS. The initial read-only Yahoo trailing-EPS field of USD 2.84 conflicted with the filing-based result and is not used as the model base.
+- Section 4.1 reconciles FY2026 reported diluted EPS of USD 2.09 to the model’s **USD 1.92** normalized starting EPS after adjusting other income, tax and minority participation.
 - Consolidated cash and EBITDA are not treated as wholly attributable to PLAB shareholders. NCI received USD 55.352M of FY2026 net income and carried USD 474.422M of equity; the Q4 release associated USD 528.8M of USD 639.9M cash plus short-term investments with 50.01%-owned JVs.
 - No consolidated net-cash-per-share addition is made to scenario terminal values. JV cash is not assumed inaccessible, but ownership attribution and jurisdiction remain unresolved enough to withhold that credit.
 
@@ -176,7 +180,7 @@ Latest complete fiscal years are used where possible; TMC uses 9M26. ROIC/proxy 
 
 ## 4. Scenario Design – Fermat–Pascal Three States
 
-> **Base-rate check:** PLAB’s durable franchise and clean balance sheet support a meaningful Base/Bull union, while nearly flat two-year revenue, falling margins, high fixed costs, concentration, geopolitical exposure, and the capex step-change justify a 30% Bear state. Probabilities were set before final price/Kelly inspection rather than copied from the 20/55/25 template.
+> **Base-rate check.** The December 24 cycle rebuild assigns 25% to prolonged underloading. Section 4.1 explains the limited historical evidence behind that judgment. The December 23 estimate of 30% remains in the dated journal.
 
 ### 4.1 Shared baseline assumptions
 

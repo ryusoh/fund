@@ -100,12 +100,29 @@ def weights(scores: list[Row], today: date, horizon: int, metric: str, control: 
 
 
 def _report(history: list[Row], today: date) -> Row:
-    return {
+    report = {
         f"{m}.{i}.{k}": weights(history, today, i, m, k)
         for m in ("revenue", "fcf")
         for i in range(1, 6)
         for k in ("history", "consensus")
     }
+    # Keep first-vintage agent errors even when no comparable control was available.
+    groups: dict[str, dict[tuple[str, str], float]] = {}
+    for row in history:
+        if row["observed"] >= today.isoformat() or "agent" not in row["errors"]:
+            continue
+        key = f"{row['metric']}.{row['horizon']}"
+        groups.setdefault(key, {}).setdefault((row["symbol"], row["end"]), row["errors"]["agent"])
+    report["directional"] = {
+        key: dict(
+            n=len(group),
+            issuers=len({s for s, _ in group}),
+            meanActualMinusForecastOverSales=-mean(group.values()),
+            **_misses(list(group.values())),
+        )
+        for key, group in groups.items()
+    }
+    return report
 
 
 def score_archive(root: Path, issuers: Row, today: date, *, by_agent: bool = False) -> Row:

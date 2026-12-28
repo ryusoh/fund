@@ -221,13 +221,25 @@ def test_vintage():
 
 def discoveries():
     return {
-        side: dict(
-            author=side + " analyst",
-            driver="service",
-            hypothesis=f"Service renewal volume drives the {side} case",
-            falsifier="Reject if service renewals stay at five units",
-        )
-        for side in ("alpha", "downside")
+        "probabilities": dict(
+            symbol="ABC",
+            author="odds analyst",
+            date="2025-02-01",
+            source="https://example.org/10k",
+            locator="segment notes",
+            weights=dict(bull=0.25, base=0.6, bear=0.15),
+            reason="Recurring customers support a wider upper tail",
+            falsifier="Customer retention falls below half next year",
+        ),
+        **{
+            side: dict(
+                author=side + " analyst",
+                driver="service",
+                hypothesis=f"Service renewal volume drives the {side} case",
+                falsifier="Reject if service renewals stay at five units",
+            )
+            for side in ("alpha", "downside")
+        },
     }
 
 
@@ -236,6 +248,11 @@ def decision(driver, action="retain"):
         plan()["evidence"][driver],
         driver=driver,
         decision=action,
+        **(
+            dict(symbol="ABC", independentWeights=discoveries()["probabilities"]["weights"])
+            if driver == "probabilities"
+            else {}
+        ),
         falsifier="Revisit if the next filing contradicts these inputs",
     )
 
@@ -340,6 +357,7 @@ def test_review(tmp_path, monkeypatch, capsys):
         decisions={
             "REV_HORIZON_INVERSION": decision("service"),
             "driver:service": decision("service"),
+            "driver:probabilities": decision("probabilities"),
             "driver:terminal": decision("terminal"),
             "driver:rates": decision("rates", "revise"),
         },
@@ -408,6 +426,22 @@ def test_review(tmp_path, monkeypatch, capsys):
     assert gate._handle_check(args) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["researchStatus"] == "REVIEWED"
+    assert result["economicReview"] == "COMPLETE" and result["sizingStatus"] == "REVIEWED"
+    partial = {"coverageLimits": ["short annual history"], "holds": ["short annual history"]}
+    limited = deepcopy(c)
+    limited["requests"]["exitPeAudit"] = "Compare all three exits"
+    limited["exitPeAudit"] = partial
+    limited["decisions"]["exitPeAudit"] = decision("terminal")
+    (tmp_path / "validation.json").write_text(json.dumps(limited))
+    unapproved = r.verify(tmp_path, cfg, exit_pe_audit=partial)
+    assert not unapproved["economicReviewComplete"]
+    for vote in limited["reviews"].values():
+        vote["digest"] = unapproved["digest"]
+    (tmp_path / "validation.json").write_text(json.dumps(limited))
+    reviewed = r.verify(tmp_path, cfg, exit_pe_audit=partial)
+    assert reviewed["economicReviewComplete"] and "shadowHorizons" not in reviewed
+    assert reviewed["holds"] == reviewed["sizingRestrictions"] == partial["holds"]
+    (tmp_path / "validation.json").write_text(json.dumps(c))
     bridge = result["underwriting"]["valueBridge"]
     assert bridge["prior"]["fair"] == pytest.approx(30 / 1.065**5)
     assert bridge["live"]["fair"] == pytest.approx(40 / 1.065**5)
@@ -480,19 +514,23 @@ def test_research_holds():
     record["price"] = 1e10
     c = controls()
     c["history"] = []
-    holds = r.diagnostics(record, record, cfg, c)["holds"]
-    assert set(holds) == {
+    diagnostic = r.diagnostics(record, record, cfg, c)
+    assert diagnostic["sizingRestrictions"] == ["limited quarterly holdout"]
+    assert set(diagnostic["holds"]) == {
         "weak evidence: terminal",
         "inverted equity at 3",
         "missing risk inputs",
         "reverse outside bracket",
-        "limited quarterly holdout",
     }
     c = controls()
     for row in c["history"]:
         row["price"] = v.present(row["plan"], 0.1)
         row["plan"]["rates"]["rf"] += 0.01
     assert "curve trails flat control" in r.diagnostics(record, record, cfg, c)["holds"]
+    c["history"].pop()
+    short = r.diagnostics(record, record, cfg, c)
+    assert short["sizingRestrictions"] == ["limited quarterly holdout"]
+    assert "curve trails flat control" in short["holds"]
     c["holdout"] = "2023-06-01"
     with pytest.raises(ValueError, match="changed holdout"):
         r.diagnostics(record, record, cfg, c)

@@ -97,6 +97,9 @@ Record the last trading close of each fiscal year from the IPO and diluted EPS
 for that fiscal year in the same currency and split basis. Identify the
 filings and price source. The GOOG file reuses existing observations.
 The PLAB file demonstrates gaps, losses and a change of EPS definition.
+Add a sourced `ipoDate` (YYYY-MM-DD) when known. A listing after the fiscal
+month starts the traded series in the next fiscal year. Report losses,
+legacy EPS and missing traded observations separately.
 
 Each row contains `year`, `close` and `dilutedEps`. Include zero and negative
 earnings. They establish coverage but yield no meaningful P/E. Label earlier
@@ -122,6 +125,16 @@ revise decision in `decisions.exitPeAudit` for `terminal` or `rates`. Recheck
 the economics and document a falsifier. A stale archive, missing coverage,
 fewer than ten meaningful annual observations or an unpriced model keeps
 research on hold. Report available comparisons even while on hold.
+
+Read `economicReview` and `sizingStatus` separately. An unchanged, reviewed
+history with gaps, legacy EPS or a short sample can accompany a complete
+economic review. Fewer than four holdout quarters also limits sizing.
+These restrictions still suppress shadow horizons and keep the aggregate
+check on HOLD. Missing approvals, stale archives, invalid inputs and a
+curve that trails the flat control remain unresolved review questions.
+An active issuer hold belongs in authored `model.preferences.researchHold`.
+Sync it to the dashboard and check the decision below the entry boundary.
+Do not clear a restriction just because the numerical tests pass.
 
 ## Daily run
 
@@ -1505,7 +1518,7 @@ on hold. The framework does not waive any approval.
 Work from filings, product constraints and supplier or customer data before
 opening prior estimates. Use a fresh analyst if the previous targets are
 already visible. Add `uncertainty` in (0, 1] and positive `hours` to
-each segment, accounting, rates and terminal evidence entry. A missing
+each segment, accounting, probability, rates and terminal evidence entry. A missing
 input defaults to one for equal weighting. Write a testable `countercase`
 and `falsifier` for each. Run `rank` on the provisional plan. It reads only
 the proposal. Reprice one base-case segment at a time with the bull and
@@ -1543,10 +1556,25 @@ Give both the same opportunity to disprove the model. Compare industry
 forecasts and management claims with physical capacity, revenue capture,
 incremental margin, reinvestment and dilution. A larger end market alone
 does not establish incremental cash flow. Freeze `underwriting.investigations`
-with registration. This illustrative pair uses the service segment.
+with registration. Separately commission a probability analyst. Supply the
+issuer, primary facts, horizon and unweighted case definitions. Withhold
+price, prior weights, other answers and valuations. Use positive conditional
+weights summing to one. Preserve the loss probability outside these cases.
+A previous registration without this evidence needs a fresh blind run.
+This example uses the service segment.
 
 ```json
 {
+    "probabilities": {
+        "symbol": "ABC",
+        "author": "probability-analyst",
+        "weights": { "bull": 0.25, "base": 0.45, "bear": 0.3 },
+        "source": "https://example.org/issuer/annual",
+        "locator": "Service renewals, page 32",
+        "date": "2025-02-01",
+        "reason": "Two large renewal contracts expire during the same quarter",
+        "falsifier": "Both contracts renew before the next fiscal year"
+    },
     "alpha": {
         "author": "upside-analyst",
         "driver": "service",
@@ -1567,6 +1595,52 @@ analysts separate from the author and subsequent reviewers. The named
 segment must add value in the bull test or subtract it in the bear test,
 respectively. There is no minimum change to the live valuation. Preserve
 the strongest conflicting evidence even when the final forecast is flat.
+
+Always reconcile `decisions["driver:probabilities"]`, including a retain.
+Supply the issuer `symbol`, the exact frozen `independentWeights`, dated
+evidence, a reason for any disagreement and a falsifier. Ranking transfers
+up to ten points between tails, leaving at least half the donor weight.
+Inspect `matchedEffects` for the registered cash-flow value, isolated
+probability and operating effects, and immediate recovery of accessible
+cash on dated plans. Preserve required reserves and restrictions.
+
+### Reprice a frozen scenario model
+
+Run the following after registration. Keep experiment inputs private.
+
+```sh
+venv/bin/python -m scripts.analysis.belief_gap --ticker ABC --snapshot-only --json
+venv/bin/python -m scripts.analysis.valuation_experiments --ticker ABC --experiment scratch/ABC-tests.json
+```
+
+Copy the first command’s `snapshotDigest` to the packet before running
+the second command. This binds the model as well as the price.
+The replay requires the snapshot quote and rejects price overrides.
+Date all evidence and earnings overrides on or before the snapshot day.
+Include `symbol`, the exact market
+timestamp `marketDataUpdatedAt`, a nonempty
+`probabilities` list of independent records as above, and a nonempty
+`matched` list. Each test changes only the Base exit at fixed operating
+forecasts and original weights. For a burn-in fade supply `durationYears`.
+For a net income model supply terminal `parentNetCashPS`, `reservePS`,
+`afterTaxInterestPS` and `operatingPe`. Net cash must exclude minority
+claims, debt and distributions. Replace any old cash credit and remove
+interest before capitalizing earnings. Document sources, access limits,
+share basis and operating multiple separately. Report a range.
+
+Read `jointSensitivity` for all feasible combinations of ±10 points of
+Bear probability transferred to or from Base, Bull or equally to both,
+±3 points of Base growth and ±10% of Base P/E, including zero changes.
+The return boundary requires both the mean hurdle and the geometric
+benchmark. A crossing is diagnostic only. Keep the separate sizing veto.
+
+Use the archive scorecard's `directional` by metric and horizon for the
+first eligible issuer and fiscal-end forecast, even without a matched
+control. Positive actual minus forecast divided by sales means missed
+upside. Report counts and magnitudes on both sides. The separate
+`calibration_report` signs manual outcomes by economic direction and
+averages within independence groups. Exclude checkpoints and unverified
+resolutions. An empty sample cannot establish a bias.
 
 ### Blind estimates, fiscal plans and forecast trials
 

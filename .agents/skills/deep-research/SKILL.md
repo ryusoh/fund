@@ -69,6 +69,14 @@ inbox. A follow-up cannot register a valuation or release a hold.
       customer economics, funding or dilution. Give the same evidence,
       valuation and falsification standard to both sides. Freeze both
       investigations before revealing the prior, price or consensus.
+    - **Probability analyst:** Give a separate analyst only the issuer,
+      dated primary evidence, horizon and unweighted state definitions.
+      Withhold price, prior weights, valuations and other workers' views.
+      Estimate all three probabilities conditional on survival. Explain
+      the issuer-specific base rate, dependence between events and what
+      would reverse the estimate. Freeze the sourced distribution in
+      `underwriting.investigations.probabilities` before comparison.
+      Keep this analyst separate from the approval panel.
     - **Filings:** query SEC filings via
       `venv/bin/python -m scripts.analysis.filings_adapter` (`ingest` first
       for new tickers — `docs/data/filings-adapter.md`). Extract financials, risk

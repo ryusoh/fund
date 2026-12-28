@@ -204,7 +204,10 @@ def test_replay_approved_history(tmp_path, monkeypatch):
         baseline=dict(commit="a" * 40, initial=True),
         decisions={
             "exitPeAudit": decision("terminal"),
-            **{f"driver:{k}": decision(k) for k in ("service", "terminal", "rates")},
+            **{
+                f"driver:{k}": decision(k)
+                for k in ("service", "terminal", "rates", "probabilities")
+            },
         },
     )
     data = dict(

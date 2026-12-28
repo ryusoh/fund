@@ -200,3 +200,20 @@ def test_single_ticker_cli_reprices_counterfactual_without_changing_original(tmp
     assert report["exitPeAudit"]["fair"] == pytest.approx(report["valuation"]["bands"]["fair"])
     assert belief_gap.main(args) == 0
     assert "lowest annual close P/E 16.00x" in capsys.readouterr().out
+
+
+def test_post_close_listing_and_coverage_are_separate_from_pricing(tmp_path):
+    cfg = company()
+    history_data = cfg["exitPeHistory"]
+    history_data.update(ipoYear=2014, ipoDate="2014-10-14", fiscalEndMonth=9)
+    history_data["annual"].append(dict(year=2026, close=12, dilutedEps=1))
+    report = history.audit(cfg, "XYZ", tmp_path)
+    assert report["annual"]["firstTradedFiscalYear"] == 2015
+    assert not report["coverageLimits"]
+    for i in (0, 1, 2):
+        history_data["annual"][i]["dilutedEps"] = -1
+    thin = history.audit(cfg, "XYZ", tmp_path)
+    assert thin["coverageLimits"] == ["fewer than ten positive diluted observations"]
+    assert thin["annual"]["missingYears"] == [] and thin["fair"] == report["fair"]
+    history_data["ipoDate"] = "2013-12-01"
+    assert "inconsistent IPO date" in history.audit(cfg, "XYZ", tmp_path)["holds"][0]

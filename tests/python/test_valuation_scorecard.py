@@ -77,3 +77,33 @@ def test_paired_misses_and_author_vintages(tmp_path):
     assert report[key]["controlMisses"]["downsideMAE"] == 0.05
     assert report["byAgent"]["alpha"][key]["agentMAE"] == 0.3
     assert report["byAgent"]["beta"][key]["agentMisses"]["downsideMAE"] == 0.1
+
+
+def test_directional_first_vintage_without_consensus():
+    from scripts.analysis.valuation_scorecard import _report
+
+    row = dict(
+        symbol="X",
+        end="2024-12-31",
+        metric="revenue",
+        horizon=1,
+        observed="2025-03-01",
+        errors=dict(agent=-0.2),
+    )
+    scores = [
+        row,
+        dict(row, errors=dict(agent=0.7)),
+        dict(row, symbol="Y", errors=dict(agent=0.1)),
+        dict(row, symbol="Z", observed="2025-03-03"),
+    ]
+    result = _report(scores, date(2025, 3, 3))
+    assert result["revenue.1.history"]["pairs"] == 0
+    assert result["directional"]["revenue.1"] == dict(
+        n=2,
+        issuers=2,
+        meanActualMinusForecastOverSales=pytest.approx(0.05),
+        missedUpside=1,
+        missedDownside=1,
+        upsideMAE=0.1,
+        downsideMAE=0.05,
+    )
