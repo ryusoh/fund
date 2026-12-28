@@ -163,6 +163,23 @@ jobs:
                   make ci-diff-coverage
                   echo "verified=$GITHUB_RUN_ID-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
+            - name: Measure optional PR evidence
+              id: evidence
+              if: github.event_name == 'pull_request' && steps.coverage.outputs.verified != ''
+              continue-on-error: true
+              run: |
+                  set -e
+                  metrics=$(python3 -m scripts.agents.artifact_metrics)
+                  echo "metrics=$metrics" >> "$GITHUB_OUTPUT"
+                  echo "$metrics" > "$RUNNER_TEMP/pr-metrics.txt"
+            - uses: actions/upload-artifact@v7
+              if: steps.evidence.outcome == 'success'
+              continue-on-error: true
+              with:
+                  name: pr-metrics-v1-${{ github.event.number }}-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}-${{ steps.evidence.outputs.metrics }}
+                  path: ${{ runner.temp }}/pr-metrics.txt
+                  retention-days: 30
+
             - name: Deploy (placeholder)
               if: ${{ env.RUN_DEPLOY == 'true' }}
               run: echo "Deploy step controlled by caller workflow"
