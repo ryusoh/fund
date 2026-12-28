@@ -485,6 +485,15 @@ current commit or a current independent human approval with verified write
 access. A stale, ambiguous, incomplete or unresolved bot summary blocks even
 an approved PR. Recheck findings and renew review after repairs.
 
+The separate [approval job](../../scripts/agents/codex_approval.py) records
+a clean Codex summary as a GitHub Actions approval pinned to the reviewed
+commit. It handles open, ready, same-repository PRs into main on Codex
+comments and retries on the schedule or manual dispatch. It skips holds,
+outstanding reviews, unresolved threads and paths requiring human sign-off.
+A dismissed bot approval stays dismissed on that commit. GitHub must allow
+Actions to approve PRs. The job cannot enable that setting. Bot approval
+does not grant human sign-off, enroll the PR or replace any merge check.
+
 The default-branch action runs on qualifying workflow completions,
 Codex review comments, a ten-minute schedule and manual dispatch. Serialize one candidate per run in each repo. Wait for main
 push CI and audit runs when present. A workflow token squash can omit push

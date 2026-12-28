@@ -14,6 +14,7 @@ FIELDS = (
     "statusCheckRollup,commits,labels"
 )
 REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
+HOLD_LABELS = {"hold", "do not merge", "do-not-merge", "manual", "no-auto-merge", "coverage-exempt"}
 THREADS = """
 query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
   repository(owner:$owner,name:$name) {
@@ -70,11 +71,7 @@ def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
         return "missing base commit"
     if f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' not in pr["body"].splitlines():
         return "current commit not enrolled"
-    if any(
-        label["name"].casefold()
-        in {"hold", "do not merge", "do-not-merge", "manual", "no-auto-merge", "coverage-exempt"}
-        for label in pr["labels"]
-    ):
+    if any(label["name"].casefold() in HOLD_LABELS for label in pr["labels"]):
         return "explicit hold or coverage exemption"
     if pr["reviewDecision"] not in ("", None, "APPROVED"):
         return "review decision blocks merge"
