@@ -618,7 +618,7 @@ def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
     df = pd.DataFrame(points)
     df['date'] = pd.to_datetime(df['date'])
     df = df.set_index('date').sort_index()
-    weekday_df = df[cast(pd.DatetimeIndex, df.index).dayofweek < 5]
+    weekday_df = df[cast(pd.DatetimeIndex, df.index).day_of_week < 5]
     if len(weekday_df) >= 2:
         df = weekday_df
     return df['value'].pct_change().dropna()
