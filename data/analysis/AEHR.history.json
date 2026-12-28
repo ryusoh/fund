@@ -1,6 +1,6 @@
 {
     "symbol": "AEHR",
-    "asOf": "2026-12-27T16:30:20.022514+00:00",
+    "asOf": "2026-12-28T05:40:06.783006+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -960,6 +960,14 @@
         },
         {
             "d": "2026-12-27",
+            "strongBuy": 22.2253,
+            "buy": 27.0523,
+            "fair": 33.9322,
+            "sell": 37.7603,
+            "eps": 0.541
+        },
+        {
+            "d": "2026-12-28",
             "strongBuy": 22.2253,
             "buy": 27.0523,
             "fair": 33.9322,

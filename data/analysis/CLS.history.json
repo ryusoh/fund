@@ -1,6 +1,6 @@
 {
     "symbol": "CLS",
-    "asOf": "2026-12-27T16:32:06.670431+00:00",
+    "asOf": "2026-12-28T05:41:52.963601+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -552,6 +552,14 @@
         },
         {
             "d": "2026-12-27",
+            "strongBuy": 226.9034,
+            "buy": 282.2801,
+            "fair": 363.0967,
+            "sell": 408.8873,
+            "eps": 10.35
+        },
+        {
+            "d": "2026-12-28",
             "strongBuy": 226.9034,
             "buy": 282.2801,
             "fair": 363.0967,

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-27T17:02:24.762334+00:00",
-  "asOf": "2026-12-27",
+  "generatedAt": "2026-12-28T05:45:01.086740+00:00",
+  "asOf": "2026-12-28",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "c3f072edd6728d44d63f2d6efa1ffab2522a9e18217d8d2f0a940cd103469270",
-  "dependencyDigest": "fbbe54fac06b7db80ae6367ff6bb72d05b42792d810dad911f762e99c993507c",
+  "valuationDigest": "d487eedd7bedabfafaddb1696eed00106917852d7f55e78b40317b2d0c595e6f",
+  "dependencyDigest": "65995ad0b2cdab6ef854adb7140c5042656acc8c482af09b6e7f3b18b14dae6e",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -268,7 +268,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
-      "detail": "buys90d=7, sells90d=0 (asOf 2026-12-27)"
+      "detail": "buys90d=7, sells90d=0 (asOf 2026-12-28)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
