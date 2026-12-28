@@ -19,7 +19,7 @@ integrator. `make verify` is a separate full suite.
    ancestor before the change. Missing history, conflicts or an ambiguous
    base mean BLOCKED. Never substitute a static check. A clean branch
    compared to itself is BLOCKED. HEAD is a valid base for uncommitted work.
-2. Record `snapshot = fingerprint()` with the helper below before testing.
+2. Record `snapshot = fingerprint()` with the imported helper below before testing.
    It captures both the working tree and the staged diff. Union NUL-delimited paths from these commands.
    Keep both sides of renames and include staged edits reversed in the worktree.
    Pass names as individual arguments to `bin/agent route --files <paths>`
@@ -45,6 +45,15 @@ Use the scoped commands in `docs/agents/feedback.md` for each changed language
 and subsystem. Add the following checks for overlapping effects. A ticker
 argument adds scope and never narrows the set of affected symbols.
 
+- **Model engines.** For a trusted base and checkout, the report helper runs
+  `bin/fund impact --base <base_sha>` for the Python valuation and browser
+  decision engines. Pass `price_blind=True` until registration to block replay.
+  A refactor requires zero differences across all published tickers. For an
+  intentional change, predict the direction and pass `expected` as a map
+  from ticker to exact changed field names. Review the actual before and
+  after values privately and add the required `Impact direction` check. Include
+  a failed check for any unexplained change. Pass `expected={}` to force
+  comparison for a new indirect dependency. Keep upstream tests separate.
 - **Research.** Follow `docs/fermat-pascal-kelly-system.md` and
   `docs/operations/valuation-research.md`. Preserve price blindness until
   registration. For a full update require a matching private review of the
@@ -71,9 +80,11 @@ argument adds scope and never narrows the set of affected symbols.
   and affected pipeline tests. Check that splits and external cash flows do
   not count as investment returns.
 - **Terminal charts.** Follow `DESIGN.md`. Run `make chart-data-fixtures`
-  first, then `make chart-crosshair-check ARGS=--require-data` and
+  first. In a fresh checkout check `node scripts/browser/preflight.mjs`.
+  Run `make chart-crosshair-check ARGS=--require-data` and
   `make chart-mobile-check ARGS=--require-data`. Include `make analysis-layout-check`
-  for analysis pane changes. Inspect the affected views in the visible
+  as its own required result for decision board, terminal, analysis pane
+  and related style changes. Inspect the affected views in the visible
   matching preview and keep the URLs available for required human sign-off.
   A successful headless check alone cannot provide that sign-off.
 
@@ -96,57 +107,11 @@ from the repository root with the actual results. Keep only safe summaries,
 never raw logs, private archives, account balances, secrets or Anki data.
 
 ```python
-import hashlib
-import re
-import subprocess
-from html import escape
-from pathlib import Path
-from scripts.agents.gate_guard import worktree_fingerprint
-from scripts.agents.review_report import page
+from scripts.agents.verification import fingerprint, report
 
-def git(*args):
-    return subprocess.check_output(["git", *args], stderr=subprocess.PIPE)
-
-def fingerprint():
-    staged = hashlib.sha256(git("diff", "--cached", "--binary")).hexdigest()
-    return worktree_fingerprint(Path.cwd()) + "/" + staged
-
-def valid_patch(base, head, snapshot):
-    if not base or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", base):
-        return False
-    try:
-        return (
-            git("rev-parse", "HEAD").decode().strip() == head
-            and git("merge-base", base, head).decode().strip() == base
-            and (base != head or bool(git("status", "--porcelain")))
-            and not git("ls-files", "-u")
-            and fingerprint() == snapshot
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return False
-
-
-# Supply decision, summary, counterargument, sources and checks as plain text.
+# Before testing, save snapshot = fingerprint().
 # checks contains (command, result, reason) for every required check.
-def report(base_sha, head_sha, snapshot, decision, summary, counterargument, sources, checks):
-    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", head_sha):
-        raise ValueError("Expected a pinned head")
-    checks = list(checks)
-    if not valid_patch(base_sha, head_sha, snapshot):
-        checks.append(("Patch identity", "BLOCKED", "Missing, changed or inapplicable baseline or snapshot"))
-    states = [state for _, state, _ in checks]
-    status = "BLOCKED"
-    if "FAIL" in states:
-        status = "FAIL"
-    elif states and all(state == "PASS" for state in states):
-        status = "VERIFIED"
-    body = "".join(f"<p>{escape(s)}</p>" for s in (
-        summary, counterargument, sources, f"{base_sha or 'missing'} → {head_sha}", snapshot or "Missing snapshot"
-    ))
-    for command, state, reason in checks:
-        body += (f"<details><summary>{escape(state)} · {escape(command)}</summary>"
-                 f"<p>{escape(reason)}</p></details>")
-    return page(f"{decision} · {status}", body, Path("scratch") / f"verify-{head_sha[:12]}.html")
+path = report(base_sha, head_sha, snapshot, decision, summary, counterargument, sources, checks)
 ```
 
 Use the verified full head ID for the filename. If HEAD cannot be resolved,

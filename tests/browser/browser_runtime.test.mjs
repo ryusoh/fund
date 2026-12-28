@@ -1,3 +1,7 @@
+import { gestureFailures } from './check_chart_mobile.mjs';
+import { parseArgs, requireCoverage } from './chart_options.mjs';
+import { swipe } from './swipe.mjs';
+import { browserProblems } from '../../scripts/browser/preflight.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile, mkdtemp, rm, stat } from 'node:fs/promises';
@@ -113,4 +117,93 @@ test('navigation failure survives a full buffer of errors', async (t) => {
     assert.equal(data.dropped, 2);
     assert.equal(data.consoleErrors, 200);
     assert.equal(data.exceptions, 1);
+});
+
+test('chart selection requires actual coverage of each requested key', () => {
+    const MOBILE_CHARTS = ['contribution', 'drawdownAbs'];
+    const CHARTS = ['balance', 'drawdown abs'];
+    const mobile = parseArgs(['--only', 'contribution,drawdownAbs'], MOBILE_CHARTS);
+    assert.deepEqual(mobile.only, ['contribution', 'drawdownAbs']);
+    assert.deepEqual(parseArgs(['--only=balance,drawdown abs'], CHARTS).only, [
+        'balance',
+        'drawdown abs',
+    ]);
+    assert.throws(() => parseArgs(['--only'], CHARTS), /at least one/);
+    assert.throws(() => requireCoverage(null, new Set()), /No charts/);
+    assert.throws(() => requireCoverage(mobile.only, new Set(['contribution'])), /drawdownAbs/);
+    requireCoverage(mobile.only, new Set(mobile.only));
+});
+
+test('a delayed start acknowledgement cannot stall the first swipe movement', async () => {
+    for (const left of [true, false]) {
+        const calls = [];
+        const ack = Promise.withResolvers();
+        const cdp = {
+            send(method, { type, touchPoints }) {
+                calls.push([type, touchPoints[0]?.x]);
+                if (type === 'touchStart') return ack.promise;
+                ack.resolve();
+            },
+            detach() {
+                calls.push(['detach']);
+            },
+        };
+        const page = { context: () => ({ newCDPSession: () => cdp }) };
+        const pending = swipe(page, { width: 390, height: 844 }, left);
+        await Promise.resolve();
+        assert.deepEqual(
+            calls.map(([type]) => type),
+            ['touchStart', 'touchMove']
+        );
+        await pending;
+        const distance = calls[1][1] - calls[0][1];
+        assert.ok(left ? distance < -10 : distance > 10);
+        assert.deepEqual(
+            calls.slice(-2).map(([type]) => type),
+            ['touchEnd', 'detach']
+        );
+    }
+});
+
+test('browser preflight checks the launcher and each fixture without installing anything', async () => {
+    const missing = async () => {
+        throw new Error('private');
+    };
+    const good = async () => JSON.stringify({ dates: ['day'], series: { a: [1] } });
+    const issues = await browserProblems(missing, missing);
+    assert.equal(issues.length, 4);
+    assert.match(issues[0], /npm ci/);
+    assert.match(issues[1], /composition.json.*make chart-data-fixtures/);
+    assert.doesNotMatch(issues.join(' '), /private/);
+    const badBrowser = () => ({ chromium: { launch: missing } });
+    const bad = await browserProblems(badBrowser, async (name) =>
+        name.includes('sectors') ? '{}' : good()
+    );
+    assert.equal(bad.length, 2);
+    assert.match(bad[0], /ensure-playwright/);
+    assert.match(bad[1], /sectors.json/);
+    let closed = false;
+    const launch = async () => ({
+        close: () => {
+            closed = true;
+        },
+    });
+    assert.deepEqual(await browserProblems(() => ({ chromium: { launch } }), good), []);
+    assert.equal(closed, true);
+});
+
+test('a pair of unintended label changes fails even if the last gesture restores labels', () => {
+    const shown = { chart: 'performance', labels: true };
+    const hidden = { chart: 'performance', labels: false };
+    const gesture = { before: shown, after: hidden, durationMs: 925 };
+    const reverse = { ...gesture, before: hidden, after: shown };
+    assert.deepEqual(gestureFailures([gesture, reverse]), []);
+    const issues = gestureFailures([
+        { ...gesture, firstMoveMs: 835 },
+        { ...reverse, firstMoveMs: 0 },
+    ]);
+    assert.equal(issues.length, 2);
+    assert.match(issues[0], /performance.*835ms/);
+    assert.match(gestureFailures([{ before: shown, cancelled: true }])[0], /cancelled/);
+    assert.match(gestureFailures([{ before: shown }])[0], /finish/);
 });
