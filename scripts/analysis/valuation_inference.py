@@ -14,7 +14,7 @@ from statistics import mean, median, stdev
 from scripts.analysis import kelly_math as km
 from scripts.analysis import parameter_proposals as proposals
 from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
-from scripts.analysis.sync_configs import _compute_scenario_metrics, _is_retired_scenario
+from scripts.analysis.scenario_math import compute_scenario_metrics, is_retired_scenario
 from scripts.analysis.valuation_cycle import _read
 from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.analysis.valuation_learning import Row
@@ -366,7 +366,7 @@ def _regime_mass(probs: Row, rates: list[float]) -> Row:
 def challenger(cfg: Row, info: Row, arm: str) -> Row:
     model = deepcopy(cfg)
     prefs = model["model"]["preferences"]
-    scenarios = [s for s in model["scenarios"] if not _is_retired_scenario(s)]
+    scenarios = [s for s in model["scenarios"] if not is_retired_scenario(s)]
     years = prefs["horizon"]
     if {s["id"] for s in scenarios} != {"bull", "base", "bear"} or len(scenarios) != 3:
         raise ValueError("Expected bull/base/bear")
@@ -387,20 +387,20 @@ def challenger(cfg: Row, info: Row, arm: str) -> Row:
         s["prob"] = probs[s["id"]]
         if arm not in ("authored", "regime"):
             _path(s, info, years, arm, model["market"].get("historicalMultiples") or {})
-    metrics = _compute_scenario_metrics(model)
+    metrics = compute_scenario_metrics(model)
     if metrics is None:
         raise ValueError("Invalid inferred valuation")
     _, point, states = metrics
     if arm != "authored":
-        original = _compute_scenario_metrics(cfg)
+        original = compute_scenario_metrics(cfg)
         assert original is not None
         for i, s in enumerate(scenarios):
             if s["id"] == "bear" and states[i][1] > original[2][i][1]:
                 old = next(
-                    r for r in cfg["scenarios"] if r["id"] == "bear" and not _is_retired_scenario(r)
+                    r for r in cfg["scenarios"] if r["id"] == "bear" and not is_retired_scenario(r)
                 )
                 s.update(growth=old["growth"], valuation=old["valuation"])
-                adjusted = _compute_scenario_metrics(model)
+                adjusted = compute_scenario_metrics(model)
                 assert adjusted is not None
                 _, point, states = adjusted
     return dict(

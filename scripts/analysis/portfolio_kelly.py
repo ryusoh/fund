@@ -36,7 +36,7 @@ from scripts.analysis.kelly_math import (
     is_finite_number,
     solve_gh7_kelly,
 )
-from scripts.analysis.sync_configs import _compute_scenario_metrics
+from scripts.analysis.scenario_math import compute_scenario_metrics
 from scripts.analysis.valuation_freshness import permitted
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -623,7 +623,7 @@ def _select_active_tickers(
         cfg = configs[sym]
         if not permitted(cfg, "sizing"):
             raise ValueError(f"Unavailable sizing inputs for {sym}")
-        metrics = _compute_scenario_metrics(cfg)
+        metrics = compute_scenario_metrics(cfg)
         if metrics is None:
             raise ValueError(f"Invalid scenario valuation for {sym}")
         _, expected_cagr, scenario_returns = metrics
@@ -682,7 +682,7 @@ def _normalize_scaled_kelly_vector(
 def _extract_ticker_macro_profile(
     cfg: dict[str, Any],
 ) -> tuple[float, dict[str, float]]:
-    metrics = _compute_scenario_metrics(cfg)
+    metrics = compute_scenario_metrics(cfg)
     if metrics is None:
         raise ValueError(f"Missing stress valuation for {cfg.get('symbol')}")
     _, exp_cagr, scen_returns = metrics

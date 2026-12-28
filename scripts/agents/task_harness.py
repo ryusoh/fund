@@ -363,6 +363,14 @@ def parser() -> argparse.ArgumentParser:
     route = commands.add_parser("route", help="Recommend a workflow for these paths")
     route.add_argument("--files", nargs="+", required=True)
     route.add_argument("--limit", type=int, default=3)
+    context = commands.add_parser("context", help="Show financial guidance and direct dependencies")
+    context.add_argument("--files", nargs="+", required=True)
+    context.add_argument("--limit", type=int, default=3)
+    graph = commands.add_parser(
+        "model-map", help="Inspect financial Python imports without running the model"
+    )
+    graph.add_argument("--files", nargs="+")
+    graph.add_argument("--mermaid", action="store_true")
     history = commands.add_parser(
         "feedback", help="Collect local assignment, delivery and gate observations"
     )
@@ -567,16 +575,19 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "experiment":
             print(json.dumps(experiments.execute(args)))
-        elif args.command == "route":
-            states = snapshot(args.repo)
-            measured = feedback.summary(args.repo, states)
-            print(
-                json.dumps(
-                    policy.route(
-                        measured["assignments"], scope(args.files), harness_version(), args.limit
-                    )
-                )
-            )
+        elif args.command in ("route", "context", "model-map"):
+            from scripts.agents import financial_graph
+
+            paths = scope(args.files or [])
+            if args.command == "model-map":
+                graph = financial_graph.report(args.repo, paths)
+                print(financial_graph.diagram(graph) if args.mermaid else json.dumps(graph))
+                return int(bool(graph["violations"]))
+            measured = feedback.summary(args.repo, snapshot(args.repo))
+            routing = policy.route(measured["assignments"], paths, harness_version(), args.limit)
+            if args.command == "context":
+                routing["dependencies"] = financial_graph.report(args.repo, paths)
+            print(json.dumps(routing))
         elif args.command == "dispatch":
             dispatch(args)
         elif args.command == "start":

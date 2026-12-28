@@ -13,6 +13,9 @@ records forecasts before outcomes arrive and measures how well they worked.
   for the experiment map, denominators, controls and interpretation.
   A research result cannot issue an order or change the live policy.
 
+For offline traces and before/after comparisons, see
+[maintaining the financial model](agents/financial-maintenance.md).
+
 This is the canonical specification for the Python pipeline and browser.
 The historical filename keeps existing references stable.
 
@@ -165,7 +168,7 @@ removes obsolete exports and verifies the published plans against their sources.
   `pb_roe` | `p_affo`).
 - **Dividend yield unit:** `market.dividendYield` is stored in percentage points
   (`0.32` means `0.32%`) and normalized via
-  `clamp(dividendYield / 100, 0, 0.25)` in both `sync_configs.py` and
+  `clamp(dividendYield / 100, 0, 0.25)` in both `scenario_math.py` and
   `js/pages/analysis/decision.js`.
 - **EPS resolution & overrides:** When `trailingEps` is omitted by upstream
   metadata (e.g., ETFs such as `VT`), `sync_configs.py` derives
@@ -257,7 +260,7 @@ invariants. Forecast accuracy requires separate out-of-sample outcomes._
 
 ## 2. Scenario Total-Return & Expected CAGR Model
 
-Python (`scripts/analysis/sync_configs.py`) and JS
+Python ([`scenario_math.py`](../scripts/analysis/scenario_math.py)) and JS
 (`js/pages/analysis/decision.js`) implement identical calculations and are
 gated for parity within `1e-4` on `expectedMultiple`, `expectedCagr`,
 `fullKelly`, and `scaledKelly`.

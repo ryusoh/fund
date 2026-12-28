@@ -90,6 +90,8 @@ Python pipeline (`data/`). Edit configs/deps as needed.
 
 ## Routing
 
+For financial work run `bin/agent context --files <paths>`.
+
 See `docs/agents/feedback.md` for scoped commands, architecture, outcomes,
 review queues and adaptive dispatch. Name a task for full status. Skips never
 satisfy prerequisites. Check `docs/README.md` for subsystem guides.

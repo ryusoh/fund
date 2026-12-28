@@ -43,7 +43,9 @@ def test_exclusive_vintage_paired_excess_and_missing_exit(
     screen = folder / "screener_public.json"
     screen.write_text(json.dumps(dict(generatedAt=now.isoformat(), candidates=candidates)))
     ledger = tmp_path / "ledger"
+    published = {file: file.read_bytes() for file in folder.iterdir()}
     path = vr.capture(tmp_path, ledger, now)
+    registered = path.read_bytes()
     with pytest.raises(FileExistsError):
         vr.capture(tmp_path, ledger, now)
     levels = {
@@ -69,6 +71,9 @@ def test_exclusive_vintage_paired_excess_and_missing_exit(
     with pytest.raises(ValueError, match="session"):
         vr.score(path, levels, 5, 3)
     assert vr.score(path, {"VT": {}}, 5)["status"] == "pending"
+    # A successful score and follow-up diagnostics cannot promote a new policy.
+    assert published == {file: file.read_bytes() for file in folder.iterdir()}
+    assert path.read_bytes() == registered
     path.write_text(path.read_text().replace('"PASS"', '"REJECT"'))
     with pytest.raises(ValueError, match="digest"):
         vr.score(path, levels, 25)

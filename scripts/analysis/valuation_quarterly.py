@@ -20,7 +20,7 @@ from typing import Callable
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
-from scripts.analysis.sync_configs import _is_retired_scenario
+from scripts.analysis.scenario_math import is_retired_scenario
 from scripts.analysis.valuation_cycle import _read, _save
 from scripts.analysis.valuation_learning import Row, _number
 from scripts.analysis.valuation_replay import ROOT, _hash
@@ -105,7 +105,7 @@ def _proposal(cfg: Row, base: Row, now: datetime) -> Row:
         raise ValueError("invalid horizon or dilution")
     paths = []
     for scenario in cfg["scenarios"]:
-        if _is_retired_scenario(scenario):
+        if is_retired_scenario(scenario):
             continue
         p = _number(scenario.get("prob"))
         # First-filed diluted EPS can differ from the basis of absolute model forecasts.
