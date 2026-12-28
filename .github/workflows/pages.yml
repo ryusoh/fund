@@ -23,6 +23,8 @@ jobs:
             ready: ${{ steps.snapshot.outputs.ready }}
         steps:
             - uses: actions/checkout@v7
+            - name: Install valuation dependencies
+              run: pip install requests beautifulsoup4
             - id: snapshot
               name: Check dashboard files against the last valuation publication
               run: python3 -m scripts.analysis.valuation_snapshot --pages >> "$GITHUB_OUTPUT"

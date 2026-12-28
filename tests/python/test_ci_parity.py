@@ -265,6 +265,22 @@ class TestCIParity:
             "install httpx before running the screener"
         )
 
+    def test_pages_installs_valuation_import_dependencies(self) -> None:
+        """The Pages readiness check imports the valuation consensus dependencies."""
+        workflow = Path(".github/workflows/pages.yml")
+        content = workflow.read_text(encoding="utf-8")
+        valuation_job = content.split("    deploy:", 1)[0]
+        match = re.search(
+            r"^\s*run:\s*pip install\b([^\n]*)",
+            valuation_job,
+            re.MULTILINE,
+        )
+        assert match is not None, "Pages valuation must declare its pip dependencies"
+        for package in ("requests", "beautifulsoup4"):
+            assert re.search(
+                rf"\b{package}\b", match.group(1)
+            ), f"Pages valuation imports {package} through valuation_consensus"
+
     def test_non_ci_workflows_do_not_duplicate_npm_test(self) -> None:
         """Auxiliary workflows must not duplicate the full Jest suite already run in CI."""
         workflows_dir = Path(".github/workflows")
