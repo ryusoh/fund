@@ -307,9 +307,13 @@ on the selected model. Read `tickers[0].exitPeAudit` even on PASS. Show:
   on HOLD. Never add cash twice or impose a historical floor.
 
 Archive the exact final `exitPeAudit` in private `validation.json` alongside
-`requests`. Reconcile `decisions.exitPeAudit` against `terminal` or `rates`.
-Missing numerical comparisons, stale results and incomplete coverage block
-approval. A qualitative explanation alone cannot clear the review.
+`requests` whenever `exitPeAudit` is requested (modern coverage holds,
+changed forecast inputs, or exits outside historical bands). Reconcile
+`decisions.exitPeAudit` against `terminal` or `rates`. Pre-EDGAR (<1994),
+pre-SFAS-128 (`<=1997`), and thin profitable-year (`2–9`) samples report as
+disclosed caveats rather than permanent holds. Missing numerical comparisons,
+stale results, and modern coverage gaps block approval. A qualitative
+explanation alone cannot clear the review.
 
 Use the same baseline for every check. Require
 `verify_thesis --ticker <TICKER> --base-ref <sha> --underwriting-run <dated-run> --json`

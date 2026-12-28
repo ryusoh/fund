@@ -522,6 +522,7 @@ def test_research_holds():
         "missing risk inputs",
         "reverse outside bracket",
     }
+    assert "limited quarterly holdout" in diagnostic["caveats"]
     c = controls()
     for row in c["history"]:
         row["price"] = v.present(row["plan"], 0.1)
@@ -589,7 +590,8 @@ def test_missing_disclosure_and_quarterly_regimes():
     c["history"][1]["regime"] = "boom"
     item = dict(plan=p, price=10, valuation=u.evaluate(p, cfg, 10))
     d = r.diagnostics(item, item, cfg, c)
-    assert "missing disclosure: box" in d["holds"]
+    assert "missing disclosure: box" in d["caveats"]
+    assert "missing disclosure: box" not in d["holds"]
     h = d["history"]
     assert h["missingHoldoutRegimes"] == ["boom"]
     assert h["development"]["curve"]["n"] == 3
@@ -633,6 +635,9 @@ def dated_plan(p=None):
         paidDividends=0,
         fiscalEnds=[f"{i}-12-31" for i in range(first, first + 8)],
     )
+    frac = u.excess_cash_fraction(p)
+    p["rates"]["cashFraction"] = frac
+    p["rates"]["equityBeta"] = 1.0 - frac
     for case in p["cases"].values():
         case["years"].append(dict(case["years"][-1], year=first + 7))
         for y in case["years"]:
@@ -643,6 +648,11 @@ def dated_plan(p=None):
 def test_stub_access_and_controls():
     p = dated_plan()
     u.validate(p)
+    # Gross net cash fraction cannot be paired with an access haircut (prevents double-penalizing cash)
+    gross = deepcopy(p)
+    gross["rates"]["cashFraction"] = p["currentNetCash"] / p["rates"]["marketCap"]
+    with pytest.raises(ValueError, match="inconsistent net cash fraction"):
+        u.validate(gross)
     assert u.accessible(10, p["access"]) == pytest.approx(7 * 0.8 / 1.21)
     assert u.accessible(-1, p["access"]) == -4
     cfg = inputs()[1]
@@ -669,8 +679,12 @@ def test_stub_access_and_controls():
     c = dict(shared=[], history=[], holdout=p["holdout"])
     p["evidence"]["box"].update(strength="weak", undisclosed=True)
     check = r.diagnostics(record, record, cfg, c)
-    assert "structural: box" in check["holds"]
+    assert "structural: box" in check["caveats"]
+    assert "structural: box" not in check["holds"]
     assert "missing: acquisition-adjusted peer returns" in check["holds"]
+    p["evidence"]["service"].update(strength="weak", undisclosed=False)
+    assert "missing: service" in r.diagnostics(record, record, cfg, c)["holds"]
+    p["evidence"]["service"].update(strength="direct")
     peer = dict(
         symbol="X",
         source="https://example.org/10k",
@@ -689,6 +703,9 @@ def test_stub_access_and_controls():
         priorAvailable=p["asOf"],
     )
     c["history"] = [vintage]
+    # Bull and Bear may diverge from the narrow peer ROIC box while Base stays anchored
+    p["cases"]["bull"]["terminal"]["roic"] = 0.35
+    p["cases"]["bear"]["terminal"]["roic"] = 0.12
     assert not r.controls_v2(p, c)
     peer.update(roic=0.3)
     assert "model: peer return mismatch" in r.controls_v2(p, c)

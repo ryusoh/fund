@@ -2015,3 +2015,143 @@ def test_adjustment_provenance_required_before_reconciliation() -> None:
     checks = check(cfg)
     assert checks[0]["status"] == "PASS"
     assert "fact_status=gap" in checks[1]["detail"]
+
+
+def test_clean_unchanged_ticker_passes_without_false_hold_and_uses_equity_pe(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis, data = _setup_synthetic_repo(tmp_path)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+
+    cfg = _base_config(base_cagr=0.06)
+    cfg["meta"] = {"asOf": "2026-12-28T00:00:00Z"}
+    cfg["market"].update(
+        price=100.0,
+        eps=4.0,
+        dividendYield=0.0,
+        historicalMultiples={"peP25": 14.0, "peMedian": 18.0, "peP75": 24.0, "sampleCount": 100},
+    )
+    cfg["scenarios"][0]["valuation"] = {"exitPe": 16.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][1]["valuation"] = {"exitPe": 12.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][2]["valuation"] = {"exitPe": 8.0, "exitCashPerShare": 12.0}
+    (analysis / "TEST.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    pe_dir = tmp_path / "valuation" / "pe-history"
+    pe_dir.mkdir(parents=True, exist_ok=True)
+    pe_hist = {
+        "symbol": "TEST",
+        "ipoYear": 2015,
+        "fiscalEndMonth": 12,
+        "ipoSource": "https://example.org/ipo",
+        "source": "Annual filings",
+        "annual": [
+            {"year": 2015 + i, "close": 2.0 * (10 + i), "dilutedEps": 2.0} for i in range(11)
+        ],
+    }
+    (pe_dir / "TEST.json").write_text(json.dumps(pe_hist), encoding="utf-8")
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q", "-b", "baseline")
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
+
+    rc = verify_thesis.main(
+        [
+            "--ticker",
+            "TEST",
+            "--json",
+            "--repo-root",
+            str(tmp_path),
+            "--data-dir",
+            str(analysis),
+            "--root-data-dir",
+            str(data),
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["passed"] is True
+    assert payload.get("researchStatus") != "HOLD"
+    assert payload["tickers"][0]["researchRequests"] == {}
+    by_gate = {c["gate"]: c["status"] for c in payload["tickers"][0]["checks"]}
+    assert by_gate["EXIT_PE_BELOW_P25"] == "PASS"
+    assert by_gate["EXIT_PE_ANNUAL_RANGE"] == "PASS"
+    assert by_gate["EXIT_PE_IPO_COVERAGE"] == "PASS"
+
+
+def test_eps_only_refresh_preserves_baseline_exit_pe_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis, data = _setup_synthetic_repo(tmp_path)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+
+    cfg = _base_config(base_cagr=0.0)
+    cfg["meta"] = {"asOf": "2026-12-28T00:00:00Z"}
+    cfg["market"].update(
+        price=100.0,
+        eps=4.0,
+        dividendYield=0.0,
+        historicalMultiples={"peP25": 20.0, "peMedian": 24.0, "peP75": 30.0, "sampleCount": 100},
+    )
+    cfg["scenarios"][0]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][1]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][2]["growth"] = {"epsCagr": 0.0}
+    cfg["scenarios"][0]["valuation"] = {"exitPe": 16.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][1]["valuation"] = {"exitPe": 12.0, "exitCashPerShare": 25.0}
+    cfg["scenarios"][2]["valuation"] = {"exitPe": 8.0, "exitCashPerShare": 25.0}
+    cfg_path = analysis / "TEST.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q", "-b", "baseline")
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
+
+    # Refresh market.eps only (4.0 -> 2.0): Base equity P/E rises from 18.25x (WARN) to 24.50x (PASS).
+    refreshed = dict(cfg, market=dict(cfg["market"], eps=2.0))
+    cfg_path.write_text(json.dumps(refreshed), encoding="utf-8")
+
+    result = verify_thesis.verify_ticker(
+        "TEST",
+        repo_root=tmp_path,
+        analysis_dir=analysis,
+        root_data_dir=data,
+        base_ref="HEAD",
+        use_git_diff=True,
+    )
+    by_gate = {c["gate"]: c["status"] for c in result["checks"]}
+    assert by_gate["EXIT_PE_BELOW_P25"] == "PASS"
+    assert "EXIT_PE_BELOW_P25" in result["researchRequests"]
+    assert "18.25x" in result["researchRequests"]["EXIT_PE_BELOW_P25"]
+
+
+def test_ex_interest_eps_with_exit_cash_skips_reported_pe_history() -> None:
+    cfg = _base_config(base_cagr=0.0)
+    cfg["model"]["preferences"] = {
+        "overrides": {"eps": 1.75, "epsAsOf": "2026-12-28", "epsBasis": "operatingExInterest"}
+    }
+    cfg["market"].update(
+        price=19.0,
+        eps=2.09,
+        dividendYield=0.0,
+        historicalMultiples={"peP25": 9.97, "peMedian": 11.21, "peP75": 13.79, "sampleCount": 105},
+    )
+    cfg["scenarios"][0]["valuation"] = {"exitPe": 15.5, "exitCashPerShare": 9.54}
+    cfg["scenarios"][1]["valuation"] = {"exitPe": 11.5, "exitCashPerShare": 7.95}
+    cfg["scenarios"][2]["valuation"] = {"exitPe": 8.0, "exitCashPerShare": 2.94}
+    cases = {"base": {"equityPe": 14.95}, "bull": {"equityPe": 18.26}, "bear": {"equityPe": 10.27}}
+    sample = {"count": 28, "through": 2026, "p25": 14.62, "median": 18.20, "p75": 23.84}
+
+    for check in (
+        verify_thesis.check_exit_pe_below_p25(cfg, cases=cases),
+        verify_thesis.check_exit_pe_range(cfg, annual=False, cases=cases),
+        verify_thesis.check_exit_pe_range(cfg, annual=True, sample=sample, cases=cases),
+    ):
+        assert check["status"] == "SKIP"
+        assert "after-tax interest reconciliation" in check["detail"]

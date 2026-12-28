@@ -74,7 +74,7 @@ def test_quoted_curve_and_break_even() -> None:
     curve = row["curve"]
     assert row["fundamental"] == row["marketAdjusted"]
     assert row["marketAdjusted"]["fair"] == 247.88
-    assert row["marketAdjusted"]["kelly"] == pytest.approx(0.0148, abs=0.00005)
+    assert row["marketAdjusted"]["kelly"] == pytest.approx(0.017736, abs=0.00005)
     assert row["marketAdjusted"]["cagr"] == pytest.approx(0.073, abs=0.00005)
     prices = [s["fair"] for s in curve["parallel"]]
     assert prices == sorted(prices, reverse=True)

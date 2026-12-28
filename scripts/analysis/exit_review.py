@@ -48,7 +48,7 @@ def metrics(plan: Row, curve: list[float]) -> Row:
     return out
 
 
-def _price(plan: Row) -> Row:
+def _price(plan: Row) -> tuple[Row, list[float]]:
     data = u.paths(plan)
     n = len(data["base"])
     spec = plan["rates"]
@@ -59,10 +59,13 @@ def _price(plan: Row) -> Row:
         curve = u.rates(spec, plan["baseYear"], n)
     index, _ = u.sale_period(plan, 7)
     exits = {k: u.bridge(data[k], curve, plan["cases"][k]["terminal"], index) for k in u.CASES}
-    return dict(
-        metrics=metrics(plan, curve),
-        direct=discounted(plan, data, curve),
-        equityPe7={k: x["pe"] for k, x in exits.items()},
+    return (
+        dict(
+            metrics=metrics(plan, curve),
+            direct=discounted(plan, data, curve),
+            equityPe7={k: x["pe"] for k, x in exits.items()},
+        ),
+        curve,
     )
 
 
@@ -80,28 +83,79 @@ def _test(row: Row, a: Row, b: Row, day: date) -> Row:
     return dict(metric=key, A=left, B=right, low=lo, high=hi, basis=row["basis"], fits=hits)
 
 
-def _choice(rows: list[Row], family: str, holds: list[str]) -> str:
+def _stage_path(case: Row, length: int) -> list[tuple[float, float]]:
+    term = case["terminal"]
+    rows = [
+        (float(stage["growth"]), float(stage["roic"]))
+        for stage in case["stages"]
+        for _ in range(int(stage["years"]))
+    ]
+    tail = (float(term["growth"]), float(term["roic"]))
+    return rows + [tail] * max(0, length - len(rows))
+
+
+def _converged(
+    family: str, plan_a: Row, curve_a: list[float], plan_b: Row, curve_b: list[float]
+) -> bool:
+    if family == "rates":
+        return len(curve_a) == len(curve_b) and all(
+            abs(x - y) <= 0.005 for x, y in zip(curve_a, curve_b, strict=True)
+        )
+    for k in u.CASES:
+        ca, cb = plan_a["cases"][k], plan_b["cases"][k]
+        horizon = (
+            max(
+                sum(int(s["years"]) for s in ca["stages"]),
+                sum(int(s["years"]) for s in cb["stages"]),
+            )
+            + 1
+        )
+        if any(
+            abs(ga - gb) > 0.005 or abs(ra - rb) > 0.01
+            for (ga, ra), (gb, rb) in zip(
+                _stage_path(ca, horizon), _stage_path(cb, horizon), strict=True
+            )
+        ):
+            return False
+    return True
+
+
+def _choice(rows: list[Row], family: str, holds: list[str], converged: bool) -> str:
     eligible = {"A", "B"}
+    tested = False
     for row in rows:
         kind = "terminal" if "." in row["metric"] else "rates"
         if family == kind and row["basis"] != "assumption":
+            tested = True
             eligible.intersection_update(row["fits"])
-    if len(eligible) != 1:
+    if not tested:
         holds.append(f"unresolved {family}: need distinguishing independent evidence")
         return "?"
-    return eligible.pop()
+    if len(eligible) == 1:
+        return eligible.pop()
+    if len(eligible) == 2 and converged:
+        return "="
+    holds.append(f"unresolved {family}: need distinguishing independent evidence")
+    return "?"
 
 
 def compare(plan: Row) -> Row:
-    """Select from evidence ranges alone. A tie must never default to either plan."""
-    prices = {p: _price(alternative(plan, p)) for p in ("AA", "BA", "AB", "BB")}
+    """Select from evidence ranges alone. Divergent ties never default to either plan."""
+    candidates = {p: alternative(plan, p) for p in ("AA", "BA", "AB", "BB")}
+    evaluated = {p: _price(candidate) for p, candidate in candidates.items()}
+    prices = {p: row for p, (row, _) in evaluated.items()}
     day = date.fromisoformat(plan["asOf"])
     a, b = prices["AA"]["metrics"], prices["BB"]["metrics"]
     tests = [_test(row, a, b, day) for row in plan["exitReview"]["tests"]]
     holds: list[str] = []
     if number(plan["rates"]) or number(plan["exitReview"]["rates"]):
         holds.append("illustrative flat rates require full calibration")
-    choice = "".join(_choice(tests, k, holds) for k in ("rates", "terminal"))
+    plan_a, curve_a = candidates["AA"], evaluated["AA"][1]
+    plan_b, curve_b = candidates["BB"], evaluated["BB"][1]
+    choice = "".join(
+        _choice(tests, k, holds, _converged(k, plan_a, curve_a, plan_b, curve_b))
+        for k in ("rates", "terminal")
+    )
     aa, ba, ab, bb = (prices[k]["direct"] for k in ("AA", "BA", "AB", "BB"))
     return dict(
         tests=tests,
@@ -123,11 +177,14 @@ def replay(first: Row, reviewed: Row) -> Row:
             label = report["choice"][i]
             if label == "?":
                 continue
-            chosen = alternative(first, label * 2)
-            matches = (
-                chosen["rates"] == reviewed["rates"]
-                if i == 0
-                else terminal(chosen) == terminal(reviewed)
+            sides = ("A", "B") if label == "=" else (label,)
+            matches = any(
+                (
+                    alternative(first, side * 2)["rates"] == reviewed["rates"]
+                    if i == 0
+                    else terminal(alternative(first, side * 2)) == terminal(reviewed)
+                )
+                for side in sides
             )
             if not matches:
                 report["holds"].append(f"reviewed {k} differ from supported choice {label}")

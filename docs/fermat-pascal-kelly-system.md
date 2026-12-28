@@ -400,11 +400,13 @@ double-counted. Missing, negative, or non-finite $\sigma$ fails closed to `null`
 (never silently `0`).
 
 **7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$,
-weights $w_k$ ($k = 1 \dots 7$), and $\sigma_{\text{resid}}$, perturb each
-scenario's annualized return $r_i$:
+weights $w_k$ ($k = 1 \dots 7$), and variance-matched log-volatility
+$\sigma_{\log} = \sqrt{\ln(1 + \sigma_{\text{resid}}^2)}$ (so the discrete
+lognormal shock has exact arithmetic variance $\sigma_{\text{resid}}^2$ without
+exponential high-volatility blowup), perturb each scenario's annualized return $r_i$:
 
 $$
-1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma_{\text{resid}} z_k - \tfrac{1}{2}\sigma_{\text{resid}}^2\right),
+1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma_{\log} z_k - \tfrac{1}{2}\sigma_{\log}^2\right),
 \qquad p_{i,k} = p_i w_k
 $$
 

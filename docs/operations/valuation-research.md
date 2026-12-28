@@ -122,9 +122,12 @@ separate experiments. Explain any difference in earnings basis.
 Copy the final `exitPeAudit` to private `validation.json` and refresh
 `requests` from the same verifier output. Provide the sourced retain or
 revise decision in `decisions.exitPeAudit` for `terminal` or `rates`. Recheck
-the economics and document a falsifier. A stale archive, missing coverage,
-fewer than ten meaningful annual observations or an unpriced model keeps
-research on hold. Report available comparisons even while on hold.
+the economics and document a falsifier. A stale archive, modern (1994+) missing
+coverage, post-1997 legacy EPS, fewer than two meaningful annual observations
+or an unpriced model keeps research on hold. Pre-EDGAR gaps (<1994),
+pre-SFAS-128 `legacyEps` (<=1997), and thin cyclical samples (2–9 profitable
+years) are surfaced as disclosed caveats rather than permanent holds. Report
+available comparisons even while on hold.
 
 Read `economicReview` and `sizingStatus` separately. An unchanged, reviewed
 history with gaps, legacy EPS or a short sample can accompany a complete

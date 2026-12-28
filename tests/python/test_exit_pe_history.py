@@ -217,3 +217,33 @@ def test_post_close_listing_and_coverage_are_separate_from_pricing(tmp_path):
     assert thin["annual"]["missingYears"] == [] and thin["fair"] == report["fair"]
     history_data["ipoDate"] = "2013-12-01"
     assert "inconsistent IPO date" in history.audit(cfg, "XYZ", tmp_path)["holds"][0]
+
+
+def test_pre_edgar_legacy_and_cyclical_caveats_do_not_block_holds(tmp_path):
+    cfg = company()
+    # Pre-EDGAR IPO (1990) with 1990-1993 missing, 1994-1996 legacyEps, 1997-2025 dilutedEps
+    annual = [dict(year=y, close=20, legacyEps=1.0) for y in range(1994, 1997)]
+    annual += [dict(year=y, close=30, dilutedEps=2.0) for y in range(1997, 2026)]
+    cfg["exitPeHistory"].update(ipoYear=1990, annual=annual)
+    audit = history.audit(cfg, "XYZ", tmp_path)
+    assert audit["holds"] == []
+    assert any("pre-EDGAR" in c for c in audit["caveats"])
+    assert any("pre-SFAS-128" in c for c in audit["caveats"])
+    assert "caveat:" in history.summary(audit)
+
+    # Cyclical issuer with full post-EDGAR history, 7 loss years and 4 profitable years (2 <= n < 10)
+    cyc = company()
+    cyc["exitPeHistory"].update(
+        ipoYear=2015,
+        annual=[
+            dict(year=2015 + i, close=20, dilutedEps=1.0 if i >= 7 else -1.0) for i in range(11)
+        ],
+    )
+    cyc_audit = history.audit(cyc, "XYZ", tmp_path)
+    assert cyc_audit["coverageLimits"] == ["fewer than ten positive diluted observations"]
+    assert any("thin profitable-year" in c for c in cyc_audit["caveats"])
+    assert cyc_audit["annual"]["count"] == 4
+    assert (
+        verify_thesis.check_exit_pe_range(cyc, annual=True, sample=cyc_audit["annual"])["status"]
+        == "WARN"
+    )

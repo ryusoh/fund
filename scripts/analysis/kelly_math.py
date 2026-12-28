@@ -7,6 +7,7 @@ from typing import Any, TypeGuard
 
 DEFAULT_MAX_DRAWDOWN = 0.30
 DEFAULT_DRAWDOWN_TOLERANCE = 0.05
+MAX_SIGMA = 50.0
 
 GH7_NODES = (
     -3.7504397177,
@@ -41,9 +42,12 @@ def _shock_scenario(
     if sigma_value == 0:
         return [(probability, annual_return)]
     shocked_states: list[tuple[float, float]] = []
-    half_var = 0.5 * sigma_value**2
+    # Match exact discrete arithmetic variance Var(exp(s*Z - 0.5*s^2)) = sigma^2
+    log_var = math.log1p(sigma_value * sigma_value)
+    sigma_log = math.sqrt(log_var)
+    half_var = 0.5 * log_var
     for node, weight in zip(GH7_NODES, GH7_WEIGHTS, strict=True):
-        shocked = (1 + annual_return) * math.exp(sigma_value * node - half_var) - 1
+        shocked = (1 + annual_return) * math.exp(sigma_log * node - half_var) - 1
         if not math.isfinite(shocked) or shocked <= -1:
             return None
         shocked_states.append((probability * weight, shocked))
@@ -82,7 +86,7 @@ def _expand_gh7_states(
 def _kelly_inputs_valid(
     scenario_returns: list[tuple[float, float]], sigma: Any, risk_free_rate: float, cap: float
 ) -> bool:
-    if not is_finite_number(sigma) or sigma < 0 or not scenario_returns:
+    if not is_finite_number(sigma) or sigma < 0 or float(sigma) > MAX_SIGMA or not scenario_returns:
         return False
     if not is_finite_number(risk_free_rate) or 1 + risk_free_rate <= 0:
         return False

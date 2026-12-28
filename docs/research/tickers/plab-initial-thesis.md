@@ -37,7 +37,7 @@ USD millions except EPS and share counts. [S1]
 | FCF after deducting SBC               |   30.507 |   46.273 |  116.612 |
 | Diluted weighted-average shares, M    |   58.624 |   59.920 |   62.391 |
 
-FY2026 gross margin was 32.9%, down from 35.3% in FY2025 and 36.4% in FY2024. Management attributed the decline principally to equipment and overhead from expansion and end-of-life upgrades, plus labor costs. Capex rose at a 9.7% CAGR versus a 1.3% revenue CAGR over FY2019–FY2026 in the company presentation. [S1, S3]
+FY2026 gross margin was 32.9%, down from 35.3% in FY2025 and 36.4% in FY2024. Management attributed the decline principally to equipment and overhead from expansion and end-of-life upgrades, plus labor costs. From the [FY2019 10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm) to FY2026 [S1], revenue grew from USD 550.660M to USD 871.384M and cash PP&E purchases from USD 178.375M to USD 257.583M (seven-year CAGRs of 6.8% and 5.4%, respectively).
 
 ### 2.2 Revenue mix and the meaning of “high-end”
 
@@ -94,19 +94,19 @@ Photronics continues to operate as one operating and reportable segment; no segm
 
 ## 4. Management sequence and guidance credibility
 
-USD millions except EPS. Each row uses the contemporaneous official release; later outcomes are not backfilled into earlier claims. [S2, S6, S7, S8]
+USD millions except EPS. Each row uses the contemporaneous release. The Q3 margin is 45.504 / 216.047 = 21.1% [S8], also shown in the Q4 comparison [S2, S3 slide 14].
 
 | Quarter   |   Revenue / IC / FPD | Capex | Non-GAAP EPS | Operating claim and outcome                                                                                                                    |
 | --------- | -------------------: | ----: | -----------: | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Q1 FY2026 | 225.1 / 165.3 / 59.8 |  47.6 |         0.61 | Second consecutive high-end-IC record; expansions on track.                                                                                    |
 | Q2 FY2026 | 209.9 / 147.5 / 62.4 |  45.8 |         0.42 | Design releases delayed by utilization, launch timing, memory constraints, OEM cost pressure, and geopolitics; missed Q2 revenue/EPS guidance. |
-| Q3 FY2026 | 216.0 / 154.7 / 61.4 |  37.0 |         0.50 | Some delayed releases recovered; high-end IC reached 44% of IC; beat Q3 guidance; operating margin 20.1%.                                      |
+| Q3 FY2026 | 216.0 / 154.7 / 61.4 |  37.0 |         0.50 | Some delayed releases recovered; high-end IC reached 44% of IC; beat Q3 guidance; operating margin 21.1%.                                      |
 | Q4 FY2026 | 220.3 / 158.2 / 62.1 | 127.2 |         0.55 | High-end IC record and revenue above guidance midpoint; operating margin 20.6%; tight memory conditions reduced visibility.                    |
 
 | Issued    | Target    | Official guidance                                                                                                | Actual / status                 |
 | --------- | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | Q1 FY2026 | Q2 FY2026 | Revenue 212–220; EPS 0.49–0.55                                                                                   | Missed: 209.9 and 0.42.         |
-| Q2 FY2026 | Q3 FY2026 | Revenue 207–215; operating margin 18–20%; EPS 0.39–0.45                                                          | Beat: 216.0, 20.1%, and 0.50.   |
+| Q2 FY2026 | Q3 FY2026 | Revenue 207–215; operating margin 18–20%; EPS 0.39–0.45                                                          | Beat: 216.0, 21.1%, and 0.50.   |
 | Q3 FY2026 | Q4 FY2026 | Revenue 207–227; operating margin 19–24%; EPS 0.40–0.56                                                          | Within: 220.3, 20.6%, and 0.55. |
 | Q4 FY2026 | Q1 FY2027 | Revenue 203–223; operating margin 14–18%; non-GAAP diluted EPS attributable to Photronics shareholders 0.26–0.39 | Open. [S2]                      |
 

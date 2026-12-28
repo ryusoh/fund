@@ -122,8 +122,8 @@
         "expectedMultiple": 1.907,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.6299,
-            "scaledKelly": 0.2205
+            "fullKelly": 0.6372,
+            "scaledKelly": 0.223
         },
         "fundamental": {
             "fair": 176.69,

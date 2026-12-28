@@ -744,3 +744,24 @@ def test_operating_plan_keeps_fiscal_horizon_and_derived_earnings(tmp_path: Path
         for key in ("epsCagr", "exitPe"):
             assert row[key]["current"] == row[key]["proposed"]
             assert row[key]["source"] == "operating_plan"
+
+
+def test_symmetric_bull_floor_and_low_peg_median_anchor() -> None:
+    probs = parameter_proposals._apply_log_odds_tilt(
+        {"bull": 0.15, "base": 0.55, "bear": 0.30},
+        -3.0,
+        bear_floor=0.12,
+        bull_floor=0.10,
+    )
+    assert probs["bull"] >= 0.10
+    assert sum(probs.values()) == pytest.approx(1.0, abs=1e-9)
+
+    cfg = _make_ticker_config("CHEAP", exit_pes=(14.0, 9.0, 6.0), cagrs=(0.16, 0.11, 0.02))
+    cfg["market"]["historicalMultiples"] = {"peP25": 11.0, "peMedian": 17.0, "peP90": 26.0}
+    smap = {s["id"]: s for s in cfg["scenarios"]}
+    tpeg_eval = {
+        "status": "WARN",
+        "metrics": {"warrantedExitPe": 15.0, "warrantedExitPeBand": [11.25, 18.75]},
+    }
+    pe_map = parameter_proposals._propose_exit_pe_map(cfg, smap, tpeg_eval, {})
+    assert pe_map["base"]["proposed"] == pytest.approx(0.5 * 9.0 + 0.5 * 17.0, abs=0.1)

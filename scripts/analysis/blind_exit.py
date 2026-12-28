@@ -267,7 +267,7 @@ def audit(first: Row, reviewed: Row) -> Row:
         for i, family in enumerate(FAMILIES):
             if not vote[family]["independent"]:
                 report["holds"].append(f"check independent evidence for {family}")
-            if report["choice"][i] not in ("?", pair[i]):
+            if report["choice"][i] not in ("?", "=", pair[i]):
                 report["holds"].append(f"reviewer conflicts with {family} evidence")
         u.need(
             selected["rates"] == reviewed["rates"] and e.terminal(selected) == e.terminal(reviewed),

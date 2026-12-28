@@ -461,10 +461,10 @@ def validate(plan: Row) -> None:
         need(plan["stubThrough"] == plan["asOf"], "stale opening cash")
         amount(plan["elapsedFlow"], -math.inf)
         accessible(plan["currentNetCash"], plan["access"])
-    cap = amount(plan["rates"]["marketCap"], 1e-12)
+    amount(plan["rates"]["marketCap"], 1e-12)
     need(
         math.isclose(
-            (plan["currentNetCash"] if dated(plan) else plan["cash"] - plan["debt"]) / cap,
+            excess_cash_fraction(plan),
             plan["rates"]["cashFraction"],
             abs_tol=1e-8,
         ),
@@ -476,3 +476,13 @@ def validate(plan: Row) -> None:
             "invalid peer vintage",
         )
     need(date.fromisoformat(plan["rates"]["through"]) < as_of, "use lagged issuer market data")
+
+
+def excess_cash_fraction(plan: Row) -> float:
+    """Use accessible excess cash for beta unlevering on dated plans so cash is not double-penalized."""
+    cap = amount(plan["rates"]["marketCap"], 1e-12)
+    if not dated(plan):
+        return float((plan["cash"] - plan["debt"]) / cap)
+    net = amount(plan["currentNetCash"], -math.inf)
+    effective = max(0.0, accessible(net, plan["access"])) if net > 0 else net
+    return float(effective / cap)

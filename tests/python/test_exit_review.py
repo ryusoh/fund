@@ -50,17 +50,12 @@ def test_choice_is_symmetric_and_enforced(pair):
     assert p == original
 
 
-@pytest.mark.parametrize(
-    "change", ["identical", "ambiguous", "conflict", "bothMiss", "assumption", "absent"]
-)
+@pytest.mark.parametrize("change", ["ambiguous", "conflict", "bothMiss", "assumption", "absent"])
 def test_indecision_stays_unresolved(change):
     p = contest("BA")
     trial = p["exitReview"]
     rate, tail = trial["tests"]
-    if change == "identical":
-        trial["rates"] = deepcopy(p["rates"])
-        rate.update(low=0.098, high=0.102)
-    elif change == "ambiguous":
+    if change == "ambiguous":
         rate.update(low=0, high=0.25)
     elif change == "conflict":
         trial["tests"].append(dict(rate, metric="rate7", low=0.099, high=0.101))
@@ -72,6 +67,65 @@ def test_indecision_stays_unresolved(change):
         trial["tests"] = [tail]
     result = e.replay(p, p)
     assert result["choice"] == "?A"
+    assert result["holds"] == ["unresolved rates: need distinguishing independent evidence"]
+
+
+def test_converged_analysts_inside_evidence_pass_without_hold():
+    p = contest("BA")
+    p["exitReview"]["rates"] = deepcopy(p["rates"])
+    p["exitReview"]["cases"] = e.terminal(p)
+    p["exitReview"]["tests"][0].update(low=0.098, high=0.102)
+    p["exitReview"]["tests"][1].update(low=0.19, high=0.21)
+    result = e.replay(p, p)
+    assert result["choice"] == "=="
+    assert result["holds"] == []
+
+    # Converged within tolerance (40 bps on matureRate) still passes without hold
+    near = deepcopy(p)
+    near["exitReview"]["rates"]["pairs"] = [dict(year=y, rf=0.04, erp=0.056) for y in (2021, 2022)]
+    near["exitReview"]["tests"][0].update(low=0.095, high=0.102)
+    near_res = e.replay(near, e.alternative(near, "BA"))
+    assert near_res["choice"] == "=="
+    assert near_res["holds"] == []
+
+    # Unreviewed third curve still blocked even when A and B converged
+    rogue = deepcopy(p)
+    rogue["rates"]["rf"] = 0.06
+    rogue_res = e.replay(p, rogue)
+    assert any("differ from supported choice =" in h for h in rogue_res["holds"])
+
+
+def test_divergent_transition_stage_stays_unresolved():
+    p = contest("BA")
+    p["exitReview"]["rates"] = deepcopy(p["rates"])
+    p["exitReview"]["cases"] = e.terminal(p)
+    for k in e.u.CASES:
+        p["exitReview"]["cases"][k]["stages"] = [dict(years=3, growth=0.30, roic=0.60)]
+    p["exitReview"]["tests"][0].update(low=0.098, high=0.102)
+    p["exitReview"]["tests"][1].update(low=0.19, high=0.21)
+    result = e.replay(p, p)
+    assert result["choice"] == "=?"
+    assert result["holds"] == ["unresolved terminal: need distinguishing independent evidence"]
+    assert abs(result["prices"]["AA"]["direct"] - result["prices"]["AB"]["direct"]) > 1.0
+
+
+def test_divergent_early_discount_curve_stays_unresolved():
+    p = contest("BA")
+    p["exitReview"]["rates"] = deepcopy(p["rates"])
+    p["exitReview"]["rates"]["rf"] = 0.12
+    p["exitReview"]["rates"]["equityBeta"] = 3.0
+    p["exitReview"]["cases"] = e.terminal(p)
+    p["exitReview"]["tests"][0].update(low=0.098, high=0.102)
+    p["exitReview"]["tests"][1].update(low=0.19, high=0.21)
+    result = e.replay(p, p)
+    assert result["prices"]["AA"]["metrics"]["rate7"] == pytest.approx(
+        result["prices"]["BA"]["metrics"]["rate7"]
+    )
+    assert result["prices"]["AA"]["metrics"]["matureRate"] == pytest.approx(
+        result["prices"]["BA"]["metrics"]["matureRate"]
+    )
+    assert abs(result["prices"]["AA"]["direct"] - result["prices"]["BA"]["direct"]) > 1.0
+    assert result["choice"] == "?="
     assert result["holds"] == ["unresolved rates: need distinguishing independent evidence"]
 
 
