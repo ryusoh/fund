@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-29T05:34:39.781223+00:00",
+  "generatedAt": "2026-12-29T06:26:15.278025+00:00",
   "asOf": "2026-12-29",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "cbac6f007a1c3bc55b3ee921c182d9ec06127f9f24ae06ee052eee8536385019",
-  "dependencyDigest": "644067f716541ff19c16bcb0c8b09a0673eeaa198e7c55e8c0f637e730b2f6b8",
+  "valuationDigest": "a501cda247f12a30880b2e04cb899189a982756cd204e1b16a88488780abc23b",
+  "dependencyDigest": "5e449883c9993e1dcba3a07bbfb998b72212e92f40f817e83cd0fa09d373545c",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -44,7 +44,7 @@
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR valuation input review",
-      "detail": "forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (stale or invalid filing date) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (stale or invalid filing date) · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:ANET",
