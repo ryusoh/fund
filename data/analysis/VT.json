@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-29T03:48:36.269520+00:00",
+        "asOf": "2026-12-29T04:20:55.305576+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -46,7 +46,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-29T03:48:35.571531+00:00",
+        "marketDataUpdatedAt": "2026-12-29T04:20:54.677397+00:00",
         "price": 150.49,
         "eps": 10.0845,
         "fiftyDayAverage": 152.0124,
@@ -122,18 +122,18 @@
         "expectedMultiple": 1.9125,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.6479,
-            "scaledKelly": 0.2268
+            "fullKelly": 0.7196,
+            "scaledKelly": 0.2519
         },
         "fundamental": {
             "fair": 176.69,
             "cagr": 0.066989,
-            "kelly": 0.226772
+            "kelly": 0.251866
         },
         "marketAdjusted": {
             "fair": 176.69,
             "cagr": 0.066989,
-            "kelly": 0.164037
+            "kelly": 0.182307
         },
         "rateSensitivity": {
             "asOf": "2026-12-29",
@@ -186,7 +186,7 @@
             "ratesOnly": {
                 "fair": 176.69,
                 "cagr": 0.066989,
-                "kelly": 0.164037
+                "kelly": 0.182307
             },
             "auto": {
                 "alerts": {},
@@ -309,18 +309,18 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-29T03:48:36.000414+00:00",
+        "observedAt": "2026-12-29T04:20:55.082595+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-29T03:48:36.000414+00:00",
-            "averageVolume": "2026-12-29T03:48:36.000414+00:00",
-            "currency": "2026-12-29T03:48:36.000414+00:00",
-            "dividendYield": "2026-12-29T03:48:36.000414+00:00",
-            "fiftyDayAverage": "2026-12-29T03:48:36.000414+00:00",
-            "fiftyTwoWeekHigh": "2026-12-29T03:48:36.000414+00:00",
-            "fiftyTwoWeekLow": "2026-12-29T03:48:36.000414+00:00",
-            "pe": "2026-12-29T03:48:36.000414+00:00",
-            "price": "2026-12-29T03:48:36.000414+00:00",
-            "twoHundredDayAverage": "2026-12-29T03:48:36.000414+00:00",
+            "averageDailyVolume10Day": "2026-12-29T04:20:55.082595+00:00",
+            "averageVolume": "2026-12-29T04:20:55.082595+00:00",
+            "currency": "2026-12-29T04:20:55.082595+00:00",
+            "dividendYield": "2026-12-29T04:20:55.082595+00:00",
+            "fiftyDayAverage": "2026-12-29T04:20:55.082595+00:00",
+            "fiftyTwoWeekHigh": "2026-12-29T04:20:55.082595+00:00",
+            "fiftyTwoWeekLow": "2026-12-29T04:20:55.082595+00:00",
+            "pe": "2026-12-29T04:20:55.082595+00:00",
+            "price": "2026-12-29T04:20:55.082595+00:00",
+            "twoHundredDayAverage": "2026-12-29T04:20:55.082595+00:00",
             "quote": "2026-12-28T21:00:00+00:00",
             "volatility": "2026-12-28"
         },
