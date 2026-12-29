@@ -2736,6 +2736,50 @@ Call `reviewed(tree, runs, config)` with a mapping of run names to private archi
 
 To build prospective history, call `record_quarter(directory, run, observation)` with the original forecast archive directory and the quarterly control fields above on a common closing date. Use a separate private directory per issuer and branch. The first observation for each quarter is exclusive. Load those rows in order into the existing validation history. Never fill missing vintages from the current forecast.
 
+## Expectations shadow pilot
+
+Keep all inputs and reports private. The functions in
+`scripts/analysis/expectations_pilot.py` do not write to the live model.
+Use `form(rows, market)` separately for each monthly close and issuer pool.
+Freeze the output before joining returns. Supply point-in-time sources upstream.
+A date check cannot detect backfilled values in a modern vendor snapshot.
+
+- Each row has `symbol`, peer `group`, ISO `close`, positive `price`,
+  trailing weekly median P/E `reference`, its ISO `refDate`, 12-to-1-month
+  total return `momentum` and three trailing-year `reports` newest first.
+  Each report needs a fiscal `end`, earlier publication `filed`, `accession`,
+  annual filing identifier `annual`, `sales`, operating income `op` and diluted
+  `eps`. Match currency and split basis. For each close supply `market.signal`
+  and six-month changes `rateDelta` in the ten-year yield and `credit` in
+  the ratio of high-yield to Treasury total returns.
+- Compare a sales and operating leverage forecast with the implied growth
+  required to earn 12% over five years at the historical multiple. Rank
+  changes in sales growth and margin separately. Tilt the reference
+  multiple by up to 0.2 log units using the rate and credit regime and
+  the relative peer premium. These are experimental assumptions.
+- Optional `estimate`, `previous` and `fiscalForecast` each require
+  `eps`, `source`, ISO `published`, fiscal `target`, `basis` of
+  `USD-GAAP-diluted` and the row's `shareBasis`. Match the period
+  and share units. All forecasts must predate the signal day. Keep normalized estimates out. A 75–105 day revision
+  and an independent fiscal forecast gap are separate signals.
+  `combined` always uses three signals. Only complete observations can
+  have a five-signal `full` score. Never fill missing signals with zero.
+- For each eligible month select the top fifth with `select`. Compare
+  identical observations with `rank_ic`. Feed `simulate` one pick list
+  per month, adjusted price relatives (1 plus total return), monthly
+  bill returns and a holding period in months. Start at the following
+  session's close. Include the final cohort's complete holding period.
+  Charge both sides of trades after netting, including entry and final
+  liquidation. A missing held price stops the simulation. A verified zero
+  relative removes that holding. Only surviving cohorts receive capital.
+  A total loss ends investment, with flat subsequent returns. If only
+  depleted cohorts remain after expiry, liquidate the surviving assets
+  and hold the proceeds at zero return through the remaining months.
+- Compare net returns, drawdown and turnover with the strongest matched
+  control and evaluate earnings separately. Adjacent forecasts overlap.
+  Hold out both issuers and time. Check survivor selection, top contributors
+  and costs before interpreting any advantage. No score authorizes promotion.
+
 ## Scheduled valuation refresh
 
 A full guarded sync prepares the universe in memory, checks the input files
