@@ -313,6 +313,26 @@ export function wrapLine(line, maxChars) {
 }
 
 /**
+ * Format label/description pairs into aligned two-column rows. Every label is
+ * padded by display cell width to the widest label in the group, so the column
+ * where `separator` (and the description after it) begins is identical for all
+ * rows by construction, including when labels contain wide/combining characters
+ * or a new longer label is added.
+ * @param {Array<[string, string]>} rows
+ * @param {{ indent?: string, separator?: string }} [options]
+ * @returns {{ lines: string[], descriptionColumn: number }}
+ */
+export function formatDefinitionRows(rows, { indent = '  ', separator = ' - ' } = {}) {
+    const labelWidth = rows.reduce((max, [label]) => Math.max(max, displayWidth(label)), 0);
+    const descriptionColumn = displayWidth(indent) + labelWidth + displayWidth(separator);
+    const lines = rows.map(([label, description]) => {
+        const padding = ' '.repeat(Math.max(0, labelWidth - displayWidth(label)));
+        return `${indent}${label}${padding}${separator}${description}`;
+    });
+    return { lines, descriptionColumn };
+}
+
+/**
  * Wrap multi-line terminal text to fit within `maxChars` columns using exact
  * minimum-line-count, minimum-cubic-raggedness DP with hanging indents.
  * @param {string} text

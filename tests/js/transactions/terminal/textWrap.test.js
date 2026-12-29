@@ -1,6 +1,7 @@
 import {
     DEFAULT_TERMINAL_CHARS,
     displayWidth,
+    formatDefinitionRows,
     measureTerminalChars,
     wrapLine,
     wrapTerminalText,
@@ -257,6 +258,82 @@ describe('terminal textWrap', () => {
             expect(wrapTerminalText('', 80)).toBe('');
             const line = 'a '.repeat(60).trim();
             expect(wrapTerminalText(line, NaN).split('\n').length).toBeGreaterThan(1);
+        });
+    });
+
+    describe('formatDefinitionRows', () => {
+        it('aligns description start by display cell width for wide and combining labels', () => {
+            /** @type {Array<[string, string]>} */
+            const rows = [
+                ['市場', 'Wide CJK label occupies 4 cells'],
+                ['abcdef', 'ASCII label occupies 6 cells'],
+                ['e\u0301', 'Combining accent label occupies 1 cell'],
+            ];
+            const { lines, descriptionColumn } = formatDefinitionRows(rows, {
+                indent: '   ',
+                separator: ' - ',
+            });
+            expect(descriptionColumn).toBe(3 + 6 + 3);
+            lines.forEach((line, i) => {
+                expect(line.startsWith('   ' + rows[i][0])).toBe(true);
+                const descStart = line.indexOf(rows[i][1]);
+                expect(displayWidth(line.slice(0, descStart))).toBe(descriptionColumn);
+            });
+        });
+
+        it('uniformly shifts every row column when a longer label is added', () => {
+            /** @type {Array<[string, string]>} */
+            const baseRows = [
+                ['stats concentration', 'Herfindahl'],
+                ['stats rates [ticker]', 'Treasury yields'],
+            ];
+            /** @type {Array<[string, string]>} */
+            const extendedRows = [
+                ...baseRows,
+                ['stats verylongsubcommand [option]', 'Newly added longer command description'],
+            ];
+            const base = formatDefinitionRows(baseRows);
+            const extended = formatDefinitionRows(extendedRows);
+            expect(extended.descriptionColumn).toBeGreaterThan(base.descriptionColumn);
+            const baseCols = new Set(
+                base.lines.map((l) => displayWidth(l.slice(0, l.indexOf(' - ') + 3)))
+            );
+            const extCols = new Set(
+                extended.lines.map((l) => displayWidth(l.slice(0, l.indexOf(' - ') + 3)))
+            );
+            expect(baseCols.size).toBe(1);
+            expect(extCols.size).toBe(1);
+            expect([...extCols][0]).toBe(extended.descriptionColumn);
+        });
+
+        it('keeps wrapped continuation lines aligned under the description column', () => {
+            /** @type {Array<[string, string]>} */
+            const rows = [
+                [
+                    'stats rates [ticker]',
+                    'Show Treasury yields and rate sensitivity with a long description that wraps on narrower terminals',
+                ],
+                [
+                    'stats concentration',
+                    'Show Herfindahl concentration and effective number of holdings across the entire portfolio',
+                ],
+            ];
+            const { lines, descriptionColumn } = formatDefinitionRows(rows);
+            for (const width of [60, 80, 100, 120, 200]) {
+                const wrapped = wrapTerminalText(lines.join('\n'), width).split('\n');
+                for (const line of wrapped) {
+                    expect(displayWidth(line)).toBeLessThanOrEqual(width);
+                    const leading = line.length - line.trimStart().length;
+                    if (line.includes(' - ')) {
+                        expect(leading).toBe(2);
+                        expect(displayWidth(line.slice(0, line.indexOf(' - ') + 3))).toBe(
+                            descriptionColumn
+                        );
+                    } else {
+                        expect(leading).toBe(descriptionColumn);
+                    }
+                }
+            }
         });
     });
 
