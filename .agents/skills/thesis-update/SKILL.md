@@ -20,7 +20,7 @@ sync and PR steps. Keep the existing snapshot, positions and holds intact.
 Never treat shadow as completed underwriting or approval to size.
 
 **Ordinary and gap reviews** keep the full underwriting process below.
-For supported issuers, freeze the five-model baseline inputs and run the source-only analyst step in the private
+For supported issuers, freeze the five-model baseline inputs and run the separate demand and cost forecasts in the private
 research instructions alongside the independent investigations. Complete
 the required multiyear operating paths, blind exit work and private
 registration **before** steps 2–4 expose the Street, controls, quote or
@@ -188,6 +188,14 @@ Quantify an upside and a downside surprise when sizing uncertainty.
 Keep missing drivers explicit. Do not force a direction or minimum move.
 
 Apply this procedure in every update, including gap and offline reviews.
+Lock the revenue path before forecasting expenses. Report gross profit,
+fixed and variable operating expenses and the resulting margin against
+trailing for each comparable year. Test both a two-point expansion and
+a two-point contraction from trailing using the required sales and gross
+margin in the private research instructions. Identify evidence for each
+and a dated reversal condition. Keep unsupported splits explicit. Use the
+analyst margin as the primary research estimate. Separate sales from
+margin errors at settlement. No automatic uplift or valuation change.
 Include the full section above verbatim in the independent operating
 analyst's brief. Freeze both paths, the preferred annual levels and the
 reversal conditions before registration. Show the difference in dollars

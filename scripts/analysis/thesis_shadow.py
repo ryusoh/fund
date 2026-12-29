@@ -1,4 +1,4 @@
-"""Read-only, two-stage thesis research. No writes, sizing or refresh."""
+"""Read-only thesis research. No writes, sizing or refresh."""
 
 from __future__ import annotations
 
@@ -12,7 +12,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from scripts.analysis import exit_pe_history, shadow_baseline, valuation_snapshot
+from scripts.analysis import (
+    exit_pe_history,
+    operating_leverage,
+    shadow_baseline,
+    valuation_snapshot,
+)
 from scripts.analysis.annual_plan import digest, require
 from scripts.analysis.scenario_math import compute_scenario_metrics
 from scripts.analysis.valuation_consensus import Row, number
@@ -71,7 +76,34 @@ def _cite(ref: Row, sources: dict[str, str]) -> None:
     require(len(quote) >= 15 and quote in text, "Unmatched citation")
 
 
-def _forecast(raw: Row, manifest: Row, sources: dict[str, str]) -> Row:
+def _source_hashes(sources: dict[str, str]) -> Row:
+    return {name: hashlib.sha256(text.encode()).hexdigest() for name, text in sources.items()}
+
+
+def _demand_lock(run: Path, manifest: Row, sources: dict[str, str]) -> Row:
+    raw = _read(run / "demand.json")
+    require(
+        set(raw) == {"symbol", "fiscalEnd", "salesM", "driver", "falsifier", "citation"},
+        "Demand fields",
+    )
+    for key in ("symbol", "fiscalEnd"):
+        require(raw[key] == manifest[key], f"Wrong demand {key}")
+    _text(raw, ("driver", "falsifier"))
+    _cite(raw["citation"], sources)
+    return dict(
+        salesM=_positive(raw["salesM"]), demandId=digest([manifest, _source_hashes(sources), raw])
+    )
+
+
+def demand(run: Path) -> Row:
+    """Issue the central sales constraint without exposing controls or reading the cost path."""
+    manifest = _read(run / "manifest.json")
+    now = _stamp(manifest["asOf"])
+    require(now.utcoffset() == timedelta(0), "Use UTC")
+    return _demand_lock(run, manifest, _sources(run, manifest, now.date()))
+
+
+def _forecast(raw: Row, manifest: Row, sources: dict[str, str], lock: Row | None) -> Row:
     require(
         set(raw) == {"symbol", "fiscalEnd", *CASES, *COMMENTARY, *PERCENTAGES}, "Forecast fields"
     )
@@ -81,17 +113,22 @@ def _forecast(raw: Row, manifest: Row, sources: dict[str, str]) -> Row:
     for field in PERCENTAGES:
         require(number(raw[field]) and 0 <= raw[field] <= 100, f"Invalid {field}")
     levels = {}
+    fields = ("marginPct",) if lock is None else operating_leverage.COSTS
     for key in CASES:
         case = raw[key]
-        require(
-            set(case) == {"salesM", "marginPct", "driver", "falsifier", "citation"}, "Case fields"
-        )
+        require(set(case) == {"salesM", *fields, "driver", "falsifier", "citation"}, "Case fields")
         _text(case, ("driver", "falsifier"))
         _cite(case["citation"], sources)
+        if lock is not None:
+            levels[key] = operating_leverage.operating_case(case)
+            continue
+        # Retain reproducibility of archived margin-only comparisons.
         margin = case["marginPct"]
         require(number(margin) and margin <= 100, "Invalid operating margin")
         profit = _positive(case["salesM"]) * margin / 100
         levels[key] = dict(**case, operatingProfitM=profit)
+    if lock is not None:
+        require(levels["central"]["salesM"] == lock["salesM"], "Changed central demand")
     amounts = [v["operatingProfitM"] for v in levels.values()]
     require(amounts[0] < amounts[1] < amounts[2], "Need distinct ordered profit estimates")
     return levels
@@ -169,6 +206,10 @@ def _publication(cfg: Row, now: datetime) -> None:
 
 
 def compare(run: Path, root: Path) -> Row:
+    return _compare(run, root, archived=False)
+
+
+def _compare(run: Path, root: Path, *, archived: bool) -> Row:
     manifest = _read(run / "manifest.json")
     symbol = manifest["symbol"]
     require(re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol), "Invalid ticker")
@@ -177,8 +218,12 @@ def compare(run: Path, root: Path) -> Row:
     end = date.fromisoformat(manifest["fiscalEnd"])
     require(180 <= (end - now.date()).days <= 550, "Need a fiscal target around one year out")
     sources = _sources(run, manifest, now.date())
+    lock = None
+    if not archived:
+        lock = _demand_lock(run, manifest, sources)
+        require(digest(_read(run / "sales-lock.json")) == digest(lock), "Frozen sales lock changed")
     raw = _read(run / "forecast.json")
-    levels = _forecast(raw, manifest, sources)
+    levels = _forecast(raw, manifest, sources, lock)
     folder = root / "data/analysis"
     cfg = _read(folder / f"{symbol}.json")
     published = valuation_snapshot.read_manifest(folder).get("tickers", {}).get(symbol, {})
@@ -205,23 +250,46 @@ def compare(run: Path, root: Path) -> Row:
         levels=levels,
         rule=model,
         street=street,
-        sources={name: hashlib.sha256(text.encode()).hexdigest() for name, text in sources.items()},
+        sources=_source_hashes(sources),
         snapshotId=digest(cfg),
     )
+    if lock is not None:
+        comparison.update(
+            salesLock=lock,
+            demand=_read(run / "demand.json"),
+            leverage=operating_leverage.leverage(levels, model["marginPct"]),
+        )
     return dict(**comparison, comparisonId=digest(comparison))
 
 
 def _review(run: Path, packet: Row) -> Row:
     row = _read(run / "challenge.json")
+    tests = ("expansion", "contraction") if "leverage" in packet else ()
     require(
-        set(row) == {"comparisonId", "citation", "nextCheck", "finding", *CHALLENGE},
+        set(row) == {"comparisonId", "citation", "nextCheck", "finding", *CHALLENGE, *tests},
         "Challenge fields",
     )
     require(row["comparisonId"] == packet["comparisonId"], "Wrong comparison")
     _text(row, CHALLENGE)
     today = _stamp(packet["manifest"]["asOf"]).date()
     require(date.fromisoformat(row["nextCheck"]) > today, "Need a future check date")
-    _cite(row["citation"], _sources(run, packet["manifest"], today))
+    sources = _sources(run, packet["manifest"], today)
+    _cite(row["citation"], sources)
+    for side in tests:
+        test = row[side]
+        require(set(test) == {"condition", "obstacle", "citation"}, "Margin test fields")
+        _text(test, ("condition", "obstacle"))
+        _cite(test["citation"], sources)
+    if tests:
+        require(
+            row["expansion"]["condition"].strip() != row["contraction"]["condition"].strip(),
+            "Need distinct margin tests",
+        )
+        require(
+            date.fromisoformat(row["nextCheck"])
+            <= date.fromisoformat(packet["baseline"]["issuerEnd"]),
+            "Check after fiscal target",
+        )
     require(row["finding"] in ("investigate", "no_edge", "unresolved"), "Unknown finding")
     if "gap" in packet["street"]:
         require(row["finding"] == "unresolved", "Cannot resolve missing Street evidence")
@@ -332,7 +400,8 @@ def _settlement_period(run: Path, packet: Row) -> Row:
 
 def report(run: Path, root: Path) -> Row:
     packet = _read(run / "comparison.json")
-    require(digest(packet) == digest(compare(run, root)), "Frozen comparison changed")
+    rebuilt = _compare(run, root, archived="salesLock" not in packet)
+    require(digest(packet) == digest(rebuilt), "Frozen comparison changed")
     review = _review(run, packet)
     cfg = _read(root / "data/analysis" / (packet["manifest"]["symbol"] + ".json"))
     require(digest(cfg) == packet["snapshotId"], "Published snapshot changed")
@@ -396,6 +465,9 @@ def score(run: Path) -> Row:
         actual=actual,
         calendar=period,
         errors=errors,
+        operating=operating_leverage.settle(
+            controls["analyst"], packet["rule"]["marginPct"], sales, profit
+        ),
         below=profit < packet["levels"]["low"]["operatingProfitM"],
         above=profit > packet["levels"]["high"]["operatingProfitM"],
     )
@@ -403,12 +475,12 @@ def score(run: Path) -> Row:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("compare", "report", "score"))
+    parser.add_argument("stage", choices=("demand", "compare", "report", "score"))
     parser.add_argument("run", type=Path)
     args = parser.parse_args()
     try:
-        if args.stage == "score":
-            result = score(args.run)
+        if args.stage in ("demand", "score"):
+            result = (score if args.stage == "score" else demand)(args.run)
         else:
             result = (compare if args.stage == "compare" else report)(args.run, ROOT)
         print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))

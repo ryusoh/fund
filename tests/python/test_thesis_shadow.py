@@ -129,7 +129,9 @@ def pilot(tmp_path):
     cases = {
         key: dict(
             salesM=s,
-            marginPct=m,
+            grossMarginPct=m + 20,
+            variableOpexPct=10,
+            fixedOpexM=s / 10,
             citation=CITE,
             driver="unit demand",
             falsifier="orders fall by June",
@@ -145,6 +147,18 @@ def pilot(tmp_path):
         **cases,
         **dict.fromkeys(shadow.COMMENTARY, 'Illustrative fixed assumptions'),
     )
+    save(
+        run / "demand.json",
+        dict(
+            symbol=SYMBOL,
+            fiscalEnd=END,
+            salesM=120,
+            driver="new orders",
+            falsifier="orders reverse",
+            citation=CITE,
+        ),
+    )
+    save(run / "sales-lock.json", shadow.demand(run))
     save(run / "forecast.json", forecast)
     save(run / "baseline.json", baseline())
     cfg = tmp_path / "data/analysis/XYZ.json"
@@ -162,6 +176,8 @@ def seal(run, finding="no_edge"):
         finding=finding,
         nextCheck="2026-05-04",
         citation=CITE,
+        expansion=dict(condition="orders rise", obstacle="capacity", citation=CITE),
+        contraction=dict(condition="orders decline", obstacle="backlog", citation=CITE),
         **dict.fromkeys(shadow.CHALLENGE, "Observable change to units shipped"),
     )
     save(run / "challenge.json", review)
@@ -264,7 +280,12 @@ def test_bad_snapshot(pilot, keys, value):
         ("central.marginPct", 101),
         ("central.salesM", 0),
         ("low.salesM", True),
-        ("high.marginPct", 0),
+        ("high.grossMarginPct", 0),
+        ("central.grossMarginPct", 101),
+        ("central.salesM", 115),
+        ("central.fixedOpexM", -0.01),
+        ("low.variableOpexPct", False),
+        ("high.variableOpexPct", 101),
         ("cashTaxPct", -1),
         ("funding", " "),
         ("low.citation.quote", "invented evidence here"),
@@ -306,6 +327,10 @@ def test_unavailable_benchmark_stays_unresolved(pilot, keys, value):
         ("finding", "approve"),
         ("comparisonId", "replacement"),
         ("nextCheck", "2026-02-20"),
+        ("nextCheck", "2027-01-01"),
+        ("contraction.obstacle", " "),
+        ("expansion.citation.quote", "unmatched directional evidence"),
+        ("contraction.condition", "orders rise"),
         ("selectedPrice", 120),
     ],
 )
@@ -329,6 +354,7 @@ def test_exact_calendar_bridge_and_settlement(pilot):
     src = run / "sources/release.txt"
     quote = "We operate on a 52- or 53-week year, ending on the last Sunday in December."
     src.write_text(TEXT + " " + quote)
+    save(run / "sales-lock.json", shadow.demand(run))
     packet = seal(run)
     bridge = run / "calendar.json"
     save(
@@ -648,3 +674,103 @@ def test_estimate_date_outweighs_later_archive_capture():
     newer = dict(row, capture="2025-02-19", asOf="2025-02-19")
     picked = shadow.shadow_baseline._vintage([stale, newer], date(2025, 12, 31), date(2025, 3, 3))
     assert picked == newer
+
+
+def test_separate_demand_lock_and_expense_reconciliation(pilot):
+    run, _ = pilot
+    packet = seal(run)
+    assert packet["salesLock"] == shadow.demand(run)
+    assert packet["demand"]["salesM"] == 120
+    base = packet["levels"]["central"]
+    assert (base["grossProfitM"], base["variableOpexM"], base["fixedOpexM"]) == (54, 12, 12)
+    assert (base["operatingProfitM"], base["marginPct"]) == (30, 25)
+    leverage = packet["leverage"]
+    assert leverage["forecastChangePp"] == 5
+    for key, goal in [("expansion", 22), ("contraction", 18)]:
+        test = leverage[key]
+        assert test["targetMarginPct"] == goal
+        assert test["requiredGrossMarginPct"] == goal + 20
+        assert test["profitAtCentralSalesM"] == pytest.approx(1.2 * goal)
+        assert test["salesBoundaryM"] == pytest.approx(1200 / (35 - goal))
+        assert test["salesRule"] == ("atLeast" if key == "expansion" else "atMost")
+    for key, bridge in leverage["swings"].items():
+        assert sum(
+            bridge[x] for x in ["volumeM", "grossMarginM", "variableRateM", "fixedM"]
+        ) == pytest.approx(packet["levels"][key]["operatingProfitM"] - 30)
+    change(run / "demand.json", "driver", "revision after seeing costs")
+    with pytest.raises(ValueError, match="sales lock"):
+        shadow.compare(run, run.parent)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("salesM", False),
+        ("symbol", "other"),
+        ("fiscalEnd", "2027-12-31"),
+        ("citation.quote", "unsourced sales"),
+        ("marginPct", 20),
+    ],
+)
+def test_invalid_demand_cannot_lock(pilot, field, value):
+    run, _ = pilot
+    change(run / "demand.json", field, value)
+    with pytest.raises(ValueError):
+        shadow.demand(run)
+
+
+def test_an_extra_document_change_breaks_the_lock(pilot):
+    run, _ = pilot
+    (run / "sources/release.txt").write_text(TEXT + " Subsequent disclosure.")
+    with pytest.raises(ValueError, match="sales lock"):
+        shadow.compare(run, run.parent)
+
+
+def test_sales_only_limits_and_margin_losses():
+    model = shadow.operating_leverage
+    for fixed, direction in [(0, "all"), (5, "none")]:
+        case = model.operating_case(
+            dict(salesM=100, grossMarginPct=25, variableOpexPct=5, fixedOpexM=fixed)
+        )
+        levels = dict.fromkeys(shadow.CASES, case)
+        expansion = model.leverage(levels, 18)["expansion"]
+        assert expansion["salesRule"] == direction
+        assert expansion["salesBoundaryM"] is None
+        down = model.leverage(levels, 22)["contraction"]
+        assert down["salesRule"] == "all"
+        if fixed == 0:
+            assert model.leverage(levels, 21)["contraction"]["salesRule"] == "none"
+    result = model.settle({"salesM": 80, "marginPct": -5}, -3, 100, -1)
+    assert result["forecastMove"] == "contraction"
+    assert result["actualMove"] == "expansion"
+    assert result["salesEffectM"] == pytest.approx(0.2)
+    assert result["marginEffectM"] == pytest.approx(-3.2)
+    assert result["analystErrorPp"] == -4
+    assert result["trailingAbsolutePp"] == 2
+
+
+def test_archive_reproduction_and_new_comparison_rejects_margin_only(pilot):
+    run, _ = pilot
+    raw = json.loads((run / "forecast.json").read_text())
+    for key, margin in zip(shadow.CASES, [-10, 25, 40], strict=True):
+        for field in shadow.operating_leverage.COSTS:
+            del raw[key][field]
+        raw[key]["marginPct"] = margin
+    save(run / "forecast.json", raw)
+    with pytest.raises(ValueError, match="Case fields"):
+        shadow.compare(run, run.parent)
+    (run / "sales-lock.json").unlink()
+    (run / "demand.json").unlink()
+    old = shadow._compare(run, run.parent, archived=True)
+    save(run / "comparison.json", old)
+    save(
+        run / "challenge.json",
+        dict(
+            comparisonId=old["comparisonId"],
+            finding="no_edge",
+            nextCheck="2026-06-01",
+            citation=CITE,
+            **dict.fromkeys(shadow.CHALLENGE, "original text"),
+        ),
+    )
+    assert "leverage" not in shadow.report(run, run.parent)["comparison"]
