@@ -1,14 +1,14 @@
 {
     "version": 1,
     "inputs": {
-        "data/analysis/event_flags.json": "276e8c32a30583938d44a174ffb38bff99433842e430a1bb3d103af8f2996abb",
+        "data/analysis/event_flags.json": "2e18e99d87514fd790ae5c3b5061bdc7180faab5c91192cca79d504625a363d9",
         "data/analysis/risk_policy.json": "b5e5bf9d88db3e2b9c54100532d94f1c4613202d6875adeab6db61d268bdad6d",
         "data/analysis/screener_public.json": "797986bf6f9bcf8db13fdde579cbff7aa4de5e14d00e52fe6119fe856dcf51a5",
         "data/analysis/watchlist.json": "77a2d19c02eb05264f53a26bef7db99b81c2ae16767ab9adb9d0060955bdadee",
         "data/checkpoints/fetched_eps_cache.json": "04bca91c0adfeaad96d99a61c6f022819b9f630f995fc7fbf2a014df8fb5745a",
         "data/fund_data.json": "e901c0d0a0f57dccff2a4200fc198afb99b6005bc1887b05a4259fcc08416973",
         "data/fund_sector_allocations.json": "f847b8b1be7cfc402f58f95d5ae42cda7ed2673aef6951402c24db0a3f9bbfc6",
-        "data/fx_data.json": "33abad7ba6d2b88d5127ef2aea050ffe4f278340725390cd5f40aae5a2704c6a",
+        "data/fx_data.json": "ed65fac96411c3cbb265dabc45666fbd40b8b14f77f774e8ac7179892aa3484e",
         "data/historical_prices.json": "2c5b956b7848daf26c252c8044532aa3e344af3024a49ba725f0bd15033adc75",
         "data/holdings_details.json": "ffc44b6040600bf3da49e18f387ae24cf5288ed5bf6e2809b5ffaa9685dd4a0c",
         "data/output/performance_series.json": "4ba43a5d601f76fa0fe13ff1a984b02e59d786824e6b8490cedc061a6bbdd5c6",
@@ -38,181 +38,181 @@
         "valuation/evidence/PLAB.jsonl": "f812466a11c56ae1b876414e2defcb6c11992f1b0d4265ee10760b88dc491489",
         "valuation/evidence/TSM.jsonl": "b1688260f2abf19334920ca38d6578b1286ec172be23120e5eee0dfedabed64f",
         "valuation/evidence/VT.jsonl": "2944719575b9449e3a85efcbcdbe265a44e892f115b4a09f7a7d15923dad7a01",
-        "engine": "a0749434ee4e83338864b8bf4e78acb03aa0f54041733c9ad9a289c01e393934"
+        "engine": "111c6b568ac462a92a5a8d7e9da4171c7ab081b71244e4e66396719222cfc26e"
     },
     "index": "5bf290bf3dbcec403e7574017c31f63511aaad313b27f732e6827964f0137210",
     "tickers": {
         "AEHR": {
-            "observedAt": "2026-12-29T07:10:30.632726+00:00",
+            "observedAt": "2026-12-29T15:58:54.333148+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "352b6f96f23be93e4bfe3a1f6ab89ec836bf3d33f3e670d94a60b9cca2f429a2",
+            "observations": "f802ebfd47242191d52f12fb498d8961583a1c2db08db70bec48c6182b82d577",
             "stages": {
-                "valuation": "a475026b86f41a5f9c04536854dab6b48f5b057145753d73e3694571ad8a3777",
-                "peBands": "8acd4ab2edad1536332564502265cf2dd43f8c279df6269a98ea71f4378379b9",
-                "multiples": "24cc024348cac7192c017e03d7322191c818316e6a68771a016ed6f097966427",
-                "drivers": "11a58b437743289a0c9a15e64f371acb839e4de4b58a354d54b889f26e513801",
-                "history": "11a58b437743289a0c9a15e64f371acb839e4de4b58a354d54b889f26e513801",
-                "rates": "2867cb05cdf211482f554f1be6114ddc405750ec50cb278bf3c548647cf961c9"
+                "valuation": "ed73d06bcc2253abfbc720001adad4af8e8579f308a4dc2d50c55170c9297a7b",
+                "peBands": "0af17032cdb46c258462d6227218ab0b412ef2277fbd7058e39ea84804712137",
+                "multiples": "e16f51b2c60f36aeb55a1cba4650425478562e68b745aa3b8bd02c7619789f7a",
+                "drivers": "9d1f1183e056c1b0861fdfbd3f7ab32b523f6759d6c794575ddc621e3c9969c9",
+                "history": "9d1f1183e056c1b0861fdfbd3f7ab32b523f6759d6c794575ddc621e3c9969c9",
+                "rates": "bdf5d6bd51d12ae032d8c62dfb6400a0d098e2dfab7e2120e1288d110ec2acb4"
             },
-            "config": "b77014fa72d6e7e6a985aa2fa99e29898bf129ee3dd25ae2abad618ac4805fca",
-            "history": "166e9ea8cd2a074dc6b4a96146644c91de4a0f7718a461b15962ddb629917543"
+            "config": "4a89962863a394ddcc77dcb71e81d9a5b815c78b3337825e3f9a84566eb265e1",
+            "history": "2d215cc807e143dc02b60d90cba031bb6ddc218bb6b7f0318455c133a770e6b3"
         },
         "ANET": {
-            "observedAt": "2026-12-29T07:11:16.352328+00:00",
+            "observedAt": "2026-12-29T15:59:41.159576+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "a42d68af6bc5869984435bedea09293f875fada8ffd53db09f86125e7fe5a87a",
+            "observations": "107200e9f061226e8d7c9335aee4165b0102bdd27bd70971aa1d0defee9f1627",
             "stages": {
-                "valuation": "abecd051a266797ee7c7171f567a075e4499a942da6c9f8e26863b59da478fd1",
-                "peBands": "5191d4be7e9b8cc4735e48655032474fee411b348c0858b8007f97bee99243ec",
-                "multiples": "4b52ef0aae397ed95eeb4e39ce90b09b5cea73894e794541b6f7eaf29f572707",
-                "drivers": "509cdd1a51107ea2d481eca8a4e5ab884e9eec0a2c0aeaa2ade4eba366f00e5c",
-                "history": "509cdd1a51107ea2d481eca8a4e5ab884e9eec0a2c0aeaa2ade4eba366f00e5c"
+                "valuation": "82d6535beb6c2cc4c4e923c1d2d450bce197c36719ce55339a93ec800fa23dee",
+                "peBands": "04fa4c16ea6ac269131d37c95c67c4356f44a9d261d105db7a60e5e9977676d3",
+                "multiples": "4129ea99c29ab94e18743e82f6f0fa1949e7a9af5b2acd8a1b0a4ca89052f770",
+                "drivers": "34fa0808caaff99d7a7d9654889b930fe2d175f24f1863c9762f645b0b53e3e5",
+                "history": "34fa0808caaff99d7a7d9654889b930fe2d175f24f1863c9762f645b0b53e3e5"
             },
-            "config": "c960caf5647a156dfee1c036c0fd11694d43b5c5589472d4246d294230a1c744",
-            "history": "5f02c9b6c505bf2a68781e2dc5b36cf1968db28da41849ec1a5298127ec4acf9"
+            "config": "0c2f0bd92df7282020b4c14bfe64765de23242c9cd7ab65ed81ee110cd46c151",
+            "history": "95ba726017324526824782d570df66569b0cd95aaa55a82beced54ec70226b07"
         },
         "AVGO": {
-            "observedAt": "2026-12-29T07:12:03.539700+00:00",
+            "observedAt": "2026-12-29T16:00:29.455665+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "b11235c8cb22c85cb02f9537bb529852902b626c8c770601256b914233691ce3",
+            "observations": "84a92b97ed3cbcb2f1ba6c1e3f46efd98e6c323d8f46055b648db80ba2aa5d01",
             "stages": {
-                "valuation": "8ac8754899d40cd2a2d62885cbbe6cc0d13757a50e0b3973068eba7d6d3f4e5e",
-                "peBands": "86492ab757c61f3a09ae83176e0af6a3cb16313d4d53689d392012dce82b7b87",
-                "multiples": "f616f00969d1dd2a1eeae3f8963a5c7103cf0f5f527b9eb9cf1a822282c9b9fe",
-                "drivers": "efea2a98f4622f6ccb602cc1e04d816fcea06df957af77aef6097e527fd8d3b6",
-                "history": "efea2a98f4622f6ccb602cc1e04d816fcea06df957af77aef6097e527fd8d3b6",
-                "rates": "d6277d11acff762aa204ea896691bacf5e30f2e9516cf2964b913436fd98b0db"
+                "valuation": "d97b2ee712c57886f24eb8b5425b055e4a32fc15491085e53b8d9fd1bff73782",
+                "peBands": "3048f1ff77a29915ebf035d0b2e2a900658529adc7ac3edf3b81d1a4a56356f1",
+                "multiples": "d81e30d107aa7428042d6d918ed2acdeb5ae0d1fc8b8c42a35ea598d2b1b8ea3",
+                "drivers": "ca21518a2c48cc2051bfaa0cfae34273c600c178e225a0ce27a7e7a4c55f368b",
+                "history": "ca21518a2c48cc2051bfaa0cfae34273c600c178e225a0ce27a7e7a4c55f368b",
+                "rates": "17b786749146523bcad148685d78563c0a8226b3ca173a2924eeef352e699c62"
             },
-            "config": "9d0f72b12c6d0004e25d5ca14d3a27df38511eaac0163fe025de282141c07f16",
-            "history": "dc53c45128d9aa69224b0ce0ceaee018410b35f113200049d616967e7be4e907"
+            "config": "d46ebe4b32ef4901d77f84820723ebdf62413e4c5c97efff4a7acaa7a2ff3307",
+            "history": "8d833b860edbcc346caafcb0d3e93e107b6df8b2b352c6a9f8a98f6651d0bb13"
         },
         "CBRS": {
-            "observedAt": "2026-12-29T07:12:23.722983+00:00",
+            "observedAt": "2026-12-29T16:00:49.958322+00:00",
             "eligibility": "blocked",
-            "observations": "f0d790a96c36aecf211f5c5e6736c6f6f78729f9c9d5fdbafc12696992878fe0",
+            "observations": "7ba021f04f23c71deca330dc4d76e0436b0b2c705846c031e77f7441a9897876",
             "stages": {
-                "valuation": "c9259c80c5acde6099d32d1bd0f2fbd1f6e6ad9cc4c52200c46ca3127eec268f",
-                "multiples": "a31cec4731e0190c31b4954744b4e3b12a90ac662fdce2bd5478441e1f2c317d",
-                "rates": "c4f366f86f87fecf067285f4e1348fd173fc96035a57b0d5ed13e1c437b28f85"
+                "valuation": "11d2b374b54de5e4193dc316a2d30f7b593a207c30bfaa6671096acdb26afead",
+                "multiples": "1674df1a42600dfab1dd2cdbc2a0ddeee02d0b411d2b5660e9acb18e4e7d6092",
+                "rates": "0b412f7a91f5c05b8ae77816dff9bc235b3c72369237681c34c87464cda9d6ee"
             },
-            "config": "40acd919227eb2b3b5757a6456049596b374c0d5877697e26e39b96fe1dee4ee",
-            "history": "4f64f1ce260416537f7499188cd90d6c3b58cd899ee547d6b4b2d62cd267cd73"
+            "config": "a17ebaba7ca094ae2f4edeab42e19e09d7fa9edfd7ac727403f6109857182a87",
+            "history": "bc5be302794658a37e5747cc0cdc130ac3a53fc2bb952ca9e0a16071f57c34c2"
         },
         "CLS": {
-            "observedAt": "2026-12-29T07:12:44.134085+00:00",
+            "observedAt": "2026-12-29T16:01:10.336000+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "3f541ce48d9df7513f4f188c134724cd23bb519d9a22ce5b6d434e04e75244a9",
+            "observations": "6147fa4a79cc9035d985039cd5b8caa03fac1a09ddcf7cde7f47e3944a161083",
             "stages": {
-                "valuation": "72eaa4166b181afc34ad0387ac6190232e349d4bb4e06ae130523b2ce95f5fe4",
-                "peBands": "9a524e10e8f7e66255bf1e0babc9731b1b2da246d1f88f646c273bb4fa2be8cf",
-                "multiples": "8b7e92cd07e2b43fc0e77f5d114bc9a7f2e1e5eaa0360f1fa5c2441a9373f7fc",
-                "drivers": "3513d09d8b59cefc134259ea434621c9e0af79875321a7c28450f7f35eeaf9e4",
-                "history": "3513d09d8b59cefc134259ea434621c9e0af79875321a7c28450f7f35eeaf9e4",
-                "rates": "605aa82ca3f1b94c3d8d87b5b4a8198d9871f643a44bea7bf468b22e8d9efbf4"
+                "valuation": "5527321ae93dc0018fb219c64e1b5baef29634e68049c79cb1c54c4cfe54fca5",
+                "peBands": "74c2192475643a5fd7ea451b21a6283d96f41a06e27e18dc0ee7d4633af70fd4",
+                "multiples": "244e12374e5e94d5fa99f2d78614741d7f3c982cd0a92c91fac1055fd866c6f8",
+                "drivers": "6e500a1a889f735522e1a38a391393d9761e3d9da70d6cdd2ba29fb11b597fe7",
+                "history": "6e500a1a889f735522e1a38a391393d9761e3d9da70d6cdd2ba29fb11b597fe7",
+                "rates": "11cbf9ea013d9a23e83e0dc7b61859f419d27a783941c3a00ed01d048277fe11"
             },
-            "config": "eb09c0ae561268fba1ab9eab9999d53e2809fa752dc79de45ded4a89acaea51b",
-            "history": "c86977b7cc52b9aa5041a4062e70d6102d13636151d46f1fbaa943ece55759b3"
+            "config": "abdc603f4af0b45f034bca08e7510f5f3699a9c5d286d2069fc5a48f5807dcbe",
+            "history": "714fbca988d0abb7d57c5199af97a156aaada412d8dcbe165f78167c49bd718d"
         },
         "GOOG": {
-            "observedAt": "2026-12-29T07:13:05.541971+00:00",
+            "observedAt": "2026-12-29T16:01:32.162404+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "4b09cf7cba8ccefed15f2b7a3f79e8a8b0f0a4b6dfa7f52674f94c42cb94520d",
+            "observations": "c296136c211c6c9e1dc9e0c54d131e72d8384cdc9c883846959eee79ea2449c8",
             "stages": {
-                "valuation": "9b0d33d37b6ca2ec5c9129e139ebb3070c29a6f924e614085e750a0e70813600",
-                "peBands": "b258c614898f2ce73d79a783fec21dc632a66cdf1ef3d66fc5368b5fa3f0e8e5",
-                "multiples": "f759dd97019677f0e015527ca776f4316bb162966b0753d1e4af510f0df44336",
-                "drivers": "24b0088c838662236ce26152fb8d84fee448794594f27bac1f04301e7e8d0c3e",
-                "history": "24b0088c838662236ce26152fb8d84fee448794594f27bac1f04301e7e8d0c3e",
-                "rates": "ae43de768dfef4cf6ae8f41edb313d838625dadee13cbc59762b8d6420e5ffcd"
+                "valuation": "7288f57a29633a3e7f1e056cd353a31f4dc7cc8bac9ba9fad6b39ec3e77bfb7b",
+                "peBands": "498bcb913e72f8d6175a9895cd8fc3e75173b1a4a6598a5258c8002fb5ca6081",
+                "multiples": "87f4d9f69c87b2428d3ad534e155de51489ad78b4577f1f82fb08c57a833571a",
+                "drivers": "f8bce77ab791bf8fad336afbd5759b266b9565fbc019fee1bee6fcbb5783cd5a",
+                "history": "f8bce77ab791bf8fad336afbd5759b266b9565fbc019fee1bee6fcbb5783cd5a",
+                "rates": "4b1d86fb4282ad7c0165f6eba207aa706293cdb2e0facb84f0b949c945efb8f9"
             },
-            "config": "c6d7e7b60c322356415523fb56733c20998d7d552be851c052a9293b7ef9fc92",
-            "history": "c6a5270e64888c4c87b0bd7e60f03fd6e2a8423e0e5f6f85e028a2d1b9d82300"
+            "config": "74e51f122f707dd14bcfcda9c76a6df7db2e9b29ed441c415f5a1b3d7d25463a",
+            "history": "9a71e9cbef4661472f33e8a9652320a20e84a67afc92aa28fc57236c8dc7b42f"
         },
         "MRVL": {
-            "observedAt": "2026-12-29T07:13:52.850623+00:00",
+            "observedAt": "2026-12-29T16:02:20.897060+00:00",
             "eligibility": "event_only",
-            "observations": "77e723950ea59fa65819c7184db5b58c52e6a7cdb904fd8616f0a511b405274c",
+            "observations": "581daa115154db4d5f223ff5a419964e4235cd602c7bf0ee1a58c1835f4c0064",
             "stages": {
-                "valuation": "113acf1c22774f30038c0c862a1e4c25df1233685ad8e7f2c50c75f9252bb583",
-                "peBands": "aa06d77c96576a1cb737ddf619a7434f2d28f98d02266c8f7079fd547a087dd1",
-                "multiples": "84f7a50399a71ff8f3f6e7b1b1a0082b70308c601387cd0a32de7bc84bb59afb",
-                "rates": "a09f8fa095a4bd40dcab83c622d464e8b0a72ae19cf4ab3d9c60661c6f735309"
+                "valuation": "5954f39027c5f07b9c2ac4772d21d3cb259497c5799b03f62eec69297e95145a",
+                "peBands": "3bc0888ed76fffd002eb55982cfa18609231f81cc7cccbdaa94d45cf5011c8b9",
+                "multiples": "6250ffd865bf7822f4e0423480e5d53879d11e95c1c57fc10fe6909c9859d507",
+                "rates": "34f1c776af8a6486cdd3e365d664bb84695806c587ee50dbdcdd3666af2563dc"
             },
-            "config": "ce506b7935a4d0dd6e06f9894df3209b456fc4a30c8f0ce01d46b15cd2890599",
-            "history": "7b1ace123f020ebcb7f0a38cc1f6b80e96024ed2babd71d35dabc885c9b57411"
+            "config": "fea33959be516b8a1e4a8c1f50c7bb4d4d54607e37bfe5baf9ff0703f6c0051c",
+            "history": "ebe7d50629e9e0a4608792ea8308e398f688122ef9598acac5be3afdb6cc0956"
         },
         "NVDA": {
-            "observedAt": "2026-12-29T07:14:15.570622+00:00",
+            "observedAt": "2026-12-29T16:02:43.932462+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "59dfe3e4a192272fc8fb5c350a73b9445e71560b2875e03e619015542d7f1d22",
+            "observations": "8fe3a80c5087c616e3fdf58b4165b40d7aa7aa29cb77d5461fb37ff993a52366",
             "stages": {
-                "valuation": "421318072c88c3ee3715f3064805b89e94ad4ad515e66b8406b6f8a26d22fae8",
-                "peBands": "a7ccc845a0c445435ef0b5ac2186e00bfa7154bc072b9717ef38af91bd655f0a",
-                "multiples": "8313e0da5246e3e12579d1169010687fdc4831a121a37ddba405f2795699a20a",
-                "drivers": "147ee2885c525c501de68f829f28a73ee790592cfd7a744a497d3496b32c4c9f",
-                "history": "147ee2885c525c501de68f829f28a73ee790592cfd7a744a497d3496b32c4c9f",
-                "rates": "dcfba185b19cbe5adc44dfac5151b6b120871b26e71b81fba3e540c4af22f0c1"
+                "valuation": "ac2731b96389268431d13e52f6cbe6150f3cb88042734699bc7b3c5460af05d8",
+                "peBands": "db0b8f7ab1a7088f1b90149ef1212612276323fecf6eee0aa7358b6f4ebe8748",
+                "multiples": "b13446a6407de9fe5b7daa097e4ae211d04eff2260a403dfe4c032ed43805e49",
+                "drivers": "2606d6d715995817c17d8da1850f8972779ed851f350e80e55a2b6f193596c6d",
+                "history": "2606d6d715995817c17d8da1850f8972779ed851f350e80e55a2b6f193596c6d",
+                "rates": "97b9ea7039048437300d3be2e1e392a4862328bf0231fbeecb13325d1f1ded6d"
             },
-            "config": "bbf17106e0d07bb2bb4ab2dd90a2b3a9445f680dc029e17e933e97f8717a413b",
-            "history": "bb1f6c9c6780f20856e2fb3a5a12bc74074100e74da48e70ac97f47e01926f12"
+            "config": "ba411ffa0b1ce51f56efd9b9ffd6b922c673738a84d34f50c5900f65c1365ed4",
+            "history": "32e52deb722e211b2865289be6040e4e58ecf3d617c42afa29e3f6b8c4f53db5"
         },
         "PDD": {
-            "observedAt": "2026-12-29T07:14:37.369725+00:00",
+            "observedAt": "2026-12-29T16:03:06.303432+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "609da4c40ff1ed421dfab7f3ac6c4100da5bc5e76c35dc07eb182f0b48e033ec",
+            "observations": "0ced4e3203fffd53334daa8e0c07d6c04d8c48fbb4c971eb2aba7ea261128c02",
             "stages": {
-                "valuation": "a99a21a72aa6afa2e3ed9f79664c3801d900187a4cf898adb56bf38c269ced8f",
-                "peBands": "55ca336761e8aeba79e6ae1d502754bb4f5f2bb33351dc8931c25d1f93726c34",
-                "multiples": "3b7fa933329bdaccd514d91ca1981c4a8ed06bda6b77385b4ba6b386e18f2479",
-                "drivers": "214973eb1179fb4dc2b3852a7b4666ed60caa555299481f6706cad6060b6beac",
-                "history": "214973eb1179fb4dc2b3852a7b4666ed60caa555299481f6706cad6060b6beac",
-                "rates": "4ffc1758fd7534579c56ce2b11c0e38d341c0f2fefff84177dd0845ab96480a9"
+                "valuation": "e5b162de2a9e606afe77f4d0866722344d1aa5f0e07dc936b2043ae44c56f727",
+                "peBands": "c8826c6cd500a71e586b7a45e3ba209250aa60c8c320779bd3e7dd0243b3e3f1",
+                "multiples": "1f9851a5cd4fed2221b0c5133c951bde8438cb55adc083782cd6a5c608d3141f",
+                "drivers": "79184ada25cd1bea1528de3f85fc200a6a95f4f5677d24d991449d7c6616f059",
+                "history": "79184ada25cd1bea1528de3f85fc200a6a95f4f5677d24d991449d7c6616f059",
+                "rates": "51443ef5fe3a77e63f259120ecef7b6dda62a1ad49793c6822256faef919499a"
             },
-            "config": "a83228e83a9c61005c35bca354017a0471ceec691fd5d277b1f0c2d3b4b30606",
-            "history": "2894d21e4b9bdf71d033aebc13bea673592fb2d361c6397d9db0f85104881c1c"
+            "config": "9186d65db78c84b46a531e39e6016842b4cbf229d4746d56ed32180c4ff36872",
+            "history": "00e13b108f09cac2e93af916b770bd9492be7dd7f16d1e96bc29e7aae3b423f9"
         },
         "PLAB": {
-            "observedAt": "2026-12-29T07:14:41.144032+00:00",
+            "observedAt": "2026-12-29T16:03:10.350911+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "5779c0e32d548a407b964b094aeda08b570cfa74d821cba0b4fb4bc58eb90b63",
+            "observations": "ae9e8b66d5903a7d41970c256d7c4a3faff74059b4491a9dd1932019b62f3075",
             "stages": {
-                "valuation": "c3b933a1e6cc858888ada03f119e1dc6e6ef323810545dff70f06cecff8e285d",
-                "peBands": "0dc9e60232c30dfc122f6af6962bbcb6fffa33d237d9d1dbb795132ffc9e6dd7",
-                "multiples": "1cde7af85850c77349665c3178813915fd3b8b81a61b1924130f010038b19587",
-                "drivers": "0f3fddb0c4b4b2080ab317524b8668e4d66f3228cc4a9e1518b66acd72877dde",
-                "history": "0f3fddb0c4b4b2080ab317524b8668e4d66f3228cc4a9e1518b66acd72877dde",
-                "rates": "5fe06b0c9039ad434e681dd499aa625bf886ea00e92860a07f41aed37dc4c628"
+                "valuation": "e4e67c81bfa347c227b0cc0af147079e11086ec25f4b554a5588a6c0b5be3a9e",
+                "peBands": "91e932d661c3d2ff9f23e4e632b99ae5b773d37a76de46f419c46a20669e6f23",
+                "multiples": "d19b6b3aea86ffc38aa23c4acc7fcaf01eac14c1d8c18809d5b1b58a2ecd8354",
+                "drivers": "8eb7c87f033b2f536fe5b746bc924280495bfa3df6934059bb511d83de2efc4b",
+                "history": "8eb7c87f033b2f536fe5b746bc924280495bfa3df6934059bb511d83de2efc4b",
+                "rates": "847e1c6f269944a3dd069fb630be84c6fbfac0a8b7c4af21274991b371142976"
             },
-            "config": "6fbcceef5fca1815e3d43bcea34ea37fdc6b12f3e200eea087da0926146fe437",
-            "history": "3f16cb03dcc5e078e4f62fd2b2d048a90b87bc393923c61d9062a6cd24db1911"
+            "config": "3ceae1f5517acc272ec4d2f7180b7bff94f5507decc1801163a7cd36c716e140",
+            "history": "265bf6df69ed3fb33158f57c84287834f63fde76dc8dc7a9e33d80c4bd027e1d"
         },
         "TSM": {
-            "observedAt": "2026-12-29T07:15:04.081496+00:00",
+            "observedAt": "2026-12-29T16:03:34.269191+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "96a2b11c293688186a518797adb1b56ad0f18fa030c5fac62b1d4b7ab18dde44",
+            "observations": "29a9f44a80e6520e6d0b49755cc7c20f82dc6cc9a173b424341afd24be37c78c",
             "stages": {
-                "valuation": "00a236d1fee79fd717452b22fc56c666984a86a0fe4ff337addd5c344cbb7f20",
-                "multiples": "19c4bad5c4bb1331a80f0c64f4c0adb8d1eba78fa78e4597d5dcbddc147dfc68",
-                "drivers": "e48f77191c945199940d114d4c459393dd0e0fae842b43501886ab4f6c9f34fb",
-                "history": "e48f77191c945199940d114d4c459393dd0e0fae842b43501886ab4f6c9f34fb",
-                "rates": "f0321e4fed1e05f4537e06d9ab40acad9ea4e906368859561054abd0e91fcc06"
+                "valuation": "6eb0f4a22fc67e67d38606c58c4ceb152faee75aa4d9cd897040394d16cf9f09",
+                "multiples": "cdabf4e71f0443e7e121beb5b57dfb2bea759e9766edb5c2624f1858c924a023",
+                "drivers": "b476dd2b3ed9a6def945c5b5748aed0ced3429ff4e95efaf8956842bbda62f74",
+                "history": "b476dd2b3ed9a6def945c5b5748aed0ced3429ff4e95efaf8956842bbda62f74",
+                "rates": "98afbb880097b1986b8fc0e893e5939f48c44b97924700a8453dfe195d714513"
             },
-            "config": "6bdec005c38c04f1bf592ec39ec34b41faa510f9e50e1c2cf3f4970b9839d723",
-            "history": "4680a0380fbdb40cce78b44d4b56664ca7650f85f7fc656a726c9641e6221de3"
+            "config": "bbf88b51809112b2310137516d1a34aacb1bcbf605e3a98b49d527a1c86aa7c4",
+            "history": "8d3f9eb368f7da7880bc82bef81efa4613b72371e7f13f4b0f08d7d631bf9c55"
         },
         "VT": {
-            "observedAt": "2026-12-29T07:16:11.133252+00:00",
+            "observedAt": "2026-12-29T16:04:41.481588+00:00",
             "eligibility": "valuation_and_sizing",
-            "observations": "efc8c6249037e1527cbcc98d3ddb0840ae9d4c3b1e331059172a2a61e42a2735",
+            "observations": "4c75bbee7fe5de12bb2a0e1ef0573831495f70f7d1b5a30932ab7e6be1f3da8d",
             "stages": {
-                "valuation": "749cf982f3f81c89677c2dad7c1e2d2186b3b2e3e101caaf09f2c33554fb0777",
-                "drivers": "2ce18da605853a3e350d0393af4cdeacd177b59907ec649956b37236aaede947",
-                "history": "2ce18da605853a3e350d0393af4cdeacd177b59907ec649956b37236aaede947",
-                "rates": "382fc771b1c6a032c9a1c5c7dc8e440558184c9cc3c02bda2b072cb8219e715d"
+                "valuation": "e3c8f9b7e80327f752d9fb296ea719c3d008e772544c60ee7ab16d512fcd3263",
+                "drivers": "a6e63f4e64460da189815721af52acbf28ea812f1f828bdb123d18e5e42700a9",
+                "history": "a6e63f4e64460da189815721af52acbf28ea812f1f828bdb123d18e5e42700a9",
+                "rates": "bbd754a518d1a831c9d1341f0500d404b2fcc649d8ac120234a81cfce32bec30"
             },
-            "config": "88d55fc4a50501daf4c69d3c5217134c0a4385636d58af622fa4fa25bd61c153",
-            "history": "2a6d49c7227ac7798063dbfcb1b09628e4b98cad934293e250acd7c2931f2cae"
+            "config": "b6f9ff43d0129668bddd7aec40bc1491b1ad79fc772295d00f1febd58a72a975",
+            "history": "fbf879ba9012cec4e2102e14a93cae26ad4da0cbf44e80b2c288275a70eed46e"
         }
     },
-    "revision": "dd42606fdf74f62b11384766e3452fb3642ceb9bbe093ddb856b88312445fe23"
+    "revision": "f94b2fdb5fcb2a4d9a26d2e1b8ef46c1be31b22bc17213191400bf9f1bced911"
 }

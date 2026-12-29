@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-29T07:10:28.963685+00:00",
+  "generatedAt": "2026-12-29T15:58:52.168417+00:00",
   "flags": [
+    {
+      "ticker": "GOOG",
+      "kind": "filing",
+      "form": "8-K",
+      "date": "2026-12-29",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm"
+    },
     {
       "ticker": "PLAB",
       "kind": "filing",
