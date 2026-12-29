@@ -10,6 +10,75 @@ For current prices, scenario math, position sizing and verdicts, start with
 the private experiments in [scripts/analysis](../../scripts/analysis/).
 The module names below omit the common `valuation_` prefix and `.py` suffix.
 
+## ANET valuation pilot
+
+Run `bin/fund anet-pilot` offline. Open `scratch/anet-pilot/index.html` for
+the interactive chart and `study.json` beside it for the forecasts, input
+digests, outcomes and comparisons. This frozen experiment has no path to
+order entry, sizing or production assumptions. Use the results to decide
+whether a wider trial is justified. The default dashboard remains unchanged.
+
+- [Filing panel](../../valuation/forecast-eval/anet-ytd.csv). Use the
+  [SEC Companyfacts history](https://data.sec.gov/api/xbrl/companyfacts/CIK0001596532.json)
+  for CIK 1596532. For each quarter from 2015 Q1 through 2026 Q3 select the
+  first original 10-Q or 10-K for the same fiscal year and period end. All
+  fields must share the accession and filing date. Store YTD flows starting
+  January 1, instant cash and current available-for-sale securities, and YTD
+  weighted diluted shares, in dollars or shares. Revenue spans SalesRevenueNet
+  and the customer contract tags including and excluding assessed tax. Equipment
+  spending uses PaymentsToAcquirePropertyPlantAndEquipment or
+  PaymentsToAcquireProductiveAssets. Keep the original reported totals across
+  accounting changes. Difference YTD flows within each year. Express per-share
+  figures on the post-December 2024 basis using both 4-for-1 splits.
+- [Market observations](../../valuation/forecast-eval/anet-market.csv).
+  From the verified ANET history in `c968e09bd`, freeze filing-dated trailing
+  EPS from 2020 and final weekly closes from October 2024 through December
+  28, 2026, including the last partial week. Read prices only for display,
+  reverse valuation and comparison. Keep both input hashes fixed.
+- [Replay](../../scripts/analysis/anet_pilot.py). Give each method the same
+  20 quarters through the filing cutoff. Build five adjacent annual blocks
+  and eight recent quarters, excluding guidance. Score first-filed operating
+  margin for quarters 1–4 and 5–8 separately. The primary comparison is
+  year-one absolute margin error against `operating_forecast.full_model`.
+  Include `economic_forecast.bridge` and unchanged trailing levels. Compare
+  sales percentage errors separately. The supplementary EPS comparison
+  applies the same trailing net income to EBIT ratio and fixed diluted
+  shares to each method. Investment gains can affect this proxy.
+- Score the lagged correction on matched rows after four strictly earlier
+  settlements at the same horizon. Shrink median actual minus predicted
+  margin by multiplying by n/(n+4). Use the raw absolute error at sorted
+  rank ceil(0.8 × (n+1)) for an experimental symmetric margin interval.
+  Add past signed residuals to the forecast change and one count per class
+  for moves below or equal to −2 points, inside the band and at or above
+  +2 points. Score the sum of squared class probability errors. Overlapping
+  windows and one issuer limit inference. No empirical seven-year interval
+  is available.
+- [Archived control](https://github.com/ryusoh/fund/blob/24ae9ae857a9a47d7509815bf1afa19a8d1e5bd6/data/analysis/ANET.json).
+  Use the first dated publication at least ten days after the Q3 filing with
+  a completed year. Interpolate EPS and account wealth within each scenario
+  before weighting. Compare with the next September trailing EPS and the
+  last close before the publication anniversary. This single observation
+  cannot validate terminal accuracy. The operating controls above are
+  research models, distinct from archived dashboard forecasts.
+- [Economic model](../../scripts/analysis/anet_model.py). Separate sales,
+  R&D and residual expense growth. Use the last four year-over-year factors'
+  median for each. In year two blend demand geometrically with three-year
+  growth and move each expense growth halfway toward demand. Hold the
+  year-two margin and fade sales growth to 3% over five years. Assume 21%
+  tax and one dollar reinvested per two dollars of sales growth. Terminal
+  enterprise value divides next year's after-tax operating profit, net of
+  reinvestment at growth divided by incremental return, by discount rate
+  less growth. Discount subsequent operating flows and add accumulated
+  cash once at each mark. Hold shares constant with stock compensation
+  expensed, no debt or payouts, zero interest and full liquidity access.
+  The 10% rate and 25% incremental return are hypotheses. Test both on
+  the chart. Reverse valuation varies sales growth at fixed margins to
+  reach a 12% annual return on the quote over seven full model years.
+  The experiment uses the latest trailing year as the starting run rate
+  without a fiscal stub. The [published thesis](../thesis/ANET.md)
+  already uses a longer operating DCF. Never treat the short fade as a
+  verified replacement.
+
 ## Study map
 
 ```mermaid

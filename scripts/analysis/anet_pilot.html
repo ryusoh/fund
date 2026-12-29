@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Arista Networks · ANET valuation pilot</title>
+        <style>
+            :root {
+                color-scheme: dark;
+                --blue: #64b5f6;
+                --gold: #ffcc61;
+                --green: #65dca6;
+                --line: #263444;
+                --dim: #abbacd;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: #080f19;
+                color: #eff4fb;
+                font:
+                    15px/1.55 system-ui,
+                    sans-serif;
+            }
+            main {
+                max-width: 1060px;
+                margin: auto;
+                padding: 26px clamp(14px, 4vw, 42px) 60px;
+            }
+            header,
+            .flex,
+            form {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px 24px;
+                align-items: center;
+                justify-content: space-between;
+            }
+            header {
+                color: var(--gold);
+                letter-spacing: 0.1em;
+                font: 13px monospace;
+                padding-bottom: 18px;
+                border-bottom: 1px solid var(--line);
+            }
+            h1,
+            h2,
+            p {
+                margin: 0.5em 0;
+            }
+            h1 {
+                font-size: clamp(26px, 5vw, 38px);
+                line-height: 1.1;
+            }
+            h2 {
+                font-size: 21px;
+            }
+            p {
+                color: #c0ccdb;
+                max-width: 83ch;
+            }
+            a {
+                color: var(--blue);
+            }
+            section {
+                margin-top: 28px;
+                padding-top: 14px;
+                border-top: 1px solid var(--line);
+            }
+            small,
+            label,
+            summary,
+            .legend {
+                font-size: 13px;
+                color: var(--dim);
+            }
+            select,
+            button {
+                padding: 8px 10px;
+                border: 1px solid #40556d;
+                border-radius: 5px;
+                background: #101e30;
+                color: #fff;
+                font: inherit;
+            }
+            select {
+                margin-left: 6px;
+            }
+            form {
+                justify-content: start;
+                margin: 20px 0;
+            }
+            figure {
+                margin: 18px 0 0;
+            }
+            svg {
+                display: block;
+                width: 100%;
+                font: 12px monospace;
+            }
+            .numbers {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+                background: #0e1b2a;
+                padding: 16px;
+                border-radius: 7px;
+            }
+            .numbers b {
+                font: 500 clamp(20px, 3vw, 28px) monospace;
+                display: block;
+            }
+            .legend {
+                display: flex;
+                gap: 6px 20px;
+                flex-wrap: wrap;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                text-align: right;
+                white-space: nowrap;
+                font: 14px/1.6 monospace;
+            }
+            td,
+            th {
+                padding: 8px;
+                border-bottom: 1px solid var(--line);
+            }
+            th {
+                font: 13px system-ui;
+                color: var(--dim);
+            }
+            td:first-child,
+            th:first-child {
+                text-align: left;
+            }
+            .scroll {
+                overflow: auto;
+                margin: 14px 0;
+            }
+            tbody tr:hover {
+                background: #142338;
+            }
+            summary {
+                cursor: pointer;
+                padding: 12px 0;
+                color: var(--blue);
+            }
+            .accent {
+                color: var(--gold);
+            }
+            .green {
+                color: var(--green);
+            }
+            @media (max-width: 650px) {
+                .numbers {
+                    grid-template-columns: 1fr 1fr;
+                }
+                select {
+                    min-height: 44px;
+                }
+                form {
+                    gap: 8px;
+                }
+                td,
+                th {
+                    padding: 7px 5px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <span>ANET &nbsp; / &nbsp; PRIVATE RESEARCH</span
+                ><span>28 DEC 2026 · NO SIZING</span>
+            </header>
+            <div class="flex">
+                <h1>Arista Networks</h1>
+                <span>Close &nbsp; <b style="color: var(--blue)">$234.69</b></span>
+            </div>
+            <p>
+                The existing operating model had smaller margin errors at both horizons. Keep the
+                current decision rules. <a href="#replay">See the blind replay ↓</a>
+            </p>
+            <form>
+                <label
+                    >Operating discount rate<select id="rate">
+                        <option value="8">8%</option>
+                        <option value="9">9%</option>
+                        <option value="10" selected>10%</option>
+                        <option value="11">11%</option>
+                        <option value="12">12%</option>
+                    </select></label
+                >
+                <label
+                    >Terminal return on new capital<select id="roic">
+                        <option value="15">15%</option>
+                        <option value="25" selected>25%</option>
+                        <option value="40">40%</option>
+                    </select></label
+                >
+            </form>
+            <div class="numbers" aria-live="polite">
+                <div><small>Operating DCF¹</small><b id="dcf" class="accent"></b></div>
+                <div><small>12% entry price</small><b id="entry" class="green"></b></div>
+                <div><small>6.5% benchmark</small><b id="bench"></b></div>
+                <div><small>Exit EV / NOPAT</small><b id="multiple"></b></div>
+            </div>
+            <figure>
+                <div class="legend">
+                    <span style="color: var(--blue)">━ Weekly close</span
+                    ><span class="accent">━ Reconstructed DCF</span
+                    ><span class="accent">┄ Annual DCF</span
+                    ><span class="green">Below 12% entry price</span
+                    ><span style="color: #ef9696">Above benchmark price</span>
+                </div>
+                <svg
+                    id="plot"
+                    role="img"
+                    aria-label="Historical share price, reconstructed filing values and projected per-share values in dollars"
+                ></svg>
+                <figcaption>
+                    <small
+                        >¹ Operating assets plus cash and securities per diluted share. History uses
+                        the information available at each filing under the original 10% / 25%
+                        settings. The time scale changes at the dashed divider. Controls affect only
+                        the projection. Shading shows return thresholds for the modeled exit. It has
+                        no assigned probability.</small
+                    >
+                </figcaption>
+            </figure>
+            <h2>What would have to happen?</h2>
+            <p id="reverse" aria-live="polite"></p>
+            <p>
+                Sales grow at a constant rate in this reverse calculation. The annual operating
+                margins stay fixed. The pilot carries September 2026 trailing results forward to the
+                quote date and uses seven full model years with no stub adjustment.
+            </p>
+            <details open>
+                <summary>Inspect the annual operating plan · USD billions except per share</summary>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th>Sales</th>
+                                <th>EBIT margin</th>
+                                <th>Free cash flow</th>
+                                <th>Cash</th>
+                                <th>DCF / share</th>
+                            </tr>
+                        </thead>
+                        <tbody id="annual"></tbody>
+                    </table>
+                </div>
+            </details>
+            <details>
+                <summary>How operating performance becomes equity value</summary>
+                <p>
+                    The last four year-over-year changes set separate median growth factors for
+                    sales, R&amp;D and other operating costs. Gross margin stays at its trailing
+                    level. Year two blends sales momentum with three-year growth. Expense growth
+                    moves halfway toward sales growth. Sales growth then fades to 3% over five years
+                    at the year-two margin.
+                </p>
+                <p>
+                    Operating profit after 21% tax funds $1 of investment per $2 in new sales. Free
+                    cash accumulates at zero yield. Each annual value includes that balance once
+                    plus the present value of subsequent operating flows. The continuing business
+                    reinvests 3% divided by its incremental return and capitalizes the remaining
+                    cash at the discount rate less 3% growth. No assumed debt, dividends or net
+                    dilution. Stock compensation stays expensed. Full liquidity access and the
+                    capital assumptions are research judgments.
+                </p>
+                <p>
+                    The published
+                    <a href="https://github.com/ryusoh/fund/blob/c968e09bd/docs/thesis/ANET.md#L381"
+                        >ANET thesis</a
+                    >
+                    already values operating cash flows, with longer competitive growth periods and
+                    changing rates. This short fade is a separate hypothesis.
+                </p>
+            </details>
+            <section id="replay">
+                <h2>What the historical forecasts got right</h2>
+                <p>
+                    Each forecast sees only the latest 20 filed quarters. Results use the original
+                    reported figures. Quarterly starts overlap. The December subset uses annual
+                    starts. Year two measures the second four quarters separately.
+                </p>
+                <form>
+                    <label
+                        >Horizon<select id="horizon">
+                            <option value="1">One year</option>
+                            <option value="2">Two years</option>
+                        </select></label
+                    >
+                    <label
+                        >Origins<select id="sample">
+                            <option value="all">All quarters</option>
+                            <option value="december">December only</option>
+                            <option value="recent">Latest half</option>
+                        </select></label
+                    >
+                </form>
+                <div id="count"></div>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>Margin MAE</th>
+                                <th>Bias</th>
+                                <th>Sales MAPE</th>
+                                <th>EPS MAE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scores"></tbody>
+                    </table>
+                </div>
+                <small
+                    >Margin errors in percentage points, forecast minus actual. Lower absolute
+                    errors are better. EPS uses each model’s operating profit and the same trailing
+                    net-income conversion and diluted shares. All models exclude guidance. The
+                    operating controls are the repository’s full_model and bridge functions.</small
+                >
+                <h2>Calibration from previously settled errors</h2>
+                <p id="cal"></p>
+                <p id="prob"></p>
+                <details>
+                    <summary>Inspect forecast errors by filing date</summary>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Filing</th>
+                                    <th>Settled</th>
+                                    <th>Actual</th>
+                                    <th>Pilot</th>
+                                    <th>Existing</th>
+                                    <th>Bridge</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pairs"></tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+            <section>
+                <h2>One archived dashboard comparison</h2>
+                <p id="archive"></p>
+                <p>
+                    The
+                    <a
+                        href="https://github.com/ryusoh/fund/blob/24ae9ae857a9a47d7509815bf1afa19a8d1e5bd6/data/analysis/ANET.json"
+                        >November 15, 2025 snapshot</a
+                    >
+                    supplies growth assumptions and probabilities. Its implied one-year EPS is a
+                    scenario interpolation. The account path and pilot value are different
+                    quantities. Neither establishes the accuracy of five- or seven-year exit
+                    forecasts. No such exit has matured.
+                </p>
+                <p>
+                    <a href="https://data.sec.gov/api/xbrl/companyfacts/CIK0001596532.json"
+                        >SEC Companyfacts</a
+                    >
+                    · 47 original filings · 2015 Q1 to 2026 Q3 · Retrospective replay · No trade or
+                    policy changes
+                </p>
+            </section>
+        </main>
+        <script id="data" type="application/json">
+            PILOT_DATA
+        </script>
+        <script>
+            const el = (id) => document.getElementById(id),
+                d = JSON.parse(el('data').textContent);
+            const num = (x) => x.toFixed(2),
+                usd = (x) => '$' + num(x),
+                pct = (x) => num(x) + '%';
+            function table(id, rows) {
+                const body = el(id);
+                body.replaceChildren();
+                for (const values of rows) {
+                    const row = body.insertRow();
+                    for (const val of values) row.insertCell().textContent = val;
+                }
+            }
+            function chart(t) {
+                const svg = el('plot'),
+                    w = svg.clientWidth,
+                    H = w < 540 ? 270 : 340,
+                    L = 46,
+                    R = w - 12,
+                    T = 14,
+                    B = H - 36;
+                svg.setAttribute('height', H);
+                svg.replaceChildren();
+                const origin = Date.parse(d.asOf),
+                    start = Date.parse(d.prices[0][0]),
+                    split = L + (R - L) * 0.39;
+                const past = (s) => L + ((split - L) * (Date.parse(s) - start)) / (origin - start),
+                    x = (i) => split + ((R - split) * i) / 7;
+                const top =
+                        Math.ceil(Math.max(...d.prices.map((r) => r[1]), ...t.values) / 50) * 50 +
+                        50,
+                    y = (z) => B - ((B - T) * z) / top;
+                function add(tag, attrs = {}, label = '') {
+                    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+                    Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+                    e.textContent = label;
+                    svg.append(e);
+                }
+                function line(points, color, width = 2, dash = 'none') {
+                    add('polyline', {
+                        points: points.join(' '),
+                        stroke: color,
+                        fill: 'none',
+                        'stroke-width': width,
+                        'stroke-dasharray': dash,
+                    });
+                }
+                function text(a, b, z, anchor = 'middle') {
+                    add('text', { x: a, y: b, fill: '#abbacd', 'text-anchor': anchor }, z);
+                }
+                const pts = (values) => values.map((v, i) => [x(i), y(v)]),
+                    curve = (r) => pts(t.values.map((_, i) => t.values[7] / (1 + r) ** (7 - i)));
+                for (const [r, edge, color] of [
+                    [0.12, B, '#12352e'],
+                    [0.065, T, '#351f2b'],
+                ]) {
+                    const path = curve(r);
+                    add('polygon', {
+                        points: [[split, edge], ...path, [R, edge]].join(' '),
+                        fill: color,
+                    });
+                    line(path, r === 0.12 ? '#65dca6' : '#ef9696', 1);
+                }
+                for (let n = 0; n <= top; n += 50) {
+                    line(
+                        [
+                            [L, y(n)],
+                            [R, y(n)],
+                        ],
+                        '#344151',
+                        0.7
+                    );
+                    text(L - 8, y(n) + 4, '$' + n, 'end');
+                }
+                line(
+                    [
+                        [split, T],
+                        [split, B],
+                    ],
+                    '#8794a6',
+                    1,
+                    '3 4'
+                );
+                line(
+                    d.prices.map(([s, z]) => [past(s), y(z)]),
+                    '#64b5f6',
+                    1.7
+                );
+                const a = d.issued.filter((f) => f.horizon === 1 && f.filed <= d.asOf);
+                const history = a
+                    .flatMap((f, i) => [
+                        [past(f.filed), y(f.spot)],
+                        [past(a[i + 1]?.filed || d.asOf), y(f.spot)],
+                    ])
+                    .filter(([s]) => s >= L);
+                history.unshift([L, history[0][1]]);
+                line(history, '#ffcc61', 2);
+                line(pts(t.values), '#ffcc61', 2.5, '6 4');
+                for (const [cx, cy] of pts(t.values))
+                    add('circle', { cx, cy, r: 3.5, fill: '#ffcc61' });
+                text(L, B + 23, w < 390 ? '’24' : 'Oct ’24', 'start');
+                text(split, B + 23, 'Dec ’26');
+                for (let i of w > 650 ? [1, 2, 3, 4, 5, 6, 7] : [2, 4, 7])
+                    text(x(i), B + 23, 'Y' + i, i === 7 ? 'end' : 'middle');
+            }
+            function update() {
+                const t = d.tests.find(
+                    (v) => v.rate === +el('rate').value && v.roic === +el('roic').value
+                );
+                el('dcf').textContent = usd(t.values[0]);
+                el('entry').textContent = usd(t.entry);
+                el('bench').textContent = usd(t.benchmark);
+                el('multiple').textContent = num(t.multiple) + '×';
+                const growth = 100 * ((d.marks[7].sales / d.marks[0].sales) ** (1 / 7) - 1);
+                el('reverse').textContent =
+                    'At ' +
+                    usd(d.price) +
+                    ', a 12% annual return requires ' +
+                    (t.implied === null
+                        ? 'sales growth outside the tested range'
+                        : pct(t.implied * 100) + ' annual sales growth') +
+                    '. The operating plan compounds sales at ' +
+                    pct(growth) +
+                    ' and ends at ' +
+                    usd(t.values[7]) +
+                    ' per share.';
+                table(
+                    'annual',
+                    d.marks.map((v, i) => [
+                        i ? 'Y' + i : 'Start',
+                        num(v.sales / 1e9),
+                        pct(v.margin * 100),
+                        i ? num(v.flow / 1e9) : '—',
+                        num(v.cash / 1e9),
+                        usd(t.values[i]),
+                    ])
+                );
+                chart(t);
+            }
+            function score() {
+                const h = +el('horizon').value,
+                    k = el('sample').value,
+                    s = d.results[h][k],
+                    m = s.calibration;
+                el('count').textContent =
+                    'Pilot beats the existing operating model on ' +
+                    s.existing.pilotWins +
+                    ' of ' +
+                    s.n +
+                    ' margin estimates.';
+                table(
+                    'scores',
+                    Object.entries({
+                        pilot: 'Pilot',
+                        existing: 'Existing',
+                        bridge: 'Economic bridge',
+                        trailing: 'Trailing',
+                    }).map(([key, label]) => [
+                        label,
+                        num(s[key].mae),
+                        num(s[key].bias),
+                        pct(s[key].salesMAPE),
+                        usd(s[key].epsMAE),
+                    ])
+                );
+                el('cal').textContent =
+                    'On ' +
+                    m.n +
+                    ' eligible forecasts, the lagged median correction changed margin MAE from ' +
+                    num(m.raw) +
+                    ' to ' +
+                    num(m.corrected) +
+                    ' points. The nominal 80% range covered ' +
+                    pct(m.coverage * 100) +
+                    ' with a mean width of ' +
+                    num(m.width) +
+                    ' points. Three-class Brier score ' +
+                    m.brier.toFixed(3) +
+                    '.';
+                const latest = d.issued.filter((r) => r.horizon === h).at(-1),
+                    c = latest.calibration;
+                el('prob').textContent =
+                    'Latest projection across all origins · Margin ' +
+                    pct(latest.margins.pilot) +
+                    ' ± ' +
+                    num(c.radius) +
+                    ' points. Prior errors imply ' +
+                    c.probabilities
+                        .map(
+                            (v, i) => pct(100 * v) + ' ' + ['contraction', 'stable', 'expansion'][i]
+                        )
+                        .join(', ') +
+                    '. Moves of at least two points count as a change. The sample is small and these probabilities remain experimental.';
+                const rows = d.scores
+                    .filter((v) => v.horizon === h && (k !== 'december' || v.end.endsWith('12-31')))
+                    .slice(-s.n);
+                table(
+                    'pairs',
+                    rows.map((v) => [
+                        v.filed,
+                        v.settled,
+                        pct(v.actual),
+                        pct(v.margins.pilot),
+                        pct(v.margins.existing),
+                        pct(v.margins.bridge),
+                    ])
+                );
+            }
+            const a = d.archive;
+            el('archive').textContent =
+                'Trailing EPS through September 2026 was ' +
+                usd(a.reported) +
+                '. The pilot projected ' +
+                usd(a.pilot) +
+                ' versus ' +
+                usd(a.existing) +
+                ' implied by the archived dashboard. The November 13 close was ' +
+                usd(a.close) +
+                ', the pilot’s annual value was ' +
+                usd(a.mark) +
+                ' and the weighted dashboard account path reached ' +
+                usd(a.ray) +
+                '.';
+            for (const id of ['rate', 'roic']) el(id).onchange = update;
+            for (const id of ['horizon', 'sample']) el(id).onchange = score;
+            new ResizeObserver(update).observe(el('plot'));
+            update();
+            score();
+        </script>
+    </body>
+</html>
