@@ -391,26 +391,36 @@ Single source of truth: `solve_gh7_kelly` in
 
 ### 3.1 Quadrature Expansion & Monotone Bisection
 
-**Volatility decomposition (`residualVolatility`):** `overrides.volatility` $\to$ `risk.volatility`
-$\to$ `market.volatility` resolves total $\sigma$; scenario dispersion
-$\sigma_{\text{scenarios}}$ is then removed via
-$\sigma_{\text{resid}} = \sqrt{\max(0, \sigma^2 - \sigma_{\text{scenarios}}^2)}$
-before GH-7 quadrature so scenario spread and trailing volatility are never
-double-counted. Missing, negative, or non-finite $\sigma$ fails closed to `null`
-(never silently `0`).
-
-**7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$,
-weights $w_k$ ($k = 1 \dots 7$), and variance-matched log-volatility
-$\sigma_{\log} = \sqrt{\ln(1 + \sigma_{\text{resid}}^2)}$ (so the discrete
-lognormal shock has exact arithmetic variance $\sigma_{\text{resid}}^2$ without
-exponential high-volatility blowup), perturb each scenario's annualized return $r_i$:
+**Volatility decomposition.** Read $\sigma$ from `overrides.volatility`,
+`risk.volatility` or `market.volatility`, in that order. For sizing, interpret
+the annualized estimate as the target standard deviation of a single draw
+of the annualized return. This is a modeling assumption. Let $G_i=1+r_i$
+denote annualized gross growth in scenario $i$. For an independent shock
+$Z$ with mean one,
 
 $$
-1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma_{\log} z_k - \tfrac{1}{2}\sigma_{\log}^2\right),
-\qquad p_{i,k} = p_i w_k
+\mathrm{Var}(GZ)=\mathrm{Var}(G)+\mathbb{E}[G^2]\mathrm{Var}(Z),
+\qquad
+\sigma_{\mathrm{resid}}^2 =
+\frac{\max(0,\sigma^2-\mathrm{Var}(G))}{\sum_i p_i G_i^2}.
 $$
 
-When $\sigma_{\text{resid}} = 0$, retain $(p_i, r_i)$ directly.
+`residualVolatility` is the standard deviation of the multiplier. When
+the scenario spread already exceeds the target, the board reports
+`SCENARIO VOL FLOOR` and retains the scenario distribution. Missing,
+negative, non-finite or unrepresentable risk inputs withhold sizing.
+
+**Discrete GH-7 shock.** Solve for $s \ge 0$ by bisection at the seven
+probabilists' Gauss–Hermite nodes. Enforce the two moments on the actual
+discrete support.
+
+$$
+Z_k(s)=\frac{\exp(s z_k)}{\sum_j w_j\exp(s z_j)},\qquad
+\sum_k w_k (Z_k-1)^2 = \sigma_{\mathrm{resid}}^2,\qquad
+1 + R_{i,k} = G_i Z_k,\qquad p_{i,k}=p_iw_k .
+$$
+
+With zero residual risk retain $(p_i,r_i)$ directly.
 
 **Long-only log-utility optimization:** With risk-free numeraire
 `DEFAULT_RISK_FREE_RATE = 0.04` and `KELLY_FRACTION_CAP = 1.0`, solve:
@@ -494,12 +504,16 @@ offline CLI `scripts/analysis/portfolio_kelly.py` (`make portfolio-kelly`) solve
 the joint multi-asset BRB problem over `data/historical_prices.json` and
 per-ticker `data/analysis/<SYM>.json` expectations:
 
-1. **Expectations + empirical covariance alignment:** Extracts aligned weekday
-   simple returns over the trailing 252 trading days (`extract_aligned_daily_returns`)
-   and multiplicatively recenters each asset's daily gross return so its sample
-   mean matches its Fermat–Pascal model $(1 + \text{expectedCagr})^{1/252}$ while
-   preserving empirical cross-asset correlation, volatility, and joint crash
-   days (`build_recentered_gross_returns`), alongside a daily $r_f$ cash column.
+1. **Expected return and historical risk.** Align the most recent 252
+   consecutive-session return observations across names using unfilled
+   `^GSPC` dates. Skip both intervals adjacent to a missing observation
+   and reject a stale joint endpoint. Recenter each risky gross column
+   multiplicatively to mean $(1+\sum_i p_i r_i)^{1/252}$ and add cash.
+   Correlations and contemporaneous shock dates are preserved. Volatility
+   scales with the column. The annual mean matches the single-name Kelly
+   distribution. The annualized expected terminal wealth in `targetCagrs`
+   remains a separate valuation quantity. The daily model assumes constant
+   weights with rebalancing and a repeatable empirical risk distribution.
 2. **Dual-bisection projected-gradient solver:** Maximizes
    $\mathbb{E}[\ln(r_t^\top b)] - \nu\,\mathbb{E}[(r_t^\top b)^{-\lambda}]$ over
    the capped simplex intersected with `thematicClusters` linear constraints
@@ -509,25 +523,41 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    clusters with Dykstra alternating-projection fallback for overlapping
    clusters) and bisection on
    $\nu \ge 0$ (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
-3. **Diagnostic output:** Compares `Current`, `Per-Ticker Scaled`, `Joint FullK
-(capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
-   geometric CAGR, volatility, empirical daily `CVaR(95%)`,
-   `compute_portfolio_brb_bound`, PCA risk concentration (`EffBets` /
-   `pc1RiskShare` and `universePca`), weighted average pairwise correlation
-   $\bar{\rho}$, active `thematicClusters` constraint usage (`clusterCaps`), and
-   shared discrete `macroState` stress tests
-   (`compute_macro_state_stress`, stressing correlated clusters such as
-   `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling back to
-   annualized mean wealth growth for unmatched assets). Five-year comparisons
-   compound all annualized state returns over five years. These are constant-rate
-   approximations. The floor bound measures a breach relative to initial wealth.
-   Forecast haircuts hold weights fixed. The optional `--trade-cost-bps`
-   flag applies a one-way proportional cost to risky buys and sells for a
-   single transition to the capped BRB solution. It reduces invested capital
-   and the remaining loss budget. It leaves the target weights unchanged and
-   excludes subsequent rebalancing, impact beyond the supplied cost and taxes.
-   Privacy-safe (weights and ratios
-   only; zero dollar balances or share counts).
+   The step-size estimate removes the gradient component normal to the
+   simplex. The solver checks projected stationarity before returning and
+   reports an error when it cannot certify a feasible allocation.
+3. **Diagnostic output.** Compare current, scaled, capped, uncapped and
+   stressed allocations under base returns. The table reports pre-cost
+   annualized geometric growth, volatility, exact empirical 5% expected
+   shortfall (including fractional tail observations), the initial wealth
+   floor bound, PCA concentration, theme exposure and shared macro stress.
+   Five-year comparisons compound each state at its annual rate. A sum of
+   standalone targets has its own risk bound.
+4. **Re-optimization.** The `robust` block compares fixed and refitted
+   allocations under initial turnover costs, adverse means, then an extra
+   simultaneous worst-marginal day per 252 observations (at least one).
+   Illustrative defaults are 10 bp on each risky purchase or sale,
+   a shift of up to five probability points from the highest-return
+   states to the lowest, and a three percentage point annual haircut.
+   Change these with `--trade-cost-bps`, `--probability-mass` and
+   `--stress-haircut`. The separate `forecastSensitivity` table keeps
+   weights fixed. These are scenarios without estimated frequencies.
+5. **Cost and feasibility.** If the initial cost reserve is $c$ as a
+   fraction of starting wealth, the remaining loss budget is
+   $(d_{\max}-c)/(1-c)$. Bound turnover by current risky exposure plus
+   the maximum post-cost risky exposure. Use the resulting conservative
+   budget for optimization, then solve the actual self-financing trade
+   and check the moment, limits, budget and floor bound. The fitted bound
+   excludes later trading costs, impact and taxes. An infeasible budget
+   fails the diagnostic.
+
+`venv/bin/python -m scripts.analysis.portfolio_stability --samples 64`
+resamples 21-session blocks, preserving same-day cross-asset moves. It also
+fits 252 sessions before each disjoint 63-session holdout, charges entry,
+daily rebalancing and liquidation, and reports traded notional, initial
+floor breaches and peak drawdown separately. Current universe, policy and
+forecasts are held fixed. This measures risk-sample sensitivity and has
+survivorship bias. It cannot establish historical forecasting skill.
 
 ### 3.5 Position-Cap Policy (`positionCaps`) & Munger-Calibrated Hybrid Rubric
 
@@ -666,6 +696,16 @@ $\Delta w = w_{\text{rec}} - w_{\text{curr}}$:
   ($w_{\text{curr}} = 0$).
 
 ---
+
+`bin/fund explain VT` runs a local sensitivity scan using the selected
+publication and the browser gates. It moves one input at a time, with fixed
+shares and all other prices held constant. Price and exit P/E move in
+relative units, both EPS growth stages move in percentage points, and
+probability moves between the best and worst scenarios. Each direction
+uses a 50-step grid and refines the first detected change by bisection.
+A null result gives no verified flip within the tested range. A narrow
+reversal can escape the grid. The output records assumptions separately
+from evidence and leaves holds in force.
 
 ## 5. Evidence, Belief, Calibration & Research Operations
 
@@ -808,6 +848,12 @@ $$
       `outcome_available_date`, then `resolved_date` on or after publication
       and no later than the report date. Preserve the original probability in
       version control. Unverified legacy outcomes stay outside scored counts.
+      Weight the mean Brier loss of each `independenceGroup` equally,
+      both overall and within each reliability bucket. Each ungrouped
+      forecast counts once. The group count sets the low-sample warning
+      and alert threshold. Hoeffding intervals assume independent bounded
+      group losses. Overlapping horizons and shared shocks can violate
+      that assumption. A minimum count alone cannot establish skill.
       Probability proposals additionally require `direction` of `bullish`
       or `bearish` describing what a true outcome means for the thesis.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated annual and
@@ -875,6 +921,14 @@ $$
       `decision_journal[]` directional forward-return hit rates, and static
       `verify_thesis` + Blind Checker telemetry health), scheduled quarterly via
       `.github/workflows/quarterly-audit.yml` onto `[Monitor] Active Portfolio & Pipeline Alerts`.
+      Directional journal entries use verified daily USD closes from the
+      session after the decision date. Count one direction per ticker and
+      entry session. Exclude opposing calls at the same close. Report the
+      latest price move separately from fixed 13- and 26-week horizons,
+      each rolled forward to a scheduled session. Mark gaps as missing
+      and later maturities as pending. Price returns exclude income and
+      trading costs. `--as-of` limits observable outcomes. Current
+      configurations and holdings still define the universe.
     - `scripts/analysis/triage_brief.py` (`make triage-brief`) builds
       privacy-safe pre-research triage packets (`belief_gap`,
       `calibration_report`, `investment_lessons`, `price_shocks.compute_latest_move`
@@ -894,8 +948,9 @@ $$
       `decision_journal[]`, `VT` forward-return benchmarks, sizing-override
       governance events, and offline FKP 6-factor attribution (also reported
       quarterly in `.github/workflows/quarterly-audit.yml`). Selection uses
-      matched historical closes over 365 days with up to seven calendar days
-      of endpoint tolerance. Only the first explicitly linked fill per earlier
+      matched historical closes at execution and exactly 365 days later,
+      rolling the endpoint to the next scheduled US session. Missing
+      quotes withhold the comparison. Only the first explicitly linked fill per earlier
       parent decision enters the headline. A sale compares VT with holding
       the original security. Execution costs are excluded.
     - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
@@ -1025,9 +1080,16 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
   excess-return Sharpe (`σ(R - r_f)`), full-sample downside semi-deviation below
   the daily risk-free minimum acceptable return (`r_f(t) / 252`),
   skew/kurtosis-adjusted Probabilistic Sharpe Ratio (`PSR(>0)` via
-  `scripts/utils/sharpe_stats.py`), and `^GSPC`-benchmarked excess-return CAPM
-  `Beta`, annualized Jensen's `Alpha`, and `Info Ratio` (active return ÷
-  tracking error).
+  `scripts/utils/sharpe_stats.py`), and relative risk metrics against
+  adjusted SPY. Apply the latest available yield from **before** the return
+  date. Fit beta and Jensen's alpha to paired session excess returns, with
+  the information ratio from active returns. Annualize the daily intercept
+  by 252 and report an approximate 95% interval using a Bartlett Newey–West
+  covariance with 21 lags and a degrees-of-freedom correction.
+  `data/output/capm.json` compares SPY, IVV, VOO and price-only `^GSPC`
+  on identical portfolio intervals without filling missing proxy quotes.
+  Check the dates and sample size. The terminal withholds unmatched
+  estimates. ETF expenses, tracking and selection of the window matter.
 - **Offline Multi-Factor Attribution (`scripts/analysis/factor_attribution.py`,
   `make factor-attribution`):** Regresses monthly TWRR excess returns
   (`data/output/performance_series.json` minus real Ken French 1-month T-bill

@@ -9,7 +9,9 @@ or anything that consumes `data/output/balance_series.json`.
 transactions.csv
   → step01 load → step02 splits → step03 fetch prices (yfinance batch
     → single-ticker → stooq fallbacks; writes historical_prices.parquet/.json)
-  → step04 holdings × prices → daily_market_value.parquet   [prior-quote ffill; fail closed]
+  → step04 holdings × split-only closes, ex-date income → daily_market_value.parquet
+    → checkpoints/holding_closes.json → composition, geography, P/E
+    → yield_data.json
   → step05 cashflows → step06 TWRR → step07 plot
   → ratios/calculate_ratios.py → data/output/balance_series.json
   → js/transactions/dataLoader.js loadPortfolioSeries()
@@ -27,6 +29,77 @@ Drift between the two shows up as a jump at the seam.
 (`data/checkpoints/transactions_with_splits.parquet`) use snake_case
 (`trade_date`, `order_type`, `security`, `quantity`, `adjusted_quantity`,
 `executed_price`).
+
+## Equity returns and the valuation clock
+
+`make twrr-refresh` rebuilds the pipeline. For a repeatable check on
+existing inputs use `TWRR_OFFLINE=1 make twrr-refresh` followed by
+`make twrr-validate`. Offline mode starts from the existing clean and
+split-adjusted transaction checkpoints. It also uses cached dividends,
+metadata, earnings, FX, rates, and the P/E benchmark window. It cannot
+incorporate newly edited CSVs or extend the window. Use a fresh full run
+for those changes. The plot renderer needs its local Chromium dependency.
+
+**Units and income.** The equity sleeve measures trades as funding or
+redemptions. The first close sets the index to one. Step 03 keeps the
+unfilled observation dates in `historical_prices.json`. On a fresh
+download it also saves split-only `Close` values for traded names in
+`checkpoints/quoted_closes.parquet`. Market value uses shares and prices
+on the same split basis. It credits the previous close's shares with the
+gross distribution on the ex-date, including positions sold that day.
+The trailing yield report uses the same ledger. Tax withholding, broker
+cash balances and intraday trade timestamps are unavailable.
+
+The original checkpoint used `Close` for names ending in `X` and
+dividend-adjusted prices for other names. When the original close is
+unavailable, infer the latter names' prices from the vendor's backward
+adjustment convention. If $A_t$ is the adjusted price, $P_t$ is the
+split-only close, and $D_s$ the distribution on $s$, anchor the final
+observed close at adjustment factor one. Then
+
+$$
+P_t = A_t\left(1 + \sum_{s>t}\frac{D_s}{A_{\mathrm{prev}(s)}}\right).
+$$
+
+This estimate assumes complete split-adjusted distributions and an
+aligned price history. A changed corporate action, incomplete distribution
+history or provider rebase requires reconciliation. Missing held-session
+prices fail the ledger except for explicitly delisted positions, where a
+prior mark is carried with a warning. An earned distribution without an
+ex-date observation fails. There is no backward fill of an opening mark.
+
+**Cash timing.** The daily approximation places gross external purchases
+$C_t$ at the open and net sale proceeds $W_t$ at the close. Fees increase
+purchase cost and reduce proceeds. The investor-signed `cashflow` equals
+$W_t-C_t$. Let $V_t$ be closing market value, $I_t$ the ex-date entitlement
+and $J_t$ the signed settlement cash of explicitly internal transactions.
+
+$$
+1+r_t=\frac{V_t+W_t+I_t+J_t}{V_{t-1}+C_t}.
+$$
+
+Internal buys consume recognized cash, so a tagged dividend reinvestment
+does not earn income twice. Untagged trades retain the external default.
+An empty day with no flows links at one. Unfunded positive value or
+negative proceeds fail. A sale at 110 against 100 of opening equity links
+at 1.10 even after full liquidation. This daily convention can differ
+from an intraday, cash-account TWRR.
+
+**Live prices and benchmarks.** A later price-only point can be appended
+when the entire live basket reconciles to the last USD close within one
+part per million. The terminal omits provisional equity points from settled
+statistics. The filtered balance chart and its snapshot use split-only
+per-symbol shards under `data/historical_prices/held/`, backed by the
+same `holding_closes.json`. A missing held mark ends the series at its
+last verifiable date. Net cash returned for appreciation includes internal
+settlements, so reinvestment does not add a second dividend.
+Balances use the last available FX rate on or before each valuation date.
+Contributions convert each cash flow at its own as-of rate before summing.
+An FX move alone cannot change historical net funding. Price index overlays
+start on the first available as-of close. Each CAGR uses its own date span
+and reports any difference from the portfolio window. Intraday quotes can
+move a chart but are excluded from the settled tables. For matched CAPM and HAC intervals
+see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-performance--factor-attribution).
 
 ## Silent-failure modes (all produce wrong data with no error)
 
@@ -121,7 +194,7 @@ Drift between the two shows up as a jump at the seam.
      loads `data/delisted_tickers.csv`, serves closed stocks from
      `fetched_eps_cache.json`, and reuses committed ETF P/E series for closed
      ETFs; `step07_plot_twrr.py` reuses local benchmarks from
-     `data/historical_prices.parquet`; and `twrr-refresh.yaml` enables pip
+     the unfilled `data/historical_prices.json`; and `twrr-refresh.yaml` enables pip
      caching with `concurrency` serialization.
    - `step_validate` (`check_no_raw_coverage_regression`) checks raw
      `data/historical_prices.json` against `HEAD` for row-count or

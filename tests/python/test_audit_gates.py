@@ -140,14 +140,14 @@ def _setup_audit_repo(
         encoding="utf-8",
     )
 
-    prices = []
-    start = datetime.date(2026, 1, 5)
-    for w in range(40):
-        dt = start + datetime.timedelta(days=7 * w)
-        # rises to peak around w=21 then drops so BUY gains and TRIM wins too
-        close = 100.0 + (2.0 * w if w <= 21 else 42.0 - 1.5 * (w - 21))
-        prices.append({"d": dt.isoformat(), "c": round(close, 2)})
-    (analysis_dir / "AAA.history.json").write_text(json.dumps({"prices": prices}), encoding="utf-8")
+    bars = [
+        {"d": "2026-01-06", "c": 100},
+        {"d": "2026-06-02", "c": 142},
+        {"d": "2026-09-30", "c": 115},
+    ]
+    (analysis_dir / "AAA.history.json").write_text(
+        json.dumps({"daily": {"bars": bars}}), encoding="utf-8"
+    )
 
     factors_csv = tmp_path / "factors_usa.csv"
     _write_factors_csv(factors_csv, monthly_rf=0.0033, months=12)
@@ -322,3 +322,112 @@ def test_monoculture_and_low_sample_kelly_advisories(tmp_path: Path) -> None:
     assert cal["scenarioProbMonoculture"]["count"] == 3
     assert cal["scenarioProbMonoculture"]["total"] == 4
     assert len(cal["lowSampleKellyAdvisories"]) == 4
+
+
+def test_daily_entry_after_holiday_and_exact_horizons(tmp_path: Path) -> None:
+    paths = _setup_audit_repo(tmp_path, rot_predictions=False)
+    folder = paths["analysis_dir"]
+    (folder / "AAA.json").write_text(
+        json.dumps({"symbol": "AAA", "decision_journal": [{"date": "2026-01-16", "action": "BUY"}]})
+    )
+    # Monday is a holiday. Its weekly close and the decision-day close are ineligible.
+    history: dict[str, Any] = {
+        "prices": [{"d": "2026-01-19", "c": 5}, {"d": "2026-08-04", "c": 113}],
+        "daily": {
+            "bars": [
+                {"d": "2026-01-16", "c": 8},
+                {"d": "2026-01-20", "c": 10},
+                {"d": "2026-04-21", "c": 11},
+                {"d": "2026-07-21", "c": 12},
+                {"d": "2026-07-22", "c": 1200},
+            ]
+        },
+    }
+
+    def audit() -> dict[str, Any]:
+        (folder / "AAA.history.json").write_text(json.dumps(history))
+        return audit_gates.audit_journal_outcomes(folder, as_of=datetime.date(2026, 7, 21))
+
+    row = audit()["entries"][0]
+    assert row["entryPriceDate"] == "2026-01-20"
+    assert row["latestPriceDate"] == "2026-07-21"
+    assert row["forwardReturn"] == row["return26w"] == 0.2
+    assert row["return13w"] == 0.1
+    bars = history["daily"]["bars"]
+    bars[2]["c"] = 10.0001
+    assert audit()["fixedHorizons"]["13w"]["hitRate"] == 1
+    bars.pop(2)
+    assert audit()["entries"][0]["return13wStatus"] == "missing_close"
+    assert audit()["entries"][0]["return13w"] is None
+    bars.pop(1)
+    assert audit()["evaluatedCount"] == 0
+    del history["daily"]
+    assert audit()["evaluatedCount"] == 0
+
+
+def test_manual_calibration_gate_requires_independent_evidence(tmp_path: Path) -> None:
+    paths = _setup_audit_repo(tmp_path, rot_predictions=False, kelly_scale=0.35)
+    folder = paths["analysis_dir"]
+    cfg = json.loads((folder / "AAA.json").read_text())
+    for p in cfg["predictions"]:
+        p["independenceGroup"] = "one-quarter"
+    (folder / "AAA.json").write_text(json.dumps(cfg))
+    result = audit_gates.audit_calibration_and_kelly(
+        folder, paths["root_data"], paths["policy_path"]
+    )
+    assert result["portfolio"]["count"] == 10
+    assert result["portfolio"]["independentGroups"] == 1
+    assert result["evidence"] == "INSUFFICIENT"
+    assert result["status"] == "WARN"
+
+
+def test_invalid_closes_provisional_dates_and_unmatured_windows():
+    from datetime import date
+
+    from scripts.analysis.daily_bars import completed_closes, journal_window
+
+    cutoff = date(2026, 1, 21)
+    first = date(2026, 1, 20)
+    decision = date(2026, 1, 16)
+    assert completed_closes({"daily": {}}, "ABC", cutoff) == {}
+    bars = [
+        None,
+        {"d": "bad"},
+        {"d": "2026-01-19", "c": 9},
+        {"d": "2026-01-20", "c": 100},
+        {"d": "2026-01-21", "c": False},
+        {"d": "2026-01-22", "c": 1000},
+    ]
+    history = {"symbol": "ABC", "daily": {"bars": bars}}
+    assert completed_closes(history, "ABC", cutoff) == {first: 100}
+    assert not completed_closes(history, "DEF", cutoff)
+    bars.append(bars[3])
+    assert not completed_closes(history, "ABC", cutoff)
+    future = date(2026, 4, 21)
+    marks = {first: 100, cutoff: 101, future: 200}
+    assert journal_window(marks, decision, date(2026, 1, 19))["status"] == "pending"
+    window = journal_window(marks, decision, cutoff)
+    assert window["latestClose"] == 101 and window["return13w"] is None
+    assert window["return13wStatus"] == "pending"
+
+
+def test_repeated_and_opposing_notes_cannot_multiply_observations(tmp_path: Path):
+    paths = _setup_audit_repo(tmp_path, rot_predictions=False)
+    folder = paths["analysis_dir"]
+    notes = [{"date": "2026-01-16", "action": "BUY"}, {"date": "2026-01-19", "action": "BUY"}]
+    (folder / "AAA.history.json").write_text(
+        json.dumps(
+            {"daily": {"bars": [{"d": "2026-01-20", "c": 100}, {"d": "2026-01-21", "c": 102}]}}
+        )
+    )
+
+    def audit():
+        (folder / "AAA.json").write_text(json.dumps({"symbol": "AAA", "decision_journal": notes}))
+        return audit_gates.audit_journal_outcomes(folder, as_of=datetime.date(2026, 1, 21))
+
+    result = audit()
+    assert result["eligibleNotes"] == 2 and result["evaluatedCount"] == 1
+    assert result["entries"][0]["journalEntries"] == 2
+    notes[1]["action"] = "TRIM"
+    result = audit()
+    assert result["conflictingWindows"] == 1 and result["evaluatedCount"] == 0

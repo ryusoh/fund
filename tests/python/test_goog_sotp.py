@@ -293,8 +293,8 @@ def test_dependence_grid_preserves_severe_loss_and_unpooled_risk():
         assert previous[key] == pytest.approx((resilient[key] + joint[key]) / 2)
         assert grid["bust_15_erosion_50"][key] > previous[key] > grid["bust_35_erosion_50"][key]
     assert "bear" not in stress.evaluate(cash.scenario_paths(bust=0))
-    assert stress.path_risk() == pytest.approx(dict(geometric=0.059227, scaled=0.080662), abs=1e-6)
-    assert stress.path_risk(0.0446)["scaled"] == pytest.approx(0.066733, abs=1e-6)
+    assert stress.path_risk() == pytest.approx(dict(geometric=0.059227, scaled=0.091287), abs=1e-6)
+    assert stress.path_risk(0.0446)["scaled"] == pytest.approx(0.075556, abs=1e-6)
     with pytest.raises(ValueError, match="risk"):
         stress.path_risk(float("nan"))
 

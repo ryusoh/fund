@@ -57,6 +57,8 @@ HISTORICAL_PRICES_JSON = DATA_DIR / 'historical_prices.json'
 
 BENCHMARK_TICKERS = ['^GSPC', '^IXIC', '^DJI', '^N225', '^HSI', '^SSEC']
 
+TOTAL_RETURN_PROXIES = ['SPY', 'IVV', 'VOO']
+
 STEP_NAME = 'step-03_prices'
 TOOL_NAME = 'codex'
 
@@ -216,7 +218,12 @@ def apply_issuer_dividend_adjustments(
     return result
 
 
-def fetch_yfinance_prices(tickers: List[str], date_index: pd.DatetimeIndex):
+def fetch_yfinance_prices(
+    tickers: List[str],
+    date_index: pd.DatetimeIndex,
+    *,
+    nominal: dict[str, pd.Series] | None = None,
+):
     import contextlib
     import io
 
@@ -303,6 +310,8 @@ def fetch_yfinance_prices(tickers: List[str], date_index: pd.DatetimeIndex):
 
             series.name = norm
             selected[norm] = series
+            if nominal is not None and raw_close is not None and raw_close.notna().any():
+                nominal[norm] = raw_close.reindex(date_index)
             successes.append(norm)
 
         if selected.empty:
@@ -351,6 +360,7 @@ def attempt_fallbacks(
     date_index: pd.DatetimeIndex,
     start: pd.Timestamp,
     end: pd.Timestamp,
+    nominal: dict[str, pd.Series] | None = None,
 ) -> Dict[str, pd.Series]:
     retrieved: Dict[str, pd.Series] = {}
     for ticker in missing_tickers:
@@ -361,17 +371,21 @@ def attempt_fallbacks(
                 start=start.strftime('%Y-%m-%d'),
                 end=(end + pd.Timedelta(days=1)).strftime('%Y-%m-%d'),
                 interval='1d',
-                auto_adjust=True,
+                auto_adjust=False,
                 actions=False,
             )
-            if not hist.empty and 'Close' in hist.columns:
-                series = hist['Close']
-            elif not hist.empty and 'Adj Close' in hist.columns:
-                series = hist['Adj Close']
-            else:
-                series = None
-            if series is not None:
+            field = "Close" if ticker.endswith("X") else "Adj Close"
+            series = hist[field] if not hist.empty and field in hist.columns else None
+            if series is not None and series.notna().any():
+                series = series.copy()
                 series.index = pd.DatetimeIndex(series.index.date)
+                if "Close" in hist and hist["Close"].notna().any():
+                    close = hist["Close"].copy()
+                    close.index = pd.DatetimeIndex(close.index.date)
+                    if field == "Adj Close":
+                        series = apply_issuer_dividend_adjustments(ticker, series, close)
+                    if nominal is not None:
+                        nominal[ticker] = close.reindex(date_index)
                 series.name = ticker
                 retrieved[ticker] = series
                 continue
@@ -379,7 +393,13 @@ def attempt_fallbacks(
         except Exception as e:
             logging.warning(f"Failed to fetch {ticker} from primary source: {e}")
 
-        stooq_series = fetch_stooq_price(fetch_symbol, start=start, end=end)
+        # A feed with an unspecified dividend basis cannot replace the
+        # adjusted total-return comparators.
+        stooq_series = (
+            None
+            if ticker in TOTAL_RETURN_PROXIES
+            else fetch_stooq_price(fetch_symbol, start=start, end=end)
+        )
         if stooq_series is not None:
             retrieved[ticker] = stooq_series.rename(ticker)
         else:
@@ -997,7 +1017,7 @@ def select_live_and_frozen_tickers(
     live_fetch: List[str] = []
     frozen_closed: List[str] = []
     for ticker in unique_tickers:
-        if ticker in BENCHMARK_TICKERS:
+        if ticker in BENCHMARK_TICKERS or ticker in TOTAL_RETURN_PROXIES:
             live_fetch.append(ticker)
         elif ticker in delisted_tickers:
             continue
@@ -1067,6 +1087,23 @@ def forward_fill_prices(price_df: pd.DataFrame) -> pd.DataFrame:
     return price_df.ffill().bfill()
 
 
+def archive_closes(
+    nominal: dict[str, pd.Series], transactions: list[str], prices: pd.DataFrame, path: Path
+) -> None:
+    """Keep the original split-only quotes for traded names, including frozen histories."""
+    current = pd.DataFrame(
+        {t: nominal[t] for t in transactions if t in nominal}, index=prices.index
+    )
+    if current.empty:
+        return
+    if path.exists():
+        prior = pd.read_parquet(path)
+        frozen = prior.columns.intersection(transactions).difference(current.columns)
+        current = current.join(prior[frozen])
+    current = current.where(prices.reindex_like(current).notna())
+    current.sort_index(axis=1).to_parquet(path)
+
+
 def write_prices(price_df: pd.DataFrame) -> None:
     try:
         price_df.to_parquet(HISTORICAL_PRICES_PATH)
@@ -1127,7 +1164,7 @@ def main() -> None:
     transaction_tickers = (
         transactions['security'].dropna().astype(str).str.upper().unique().tolist()
     )
-    unique_tickers = sorted(set(transaction_tickers + BENCHMARK_TICKERS))
+    unique_tickers = sorted(set(transaction_tickers + BENCHMARK_TICKERS + TOTAL_RETURN_PROXIES))
     delisted_in_portfolio = [t for t in unique_tickers if t in DELISTED_TICKERS]
 
     base_prices = pd.DataFrame(index=date_index)
@@ -1154,9 +1191,12 @@ def main() -> None:
     preserved_tickers: List[str] = []
 
     for attempt in range(1, ROLLOVER_MAX_ATTEMPTS + 1):
-        base_prices, successes, failures = fetch_yfinance_prices(live_tickers, date_index)
+        nominal: dict[str, pd.Series] = {}
+        base_prices, successes, failures = fetch_yfinance_prices(
+            live_tickers, date_index, nominal=nominal
+        )
         print(f'yfinance success: {len(successes)} tickers, failures: {len(failures)} tickers')
-        fallback_data = attempt_fallbacks(failures, date_index, start, end)
+        fallback_data = attempt_fallbacks(failures, date_index, start, end, nominal)
         combined_raw = combine_prices(base_prices, fallback_data, overrides, date_index)
         combined_raw, preserved_tickers = preserve_existing_history(
             combined_raw,
@@ -1203,6 +1243,15 @@ def main() -> None:
     if override_tickers:
         print(f'Overrides available for tickers: {override_tickers}')
 
+    # A price backstop may have replaced a repeated or stale vendor tail.
+    for symbol in preserved_tickers:
+        nominal.pop(symbol, None)
+    for symbol, close in nominal.items():
+        source = fallback_data[symbol] if symbol in fallback_data else base_prices[symbol]
+        nominal[symbol] = close.where(source.eq(combined_raw[symbol]))
+    archive_closes(
+        nominal, transaction_tickers, combined_raw, CHECKPOINT_DIR / "quoted_closes.parquet"
+    )
     write_raw_json_prices(combined_raw)
 
     combined = forward_fill_prices(combined_raw)

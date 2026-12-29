@@ -24,6 +24,7 @@ import numpy as np
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import load_analysis_universe
+from scripts.analysis.daily_bars import completed_closes, journal_window
 from scripts.analysis.factor_attribution import (
     DEFAULT_CACHE_DIR,
     DEFAULT_PERF_PATH,
@@ -31,6 +32,7 @@ from scripts.analysis.factor_attribution import (
     load_or_fetch_factors,
     load_portfolio_monthly_returns,
 )
+from scripts.analysis.valuation_outcomes import _session
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -177,6 +179,7 @@ def _journal_direction(action: str) -> str | None:
 
 def _collect_journal_index(
     configs: dict[str, dict[str, Any]],
+    cutoff: datetime.date | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     by_id: dict[str, dict[str, Any]] = {}
     by_ticker: dict[str, list[dict[str, Any]]] = {}
@@ -189,7 +192,7 @@ def _collect_journal_index(
                 continue
             dt = _parse_date(str(entry.get("date") or ""))
             action = str(entry.get("action") or "").strip().upper()
-            if dt is None or not action:
+            if dt is None or not action or (cutoff is not None and dt > cutoff):
                 continue
             jid = str(entry.get("decision_id") or "").strip() or f"{sym}:{dt.isoformat()}:{action}"
             rec = {
@@ -260,20 +263,6 @@ def _sorted_price_points(price_map: Any) -> list[tuple[datetime.date, float]]:
     return out
 
 
-def _price_on_or_near(
-    points: list[tuple[datetime.date, float]],
-    target: datetime.date,
-    *,
-    max_lag_days: int = 10,
-) -> float | None:
-    best: tuple[int, float] | None = None
-    for dt, price in points:
-        delta = (dt - target).days
-        if 0 <= delta <= max_lag_days and (best is None or delta < best[0]):
-            best = (delta, price)
-    return best[1] if best is not None else None
-
-
 def _matched_returns(
     fill: dict[str, Any],
     prices: dict[datetime.date, float],
@@ -281,18 +270,21 @@ def _matched_returns(
 ) -> tuple[float | None, float | None, datetime.date | None]:
     """Compare matched closes over a fixed horizon. Selling reallocates to VT."""
     start = fill["tradeDate"]
-    if start not in prices or start not in benchmark:
+    if (
+        start.year < 2022
+        or _session(start) != start
+        or start not in prices
+        or start not in benchmark
+    ):
         return None, None, None
-    for offset in range(365, 373):
-        end = start + datetime.timedelta(days=offset)
-        if end not in prices or end not in benchmark or end.weekday() >= 5:
-            continue
-        asset_return = prices[end] / prices[start] - 1.0
-        benchmark_return = benchmark[end] / benchmark[start] - 1.0
-        if fill["side"] == "Buy":
-            return asset_return, benchmark_return, end
-        return benchmark_return, asset_return, end
-    return None, None, None
+    end = _session(start + datetime.timedelta(days=365))
+    if end not in prices or end not in benchmark:
+        return None, None, None
+    asset_return = prices[end] / prices[start] - 1.0
+    benchmark_return = benchmark[end] / benchmark[start] - 1.0
+    if fill["side"] == "Buy":
+        return asset_return, benchmark_return, end
+    return benchmark_return, asset_return, end
 
 
 def _summarize_fill_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -325,6 +317,7 @@ def _evaluate_sizing_discipline(
     analysis_dir: Path,
     *,
     ticker_filter: str | None = None,
+    cutoff: datetime.date,
 ) -> dict[str, Any]:
     target = ticker_filter.strip().upper() if ticker_filter else None
     rows: list[dict[str, Any]] = []
@@ -332,13 +325,7 @@ def _evaluate_sizing_discipline(
         if target and sym != target:
             continue
         hist_raw = _load_json_dict(analysis_dir / f"{sym}.history.json")
-        hist_pts = _sorted_price_points(
-            {
-                str(p["d"]): p["c"]
-                for p in (hist_raw.get("prices") or [])
-                if isinstance(p, dict) and p.get("d") and p.get("c") is not None
-            }
-        )
+        closes = completed_closes(hist_raw, sym, cutoff)
         for entry in cfg.get("decision_journal") or []:
             if not isinstance(entry, dict):
                 continue
@@ -353,18 +340,17 @@ def _evaluate_sizing_discipline(
             if not (is_trim or is_override):
                 continue
             dt = _parse_date(str(entry.get("date") or ""))
-            fwd: float | None = None
-            if dt is not None and len(hist_pts) >= 2:
-                entry_px = _price_on_or_near(hist_pts, dt, max_lag_days=14)
-                if entry_px is not None and entry_px > 0:
-                    fwd = round(hist_pts[-1][1] / entry_px - 1.0, 4)
+            if dt is not None and dt > cutoff:
+                continue
+            window = journal_window(closes, dt, cutoff) if dt else {"status": "bad_date"}
             rows.append(
                 {
                     "ticker": sym,
                     "date": str(entry.get("date") or ""),
                     "action": action,
                     "classification": "trim_or_exit" if is_trim else "cap_override",
-                    "forwardReturn": fwd,
+                    "forwardReturn": None,
+                    **window,
                 }
             )
     return {
@@ -377,11 +363,13 @@ def _evaluate_sizing_discipline(
 def _load_offline_factor_context(
     perf_path: Path,
     factors_csv: Path,
+    cutoff: datetime.date,
 ) -> dict[str, Any] | None:
     if not perf_path.is_file() or not factors_csv.is_file():
         return None
     try:
         port_m = load_portfolio_monthly_returns(perf_path, series_key="^LZ")
+        port_m = port_m.loc[port_m.index < cutoff.strftime("%Y-%m")]
         factors_df = load_or_fetch_factors(
             cache_dir=DEFAULT_CACHE_DIR, offline=True, factors_csv=factors_csv
         )
@@ -412,8 +400,10 @@ def analyze_decision_attribution(
     factors_csv: Path = DEFAULT_FACTORS_CSV,
     perf_path: Path | None = None,
     ticker: str | None = None,
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any]:
     """Join transactions, decision_journal entries, VT benchmarks, and offline FKP factors."""
+    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
     fund_file = root_data_dir / "fund_data.json"
     holdings_file = root_data_dir / "holdings_details.json"
     configs, _fund_data, _holdings = load_analysis_universe(
@@ -427,17 +417,21 @@ def analyze_decision_attribution(
         tracked_symbols=tracked_symbols,
         ticker_filter=ticker,
     )
-    by_id, by_ticker = _collect_journal_index(configs)
+    by_id, by_ticker = _collect_journal_index(configs, cutoff)
 
     hist_prices = _load_json_dict(root_data_dir / "historical_prices.json")
-    vt_points = dict(_sorted_price_points(hist_prices.get("VT")))
+    vt_points = {d: p for d, p in _sorted_price_points(hist_prices.get("VT")) if d <= cutoff}
     points_cache: dict[str, dict[datetime.date, float]] = {}
 
     joined_rows: list[dict[str, Any]] = []
     for fill in fills:
+        if fill["tradeDate"] > cutoff:
+            continue
         sym = fill["ticker"]
         if sym not in points_cache:
-            points_cache[sym] = dict(_sorted_price_points(hist_prices.get(sym)))
+            points_cache[sym] = {
+                d: p for d, p in _sorted_price_points(hist_prices.get(sym)) if d <= cutoff
+            }
         fill_ret, vt_ret, end = _matched_returns(fill, points_cache[sym], vt_points)
         excess_vs_vt = fill_ret - vt_ret if fill_ret is not None and vt_ret is not None else None
 
@@ -483,6 +477,7 @@ def analyze_decision_attribution(
         resolved_perf = DEFAULT_PERF_PATH
 
     return {
+        "asOf": cutoff.isoformat(),
         "tickerFilter": ticker.strip().upper() if ticker else None,
         "summary": _summarize_fill_group(parents),
         "trackedFillCount": len(joined_rows),
@@ -491,9 +486,9 @@ def analyze_decision_attribution(
         "byMatchMode": by_match_mode,
         "byTicker": by_sym,
         "sizingDiscipline": _evaluate_sizing_discipline(
-            configs, analysis_dir, ticker_filter=ticker
+            configs, analysis_dir, ticker_filter=ticker, cutoff=cutoff
         ),
-        "factorContext": _load_offline_factor_context(resolved_perf, factors_csv),
+        "factorContext": _load_offline_factor_context(resolved_perf, factors_csv, cutoff),
         "fills": joined_rows,
     }
 
@@ -558,6 +553,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
     parser.add_argument("--factors-csv", type=Path, default=DEFAULT_FACTORS_CSV)
     parser.add_argument("--perf-path", type=Path, default=None)
+    parser.add_argument("--as-of", type=datetime.date.fromisoformat)
     parser.add_argument("--json", action="store_true")
     return parser
 
@@ -571,6 +567,7 @@ def main(argv: list[str] | None = None) -> int:
         factors_csv=args.factors_csv,
         perf_path=args.perf_path,
         ticker=args.ticker,
+        as_of=args.as_of,
     )
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))

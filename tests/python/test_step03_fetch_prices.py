@@ -1235,3 +1235,33 @@ def test_existing_yahoo_dividend_adjustment_is_not_applied_twice():
 
     assert applied == []
     assert adjusted.equals(already_adjusted)
+
+
+def test_keep_nominal_quotes_separate_from_adjusted_prices(tmp_path):
+    frame = _batch_frame({"A": [9.0, 9.0, 9.0]})
+    frame[("Close", "A")] = [10.0, 10.0, 9.0]
+    raw = {}
+    with patch.object(step03.yf, "download", return_value=frame):
+        prices, _, _ = step03.fetch_yfinance_prices(["A"], DATE_INDEX, nominal=raw)
+    assert prices.A.tolist() == [9, 9, 9]
+    path = tmp_path / "prices.parquet"
+    step03.archive_closes(raw, ["A"], prices, path)
+    assert pd.read_parquet(path).A.tolist() == [10, 10, 9]
+    step03.archive_closes({"B": raw["A"]}, ["A", "B"], prices.assign(B=prices.A), path)
+    assert pd.read_parquet(path).columns.tolist() == ["A", "B"]
+
+
+def test_individual_fallback_captures_nominal_quote_and_demands_adjusted_proxy():
+    frame = pd.DataFrame({"Close": [10, 10, 9], "Adj Close": [9, 9, 9]}, index=DATE_INDEX)
+    quoted = {}
+    with (
+        patch.object(step03.yf, "Ticker") as provider,
+        patch.object(step03, "fetch_stooq_price") as stooq,
+    ):
+        provider.return_value.history.side_effect = [frame, frame[["Close"]]]
+        prices = step03.attempt_fallbacks(
+            ["A", "SPY"], DATE_INDEX, DATE_INDEX[0], DATE_INDEX[-1], quoted
+        )
+    stooq.assert_not_called()
+    assert prices["A"].tolist() == [9, 9, 9] and "SPY" not in prices
+    assert quoted["A"].tolist() == [10, 10, 9]

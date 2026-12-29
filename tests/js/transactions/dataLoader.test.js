@@ -155,10 +155,10 @@ describe('dataLoader basic history loaders', () => {
                 if (failUrls.some((f) => target.includes(f))) {
                     return Promise.resolve({ ok: false, status: 404 });
                 }
-                if (target.includes('/historical_prices/index.json')) {
+                if (target.includes('/historical_prices/held/index.json')) {
                     return Promise.resolve(createMockResponse(manifest));
                 }
-                if (target.endsWith('/data/historical_prices.json')) {
+                if (target.endsWith('/data/checkpoints/holding_closes.json')) {
                     return Promise.resolve(createMockResponse(monolith));
                 }
                 const file = target.split('/').pop();
@@ -305,7 +305,7 @@ describe('dataLoader basic history loaders', () => {
             mockFetch.mockImplementation((url, options) => {
                 const target = String(url);
                 calls.push({ url: target, options });
-                if (target.includes('/historical_prices/index.json')) {
+                if (target.includes('/historical_prices/held/index.json')) {
                     return Promise.resolve(createMockResponse(manifest));
                 }
                 const file = target.split('/').pop();
@@ -322,7 +322,9 @@ describe('dataLoader basic history loaders', () => {
             expect(Object.keys(shardResolvers).sort()).toEqual(
                 [`${fileA}.json`, `${fileB}.json`].sort()
             );
-            expect(calls.some((c) => c.url.endsWith('/data/historical_prices.json'))).toBe(false);
+            expect(calls.some((c) => c.url.endsWith('/data/checkpoints/holding_closes.json'))).toBe(
+                false
+            );
             shardResolvers[`${fileA}.json`]();
             shardResolvers[`${fileB}.json`]();
             await promise;
@@ -378,7 +380,9 @@ describe('dataLoader basic history loaders', () => {
             await loadModule();
             await loadHistoricalPrices([{ security: 'AAPL' }]);
             expect(transactionState.historicalPrices.AAPL).toEqual({ '2024-01-01': 150 });
-            expect(calls.some((c) => c.url.endsWith('/data/historical_prices.json'))).toBe(true);
+            expect(calls.some((c) => c.url.endsWith('/data/checkpoints/holding_closes.json'))).toBe(
+                true
+            );
         });
 
         it('treats a symbol absent from a valid manifest as no-data without fallback', async () => {
@@ -389,7 +393,9 @@ describe('dataLoader basic history loaders', () => {
             await loadModule();
             await loadHistoricalPrices([{ security: 'TSLA' }]);
             expect(transactionState.historicalPrices.TSLA).toBeUndefined();
-            expect(calls.some((c) => c.url.endsWith('/data/historical_prices.json'))).toBe(false);
+            expect(calls.some((c) => c.url.endsWith('/data/checkpoints/holding_closes.json'))).toBe(
+                false
+            );
         });
 
         it('falls back to the monolith once when a referenced shard fails', async () => {
@@ -406,7 +412,7 @@ describe('dataLoader basic history loaders', () => {
             await loadHistoricalPrices([{ security: 'AAPL' }]);
             await loadHistoricalPrices([{ security: 'AAPL' }]);
             const monolithCalls = calls.filter((c) =>
-                c.url.endsWith('/data/historical_prices.json')
+                c.url.endsWith('/data/checkpoints/holding_closes.json')
             );
             expect(monolithCalls).toHaveLength(1);
             expect(transactionState.historicalPrices.AAPL).toEqual({ '2024-01-01': 150 });
@@ -576,7 +582,9 @@ describe('dataLoader basic history loaders', () => {
                 if (u.includes('performance_series.json')) {
                     return Promise.resolve(
                         createMockResponse({
-                            '^LZ': [{ date: '2024-12-03', value: 1.0 }],
+                            '^LZ': [
+                                { date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } },
+                            ],
                         })
                     );
                 }
@@ -667,10 +675,19 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('updates series if fetch succeeds and dates do not match', async () => {
-            const seriesMap = { '^LZ': [{ date: '2024-12-03', value: 1.0 }] };
-            const realtime = { balance: 105, date: '2024-12-04' };
+            const seriesMap = {
+                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+            };
+            const realtime = {
+                balance: 105,
+                date: '2024-12-04',
+                holdings: { AAPL: { shares: 1 } },
+                prices: { AAPL: 105 },
+            };
 
-            mockFetch.mockResolvedValueOnce(createMockResponse([{ value: 100 }]));
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([{ date: '2024-12-03', value: 100 }])
+            );
 
             await _estimateRealtimePerformance(seriesMap, realtime);
 
@@ -680,9 +697,16 @@ describe('dataLoader basic history loaders', () => {
 
         it('does not append if dates match', async () => {
             const seriesMap = { '^LZ': [{ date: '2024-12-04', value: 1.0 }] };
-            const realtime = { balance: 105, date: '2024-12-04' };
+            const realtime = {
+                balance: 105,
+                date: '2024-12-04',
+                holdings: { AAPL: { shares: 1 } },
+                prices: { AAPL: 105 },
+            };
 
-            mockFetch.mockResolvedValueOnce(createMockResponse([{ value: 100 }]));
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([{ date: '2024-12-03', value: 100 }])
+            );
 
             await _estimateRealtimePerformance(seriesMap, realtime);
 
@@ -690,8 +714,15 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('catches and logs error if balance series fetch fails', async () => {
-            const seriesMap = { '^LZ': [{ date: '2024-12-03', value: 1.0 }] };
-            const realtime = { balance: 105, date: '2024-12-04' };
+            const seriesMap = {
+                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+            };
+            const realtime = {
+                balance: 105,
+                date: '2024-12-04',
+                holdings: { AAPL: { shares: 1 } },
+                prices: { AAPL: 105 },
+            };
 
             mockFetch.mockRejectedValueOnce(new Error('Test Error'));
 
@@ -704,15 +735,65 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('handles usdOpen as object with USD property', async () => {
-            const seriesMap = { '^LZ': [{ date: '2024-12-03', value: 1.0 }] };
-            const realtime = { balance: 105, date: '2024-12-04' };
+            const seriesMap = {
+                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+            };
+            const realtime = {
+                balance: 105,
+                date: '2024-12-04',
+                holdings: { AAPL: { shares: 1 } },
+                prices: { AAPL: 105 },
+            };
 
-            mockFetch.mockResolvedValueOnce(createMockResponse({ USD: [{ value: 100 }] }));
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse({ USD: [{ date: '2024-12-03', value: 100 }] })
+            );
 
             await _estimateRealtimePerformance(seriesMap, realtime);
 
             expect(seriesMap['^LZ']).toHaveLength(2);
             expect(seriesMap['^LZ'][1].value).toBe(1.05);
+        });
+
+        it.each([
+            [{ AAPL: { shares: 2 } }, { AAPL: 105 }],
+            [{ AAPL: { shares: 1 } }, {}],
+            [
+                { AAPL: { shares: 1 }, XYZ: { shares: 1 } },
+                { AAPL: 105, XYZ: 10 },
+            ],
+        ])(
+            'withholds a live return for changed shares or missing quotes',
+            async (holdings, prices) => {
+                const seriesMap = {
+                    '^LZ': [{ date: '2024-12-03', value: 1, closingPrices: { AAPL: 100 } }],
+                };
+                mockFetch.mockResolvedValueOnce(
+                    createMockResponse([{ date: '2024-12-03', value: 100 }])
+                );
+                await _estimateRealtimePerformance(seriesMap, {
+                    date: '2024-12-04',
+                    balance: 210,
+                    holdings,
+                    prices,
+                });
+                expect(seriesMap['^LZ']).toHaveLength(1);
+            }
+        );
+
+        it('requires an opening USD mark on the settled close date', async () => {
+            const seriesMap = {
+                '^LZ': [{ date: '2024-12-03', value: 1, closingPrices: { AAPL: 100 } }],
+            };
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([{ date: '2024-12-02', value: 100 }])
+            );
+            await _estimateRealtimePerformance(seriesMap, {
+                date: '2024-12-04',
+                holdings: { AAPL: { shares: 1 } },
+                prices: { AAPL: 105 },
+            });
+            expect(seriesMap['^LZ']).toHaveLength(1);
         });
 
         it('does nothing if no realtime or no ^LZ series', async () => {
@@ -1536,7 +1617,7 @@ describe('dataLoader real-time integration', () => {
             expect(utilsModule.convertValueToCurrency(100, '2026-12-09', 'CNY')).toBe(725);
         });
 
-        it('_estimateRealtimePerformance updates same-date ^LZ point using prior close baseline', async () => {
+        it('_estimateRealtimePerformance preserves a settled same-date ^LZ point', async () => {
             mockFetch.mockImplementation((url) => {
                 if (url.includes('balance_series')) {
                     return Promise.resolve(
@@ -1563,7 +1644,7 @@ describe('dataLoader real-time integration', () => {
                 balance: 1100,
             });
             expect(seriesMap['^LZ']).toHaveLength(2);
-            expect(seriesMap['^LZ'][1].value).toBeCloseTo(1.1, 6);
+            expect(seriesMap['^LZ'][1].value).toBeCloseTo(1.05, 6);
         });
     });
 
@@ -1685,10 +1766,18 @@ describe('dataLoader real-time integration', () => {
             expect(changed).toBe(true);
             expect(seriesMap['^GSPC']).toEqual([
                 { date: '2026-12-18', value: 2.0 },
-                { date: '2026-12-21', value: 2.02 },
+                { date: '2026-12-21', value: 2.02, provisional: true },
             ]);
             // Same-date Asian update anchors on 2026-12-17, not forward-filled 2026-12-18
             expect(seriesMap['^N225'][1].value).toBeCloseTo(2.525, 6);
+            expect(
+                _mergeRealtimeBenchmarks(seriesMap, {
+                    '^N225': { price: 39780, prevClose: 39000, date: '2026-12-18' },
+                    '^GSPC': { price: Infinity, prevClose: 6000, date: '2026-12-21' },
+                })
+            ).toBe(true);
+            expect(seriesMap['^N225'][1]).toMatchObject({ settledValue: 2.5 });
+            expect(seriesMap['^GSPC'][1].value).toBe(2.02);
             expect(seriesMap['^HSI']).toEqual([{ date: '2026-12-18', value: 0.9 }]);
             expect(seriesMap['^SSEC']).toEqual([{ date: '2026-12-18', value: 1.2 }]);
         });

@@ -300,7 +300,8 @@ describe('Contribution Chart Renderer Cache', () => {
         expect(buildFilteredBalanceSeries).toHaveBeenCalledWith(
             transactionState.filteredTransactions,
             { ANET: { '2024-01-01': 100 } },
-            transactionState.splitHistory
+            transactionState.splitHistory,
+            { settledOnly: true }
         );
     });
 

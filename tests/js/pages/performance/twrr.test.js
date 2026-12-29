@@ -48,9 +48,15 @@ describe('twrr.js', () => {
         expect(mockPlotlyReact).toHaveBeenCalledWith(
             container,
             fakeData,
-            expect.any(Object),
+            expect.objectContaining({
+                legend: expect.objectContaining({ orientation: 'h', y: expect.any(Number) }),
+                yaxis: expect.objectContaining({
+                    title: expect.objectContaining({ text: expect.stringContaining('100') }),
+                }),
+            }),
             expect.any(Object)
         );
+        expect(mockPlotlyReact.mock.calls[0][2].legend.y).toBeLessThan(0);
     });
 
     it('fails silently on network error', async () => {

@@ -280,7 +280,7 @@ def report(root: Path, command: str, value: str, as_of: str | None = None) -> Ro
         cfg = next((c for c in request["configs"] if c["symbol"] == symbol), None)
         if cfg is None:
             raise ValueError(f"Unknown published ticker: {symbol}")
-        rows = evaluate(root, dict(request, configs=[cfg]))
+        rows = evaluate(root, dict(request, configs=[cfg], sensitivity=True))
         return dict(meta, **explain(cfg, rows[symbol]))
     commit = ancestor(root, value)
     before = baseline(root, commit, request)

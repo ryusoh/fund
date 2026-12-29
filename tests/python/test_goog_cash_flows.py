@@ -314,7 +314,8 @@ def test_dashboard_matches_independent_ten_path_valuation():
         value * (1.003 / 1.065) ** 5, abs=0.0001
     )
     assert config["derived"]["expectedCagr"] == round((value / 289.2) ** 0.2 * 1.003 - 1, 4)
-    assert config["derived"]["kelly"] == dict(fullKelly=0.2367, scaledKelly=0.0829)
+    # A 64-node lognormal integral at total volatility 0.3422 gives 0.268262.
+    assert config["derived"]["kelly"] == dict(fullKelly=0.2683, scaledKelly=0.0939)
 
 
 @pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)

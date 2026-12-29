@@ -406,4 +406,32 @@ describe('calculations.js', () => {
             transactionId: 1,
         });
     });
+
+    test('separates net funding from fee-inclusive internal settlement and FIFO', () => {
+        const header = 'Trade Date,Order Type,Security,Quantity,Executed Price,Cashflow Type,Fee';
+        const trades = parseCSV(
+            [
+                header,
+                '2026-03-02,Buy,ETF,10,10,External,1',
+                '2026-03-03,Sell,ETF,10,12,,2',
+                '2026-03-04,Buy,ETF,1,10,Internal,0.5',
+                '2026-03-05,Buy,ETF,1,0,,2',
+            ].join('\n')
+        );
+        expect(trades.map((t) => t.netAmount)).toEqual(['101', '-118', '0', '0']);
+        expect(trades[2].internalCash).toBe(-10.5);
+        const { lots: newLots } = applyTransactionFIFO([], trades[0], []);
+        expect(applyTransactionFIFO(newLots, trades[1], []).realizedGainDelta).toBeCloseTo(17);
+        for (const bad of ['External,-1', 'Internal,NaN', 'Wrong,0']) {
+            expect(() => parseCSV(header + '\n2026-03-02,Buy,ETF,1,10,' + bad)).toThrow(
+                'Invalid fee'
+            );
+        }
+    });
+
+    test('invalidates split assumptions when the split ledger is replaced', () => {
+        const splits = [{ symbol: 'ABC', splitDate: '2026-03-04', splitMultiplier: 2 }];
+        expect(getSplitAdjustment(splits, 'ABC', '2026-03-03')).toBe(2);
+        expect(getSplitAdjustment([], 'ABC', '2026-03-03')).toBe(1);
+    });
 });

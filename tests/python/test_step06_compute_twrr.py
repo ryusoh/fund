@@ -66,19 +66,52 @@ def test_load_series_rejects_missing_required_column(
         step06.load_series()
 
 
-def test_load_series_aligns_cashflow_only_dates_to_the_union(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    market = pd.DataFrame(
-        {'market_value': [100.0, 120.0]}, index=pd.to_datetime(['2024-01-01', '2024-01-03'])
+def test_load_series_requires_contemporaneous_marks_and_gross_flows(tmp_path, monkeypatch):
+    dates = pd.date_range("2024-01-01", periods=3)
+    mv = pd.DataFrame({"market_value": [100, 150, 0], "income": [0, 0, 3]}, index=dates)
+    cf = pd.DataFrame(
+        {
+            "cashflow": [-50, 162],
+            "contribution": [50, 0],
+            "withdrawal": [0, 162],
+            "internal_cash": [0, 0],
+        },
+        index=dates[1:],
     )
-    cashflow = pd.DataFrame({'cashflow': [-10.0]}, index=pd.to_datetime(['2024-01-02']))
-    _patch_series_files(tmp_path, monkeypatch, market, cashflow)
+    _patch_series_files(tmp_path, monkeypatch, mv, cf)
+    nav = step06.compute_twrr(**step06.load_series())
+    assert nav.tolist() == pytest.approx([1, 1, 1.1])
+    _patch_series_files(tmp_path, monkeypatch, mv.drop(index=dates[1]), cf)
+    with pytest.raises(ValueError, match="market value"):
+        step06.load_series()
+    _patch_series_files(tmp_path, monkeypatch, mv, cf[["cashflow"]])
+    with pytest.raises(ValueError, match="step-05"):
+        step06.load_series()
 
-    market_value, daily_cashflow = step06.load_series()
 
-    assert market_value.tolist() == [100.0, 100.0, 120.0]
-    assert daily_cashflow.tolist() == [0.0, -10.0, 0.0]
+@pytest.mark.parametrize(
+    ("mv", "cf"),
+    [
+        ([100, float("nan")], [0, 0]),
+        ([100, 1], [0, float("inf")]),
+        ([100, -1], [0, 0]),
+        ([0, 1], [0, 0]),
+        ([0, 0], [0, 2]),
+        ([1, 2], [0]),
+    ],
+)
+def test_rejects_unknown_returns(mv, cf):
+    with pytest.raises(ValueError):
+        step06.compute_twrr(pd.Series(mv), pd.Series(cf))
+
+
+def test_no_exposure_is_flat_and_mismatched_legs_fail():
+    mv = pd.Series([100, 0, 0, 100])
+    cf = pd.Series([-100, 110, 0, -100])
+    assert step06.compute_twrr(mv, cf).tolist() == pytest.approx([1, 1.1, 1.1, 1.1])
+    for withdrawal in [None, -cf, cf * 0]:
+        with pytest.raises(ValueError):
+            step06.compute_twrr(mv, cf, contribution=mv, withdrawal=withdrawal)
 
 
 def test_compute_twrr_rejects_empty_market_value_series() -> None:

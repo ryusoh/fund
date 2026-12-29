@@ -84,7 +84,7 @@ describe('snapshots.js', () => {
 
     describe('getYieldSnapshotLine', () => {
         const EXPECTED_NOTE =
-            '\nNote: Early period yields may appear inflated due to the smaller portfolio base and TTM dividend proxy.';
+            '\nGross amounts use ex-dates. Payment dates and withholding can differ.';
 
         it('returns proper text with USD currency', async () => {
             jest.mocked(loadYieldData).mockResolvedValue([
@@ -94,7 +94,7 @@ describe('snapshots.js', () => {
 
             const result = await getYieldSnapshotLine();
             expect(result).toBe(
-                'Forward Yield: 3.00% (Range: 2.50% - 3.00%)\nTTM Dividend Income: 1500 USD formatted' +
+                'Indicated yield 3.00% (range 2.50% - 3.00%)\nGross income (365 days) 1500 USD formatted' +
                     EXPECTED_NOTE
             );
         });
@@ -110,7 +110,7 @@ describe('snapshots.js', () => {
             const result = await getYieldSnapshotLine();
             // 1500 * 2 = 3000 because of the mock converter
             expect(result).toBe(
-                'Forward Yield: 3.00% (Range: 2.50% - 3.00%)\nTTM Dividend Income: 3000 EUR formatted' +
+                'Indicated yield 3.00% (range 2.50% - 3.00%)\nGross income (365 days) 3000 EUR formatted' +
                     EXPECTED_NOTE
             );
         });
@@ -127,7 +127,7 @@ describe('snapshots.js', () => {
             const result = await getYieldSnapshotLine();
             // Only the second item is in range
             expect(result).toBe(
-                'Forward Yield: 3.00% (Range: 3.00% - 3.00%)\nTTM Dividend Income: 1500 USD formatted' +
+                'Indicated yield 3.00% (range 3.00% - 3.00%)\nGross income (365 days) 1500 USD formatted' +
                     EXPECTED_NOTE
             );
         });
@@ -440,7 +440,9 @@ describe('getContributionSummaryText', () => {
         const text = await getContributionSummaryText();
 
         expect(loadHistoricalPrices).toHaveBeenCalledWith([{ security: 'AAPL' }]);
-        expect(buildFilteredBalanceSeries).toHaveBeenCalledWith([{ security: 'AAPL' }], {}, []);
+        expect(buildFilteredBalanceSeries).toHaveBeenCalledWith([{ security: 'AAPL' }], {}, [], {
+            settledOnly: true,
+        });
         expect(text).toContain('Contribution');
     });
 

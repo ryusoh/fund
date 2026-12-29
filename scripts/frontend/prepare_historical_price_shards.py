@@ -1,8 +1,7 @@
-"""Generate per-ticker price shards from the raw historical prices monolith.
+"""Generate per-ticker price shards for the filtered balance chart.
 
-The raw ``data/historical_prices.json`` monolith is the only exact source of
-the frontend's missing-date semantics (the Parquet pipeline forward/back-fills,
-so it cannot reproduce them). This script splits the monolith into one compact
+The committed holding closes use split-only price units and cover every held day.
+The chart needs the same dollar marks as the daily portfolio ledger. Write one
 JSON shard per symbol, named by the SHA-256 of its exact bytes, plus an
 ``index.json`` manifest written last so clients can discover shards.
 
@@ -17,8 +16,8 @@ import math
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-DEFAULT_SOURCE = 'data/historical_prices.json'
-DEFAULT_OUTPUT_DIR = 'data/historical_prices'
+DEFAULT_SOURCE = 'data/checkpoints/holding_closes.json'
+DEFAULT_OUTPUT_DIR = 'data/historical_prices/held'
 
 
 def _validate_price_map(symbol, date_map):

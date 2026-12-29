@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,7 +14,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from utils import append_changelog_entry
+
+from scripts.figures.generate_yield_data import build_ledger, write_yield_data
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -20,6 +25,7 @@ CHECKPOINT_DIR = DATA_DIR / 'checkpoints'
 TRANSACTIONS_PATH = CHECKPOINT_DIR / 'transactions_with_splits.parquet'
 PRICES_PATH = DATA_DIR / 'historical_prices.parquet'
 HOLDINGS_PATH = CHECKPOINT_DIR / 'holdings_daily.parquet'
+HELD_CLOSES_PATH = CHECKPOINT_DIR / 'holding_closes.json'
 MARKET_VALUE_PATH = DATA_DIR / 'daily_market_value.parquet'
 
 STEP_NAME = 'step-04_holdings'
@@ -82,6 +88,8 @@ def build_holdings(transactions: pd.DataFrame, date_index: pd.DatetimeIndex) -> 
         raise ValueError(f'order_type must be BUY or SELL; got {invalid!r}.')
 
     quantity = pd.to_numeric(transactions['adjusted_quantity'], errors='raise')
+    if not np.isfinite(quantity.to_numpy(dtype=float)).all() or (quantity < 0).any():
+        raise ValueError("Adjusted quantities must be finite and nonnegative.")
     signed_quantity = quantity.where(order_type == 'BUY', -quantity)
 
     delta = transactions.assign(trade_date=trade_dates, delta_quantity=signed_quantity)
@@ -121,8 +129,17 @@ def compute_market_value(holdings: pd.DataFrame, prices: pd.DataFrame) -> pd.Ser
     return market_values.sum(axis=1)
 
 
+def holding_closes(holdings: pd.DataFrame, marks: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """Sparse split-only prices for charts. Limit the export to actual held dates."""
+    selected = marks.where(holdings > 0.01)
+    selected.index = selected.index.strftime("%Y-%m-%d")
+    return {sym: selected[sym].dropna().to_dict() for sym in holdings}
+
+
 def write_holdings(holdings: pd.DataFrame) -> None:
     try:
+        if HOLDINGS_PATH.exists() and pd.read_parquet(HOLDINGS_PATH).equals(holdings):
+            return
         holdings.to_parquet(HOLDINGS_PATH)
     except ImportError as exc:
         raise RuntimeError(
@@ -131,8 +148,8 @@ def write_holdings(holdings: pd.DataFrame) -> None:
     print(f'Holdings checkpoint written to {HOLDINGS_PATH}')
 
 
-def write_market_value(portfolio_mv: pd.Series) -> None:
-    df = portfolio_mv.to_frame(name='market_value')
+def write_market_value(portfolio_mv: pd.Series, income: pd.Series) -> None:
+    df = pd.DataFrame({"market_value": portfolio_mv, "income": income})
     try:
         df.to_parquet(MARKET_VALUE_PATH)
     except ImportError as exc:
@@ -173,13 +190,25 @@ def main() -> None:
     date_index = pd.date_range(start=start_date, end=end_date, freq='D')
 
     holdings = build_holdings(transactions, date_index)
-    portfolio_mv = compute_market_value(holdings, prices)
+    # Reject incomplete checkpoints before starting any dividend refresh.
+    compute_market_value(holdings, prices)
+    marks, income, payments = build_ledger(
+        holdings, prices, offline=os.getenv("TWRR_OFFLINE") == "1"
+    )
+    portfolio_mv = compute_market_value(holdings, marks)
+    closes = holding_closes(holdings, marks)
     write_holdings(holdings)
-    write_market_value(portfolio_mv)
+    HELD_CLOSES_PATH.write_text(
+        json.dumps(closes, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8"
+    )
+    write_market_value(portfolio_mv, income.sum(axis=1))
+    write_yield_data(holdings, portfolio_mv, income, payments)
 
     artifacts = [
         f"./{HOLDINGS_PATH.relative_to(PROJECT_ROOT)}",
         f"./{MARKET_VALUE_PATH.relative_to(PROJECT_ROOT)}",
+        "./data/yield_data.json",
+        "./data/checkpoints/holding_closes.json",
     ]
     update_status(artifacts, 'Computed daily holdings and market value series.')
     append_changelog_entry(STEP_NAME, artifacts)

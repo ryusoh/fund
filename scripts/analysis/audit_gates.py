@@ -20,7 +20,8 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import DEFAULT_RISK_FREE_RATE, load_analysis_universe
-from scripts.analysis.calibration_report import build_calibration_report, is_scorable_forecast
+from scripts.analysis.calibration_report import build_calibration_report
+from scripts.analysis.daily_bars import completed_closes, journal_window
 from scripts.analysis.risk_alerts import (
     DEFAULT_POLICY_PATH,
     evaluate_calibration_alerts,
@@ -63,6 +64,7 @@ def audit_risk_free_rate(
     factors_csv: Path = DEFAULT_FACTORS_CSV,
     *,
     rf_drift_threshold: float = DEFAULT_RF_DRIFT_THRESHOLD,
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any]:
     """Compare DEFAULT_RISK_FREE_RATE against trailing 12M compounded Ken French RF."""
     if not factors_csv.is_file():
@@ -76,7 +78,8 @@ def audit_risk_free_rate(
             "detail": f"factor cache absent ({factors_csv}); run `make factor-attribution` offline to populate",
         }
 
-    valid_rows: list[tuple[str, float]] = []
+    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
+    valid_rows: dict[datetime.date, float] = {}
     with factors_csv.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         for row in reader:
@@ -85,11 +88,12 @@ def audit_risk_free_rate(
             if not raw_rf or not month:
                 continue
             try:
+                period = datetime.date.fromisoformat(f"{month}-01")
                 rf_val = float(raw_rf)
             except ValueError:
                 continue
-            if math.isfinite(rf_val) and rf_val > -1.0:
-                valid_rows.append((month, rf_val))
+            if period < cutoff.replace(day=1) and math.isfinite(rf_val) and rf_val > -1.0:
+                valid_rows[period] = rf_val
 
     if not valid_rows:
         return {
@@ -102,18 +106,15 @@ def audit_risk_free_rate(
             "detail": f"no valid RF rows in {factors_csv}",
         }
 
-    tail = valid_rows[-12:]
-    if len(tail) == 12:
-        compounded = 1.0
-        for _m, r in tail:
-            compounded *= 1.0 + r
-        realized_rf = compounded - 1.0
-    else:
-        realized_rf = (1.0 + tail[-1][1]) ** 12 - 1.0
-
+    period = max(valid_rows)
+    tail: list[float] = []
+    while period in valid_rows and len(tail) < 12:
+        tail.append(valid_rows[period])
+        period = (period - datetime.timedelta(days=1)).replace(day=1)
+    realized_rf = math.prod(1.0 + r for r in tail) ** (12 / len(tail)) - 1.0
     drift = realized_rf - DEFAULT_RISK_FREE_RATE
-    status = "WARN" if abs(drift) > rf_drift_threshold else "PASS"
-    latest_month = tail[-1][0]
+    status = "WARN" if len(tail) < 12 or abs(drift) > rf_drift_threshold else "PASS"
+    latest_month = max(valid_rows).strftime("%Y-%m")
     detail = (
         f"trailing {len(tail)}M annualized RF={realized_rf:.2%} (thru {latest_month}) vs "
         f"DEFAULT_RISK_FREE_RATE={DEFAULT_RISK_FREE_RATE:.2%} (drift={drift:+.2%})"
@@ -149,18 +150,7 @@ def audit_calibration_and_kelly(
         as_of=as_of,
     )
     cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
-    eligible_configs = {
-        sym: {
-            **cfg,
-            "predictions": [
-                p
-                for p in cfg.get("predictions") or []
-                if isinstance(p, dict) and is_scorable_forecast(p, cutoff)
-            ],
-        }
-        for sym, cfg in configs.items()
-    }
-    rot_alerts = evaluate_calibration_alerts(eligible_configs, policy)
+    rot_alerts = evaluate_calibration_alerts(configs, policy, as_of=cutoff)
 
     cal_cfg = policy.get("calibration") or {}
     rec_scale = float(cal_cfg.get("recommendedKellyScale", 0.35))
@@ -169,7 +159,8 @@ def audit_calibration_and_kelly(
 
     kelly_mismatches: list[dict[str, Any]] = []
     low_sample_kelly_advisories: list[dict[str, Any]] = []
-    portfolio_low_sample = bool(cal_report["portfolio"].get("lowSample"))
+    required_groups = max(1, int(cal_cfg.get("minResolved", 10)))
+    portfolio_low_sample = cal_report["portfolio"]["independentGroups"] < required_groups
     prob_tuple_counts: dict[tuple[float, ...], list[str]] = {}
 
     for sym, cfg in sorted(configs.items()):
@@ -223,7 +214,8 @@ def audit_calibration_and_kelly(
     status = (
         "WARN"
         if (
-            rot_alerts
+            portfolio_low_sample
+            or rot_alerts
             or kelly_mismatches
             or missing_checkpoints
             or low_sample_kelly_advisories
@@ -234,6 +226,10 @@ def audit_calibration_and_kelly(
     return {
         "status": status,
         "portfolio": cal_report["portfolio"],
+        "evidence": "INSUFFICIENT" if portfolio_low_sample else "MINIMUM_MET",
+        "minimumGroups": required_groups,
+        "openManual": sum(t["open"] for t in cal_report["perTicker"]),
+        "excludedResolutions": cal_report["excludedResolutions"],
         "checkpointSummary": cal_report.get("checkpointSummary"),
         "rotAlerts": rot_alerts,
         "kellyScaleMismatches": kelly_mismatches,
@@ -241,41 +237,6 @@ def audit_calibration_and_kelly(
         "scenarioProbMonoculture": monoculture,
         "missingCheckpointHoldings": missing_checkpoints,
     }
-
-
-def _parse_history_prices(history_path: Path) -> list[tuple[datetime.date, float]]:
-    raw = _load_json_dict(history_path)
-    if not raw:
-        return []
-    out: list[tuple[datetime.date, float]] = []
-    for row in raw.get("prices") or []:
-        if not isinstance(row, dict):
-            continue
-        d_str = str(row.get("d") or "")
-        close = _finite_float(row.get("c"))
-        if not d_str or close is None or close <= 0:
-            continue
-        try:
-            dt = datetime.date.fromisoformat(d_str)
-        except ValueError:
-            continue
-        out.append((dt, close))
-    out.sort(key=lambda item: item[0])
-    return out
-
-
-def _find_entry_close(
-    prices: list[tuple[datetime.date, float]],
-    target: datetime.date,
-    *,
-    max_lag_days: int = 14,
-) -> tuple[int, datetime.date, float] | None:
-    for idx, (dt, close) in enumerate(prices):
-        if dt >= target:
-            if (dt - target).days <= max_lag_days:
-                return idx, dt, close
-            return None
-    return None
 
 
 def _classify_action_direction(action: str) -> str | None:
@@ -302,7 +263,8 @@ def _summarize_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def _evaluate_journal_entry(
     sym: str,
     entry: dict[str, Any],
-    prices: list[tuple[datetime.date, float]],
+    prices: dict[datetime.date, float],
+    cutoff: datetime.date,
 ) -> tuple[dict[str, Any] | None, str | None]:
     action = str(entry.get("action") or "").strip().upper()
     direction = _classify_action_direction(action)
@@ -313,63 +275,90 @@ def _evaluate_journal_entry(
     except ValueError:
         return None, "bad_date"
 
-    found = _find_entry_close(prices, j_date)
-    if found is None or found[0] >= len(prices) - 1:
-        return None, "out_of_window"
-
-    idx, entry_dt, entry_close = found
-    latest_dt, latest_close = prices[-1]
-    fwd_ret = latest_close / entry_close - 1.0
-    ret_13w = round(prices[idx + 13][1] / entry_close - 1.0, 4) if idx + 13 < len(prices) else None
-    ret_26w = round(prices[idx + 26][1] / entry_close - 1.0, 4) if idx + 26 < len(prices) else None
-    hit = fwd_ret > 0 if direction == "bullish" else fwd_ret < 0
+    window = journal_window(prices, j_date, cutoff)
+    if window["status"] != "scored":
+        return None, window["status"]
+    change = window["latestClose"] - window["entryClose"]
     return (
         {
             "ticker": sym,
             "date": j_date.isoformat(),
             "action": action,
             "direction": direction,
-            "entryPriceDate": entry_dt.isoformat(),
-            "entryClose": entry_close,
-            "latestPriceDate": latest_dt.isoformat(),
-            "latestClose": latest_close,
-            "forwardReturn": round(fwd_ret, 4),
-            "return13w": ret_13w,
-            "return26w": ret_26w,
-            "hit": hit,
+            **window,
+            "hit": change > 0 if direction == "bullish" else change < 0,
         },
         None,
     )
 
 
-def audit_journal_outcomes(analysis_dir: Path = DEFAULT_ANALYSIS_DIR) -> dict[str, Any]:
-    """Evaluate directional hit rates of decision_journal actions against 2Y price histories."""
+def audit_journal_outcomes(
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR, *, as_of: datetime.date | None = None
+) -> dict[str, Any]:
+    """Evaluate price-only journal returns using the next session after each decision."""
+    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
     configs, _fund, _holdings = load_analysis_universe(analysis_dir)
     evaluated: list[dict[str, Any]] = []
     skipped_neutral = 0
-    skipped_window = 0
+    skipped: dict[str, int] = {}
 
     for sym, cfg in sorted(configs.items()):
         if not isinstance(cfg, dict):
             continue
-        prices = _parse_history_prices(analysis_dir / f"{sym}.history.json")
+        prices = completed_closes(
+            _load_json_dict(analysis_dir / f"{sym}.history.json") or {}, sym, cutoff
+        )
         for entry in cfg.get("decision_journal") or []:
             if not isinstance(entry, dict):
                 continue
-            row, skip_reason = _evaluate_journal_entry(sym, entry, prices)
+            row, skip_reason = _evaluate_journal_entry(sym, entry, prices, cutoff)
             if row is not None:
                 evaluated.append(row)
             elif skip_reason == "neutral":
                 skipped_neutral += 1
-            elif skip_reason == "out_of_window":
-                skipped_window += 1
+            elif skip_reason:
+                skipped[skip_reason] = skipped.get(skip_reason, 0) + 1
 
+    # Multiple notes may authorize the same next-session trade. An opposing
+    # pair at one close has no identifiable net call without execution data.
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in evaluated:
+        groups.setdefault((row["ticker"], row["entryPriceDate"]), []).append(row)
+    raw_count = len(evaluated)
+    evaluated = []
+    conflicted = 0
+    for rows in groups.values():
+        if len({entry["direction"] for entry in rows}) > 1:
+            conflicted += 1
+            continue
+        evaluated.append(dict(rows[0], journalEntries=len(rows)))
     bull_rows = [r for r in evaluated if r["direction"] == "bullish"]
     bear_rows = [r for r in evaluated if r["direction"] == "bearish"]
     return {
         "evaluatedCount": len(evaluated),
+        "eligibleNotes": raw_count,
+        "conflictingWindows": conflicted,
         "skippedNeutral": skipped_neutral,
-        "skippedOutOfWindow": skipped_window,
+        "skippedOutOfWindow": sum(skipped.values()),
+        "skippedReasons": skipped,
+        "basis": "One direction per ticker and next-session close, before dividends and costs. Opposing calls excluded. Horizons roll to the next session.",
+        "fixedHorizons": {
+            f"{weeks}w": _summarize_group(
+                [
+                    {
+                        "forwardReturn": ret,
+                        "hit": (
+                            r[f"return{weeks}wClose"] > r["entryClose"]
+                            if r["direction"] == "bullish"
+                            else r[f"return{weeks}wClose"] < r["entryClose"]
+                        ),
+                    }
+                    for r in evaluated
+                    if (ret := r[f"return{weeks}w"]) is not None
+                ]
+            )
+            for weeks in (13, 26)
+        },
         "overall": _summarize_group(evaluated),
         "bullish": _summarize_group(bull_rows),
         "bearish": _summarize_group(bear_rows),
@@ -420,14 +409,14 @@ def run_gate_audit(
 ) -> dict[str, Any]:
     """Run all quarterly gate-recalibration audits and return structured JSON."""
     today = as_of or datetime.datetime.now(datetime.timezone.utc).date()
-    rf_audit = audit_risk_free_rate(factors_csv, rf_drift_threshold=rf_drift_threshold)
+    rf_audit = audit_risk_free_rate(factors_csv, rf_drift_threshold=rf_drift_threshold, as_of=today)
     cal_audit = audit_calibration_and_kelly(
         analysis_dir=analysis_dir,
         root_data_dir=root_data_dir,
         policy_path=policy_path,
         as_of=today,
     )
-    journal_audit = audit_journal_outcomes(analysis_dir=analysis_dir)
+    journal_audit = audit_journal_outcomes(analysis_dir=analysis_dir, as_of=today)
     verifier_audit = audit_verifier_health(
         analysis_dir=analysis_dir,
         root_data_dir=root_data_dir,
@@ -468,6 +457,8 @@ def format_gate_audit(report: dict[str, Any]) -> str:
         f"1. Risk-Free Rate [{rf['status']}]: {rf['detail']}",
         (
             f"2. Calibration & Kelly [{cal['status']}]: resolved={port['count']} (manual), "
+            f"{cal['evidence']} groups={port['independentGroups']}/{cal['minimumGroups']}, "
+            f"open={cal['openManual']}, excluded={cal['excludedResolutions']}, "
             f"Brier={port['brierScore']}, BSS={port['brierSkillScore']}, "
             f"bias={_fmt_pct_or_na(port['meanBias'], signed=True)}, "
             f"rotAlerts={len(cal['rotAlerts'])}, "
@@ -476,7 +467,7 @@ def format_gate_audit(report: dict[str, Any]) -> str:
             f"missingCheckpoints={len(cal['missingCheckpointHoldings'])}"
         ),
         (
-            f"3. Journal Outcomes: evaluated={jr['evaluatedCount']} "
+            f"3. Journal Outcomes (one call per ticker and entry close, price only). 13w n={jr['fixedHorizons']['13w']['count']}, 26w n={jr['fixedHorizons']['26w']['count']}, evaluated={jr['evaluatedCount']}, notes={jr['eligibleNotes']}, conflicts={jr['conflictingWindows']} "
             f"(neutral_skipped={jr['skippedNeutral']}, out_of_window={jr['skippedOutOfWindow']}) | "
             f"overall hit={_fmt_pct_or_na(jr['overall']['hitRate'])} "
             f"avgFwd={_fmt_pct_or_na(jr['overall']['avgForwardReturn'], signed=True)} | "
@@ -504,7 +495,7 @@ def format_gate_audit(report: dict[str, Any]) -> str:
         rec = low_k[0]["recommendedKellyScale"]
         lines.append(
             f"   - Advisory: {len(low_k)} tickers run kellyScale > {rec:.2f} "
-            f"while manual resolved N={port['count']} is low-sample"
+            f"with only {port['independentGroups']} manual groups"
         )
     return "\n".join(lines) + "\n"
 

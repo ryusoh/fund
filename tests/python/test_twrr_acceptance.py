@@ -112,17 +112,9 @@ def _run_pipeline(transactions, prices_by_day, splits=None):
     start = pd.to_datetime(transactions['trade_date']).min().normalize()
     date_index = pd.date_range(start=start, end=prices.index.max().normalize(), freq='D')
     holdings = step04.build_holdings(adjusted, date_index)
-    aligned_prices = prices.reindex(date_index).ffill().bfill()
-    aligned_prices = aligned_prices.reindex(columns=holdings.columns).fillna(0.0)
-    market_value = (holdings * aligned_prices).sum(axis=1)
-
-    # Step 05: external cashflows, then step 06's loader aligns the two
-    # series (union of dates, days without a flow count as zero flow).
-    daily_cashflow = step05.compute_cashflows(transactions)
-    cashflow = daily_cashflow.reindex(market_value.index).fillna(0.0)
-
-    # Step 06: chain cash-flow-adjusted daily returns into the TWRR index.
-    twrr_index = step06.compute_twrr(market_value, cashflow)
+    market_value = step04.compute_market_value(holdings, prices)
+    legs = step05.compute_flow_legs(transactions).reindex(date_index, fill_value=0.0)
+    twrr_index = step06.compute_twrr(market_value, **{col: legs[col] for col in legs})
     return adjusted, holdings, market_value, twrr_index
 
 
@@ -299,3 +291,124 @@ def test_multiple_splits_compound_only_for_trades_before_each_split():
 
     assert adjusted['split_adjustment_factor'].tolist() == [6.0, 3.0, 1.0]
     assert adjusted['adjusted_quantity'].tolist() == [6.0, 6.0, 4.0]
+
+
+@pytest.mark.parametrize(("sale", "quantity"), [(11, 10), (9, 10), (11, 5), (9, 5)])
+def test_realized_and_unrealized_gains_match_on_sale(sale, quantity):
+    trades = _transactions(
+        [
+            ("2024-01-02", "BUY", "ACME", 10, 10),
+            ("2024-01-03", "SELL", "ACME", quantity, sale),
+        ]
+    )
+    prices = {"2024-01-02": {"ACME": 10}, "2024-01-03": {"ACME": sale}}
+    *_, nav = _run_pipeline(trades, prices)
+    assert nav.tolist() == pytest.approx([1, sale / 10])
+
+
+def test_same_day_gross_deposit_withdrawal_and_fees():
+    trades = _transactions(
+        [
+            ("2024-01-02", "BUY", "ACME", 10, 10),
+            ("2024-01-03", "SELL", "ACME", 10, 11),
+            ("2024-01-03", "BUY", "XYZ", 10, 10),
+        ]
+    )
+    trades["fee"] = [0, 2, 1]
+    prices = {"2024-01-02": {"ACME": 10}, "2024-01-03": {"ACME": 11, "XYZ": 10}}
+    *_, nav = _run_pipeline(trades, prices)
+    assert nav.iloc[-1] == pytest.approx((100 + 110 - 2) / (100 + 100 + 1))
+
+
+def test_reinvesting_a_distribution_does_not_create_a_second_return():
+    trades = _transactions(
+        [
+            ("2024-01-02", "BUY", "ACME", 10, 10),
+            ("2024-01-03", "BUY", "ACME", 1, 10),
+        ]
+    )
+    trades["cashflow_type"] = ["External", "Internal"]
+    trades["fee"] = [0, 0.5]
+    legs = step05.compute_flow_legs(trades)
+    assert legs["cashflow"].tolist() == [-100, 0]
+    nav = step06.compute_twrr(
+        pd.Series([100, 110], index=legs.index),
+        income=pd.Series([0, 10], index=legs.index),
+        **{col: legs[col] for col in legs},
+    )
+    assert nav.iloc[-1] == pytest.approx(1.095)
+
+
+def test_settled_files_reconcile_across_returns_charts_and_stats(tmp_path, monkeypatch):
+    """A flat deposit followed by an ex-date sale must preserve every period's wealth."""
+    import json
+
+    from scripts.figures import generate_geography_data as geo
+    from scripts.figures import generate_yield_data as payouts
+    from scripts.ratios import calculate_ratios as ratios
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TWRR_OFFLINE", "1")
+    folder = tmp_path / "data"
+    check = folder / "checkpoints"
+    check.mkdir(parents=True)
+    for module in (step04, step05, step06):
+        for field, path in vars(module).items():
+            if isinstance(path, Path) and path.is_relative_to(PROJECT_ROOT):
+                monkeypatch.setattr(module, field, tmp_path / path.relative_to(PROJECT_ROOT))
+        monkeypatch.setattr(module, "append_changelog_entry", lambda *args: None)
+    monkeypatch.setattr(payouts, "HOLDINGS_PATH", step04.HOLDINGS_PATH)
+    monkeypatch.setattr(payouts, "PRICES_PATH", step04.PRICES_PATH)
+    monkeypatch.setattr(payouts, "DIVIDEND_CACHE_PATH", check / "dividend_cache.json")
+    monkeypatch.setattr(payouts, "OUTPUT_FILE", folder / "yield_data.json")
+    monkeypatch.setattr(ratios, "DATA_DIR", folder)
+    monkeypatch.setattr(ratios, "OUTPUT_DIR", folder / "output")
+    monkeypatch.setattr(ratios, "load_rf_rates", lambda: None)
+    days = pd.date_range("2026-01-05", periods=3)
+    tx = _transactions(
+        [
+            ("2026-01-05", "Buy", "AAA", 10, 10),
+            ("2026-01-06", "Buy", "AAA", 10, 10),
+            ("2026-01-07", "Sell", "AAA", 20, 9.5),
+        ]
+    )
+    tx.to_parquet(step05.TRANSACTIONS_PATH)
+    tx.assign(adjusted_quantity=tx.quantity).to_parquet(step04.TRANSACTIONS_PATH)
+    panel = pd.DataFrame({"AAA": 9.5, "^GSPC": 100.0}, index=days)
+    panel.to_parquet(step04.PRICES_PATH)
+    panel.index = days.strftime("%Y-%m-%d")
+    panel.to_json(folder / "historical_prices.json")
+    payouts.DIVIDEND_CACHE_PATH.write_text(json.dumps({"AAA": [["2026-01-07", 0.5]]}))
+    step04.main()
+    step04.write_holdings(pd.read_parquet(step04.HOLDINGS_PATH))
+    step05.main()
+    step06.main()
+    assert pd.read_parquet(step06.TWRR_PATH).twrr.tolist() == [1, 1, 1]
+    assert pd.read_parquet(step06.MARKET_VALUE_PATH).income.tolist() == [0, 0, 10]
+    assert json.loads(payouts.OUTPUT_FILE.read_text())[-1]["ttm_income"] == 10
+    _, marks, _ = geo.load_data()
+    assert marks["AAA"] == {"2026-01-05": 10, "2026-01-06": 10}
+    assert geo.get_country_for_ticker("UNKNOWN", {}) == "Other"
+    assert geo.get_etf_country_allocation("UNKNOWN") == {}
+    rates = pd.DataFrame(
+        {"USD": 1, "JPY": 150, "CNY": [7, 8, 9, 50], "KRW": 1400},
+        index=pd.date_range("2026-01-04", periods=4),
+    )
+    rates.loc[pd.Timestamp("2026-01-08")] = [1, 150, 999, 1400]
+    rates.to_csv(folder / "fx_daily_rates.csv", index_label="date")
+    ratios.main()
+    out = folder / "output"
+    assert json.loads((out / "capm.json").read_text())["status"] == "unavailable"
+    assert json.loads((out / "series/balance_series-CNY.json").read_text())[0]["value"] == 800
+    assert json.loads((out / "series/contribution_series-USD.json").read_text())[-1]["amount"] == 10
+    assert (
+        json.loads((out / "transaction_stats.json").read_text())["currency_values"]["CNY"][
+            "net_contributions"
+        ]
+        == 500
+    )
+    assert "2026-01-08" not in json.loads((out / "fx_daily_rates.json").read_text())["rates"]
+    rates.iloc[0, 0] = 0
+    rates.to_csv(folder / "fx_daily_rates.csv", index_label="date")
+    with pytest.raises(ValueError, match="positive FX"):
+        ratios.load_fx_rates()

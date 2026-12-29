@@ -30,7 +30,7 @@ def load_data():
     holdings_df = _read_parquet(holdings_path)
 
     # Load price data
-    with open('data/historical_prices.json', 'r') as f:
+    with open('data/checkpoints/holding_closes.json', 'r') as f:
         prices_data = json.load(f)
 
     # Load ticker metadata for sectors
@@ -57,7 +57,7 @@ def calculate_daily_composition(holdings_df, prices_data, metadata, fund_allocat
 
     # Helper to align portfolio tickers with price symbols (remove punctuation etc.)
     def map_ticker(ticker: str) -> str:
-        if not isinstance(ticker, str):
+        if not isinstance(ticker, str) or ticker in prices_data:
             return ticker
         return ticker.replace('-', '').upper()
 
@@ -82,7 +82,7 @@ def calculate_daily_composition(holdings_df, prices_data, metadata, fund_allocat
         for ticker, idx in ticker_indices.items():
             shares = row[idx]
 
-            if shares > 0:
+            if shares > 0.01:
                 price_ticker = map_ticker(ticker)
                 if price_ticker in prices_data:
                     price = prices_data[price_ticker].get(date_str)

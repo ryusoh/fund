@@ -20,7 +20,7 @@ from scripts.analysis.belief_gap import (
     evaluate_terminal_peg,
     extract_two_stage_growth,
 )
-from scripts.analysis.calibration_report import compute_brier_summary
+from scripts.analysis.calibration_report import compute_brier_summary, is_checkpoint_prediction
 from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 from scripts.analysis.verify_thesis import check_thesis_md_scenario_parity, valid_disclosure
@@ -164,11 +164,25 @@ def build_performance_summary(
     lz = _compute_series_metrics(lz_pts)
     gspc = _compute_series_metrics(_series_points(performance_series, "^GSPC"))
     parsed_ratios = _parse_ratios_by_series(ratios_path)
+    comparison = _load_json_dict(ratios_path.with_name("capm.json"))
+    if not (
+        comparison.get("status") == "ok"
+        and comparison.get("primary") == "SPY"
+        and lz_pts
+        and comparison.get("portfolioAsOf") == lz_pts[-1][0].isoformat()
+        and comparison.get("portfolioLevel") == lz_pts[-1][1]
+        and (_parse_iso_date(comparison.get("end")), comparison.get("endLevel")) in lz_pts
+    ):
+        comparison = {}
+        for ratios in parsed_ratios.values():
+            for key in ("alpha", "beta", "infoRatio"):
+                ratios[key] = "N/A"
     return {
         "lz": lz,
         "gspc": gspc,
         "ratios": parsed_ratios.get("^LZ", {}),
         "gspcRatios": parsed_ratios.get("^GSPC", {}),
+        "capm": comparison,
     }
 
 
@@ -572,7 +586,10 @@ def build_calibration_pulse(
         if not isinstance(cfg, dict):
             continue
         for p in cfg.get("predictions") or []:
-            if isinstance(p, dict):
+            if isinstance(p, dict) and not is_checkpoint_prediction(p):
+                registered = _parse_iso_date(p.get("registered_date"))
+                if registered and registered > as_of:
+                    continue
                 all_preds.append(p)
                 if p.get("resolved") is not True:
                     open_count += 1
@@ -585,9 +602,10 @@ def build_calibration_pulse(
                     oldest_age = age
                     oldest_sym = sym
 
-    summary = compute_brier_summary(all_preds)
+    summary = compute_brier_summary(all_preds, as_of=as_of)
     return {
         "resolved": int(summary.get("count") or 0),
+        "independentGroups": summary["independentGroups"],
         "open": open_count,
         "overdue": stale_count,
         "brierScore": summary.get("brierScore"),
@@ -796,7 +814,17 @@ def _render_performance_lines(perf: dict[str, Any]) -> list[str]:
         if r
     ]
     if ratio_lines:
+        comparison = perf.get("capm") or {}
         lines.extend(["", *ratio_lines])
+        if comparison.get("status") == "ok":
+            lines.append(
+                f"Relative metrics use adjusted SPY through {comparison['end']}. ^GSPC tracks price only."
+            )
+            interval = comparison["portfolio"]["SPY"].get("alpha95")
+            if interval:
+                lines.append(
+                    f"Portfolio alpha 95% HAC interval [{interval[0]:+.2%}, {interval[1]:+.2%}]"
+                )
     lines.append("")
     return lines
 
@@ -929,7 +957,8 @@ def _render_calibration_and_freshness_lines(
                 "### Calibration & Pipeline Health",
                 "",
                 (
-                    f"- **Predictions:** {cal.get('resolved', 0)} resolved · "
+                    f"- **Predictions:** {cal.get('resolved', 0)} scored manual forecasts · "
+                    f"{cal.get('independentGroups', 0)} groups · "
                     f"{cal.get('open', 0)} open · {cal.get('overdue', 0)} overdue · "
                     f"Brier `{brier}` · BSS `{bss}` · Bias `{bias}`"
                 ),

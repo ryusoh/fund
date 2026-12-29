@@ -4,20 +4,28 @@
 +--------+--------+---------+---------+------+---------+------------+
 | Series | Sharpe | Sortino | PSR(>0) | Beta |   Alpha | Info Ratio |
 +========+========+=========+=========+======+=========+============+
-| ^LZ    |  0.752 |   1.109 |   97.5% | 1.09 |  +3.83% |      0.404 |
-| ^DJI   |  0.548 |   0.786 |   92.2% | 0.81 |  -1.14% |     -0.482 |
-| ^GSPC  |  0.688 |   0.982 |   96.3% | 1.00 |  +0.00% |        N/A |
-| ^HSI   | -0.075 |  -0.108 |   42.3% | 0.15 |  -3.44% |     -0.485 |
-| ^IXIC  |  0.588 |   0.837 |   93.7% | 1.28 |  -1.48% |      0.207 |
-| ^N225  |  0.642 |   0.921 |   95.1% | 0.18 | +12.02% |      0.107 |
-| ^SSEC  |  0.055 |   0.077 |   55.7% | 0.09 |  -0.21% |     -0.490 |
+| ^LZ    |  0.883 |   1.313 |   98.9% | 1.08 |  +4.84% |      0.482 |
+| ^DJI   |  0.548 |   0.786 |   92.2% | 0.80 |  -1.84% |     -0.625 |
+| ^GSPC  |  0.688 |   0.983 |   96.3% | 0.99 |  -1.27% |     -1.478 |
+| ^HSI   | -0.075 |  -0.107 |   42.3% | 0.16 |  -5.40% |     -0.612 |
+| ^IXIC  |  0.588 |   0.837 |   93.7% | 1.27 |  -3.45% |      0.011 |
+| ^N225  |  0.642 |   0.921 |   95.1% | 0.19 | +10.04% |      0.032 |
+| ^SSEC  |  0.055 |   0.077 |   55.7% | 0.11 |  -0.53% |     -0.566 |
 +--------+--------+---------+---------+------+---------+------------+
 
-  Note: Weekday daily returns, historical ^IRX risk-free rate (avg 3.01%, latest 4.31%), ^GSPC benchmark.
-  Higher values indicate better risk-adjusted returns.
+  Note: Weekday daily returns, historical ^IRX risk-free rate (avg 3.01%, latest 4.31%), SPY benchmark.
+  Beta, alpha and information ratio use paired closes against SPY.
 
   - Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)
   - Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252
   - PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N
-  - Beta & Alpha: CAPM slope and annualized excess alpha vs. ^GSPC
-  - Info Ratio: Annualized active return vs. ^GSPC / Tracking Error
+  - Beta & Alpha: CAPM slope and annualized excess alpha vs. SPY
+  - Info Ratio: Annualized active return vs. SPY / Tracking Error
+
+CAPM on 1622 matched returns from 2020-06-26 through 2026-12-09.
+Annual portfolio alpha with approximate 95% Newey-West intervals (21 lags).
+SPY (adjusted ETF)  +4.84% [-3.18%, +12.85%]
+IVV (adjusted ETF)  +4.66% [-3.35%, +12.67%]
+VOO (adjusted ETF)  +4.61% [-3.40%, +12.62%]
+^GSPC (price index)  +6.23% [-1.81%, +14.26%]
+All four intervals include zero.

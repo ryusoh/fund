@@ -62,6 +62,7 @@ def test_pipeline_refreshes_all_transports(tmp_path: Path, monkeypatch) -> None:
         "date,USD,CNY,JPY,KRW\n2024-01-01,1,7,143,1300\n", encoding="utf-8"
     )
     balance = pd.DataFrame({"market_value": [42.0]}, index=pd.to_datetime(["2024-01-01"]))
+    (tmp_path / "historical_prices.json").write_text("{}", encoding="utf-8")
     transactions = pd.DataFrame(
         columns=["trade_date", "order_type", "security", "quantity", "executed_price"]
     )
@@ -74,11 +75,13 @@ def test_pipeline_refreshes_all_transports(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(pipeline, "get_performance_series", lambda: history)
     for name in ("calculate_stats", "calculate_holdings"):
         monkeypatch.setattr(pipeline, name, lambda rates: ("", {}))
-    for name in ("calculate_cagr", "calculate_annual_returns", "calculate_ratios"):
+    for name in ("calculate_cagr", "calculate_annual_returns"):
         monkeypatch.setattr(pipeline, name, lambda series: "")
 
     pipeline.main()
 
+    assert json.loads((output / "capm.json").read_text())["status"] == "unavailable"
+    assert json.loads((output / "contribution_series.json").read_text())["USD"] == []
     sources = [output / "performance_series.json", output / "fx_daily_rates.json"]
     sources.extend((output / "series").glob("*.json"))
     assert len(sources) == 10

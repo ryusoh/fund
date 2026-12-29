@@ -198,3 +198,26 @@ def test_rich_trim_reports_effective_target(publication):
     assert trace["gates"]["targetWeight"] == 0.1
     assert trace["summary"]["verdict"] == "TRIM_RICH"
     assert trace["summary"]["targetWeight"] == 0.05
+
+
+def test_sensitivity_uses_real_gates_and_preserves_restrictions(publication):
+    payload, _ = report.capture(publication, None)
+    payload["weights"]["EXAMPLE"] = 0.0
+    payload["sensitivity"] = True
+    result = report.evaluate(report.ROOT, payload)["EXAMPLE"]
+    check = result["sensitivity"]
+    assert check["status"] == "diagnostic"
+    assert "SCENARIO VOL FLOOR" in result["gates"]["tickerWarnings"]
+    assert check["adverseProbability"]["from"] == "Up"
+    assert check["adverseProbability"]["to"] == "Down"
+    assert check["adverseProbability"]["mass"] == 0.05
+    lower = check["changes"]["price"]["down"]
+    assert lower["verdict"] != result["gates"]["verdictCode"]
+    # sqrt(.75 * 1.5) / (1 + price change) must clear the geometric hurdle.
+    threshold = (0.75 * 1.5) ** 0.5 / 1.065 - 1
+    assert lower["changed"] <= threshold <= lower["same"]
+    assert lower["same"] - lower["changed"] < 1e-6
+    assert set(check["changes"]) == {"price", "growth", "exitPe", "probability"}
+    payload["configs"][0]["model"]["preferences"]["researchHold"] = "review"
+    held = report.evaluate(report.ROOT, payload)["EXAMPLE"]
+    assert held["sensitivity"] == {"status": "restricted"}

@@ -79,7 +79,7 @@ async function initTerminalSession() {
     );
 
     const submitCommand = async (command) => {
-        const input = document.getElementById('terminalInput');
+        const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
         input.value = command;
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -113,10 +113,10 @@ describe('Yield Chart Terminal Integration', () => {
 
         const message = getLastTerminalMessage();
         expect(message).toContain('Showing dividend yield and income chart');
-        expect(message).toContain('Forward Yield: 1.80%');
-        expect(message).toContain('Range: 1.50% - 1.80%');
-        expect(message).toContain('TTM Dividend Income: $1,200.00');
-        expect(message).toContain('Note: Early period yields may appear inflated');
+        expect(message).toContain('Indicated yield 1.80%');
+        expect(message).toContain('range 1.50% - 1.80%');
+        expect(message).toContain('Gross income (365 days) $1,200.00');
+        expect(message).toContain('Payment dates and withholding can differ');
     });
 
     test('plot yield with date filter updates snapshot summary', async () => {
@@ -125,10 +125,10 @@ describe('Yield Chart Terminal Integration', () => {
 
         const message = getLastTerminalMessage();
         expect(message).toContain('for 2024');
-        expect(message).toContain('Forward Yield: 1.80%');
-        expect(message).toContain('Range: 1.80% - 1.80%');
-        expect(message).toContain('TTM Dividend Income: $1,200.00');
-        expect(message).toContain('Note: Early period yields may appear inflated');
+        expect(message).toContain('Indicated yield 1.80%');
+        expect(message).toContain('range 1.80% - 1.80%');
+        expect(message).toContain('Gross income (365 days) $1,200.00');
+        expect(message).toContain('Payment dates and withholding can differ');
     });
 
     test('help strings include plot yield', async () => {

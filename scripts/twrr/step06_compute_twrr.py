@@ -31,7 +31,7 @@ def ensure_directories() -> None:
         path.mkdir(parents=True, exist_ok=True)
 
 
-def load_series() -> tuple[pd.Series, pd.Series]:
+def load_series() -> dict[str, pd.Series]:
     if not MARKET_VALUE_PATH.exists():
         raise FileNotFoundError(
             f'Missing daily market value: {MARKET_VALUE_PATH}. Run step-04 first.'
@@ -47,42 +47,82 @@ def load_series() -> tuple[pd.Series, pd.Series]:
     if 'market_value' not in mv_df.columns:
         raise ValueError('daily_market_value.parquet must contain a "market_value" column.')
 
-    market_value = mv_df['market_value']
-    market_value.index = pd.to_datetime(market_value.index).tz_localize(None)
-
-    if 'cashflow' not in cf_df.columns:
+    if "cashflow" not in cf_df:
         raise ValueError('daily_cash_flow.parquet must contain a "cashflow" column.')
+    if "income" not in mv_df:
+        raise ValueError("Missing ex-date income. Run step-04 first.")
+    legs = ["cashflow", "contribution", "withdrawal", "internal_cash"]
+    if not set(legs).issubset(cf_df):
+        raise ValueError("Missing gross flows. Run step-05 first.")
+    for frame in (mv_df, cf_df):
+        frame.index = pd.to_datetime(frame.index).tz_localize(None)
+        if not frame.index.is_unique or frame.index.hasnans:
+            raise ValueError("Each date must be present and unique.")
+    if not cf_df.index.isin(mv_df.index).all():
+        raise ValueError("Missing market value on a cashflow date.")
+    flows = cf_df.reindex(mv_df.index, fill_value=0.0)
+    return {
+        "market_value": mv_df["market_value"],
+        "income": mv_df["income"],
+        **{key: flows[key] for key in legs},
+    }
 
-    cashflow = cf_df['cashflow']
-    cashflow.index = pd.to_datetime(cashflow.index).tz_localize(None)
 
-    combined_index = market_value.index.union(cashflow.index).sort_values()
-    market_value = market_value.reindex(combined_index).ffill().bfill()
-    cashflow = cashflow.reindex(combined_index).fillna(0.0)
+def _gross_flows(
+    cashflow: pd.Series, contribution: pd.Series | None, withdrawal: pd.Series | None
+) -> tuple[pd.Series, pd.Series]:
+    if contribution is None and withdrawal is None:
+        # Two-series callers specify a single external flow per observation.
+        return (-cashflow).clip(lower=0), cashflow.clip(lower=0)
+    if contribution is None or withdrawal is None:
+        raise ValueError("Both gross cashflow legs are required.")
+    if (contribution < 0).any() or (withdrawal < 0).any():
+        raise ValueError("Gross cashflows must be nonnegative.")
+    if not np.allclose(withdrawal - contribution, cashflow, rtol=1e-12, atol=1e-8):
+        raise ValueError("Gross cashflows do not reconcile to net cash.")
+    return contribution, withdrawal
 
-    return market_value, cashflow
 
-
-def compute_twrr(market_value: pd.Series, cashflow: pd.Series) -> pd.Series:
+def compute_twrr(
+    market_value: pd.Series,
+    cashflow: pd.Series,
+    *,
+    contribution: pd.Series | None = None,
+    withdrawal: pd.Series | None = None,
+    income: pd.Series | None = None,
+    internal_cash: pd.Series | None = None,
+) -> pd.Series:
+    """Chain from the first close with start-of-day funding and end-of-day proceeds."""
+    index = market_value.index
     if market_value.empty:
-        raise ValueError('market_value series must not be empty.')
+        raise ValueError("market_value series must not be empty.")
+    if not index.is_unique or index.hasnans or not index.is_monotonic_increasing:
+        raise ValueError("Expected unique, increasing valuation dates.")
+    for series in (market_value, cashflow, contribution, withdrawal, income, internal_cash):
+        if series is None:
+            continue
+        if not series.index.equals(index) or not np.isfinite(series.to_numpy(dtype=float)).all():
+            raise ValueError("All inputs must be finite and aligned to the valuation dates.")
+    if (market_value < 0).any() or (income is not None and (income < 0).any()):
+        raise ValueError("Market value and distributions must be nonnegative.")
 
-    previous_mv = market_value.shift(1).fillna(0.0)
-    net_flow = -cashflow  # contributions positive, withdrawals negative
-    denominator = previous_mv + net_flow
-
-    daily_factor = pd.Series(1.0, index=market_value.index, dtype='float64')
-
-    valid = np.abs(denominator) > 1e-9
-    daily_factor.loc[valid] = market_value.loc[valid] / denominator.loc[valid]
-
-    daily_factor.loc[~np.isfinite(daily_factor)] = 1.0
-    daily_factor = daily_factor.fillna(1.0)
-    daily_factor.iloc[0] = 1.0
-
-    twrr_index = daily_factor.cumprod()
-    twrr_index.name = 'twrr'
-    return twrr_index
+    deposits, proceeds = _gross_flows(cashflow, contribution, withdrawal)
+    capital = market_value.shift(1, fill_value=0.0) + deposits
+    end_value = market_value + proceeds
+    if income is not None:
+        end_value = end_value + income
+    if internal_cash is not None:
+        end_value = end_value + internal_cash
+    # Opening balance is a mark. Subsequent empty days can only link at par.
+    capital.iloc[0] = end_value.iloc[0] = 1.0
+    empty = capital.eq(0)
+    if (end_value < 0).any() or (empty & end_value.ne(0)).any():
+        raise ValueError("Unfunded portfolio value or negative proceeds.")
+    factors = end_value.where(~empty, 1.0) / capital.where(~empty, 1.0)
+    twrr_index = factors.cumprod()
+    if not np.isfinite(twrr_index.to_numpy()).all():
+        raise ValueError("Non-finite linked return.")
+    return twrr_index.rename("twrr")
 
 
 def write_twrr(twrr_index: pd.Series) -> None:
@@ -111,8 +151,7 @@ def summarize(twrr_index: pd.Series) -> None:
 
 def main() -> None:
     ensure_directories()
-    market_value, cashflow = load_series()
-    twrr_index = compute_twrr(market_value, cashflow)
+    twrr_index = compute_twrr(**load_series())
     write_twrr(twrr_index)
 
     artifacts = [f"./{TWRR_PATH.relative_to(PROJECT_ROOT)}"]

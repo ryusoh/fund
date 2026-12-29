@@ -279,12 +279,17 @@ def load_or_fetch_factors(
     return merged
 
 
-def _newey_west_se(X: np.ndarray, resid: np.ndarray, xtx_inv: np.ndarray) -> np.ndarray:
+def _newey_west_se(
+    X: np.ndarray, resid: np.ndarray, xtx_inv: np.ndarray, *, lag_count: int | None = None
+) -> np.ndarray:
     n, k_plus_1 = X.shape
     dof = n - k_plus_1
     scores = X * resid[:, None]
     meat = scores.T @ scores
-    max_lag = min(max(1, int(math.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))), max(1, n - 2))
+    bandwidth = (
+        lag_count if lag_count is not None else max(1, math.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))
+    )
+    max_lag = min(bandwidth, n - 2)
     for lag in range(1, max_lag + 1):
         weight = 1.0 - lag / (max_lag + 1.0)
         gamma = scores[lag:].T @ scores[:-lag]

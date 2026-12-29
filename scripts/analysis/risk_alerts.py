@@ -812,7 +812,7 @@ def _evaluate_calibration_scope(
     rec_kelly_scale: float,
 ) -> dict[str, Any] | None:
     summary = compute_brier_summary(predictions, low_n_threshold=min_resolved, as_of=as_of)
-    count = int(summary["count"])
+    count = int(summary["independentGroups"])
     bss = summary.get("brierSkillScore")
     bias = summary.get("meanBias")
     brier = summary.get("brierScore")
@@ -833,7 +833,7 @@ def _evaluate_calibration_scope(
         ticker,
         f"{scope} calibration rot ({'; '.join(reasons)})",
         (
-            f"n={count}, Brier={float(brier):.4f}, BSS={float(bss):+.3f}, "
+            f"n={count} groups, Brier={float(brier):.4f}, BSS={float(bss):+.3f}, "
             f"meanBias={float(bias):+.1%}; tighten kellyScale to {rec_kelly_scale:.2f} until recovered"
         ),
     )

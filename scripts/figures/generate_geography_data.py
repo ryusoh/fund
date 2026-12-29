@@ -5,6 +5,7 @@ import atexit
 import csv
 import functools
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -34,7 +35,7 @@ def load_data():
     holdings_df = pd.read_parquet(holdings_path)
 
     # Load price data
-    with open('data/historical_prices.json', 'r') as f:
+    with open('data/checkpoints/holding_closes.json', 'r') as f:
         prices_data = json.load(f)
 
     # Load ticker metadata
@@ -145,6 +146,9 @@ def get_country_for_ticker(
         if ticker_upper.endswith('.US') or '.' not in ticker_upper:
             return 'United States'
         return 'Other'
+
+    if os.getenv("TWRR_OFFLINE") == "1":
+        return "Other"
 
     # For individual stocks, try to get country from yfinance
     try:
@@ -508,6 +512,9 @@ def get_etf_country_allocation(ticker: str) -> dict[str, float]:
     if ticker_upper in US_ONLY_FUNDS:
         return US_ONLY_FUNDS[ticker_upper]
 
+    if os.getenv("TWRR_OFFLINE") == "1":
+        return {}
+
     # Try to fetch from yfinance as fallback
     try:
         yf_ticker = yf.Ticker(ticker_upper)
@@ -547,7 +554,7 @@ def calculate_daily_geography(
 
     # Helper to align portfolio tickers with price symbols
     def map_ticker(ticker: str) -> str:
-        if not isinstance(ticker, str):
+        if not isinstance(ticker, str) or ticker in prices_data:
             return ticker
         return ticker.replace('-', '').upper()
 
@@ -597,7 +604,7 @@ def calculate_daily_geography(
         for ticker, idx in ticker_indices.items():
             shares = row[idx]
 
-            if shares > 0:
+            if shares > 0.01:
                 price_ticker = map_ticker(ticker)
                 if price_ticker in prices_data:
                     price = prices_data[price_ticker].get(date_str)

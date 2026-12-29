@@ -330,6 +330,17 @@ function makeSnapshotPortfolio() {
 }
 
 describe('decision engine (WO3)', () => {
+    it('reports a scenario floor when no independent shock can match lower total risk', () => {
+        const config = buildSnapshotConfig('GOOG', { risk: { volatility: 0.001 } });
+        const metrics = computeMetrics(config);
+        expect(metrics.scenarioVolatility).toBeGreaterThan(metrics.volatility);
+        expect(metrics.residualVolatility).toBe(0);
+        const decision = evaluateTickerDecision(config, metrics, {
+            nowMs: Date.parse('2026-11-20T20:00:00Z'),
+        });
+        expect(decision.tickerWarnings).toContain('SCENARIO VOL FLOOR');
+    });
+
     it('evaluates all six snapshot verdicts, directional triggers, and boundary proximity', () => {
         const portfolio = makeSnapshotPortfolio();
         const decisions = {};
@@ -371,7 +382,7 @@ describe('decision engine (WO3)', () => {
         expect(decisions.ANET.decision.zone).toBe('BUY');
         expect(decisions.ANET.decision.nextTrigger.label).toBe('Fair >');
         expect(decisions.ANET.decision.nearBoundary).toBe(true);
-        expect(decisions.ANET.decision.targetWeight).toBeCloseTo(0.095, 2);
+        expect(decisions.ANET.decision.targetWeight).toBeCloseTo(0.115753, 5);
 
         // PDD: TRIM · OVER KELLY, selects directional Buy < $70.103 despite Fair ~$90.174 being closer
         expect(decisions.PDD.decision.verdictLabel).toBe('TRIM · OVER KELLY');
@@ -388,7 +399,7 @@ describe('decision engine (WO3)', () => {
         // AEHR: BUY · INITIATE (not Deep Value) with overdue 2026-11-03 review flag
         expect(decisions.AEHR.decision.verdictLabel).toBe('BUY · INITIATE');
         expect(decisions.AEHR.decision.zone).toBe('BUY');
-        expect(decisions.AEHR.decision.targetWeight).toBeCloseTo(0.022, 2);
+        expect(decisions.AEHR.decision.targetWeight).toBeCloseTo(0.027063, 5);
         expect(decisions.AEHR.decision.hasTickerFlag).toBe(true);
         expect(decisions.AEHR.decision.activeEventFlags.map((f) => f.kind)).toEqual([
             'review-date',
@@ -422,6 +433,16 @@ describe('decision engine (WO3)', () => {
         expect(googSnap.brierScore).toBeCloseTo(0.04, 4);
         expect(googSnap.resolvedPredictions).toBe(1);
         expect(googSnap.text).toContain('Brier 0.040 (n=1 · low-N)');
+        const repeated = {
+            ...decisions.GOOG.config.predictions[0],
+            independenceGroup: 'same-quarter',
+        };
+        const grouped = buildDecisionSnapshot(
+            { ...decisions.GOOG.config, predictions: Array(6).fill(repeated) },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(grouped.text).toContain('Brier 0.040 (groups=1 / forecasts=6 · low-N)');
 
         const noPredSnap = buildDecisionSnapshot(
             { ...decisions.GOOG.config, predictions: [] },
@@ -1008,9 +1029,19 @@ describe('decision engine (WO3)', () => {
     });
 
     it('decomposes residual volatility, applies 2-stage/dilution/net-cash math, enforces Geo>=bench BUY guard, and aggregates cluster summary', () => {
-        expect(computeResidualVolatility(0.25, 0.15)).toBeCloseTo(0.2, 10);
-        expect(computeResidualVolatility(0.1, 0.15)).toBe(0);
-        expect(computeResidualVolatility(null, 0.15)).toBeNull();
+        const states = [
+            { prob: 0.5, ret: 0.25 },
+            { prob: 0.5, ret: -0.05 },
+        ];
+        expect(computeResidualVolatility(0.25, states)).toBeCloseTo(
+            0.2 / Math.sqrt((1.25 ** 2 + 0.95 ** 2) / 2),
+            10
+        );
+        expect(computeResidualVolatility(0.1, states)).toBe(0);
+        expect(computeResidualVolatility(null, states)).toBeNull();
+        expect(computeResidualVolatility(51, states)).toBeNull();
+        expect(solveGh7Kelly(states, 50)).toBeNull();
+        expect(solveGh7Kelly([{ prob: 1, ret: 0 }], 0.5, 0)).toBe(0);
 
         // Optional 2-stage + dilution + netCashPerShare adjustments
         const adjCfg = {

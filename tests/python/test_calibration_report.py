@@ -405,3 +405,19 @@ def test_directional_surprises_weight_each_group_once_and_obey_vintage():
     )
     assert not calibration_report.signed_surprises(rows, as_of=datetime.date(2024, 1, 1))
     assert calibration_report.directional_summary([], 5)["meanSurprise"] is None
+
+
+def test_correlated_copies_do_not_raise_effective_sample_size():
+    hit = dict(RESOLUTION, probability=1, outcome=True, independenceGroup="Q1")
+    miss = dict(RESOLUTION, probability=1, outcome=False)
+    summary = calibration_report.compute_brier_summary([hit] * 50 + [miss], low_n_threshold=3)
+    assert summary["count"] == 51 and summary["independentGroups"] == 2
+    assert summary["ungroupedCount"] == 1 and summary["lowSample"]
+    assert summary["brierScore"] == summary["eventRate"] == summary["meanBias"] == 0.5
+    assert summary["brier95IfIndependent"] == [0, 1]
+    bucket = calibration_report.compute_calibration_buckets([hit] * 50 + [miss])[-1]
+    assert bucket["avgPredicted"] == 1 and bucket["independentGroups"] == 2
+    assert bucket["actualRate"] == bucket["brierScore"] == 0.5
+    rows = [dict(hit, independenceGroup=f"case-{i}") for i in range(200)]
+    lower, upper = calibration_report.compute_brier_summary(rows)["brier95IfIndependent"]
+    assert lower == 0 and 0 < upper < 0.1

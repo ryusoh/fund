@@ -161,6 +161,14 @@ interface TestGlassHelpers {
 }
 
 interface Window {
+    Plotly: {
+        react: (
+            element: HTMLElement,
+            data: unknown[],
+            layout: unknown,
+            config: unknown
+        ) => Promise<void>;
+    };
     pieChartGlassEffect?: PieChartGlassEffectConfig;
     cursorInstances?: { cursor?: unknown };
     Sketch?: SketchGlobal;

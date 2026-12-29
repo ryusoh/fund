@@ -489,7 +489,7 @@ class TestCalculateRatios(unittest.TestCase):
         self.assertIsNone(m_m['info_ratio'])
         self.assertIsNotNone(m_m['psr'])
 
-        table = self.cr.calculate_ratios(series_map, risk_free_rate=0.04)
+        table = self.cr.calculate_ratios(series_map, risk_free_rate=0.04, benchmark_key="^GSPC")
         self.assertIn("PSR(>0)", table)
         self.assertIn("1.50", table)
         self.assertIn("+5.04%", table)
@@ -540,6 +540,7 @@ class TestCalculateRatios(unittest.TestCase):
                 'security': ['AAPL', 'AAPL'],
                 'order_type': ['buy', 'sell'],
                 'trade_value': [1500.0, 1600.0],
+                'executed_price': [150.0, 160.0],
                 'adjusted_quantity': [10.0, 10.0],
             }
         )
@@ -580,8 +581,10 @@ class TestCalculateRatios(unittest.TestCase):
             {'value': [1.0, 1.05]}, index=pd.to_datetime(['2023-01-01', '2023-01-02'])
         )
 
-        with patch('scripts.ratios.calculate_ratios.pd.read_parquet') as mock_read_parquet:
-            mock_read_parquet.side_effect = [mock_prices, mock_twrr]
+        with (
+            patch.object(self.cr, "read_price_indices", return_value=mock_prices),
+            patch('scripts.ratios.calculate_ratios.pd.read_parquet', return_value=mock_twrr),
+        ):
 
             res = self.cr.get_performance_series()
             self.assertIn(self.cr.PORTFOLIO_SERIES_KEY, res)

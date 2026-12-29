@@ -293,7 +293,7 @@ def figure_tree(tmp_path):
         index=pd.to_datetime(["2023-01-01", "2023-01-02"]),
     )
     holdings.to_parquet(tmp_path / "data/checkpoints/holdings_daily.parquet")
-    (tmp_path / "data/historical_prices.json").write_text(
+    (tmp_path / "data/checkpoints/holding_closes.json").write_text(
         json.dumps(
             {
                 "AAPL": {"2023-01-01": 150.0, "2023-01-02": 160.0},

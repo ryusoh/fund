@@ -1549,3 +1549,47 @@ class TestFetchEtfPeExtract(unittest.TestCase):
 
         assert "VFFSX" in resolved
         assert resolved["VFFSX"].tolist() == [22.4, 22.5, 21.0]
+
+
+def test_offline_replay_preserves_cached_benchmarks_and_uses_nominal_prices(tmp_path, monkeypatch):
+    import pytest
+
+    from scripts.figures import generate_pe_data as pe
+
+    monkeypatch.setenv("TWRR_OFFLINE", "1")
+    days = pd.date_range("2025-01-02", periods=2)
+    holdings = pd.DataFrame({"VT": [1, 1], "AAPL": [1, 1], "OLD": [1, 0.0004]}, index=days)
+    prices = {
+        "VT": {"2025-01-02": 100, "2025-01-03": 100},
+        "AAPL": {"2025-01-02": 100, "2025-01-03": 200},
+        "OLD": {"2025-01-02": 200},
+    }
+    monkeypatch.setattr(pe, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(pe, "load_data", lambda: (holdings, prices))
+    monkeypatch.setattr(pe, "load_eps_cache", lambda: {"AAPL": {"points": {"2025-01-01": 5}}})
+    monkeypatch.setattr(pe, "load_manual_patch", lambda: {})
+    for name in ("save_eps_cache", "fetch_etf_pe", "fetch_forward_pe", "_update_benchmark_history"):
+        monkeypatch.setattr(pe, name, lambda *a: pytest.fail("unexpected refresh"))
+    written = []
+    monkeypatch.setattr(pe, "write_pe_outputs", written.append)
+    with pytest.raises(ValueError, match="same session window"):
+        pe.main()
+    old = {
+        "dates": ["2025-01-02", "2025-01-03"],
+        "ticker_pe": {"VT": [20, 21], "OLD": [15, None]},
+        "ticker_weights": {"OLD": [0.1, 0.0001]},
+        "benchmark_pe": {"^GSPC": [15, 15]},
+        "forward_pe": {"portfolio_forward_pe": 19},
+    }
+    (tmp_path / "pe_ratio.json").write_text(json.dumps(old))
+    pe.main()
+    result = written[0]
+    assert result["ticker_pe"]["VT"] == [20, 21]
+    assert result["ticker_pe"]["AAPL"] == [20, 40]
+    assert result["ticker_weights"]["OLD"] == [0.5, None]
+    assert result["ticker_weights"]["AAPL"] == [0.25, 0.66667]
+    for key in ("benchmark_pe", "forward_pe"):
+        assert result[key] == old[key]
+    del prices["AAPL"]["2025-01-03"]
+    with pytest.raises(ValueError, match="Missing held close"):
+        pe.main()

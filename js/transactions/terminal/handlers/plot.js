@@ -36,9 +36,8 @@ import { handleAnalysisCommand } from './analysis.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
 import { wrapTerminalText } from '../textWrap.js';
 const TWRR_MESSAGE =
-    'TWRR (Time-Weighted Rate of Return) describes how efficiently the portfolio has grown regardless of when money moved in or out. It focuses purely on investment performance, so the result is not distorted by the size or timing of deposits and withdrawals.\n' +
-    '\n' +
-    'We follow the industry-standard method: for each day we compute a return factor by dividing the ending market value by the prior-day value after applying that day’s net contribution (cash in is added, cash out is subtracted). Multiplying, or “chaining,” these daily factors produces the cumulative TWRR curve shown in the chart.';
+    'Time-weighted return (TWRR) estimates growth in the equity portfolio from its first close. The daily calculation assumes contributions at the open and withdrawals at the close.\n\n' +
+    'Daily growth = (closing value + withdrawals + gross distributions + internal cash) / (prior close + contributions). We chain these factors, credit distributions on ex-dates and deduct reinvestment costs once. Index lines show price returns. The latest live point can be provisional.';
 
 const ROLLING_EXPLANATION =
     'Rolling returns show the investment performance for a fixed period (1 year) ending on each day. This provides a "rolling" window of performance that helps identify consistency over time and smooths out the dependency on a single arbitrary start date, offering a clearer view of historical return volatility.';
@@ -50,7 +49,7 @@ const BETA_EXPLANATION =
     'Beta measures the portfolio’s sensitivity to the broader market (S&P 500). A Beta of 1.0 means the portfolio moves in line with the market; >1.0 is more aggressive, and <1.0 is more defensive. This chart shows the 6-month (126 trading days) rolling Beta calculated as Covariance(Portfolio, Market) / Variance(Market), illustrating how your risk profile evolves as your holdings change.';
 
 const YIELD_EXPLANATION =
-    "This chart maps your portfolio's Forward Dividend Yield (%) against actual Trailing 12-Month (TTM) Dividend Income ($). The line represents the aggregate yield if current holdings were held for a year, while the bars show the actual cash dividends collected in the preceding 12 months.\n\nNote: Early period yields may appear inflated due to the smaller portfolio base and the TTM dividend proxy used in the calculation.";
+    'The line applies the previous 365 days of distributions per share to the holdings on each date and divides by their market value. The bars show gross income earned over those 365 days using shares held before each ex-date.';
 
 function getBaseSubcommand(subcmd) {
     const prefixes = ['composition', 'sectors', 'geography', 'marketcap', 'drawdown'];
