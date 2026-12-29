@@ -820,13 +820,16 @@ def _comparison_lines(report: dict[str, Any]) -> list[str]:
         f"CAPM on {report['n']} matched returns from {report['start']} through {report['end']}.",
         f"Annual portfolio alpha with approximate 95% Newey-West intervals ({report['lags']} lags).",
     ]
+    entries = []
     for symbol, fit in report["portfolio"].items():
         label = "price index" if symbol.startswith("^") else "adjusted ETF"
         interval = fit["alpha95"]
         estimate = (
             f"{fit['alpha']:+.2%} [{interval[0]:+.2%}, {interval[1]:+.2%}]" if interval else "N/A"
         )
-        lines.append(f"{symbol} ({label})  {estimate}")
+        entries.append((f"{symbol} ({label})", estimate))
+    label_width = max((len(label) for label, _ in entries), default=0)
+    lines.extend(f"{label.ljust(label_width)}  {estimate}" for label, estimate in entries)
     if all(
         fit["alpha95"] and fit["alpha95"][0] <= 0 <= fit["alpha95"][1]
         for fit in report["portfolio"].values()

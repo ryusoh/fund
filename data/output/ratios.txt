@@ -27,8 +27,8 @@
 
 CAPM on 1634 matched returns from 2020-06-26 through 2026-12-28.
 Annual portfolio alpha with approximate 95% Newey-West intervals (21 lags).
-SPY (adjusted ETF)  +4.82% [-2.82%, +12.46%]
-IVV (adjusted ETF)  +4.63% [-3.00%, +12.25%]
-VOO (adjusted ETF)  +4.58% [-3.05%, +12.21%]
+SPY (adjusted ETF)   +4.82% [-2.82%, +12.46%]
+IVV (adjusted ETF)   +4.63% [-3.00%, +12.25%]
+VOO (adjusted ETF)   +4.58% [-3.05%, +12.21%]
 ^GSPC (price index)  +6.20% [-1.45%, +13.85%]
 All four intervals include zero.

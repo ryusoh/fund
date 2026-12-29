@@ -63,6 +63,56 @@ def test_paired_alpha_matches_independent_bartlett_intercept_variance(tmp_path):
         ratios.benchmark_comparison(portfolio + portfolio[-1:], raw, 0)
 
 
+def test_comparison_lines_align_estimates_to_widest_label():
+    report = {
+        "status": "ok",
+        "n": 100,
+        "start": "2025-01-02",
+        "end": "2025-07-01",
+        "lags": 21,
+        "portfolio": {
+            "SPY": {"alpha": 0.0481, "alpha95": [-0.0283, 0.1245]},
+            "IVV": {"alpha": 0.0462, "alpha95": [-0.0301, 0.1224]},
+            "VOO": {"alpha": 0.0457, "alpha95": None},
+            "^GSPC": {"alpha": 0.0619, "alpha95": [-0.0146, 0.1384]},
+            "^LONGER": {"alpha": 0.05, "alpha95": [-0.01, 0.11]},
+        },
+    }
+    labels = [
+        "SPY (adjusted ETF)",
+        "IVV (adjusted ETF)",
+        "VOO (adjusted ETF)",
+        "^GSPC (price index)",
+        "^LONGER (price index)",
+    ]
+    estimates = [
+        "+4.81% [-2.83%, +12.45%]",
+        "+4.62% [-3.01%, +12.24%]",
+        "N/A",
+        "+6.19% [-1.46%, +13.84%]",
+        "+5.00% [-1.00%, +11.00%]",
+    ]
+    notes = ratios._comparison_lines(report)
+    rows = notes[2:7]
+    width = len(max(labels, key=len))
+    assert len(rows) == len(labels)
+    for row, label, estimate in zip(rows, labels, estimates, strict=True):
+        assert row == f"{label.ljust(width)}  {estimate}"
+        assert row.index(estimate) == width + 2
+
+    # Removing the longest label re-tightens every remaining row to the same column.
+    del report["portfolio"]["^LONGER"]
+    tight_width = len("^GSPC (price index)")
+    tighter = ratios._comparison_lines(report)[2:6]
+    for row, label, estimate in zip(tighter, labels[:4], estimates[:4], strict=True):
+        assert row == f"{label.ljust(tight_width)}  {estimate}"
+        assert row.index(estimate) == tight_width + 2
+
+    # Unavailable report path is unchanged.
+    unavailable = ratios._comparison_lines({"status": "insufficient"})
+    assert unavailable == ["Matched SPY returns unavailable. Relative statistics withheld."]
+
+
 def test_no_stale_proxy_tail_or_mismatched_gap_and_no_implicit_price_fallback():
     portfolio, raw, *_ = _fixture()
     raw["VOO"].pop(portfolio[-1]["date"])
