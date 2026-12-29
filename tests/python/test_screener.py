@@ -1506,3 +1506,96 @@ def test_run_screener_out_path_none_skips_default_competence_write(
     )
     assert payload["candidateCount"] == 1
     assert not comp_default.exists()
+
+
+def test_merge_market_entries_deduplicates_share_classes() -> None:
+    entries_goog_first: dict[str, dict[str, Any]] = {}
+    screener._merge_market_entries(entries_goog_first, ["GOOG", "GOOGL"])
+    assert list(entries_goog_first) == ["GOOG"]
+
+    entries_googl_first: dict[str, dict[str, Any]] = {}
+    screener._merge_market_entries(entries_googl_first, ["GOOGL", "GOOG"])
+    assert list(entries_googl_first) == ["GOOG"]
+
+    entries_curated: dict[str, dict[str, Any]] = {
+        "GOOGL": {"symbol": "GOOGL", "source": "curated", "bucket": "ai", "keywords": []}
+    }
+    screener._merge_market_entries(entries_curated, ["GOOG"])
+    assert list(entries_curated) == ["GOOGL"]
+    assert entries_curated["GOOGL"]["source"] == "cur+mkt"
+
+    entries_curated_canon: dict[str, dict[str, Any]] = {
+        "GOOG": {"symbol": "GOOG", "source": "curated", "bucket": "ai", "keywords": []}
+    }
+    screener._merge_market_entries(entries_curated_canon, ["GOOGL", "GOOG"])
+    assert list(entries_curated_canon) == ["GOOG"]
+    assert entries_curated_canon["GOOG"]["source"] == "cur+mkt"
+
+
+def test_run_screener_dedups_market_share_classes_and_canonicalizes_tracking(
+    tmp_path: Path,
+) -> None:
+    now_iso = "2026-12-28T12:00:00+00:00"
+    now_dt = datetime.datetime(2026, 12, 28, 12, 0, tzinfo=datetime.timezone.utc)
+    universe_path = tmp_path / "universe.json"
+    universe_path.write_text(json.dumps({"buckets": {}}), encoding="utf-8")
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({"GOOG": {"shares": 10}}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": ["BRK-B"]}), encoding="utf-8")
+    cache_path = tmp_path / "cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "GOOG": {
+                    "fetchedAt": now_iso,
+                    "info": {"shortName": "Alphabet Inc.", "currentPrice": 285.4},
+                },
+                "GOOGL": {
+                    "fetchedAt": now_iso,
+                    "info": {"shortName": "Alphabet Inc.", "currentPrice": 289.5},
+                },
+                "BRK-A": {
+                    "fetchedAt": now_iso,
+                    "info": {"shortName": "Berkshire Hathaway", "currentPrice": 700000.0},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    market_cache_path = tmp_path / "market_cache.json"
+    market_cache_path.write_text(
+        json.dumps({"fetchedAt": now_iso, "tickers": ["GOOGL", "GOOG", "BRK-A"]}),
+        encoding="utf-8",
+    )
+
+    payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        market_cache_path=market_cache_path,
+        out_path=None,
+        include_market=True,
+        offline=True,
+        use_anki=False,
+        now_utc=now_dt,
+    )
+    by_sym = {c["symbol"]: c for c in payload["candidates"]}
+    assert set(by_sym) == {"GOOG", "BRK-A"}
+    assert by_sym["GOOG"]["trackingStatus"] == "HELD"
+    assert by_sym["BRK-A"]["trackingStatus"] == "WATCHLIST"
+
+    alias_payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=None,
+        cli_tickers="GOOGL",
+        offline=True,
+        use_anki=False,
+        now_utc=now_dt,
+    )
+    assert [c["symbol"] for c in alias_payload["candidates"]] == ["GOOGL"]
+    assert alias_payload["candidates"][0]["trackingStatus"] == "HELD"

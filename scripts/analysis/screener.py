@@ -37,6 +37,7 @@ from scripts.analysis.anki_prior import (
     _pagerank_percentiles,
 )
 from scripts.analysis.anki_screener_seed import (
+    SHARE_CLASS_CANONICAL,
     build_corpus_search_index,
     build_peer_graph_centroid,
     compute_holding_overlap,
@@ -386,18 +387,39 @@ def _is_otc_foreign_ordinary(symbol: str) -> bool:
     return len(symbol) == 5 and symbol.isalpha() and symbol.endswith("F")
 
 
+def _canonical_symbol(symbol: str) -> str:
+    return SHARE_CLASS_CANONICAL.get(symbol, symbol)
+
+
 def _merge_market_entries(entries: dict[str, dict[str, Any]], market_tickers: list[str]) -> None:
+    by_canonical: dict[str, str] = {_canonical_symbol(sym): sym for sym in entries}
     for sym in market_tickers:
         if sym in entries:
             if entries[sym]["source"] == "curated":
                 entries[sym]["source"] = "cur+mkt"
-        else:
-            entries[sym] = {
-                "symbol": sym,
-                "source": "market",
-                "bucket": "market_screen",
-                "keywords": [],
-            }
+            continue
+        canonical = _canonical_symbol(sym)
+        if canonical in by_canonical:
+            existing = by_canonical[canonical]
+            if entries[existing]["source"] == "curated":
+                entries[existing]["source"] = "cur+mkt"
+            elif entries[existing]["source"] == "market" and sym == canonical:
+                del entries[existing]
+                entries[sym] = {
+                    "symbol": sym,
+                    "source": "market",
+                    "bucket": "market_screen",
+                    "keywords": [],
+                }
+                by_canonical[canonical] = sym
+            continue
+        entries[sym] = {
+            "symbol": sym,
+            "source": "market",
+            "bucket": "market_screen",
+            "keywords": [],
+        }
+        by_canonical[canonical] = sym
 
 
 def fetch_market_screen_tickers(
@@ -714,6 +736,8 @@ def run_screener(
     holdings_raw = _load_json(holdings_path)
     held_syms = {str(k).upper() for k in holdings_raw} if isinstance(holdings_raw, dict) else set()
     watch_syms = {s.upper() for s in load_watchlist(watchlist_path)}
+    held_canonical = {_canonical_symbol(s) for s in held_syms}
+    watch_canonical = {_canonical_symbol(s) for s in watch_syms}
 
     market_errors: list[dict[str, str]] = []
     if include_market and not cli_tickers and not bucket:
@@ -800,16 +824,17 @@ def run_screener(
         screen_bucket = classify_candidate(quality, valuation, disqualifiers)
         composite = round(0.55 * quality + 0.45 * valuation, 1)
 
-        if sym in held_syms:
+        canonical = _canonical_symbol(sym)
+        if sym in held_syms or canonical in held_canonical:
             tracking = "HELD"
-        elif sym in watch_syms:
+        elif sym in watch_syms or canonical in watch_canonical:
             tracking = "WATCHLIST"
         else:
             tracking = "NEW"
 
         industry_key = str(info.get("industry") or "").strip().lower()
         centroid = bucket_centroids.get(meta["bucket"]) or industry_centroids.get(industry_key)
-        is_tracked = meta.get("source") != "market" or sym in held_syms or sym in watch_syms
+        is_tracked = meta.get("source") != "market" or tracking != "NEW"
         competence = score_ticker_competence(
             sym,
             anki_ctx.get("corpus"),
