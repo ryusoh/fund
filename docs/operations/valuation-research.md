@@ -2814,3 +2814,50 @@ policy limits need documented judgment. The event model supersedes generic
 scenarios during a hold. Preserve registered predictions and use a new ID
 for a changed forecast. Record the public outcome date separately from the
 date of resolution. Automatic registration only covers open future claims.
+
+## Exit multiple pilot
+
+Run `venv/bin/python -m scripts.analysis.exit_pe_pilot scratch/panel.json > scratch/exits.json`
+for a private annual replay. The pilot has no path to decisions or sizing. The
+target is closing price divided by the latest published positive trailing
+diluted EPS at the future observation. This measures the multiple in isolation.
+Keep the original agent scenarios frozen until their own horizons mature.
+
+Supply a JSON array with one observation per issuer per year. Use the last
+US market close on or before November 14 and filings strictly before that
+close. Each row contains the following fields.
+
+- `symbol`, peer `group`, integer `year`, ISO trade date `close`, positive
+  `price` and trailing `eps` on the same split basis. Include loss years.
+- ISO annual period `end`, filing date `filed` and `accession`, plus the
+  latest earnings filing date `latest` and its accession `report`.
+- Annual `sales`, operating income `op`, `equity`, `netCash` after interest-bearing
+  debt, diluted `earnings` and `fcf` after capital spending in consistent units.
+  Use null for missing fields. Verify original filings, splits, currency,
+  membership and availability upstream. Dates alone cannot certify those facts.
+
+Use a ten-year window including the origin. Take the median of annual
+peer medians on paired observations with three or more profitable peers
+excluding the issuer. Require at least three paired years and inspect
+`pairs` for shorter histories. Compare the following estimates.
+
+1. Multiply the peer anchor by the median historical issuer-to-peer P/E ratio.
+2. Multiply it by the exponential of a ridge estimate of the log premium.
+   Train on prior cross-sections only. Hold relative profitability, incremental
+   return, growth, margin level and variability, net cash and cash conversion
+   constant. ROIC uses 79% of operating income over equity less net cash.
+   Small capital changes and missing conversion get neutral inputs and flags.
+3. Capitalize after-tax operating profit at 9% with 3% perpetual growth.
+   Reinvestment consumes growth divided by recent median ROIC. Add net cash
+   once and divide by annual diluted earnings. This assumes the annual
+   operating-to-equity earnings bridge persists at exit.
+4. Combine all three using inverse mean absolute log errors from strictly
+   earlier exits at the same horizon. Start with equal weights until 20
+   comparable outcomes settle. Keep the equal average as a separate control.
+
+Compare common profitable exits at five years, with one, three and seven
+years as sensitivities. Lower mean absolute log error is better. Inspect
+absolute errors in P/E turns for sensitivity to near-zero earnings. Report
+missing outcomes, losses, issuer coverage and overlapping windows separately.
+Spot, own-history and sector medians are mechanical benchmarks. An archived
+agent comparison requires matched original horizons and earnings definitions.
