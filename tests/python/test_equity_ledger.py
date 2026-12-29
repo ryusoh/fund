@@ -106,8 +106,9 @@ def test_reject_invalid_distributions(cache):
         distributions(cache, pd.Index(["A"]))
 
 
-def test_stale_archive_cannot_supply_a_missing_session_or_hide_wrong_dividend():
-    dates = pd.date_range("2026-01-05", periods=3)
+def test_stale_archive_cannot_supply_a_closed_day_or_hide_wrong_dividend():
+    # Thursday and Friday trade. A Saturday quote from a different vintage must not leak in.
+    dates = pd.date_range("2026-01-08", periods=3)
     h = pd.DataFrame({"ETF": [1, 1, 1]}, index=dates)
     prices = pd.DataFrame({"ETF": [9, 9, np.nan]}, index=dates)
     actual = pd.DataFrame({"ETF": [10, 9, 77]}, index=dates)
@@ -118,3 +119,16 @@ def test_stale_archive_cannot_supply_a_missing_session_or_hide_wrong_dividend():
         equity_ledger(h, prices, dividends * 0.5, quoted_closes=actual)
     with pytest.raises(ValueError, match="Invalid observed"):
         equity_ledger(h, prices * 0, dividends, quoted_closes=actual)
+
+
+@pytest.mark.parametrize("closing", [0, 1])
+def test_missing_session_fails_even_when_index_quote_is_also_missing(closing):
+    days = pd.date_range("2026-01-16", "2026-01-20")
+    holdings = pd.DataFrame({"ETF": [1, 1, 1, 1, closing]}, index=days)
+    quotes = pd.DataFrame(
+        {"ETF": [10, None, None, None, None], "^GSPC": [5, None, None, None, None]}, index=days
+    )
+    with pytest.raises(ValueError, match="2026-01-20"):
+        equity_ledger(holdings, quotes, holdings * 0)
+    quotes.loc[days[-1], "ETF"] = 11
+    assert equity_ledger(holdings, quotes, holdings * 0)[0].ETF.tolist() == [10, 10, 10, 10, 11]

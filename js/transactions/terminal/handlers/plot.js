@@ -43,13 +43,18 @@ const ROLLING_EXPLANATION =
     'Rolling returns show the investment performance for a fixed period (1 year) ending on each day. This provides a "rolling" window of performance that helps identify consistency over time and smooths out the dependency on a single arbitrary start date, offering a clearer view of historical return volatility.';
 
 const VOLATILITY_EXPLANATION =
-    "Rolling volatility shows the annualized standard deviation of daily returns over a fixed period (90 days) ending on each day. It provides a visual representation of the portfolio's risk profile, indicating how much returns deviate from their average. Comparing your portfolio's volatility against benchmarks like the S&P 500 helps you understand your relative risk exposure.";
+    'Each point uses 90 consecutive US trading sessions. We multiply the sample standard deviation of daily returns by the square root of 252. A gap restarts the window. Provisional prices are excluded.';
 
 const BETA_EXPLANATION =
-    'Beta measures the portfolio’s sensitivity to the broader market (S&P 500). A Beta of 1.0 means the portfolio moves in line with the market; >1.0 is more aggressive, and <1.0 is more defensive. This chart shows the 6-month (126 trading days) rolling Beta calculated as Covariance(Portfolio, Market) / Variance(Market), illustrating how your risk profile evolves as your holdings change.';
+    'This chart compares the portfolio with the S&P 500 price index over 6 months (126 trading days). Beta divides their covariance by market variance. A beta of 1 means that a 1% market move corresponds on average to a 1% move in the portfolio. The ratios table uses adjusted SPY returns over its full matched history.';
 
 const YIELD_EXPLANATION =
     'The line applies the previous 365 days of distributions per share to the holdings on each date and divides by their market value. The bars show gross income earned over those 365 days using shares held before each ex-date.';
+
+function chartPeriod(range) {
+    const label = formatDateRange(range);
+    return Boolean(range.from) === Boolean(range.to) ? `for ${label}` : label;
+}
 
 function getBaseSubcommand(subcmd) {
     const prefixes = ['composition', 'sectors', 'geography', 'marketcap', 'drawdown'];
@@ -70,7 +75,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  plot drawdown        - Show underwater drawdown chart (percentage)\n' +
             '  plot drawdown abs    - Show drawdown chart with absolute values\n' +
             '  plot rolling         - Show 1-Year rolling returns chart\n' +
-            '  plot volatility      - Show 90-Day annualized rolling volatility chart\n' +
+            '  plot volatility      - Show 90-session annualized rolling volatility chart\n' +
             '  plot beta            - Show 6-Month rolling portfolio Beta vs S&P 500\n' +
             '  plot yield           - Show portfolio forward yield (%) and TTM income ($)\n' +
             '  plot composition     - Show portfolio composition chart (percent view)\n' +
@@ -218,9 +223,9 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     const buildCompositionResultMsg = (baseChartKey, useAbsolute, dateRange, typeName) => {
         const isAbs = useAbsolute ? ' (absolute)' : '';
         if (baseChartKey === 'drawdown') {
-            return `Showing drawdown${isAbs} chart for ${formatDateRange(dateRange)}.`;
+            return `Showing drawdown${isAbs} chart ${chartPeriod(dateRange)}.`;
         }
-        return `Showing ${typeName}${isAbs} chart for ${formatDateRange(dateRange)}.`;
+        return `Showing ${typeName}${isAbs} chart ${chartPeriod(dateRange)}.`;
     };
 
     const handleCompositionStyleChart = async (baseChartKey) => {
@@ -269,8 +274,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'contribution chart.',
                 getSummary: async () =>
                     await getContributionSummaryText(transactionState.chartDateRange),
-                getBaseMsg: (dRange) =>
-                    `Showing contribution chart for ${formatDateRange(dRange)}.`,
+                getBaseMsg: (dRange) => `Showing contribution chart ${chartPeriod(dRange)}.`,
                 getSnap: async () => null,
             },
             performance: {
@@ -278,7 +282,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'performance chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing performance chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(TWRR_MESSAGE)}`,
+                    `Showing performance chart ${chartPeriod(dRange)}.\n\n${wrapTerminalText(TWRR_MESSAGE)}`,
                 getSnap: async () => getPerformanceSnapshotLine({ includeHidden: true }),
                 appendSnapDoubleNewline: true,
             },
@@ -286,15 +290,14 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 key: 'fx',
                 hiddenName: 'FX rate chart.',
                 getSummary: async () => null,
-                getBaseMsg: (dRange) => `Showing FX rate chart for ${formatDateRange(dRange)}.`,
+                getBaseMsg: (dRange) => `Showing FX rate chart ${chartPeriod(dRange)}.`,
                 getSnap: async () => getFxSnapshotLine(),
             },
             concentration: {
                 key: 'concentration',
                 hiddenName: 'concentration chart.',
                 getSummary: async () => null,
-                getBaseMsg: (dRange) =>
-                    `Showing concentration (HHI) chart for ${formatDateRange(dRange)}.`,
+                getBaseMsg: (dRange) => `Showing concentration (HHI) chart ${chartPeriod(dRange)}.`,
                 getSnap: async () => await getConcentrationSnapshotText(),
             },
             pe: {
@@ -302,7 +305,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'P/E ratio chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing weighted average P/E ratio chart for ${formatDateRange(dRange)}.`,
+                    `Showing weighted average P/E ratio chart ${chartPeriod(dRange)}.`,
                 getSnap: async () => await getPESnapshotLine(),
             },
             rolling: {
@@ -310,16 +313,16 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: '1-Year rolling returns chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 1-Year rolling returns chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(ROLLING_EXPLANATION)}`,
+                    `Showing 1-Year rolling returns chart ${chartPeriod(dRange)}.\n\n${wrapTerminalText(ROLLING_EXPLANATION)}`,
                 getSnap: async () => getRollingSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
             volatility: {
                 key: 'volatility',
-                hiddenName: '90-Day annualized rolling volatility chart.',
+                hiddenName: '90-session annualized rolling volatility chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 90-Day annualized rolling volatility chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(VOLATILITY_EXPLANATION)}`,
+                    `Showing 90-session annualized rolling volatility chart ${chartPeriod(dRange)}.\n\n${wrapTerminalText(VOLATILITY_EXPLANATION)}`,
                 getSnap: async () => getVolatilitySnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
@@ -328,7 +331,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'portfolio beta chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 6-Month rolling portfolio beta chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(BETA_EXPLANATION)}`,
+                    `Showing 6-Month rolling portfolio beta chart ${chartPeriod(dRange)}.\n\n${wrapTerminalText(BETA_EXPLANATION)}`,
                 getSnap: async () => await getBetaSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
@@ -337,7 +340,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'dividend yield and income chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing dividend yield and income chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(YIELD_EXPLANATION)}`,
+                    `Showing dividend yield and income chart ${chartPeriod(dRange)}.\n\n${wrapTerminalText(YIELD_EXPLANATION)}`,
                 getSnap: async () => await getYieldSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },

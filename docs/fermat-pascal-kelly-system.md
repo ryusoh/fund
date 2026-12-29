@@ -436,7 +436,7 @@ $R_{i,k} < r_f$. Assets with non-positive excess log-utility derivative at
 $f = 0$ receive $f^{\ast} = 0$.
 
 **Scaled & capped recommendation:** $f_{\text{scaled}} = \text{kellyScale} \cdot f^{\ast}$
-(default `0.5`, Half-Kelly); capped target weight is
+uses the ticker's configured scale, with `0.5` as a fallback. The capped target is
 $w_{\text{rec}} = \min(f_{\text{scaled}}, w_{\max})$. Legacy hand-set
 `position.maxKellyWeight` values are never used as overrides.
 
@@ -491,23 +491,25 @@ verify the conditional assumption for future markets.
   discounted excess over $r_f$ variant (`excess_only=True`) reduces near
   lognormality to $f_{\text{BRB}} \approx \frac{2}{\lambda+1} f^{\ast}$ while
   penalizing severe discrete Bear tails more sharply than uniform Half-Kelly.
-- **Role in Gate 3:** `derived.kelly` (`fullKelly`, `scaledKelly`) and Gate 3
-  `targetWeight` remain Half-Kelly for single-ticker verdicts; `brbKelly` and
+- **Role in Gate 3.** The configured fractional Kelly and position cap set
+  `targetWeight` for single-ticker verdicts. `brbKelly` and
   `brbDrawdownBound` (evaluated at `scaledKelly`) are diagnostic risk readouts
   and prerequisites for any future `cap > 1.0` levered sizing.
 
 ### 3.4 Joint Multi-Asset BRB Portfolio Optimizer
 
 Single-ticker sizing treats each holding against cash in isolation and misses
-cross-asset co-movement (where Half-Kelly scales all positions uniformly). The
+cross-asset co-movement. The
 offline CLI `scripts/analysis/portfolio_kelly.py` (`make portfolio-kelly`) solves
 the joint multi-asset BRB problem over `data/historical_prices.json` and
 per-ticker `data/analysis/<SYM>.json` expectations:
 
 1. **Expected return and historical risk.** Align the most recent 252
-   consecutive-session return observations across names using unfilled
-   `^GSPC` dates. Skip both intervals adjacent to a missing observation
-   and reject a stale joint endpoint. Recenter each risky gross column
+   consecutive returns across names on the scheduled US equity calendar.
+   Intersect these dates with the unfilled `^GSPC` observations. A missing
+   asset or reference price invalidates both adjacent returns. Reject gaps
+   in the fitted window and a stale endpoint. For single-name volatility
+   use only the latest uninterrupted run. Recenter each risky gross column
    multiplicatively to mean $(1+\sum_i p_i r_i)^{1/252}$ and add cash.
    Correlations and contemporaneous shock dates are preserved. Volatility
    scales with the column. The annual mean matches the single-name Kelly
@@ -550,6 +552,18 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    and check the moment, limits, budget and floor bound. The fitted bound
    excludes later trading costs, impact and taxes. An infeasible budget
    fails the diagnostic.
+6. **Sensitivity at fixed weights and after refitting.** `riskSensitivity`
+   evaluates 126, 252 and 504 consecutive returns and separately tests the
+   annualized expected terminal value, a three-point annual haircut, a 10%
+   exit-multiple change in either direction and a five-point bull-to-bear
+   probability transfer. The last three perturbations retain the annual
+   scenario-mean convention. Missing inputs leave the case unavailable.
+   Compare `fixedBound` with `refitBound`, the refitted cash share and
+   risky weights under the same caps. The historical section applies current
+   and optimized constant weights to raw returns, includes the initial
+   wealth in the running peak, and reports the worst session, expected
+   shortfall and simultaneous losses. The conditional BRB event refers to
+   the initial wealth floor. A peak-to-trough loss measures a different event.
 
 `venv/bin/python -m scripts.analysis.portfolio_stability --samples 64`
 resamples 21-session blocks, preserving same-day cross-asset moves. It also
@@ -1072,12 +1086,14 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
 ## 6. Portfolio Risk, Performance & Factor Attribution
 
 - **Terminal `stats ratio` (`scripts/ratios/calculate_ratios.py`):** Computes
-  portfolio and benchmark risk metrics from weekday-filtered daily returns
-  (eliminating calendar-day weekend forward-fill distortion) using historical
-  13-week T-bill (`^IRX`) daily annualized rates cached in
-  `data/rf_daily_rates.csv` (refreshed by `scripts/data/fetch_rf_rates.py` in
-  `TWRR_STEPS`, falling back to `DEFAULT_RISK_FREE_RATE = 0.04` when absent),
-  excess-return Sharpe (`σ(R - r_f)`), full-sample downside semi-deviation below
+  portfolio and benchmark risk metrics from adjacent US trading sessions,
+  excluding carried quotes and provisional updates. The terminal charts
+  use 90 consecutive returns for volatility and 126 paired returns against
+  the S&P 500 price index for rolling beta. The historical
+  13-week T-bill (`^IRX`) annualized rates come from
+  `data/rf_daily_rates.csv`, refreshed by `scripts/data/fetch_rf_rates.py`.
+  Use a 4% fallback for display when no observation exists in the previous
+  seven days. Metrics include excess-return Sharpe (`σ(R - r_f)`), full-sample downside semi-deviation below
   the daily risk-free minimum acceptable return (`r_f(t) / 252`),
   skew/kurtosis-adjusted Probabilistic Sharpe Ratio (`PSR(>0)` via
   `scripts/utils/sharpe_stats.py`), and relative risk metrics against
@@ -1090,6 +1106,17 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
   on identical portfolio intervals without filling missing proxy quotes.
   Check the dates and sample size. The terminal withholds unmatched
   estimates. ETF expenses, tracking and selection of the window matter.
+  PSR measures evidence against zero Sharpe under its sampling assumptions.
+  It omits serial dependence and selection of the strategy.
+- **Joint daily uncertainty.** Run `venv/bin/python -m scripts.analysis.return_inference`
+  to add adjusted VT and recompute all five regressions on common dates.
+  Missing quotes inside the sample or unavailable prior rates stop inference.
+  The report gives HAC intervals at 5, 21 and 63 lags, a Bonferroni family
+  interval for the five contrasts at 21 lags, and a separate paired circular
+  block bootstrap. Each of 10,000 draws samples 21-session blocks and
+  refits both coefficients. The seed is `20261228`. Intervals condition on
+  the historical accounting inputs and cannot attribute returns to a rule
+  that was registered later.
 - **Offline Multi-Factor Attribution (`scripts/analysis/factor_attribution.py`,
   `make factor-attribution`):** Regresses monthly TWRR excess returns
   (`data/output/performance_series.json` minus real Ken French 1-month T-bill
@@ -1098,7 +1125,10 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
   during nightly CI). Reports CAPM, Carhart 4-Factor, FF5+MOM, and
   Frazzini–Kabiller–Pedersen 6-Factor (`MKT + SMB + HML + UMD + BAB + QMJ`) with
   classical OLS and Newey–West HAC t-statistics, `R²`, residual volatility,
-  appraisal ratio, and monthly `PSR(>0)` / Sharpe t-stat.
+  appraisal ratio, and monthly `PSR(>0)` / Sharpe t-stat. Use the same
+  complete, contiguous months for all four models. Take only verified
+  month-end levels and compare the individual HAC intervals with their
+  four-model Bonferroni intervals in the JSON report.
 
 ---
 

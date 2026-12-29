@@ -177,7 +177,7 @@ def evaluate(frozen: Row, realized: Row) -> Row:
     return {
         "portfolios": portfolios,
         "scenarioOverlay": (
-            overlay.score(frozen["scenarioOverlay"], realized, cost)
+            overlay.score(frozen["scenarioOverlay"], realized, cost, frozen.get("fees"))
             if "scenarioOverlay" in frozen
             else {}
         ),

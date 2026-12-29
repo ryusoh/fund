@@ -177,7 +177,7 @@ describe('plot command chart toggling', () => {
         ['concentration', 'concentration', 'Hidden concentration chart.'],
         ['pe', 'pe', 'Hidden P/E ratio chart.'],
         ['rolling', 'rolling', 'Hidden 1-Year rolling returns chart.'],
-        ['volatility', 'volatility', 'Hidden 90-Day annualized rolling volatility chart.'],
+        ['volatility', 'volatility', 'Hidden 90-session annualized rolling volatility chart.'],
         ['beta', 'beta', 'Hidden portfolio beta chart.'],
         ['yield', 'yield', 'Hidden dividend yield and income chart.'],
     ];
@@ -270,6 +270,19 @@ describe('plot command help strings', () => {
 describe('plot command date range handling', () => {
     beforeEach(() => {
         jest.resetModules();
+    });
+
+    test.each([
+        ['volatility', { from: '2025-01-02', to: null }, 'from 2025-01-02', 'square root of 252'],
+        ['beta', { from: null, to: '2025-03-28' }, 'to 2025-03-28', '126 trading days'],
+    ])('describes the one-sided %s window once', async (command, range, period, explanation) => {
+        const session = initTerminalSession();
+        const { setChartDateRange } = require('../../../js/transactions/state.js');
+        setChartDateRange(range);
+        await session.submitCommand(`plot ${command}`);
+        const message = getLastTerminalMessage().replace(/\s+/g, ' ');
+        expect(message).toContain(`chart ${period}.`);
+        expect(message).toContain(explanation);
     });
 
     test('retains active date filter across chart toggles', async () => {

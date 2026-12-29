@@ -1,7 +1,7 @@
 """Joint Multi-Asset Busseti-Ryu-Boyd (BRB) Drawdown-Constrained Kelly CLI.
 
 Combines probability-weighted annualized scenario returns (`data/analysis/<SYM>.json`) with empirical
-aligned weekday return distributions (`data/historical_prices.json`) so cross-asset
+aligned US session returns (`data/historical_prices.json`) so cross-asset
 correlations and joint crash tails shape portfolio weights across holdings + cash.
 
 Read-only, zero-network, privacy-safe (emits weights and ratios only; never dollar
@@ -11,11 +11,12 @@ balances or share counts).
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import sys
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,7 @@ from scripts.analysis.kelly_math import (
 )
 from scripts.analysis.scenario_math import compute_scenario_metrics
 from scripts.analysis.valuation_freshness import permitted
+from scripts.utils.market_sessions import is_session, price_returns, session_on_or_after
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -64,34 +66,9 @@ def _brb_lambda(max_drawdown: float, drawdown_tolerance: float) -> float:
     return math.log(float(drawdown_tolerance)) / math.log(1.0 - float(max_drawdown))
 
 
-def _weekday_simple_returns(
-    price_map: Any, sessions: dict[str, int] | None = None
-) -> dict[str, float]:
-    if not isinstance(price_map, dict):
-        return {}
-    points: list[tuple[str, float]] = []
-    for raw_day, raw_price in price_map.items():
-        if not isinstance(raw_day, str) or not is_finite_number(raw_price):
-            continue
-        price = float(raw_price)
-        if price <= 0.0:
-            continue
-        try:
-            parsed = date.fromisoformat(raw_day[:10])
-        except ValueError:
-            continue
-        if parsed.weekday() < 5 and (sessions is None or parsed.isoformat() in sessions):
-            points.append((parsed.isoformat(), price))
-    points.sort(key=lambda item: item[0])
-    returns = {}
-    for (day_prev, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False):
-        if sessions is not None:
-            if sessions[day_cur] - sessions[day_prev] != 1:
-                continue
-        elif np.busday_count(date.fromisoformat(day_prev), date.fromisoformat(day_cur)) != 1:
-            continue
-        returns[day_cur] = (price_cur / price_prev) - 1.0
-    return returns
+def _weekday_simple_returns(price_map: Any) -> dict[str, float]:
+    """Keep only adjacent US sessions, even when the market series itself has gaps."""
+    return price_returns(price_map)
 
 
 def extract_aligned_daily_returns(
@@ -100,25 +77,23 @@ def extract_aligned_daily_returns(
     lookback_days: int = TRADING_DAYS_PER_YEAR,
     min_overlap_days: int = 30,
 ) -> tuple[list[str], np.ndarray]:
-    """Return aligned weekday simple daily returns (M x N) for the requested symbols."""
+    """Return aligned US equity session daily returns (M x N) for the requested symbols."""
     if not symbols:
         raise ValueError("At least one symbol is required")
-    # The unfilled US market calendar keeps post-holiday returns while rejecting
-    # adjacent quotes that straddle a missing session for any individual asset.
     reference = historical_prices.get("^GSPC")
-    sessions = None
-    if isinstance(reference, dict) and reference:
-        sessions = {day: i for i, day in enumerate(sorted(reference))}
-    per_symbol = {
-        sym: _weekday_simple_returns(historical_prices.get(sym), sessions) for sym in symbols
-    }
+    per_symbol = {sym: _weekday_simple_returns(historical_prices.get(sym)) for sym in symbols}
     missing = [sym for sym, series in per_symbol.items() if not series]
     if missing:
         raise ValueError(f"Missing weekday return history for: {', '.join(missing)}")
 
     common_dates = sorted(set.intersection(*(set(per_symbol[sym]) for sym in symbols)))
-    if sessions and common_dates and common_dates[-1] != max(sessions):
-        raise ValueError("Stale joint return window at the US session close")
+    if isinstance(reference, dict) and reference:
+        observed = price_returns(reference)
+        common_dates = [day for day in common_dates if day in observed]
+        if not observed or (common_dates and common_dates[-1] != max(observed)):
+            raise ValueError("Stale joint return window at the US session close")
+    if lookback_days < 0 or min_overlap_days < 1:
+        raise ValueError("Invalid joint return window")
     if lookback_days > 0:
         common_dates = common_dates[-lookback_days:]
     if len(common_dates) < min_overlap_days:
@@ -742,6 +717,151 @@ def stress_matrix(daily: np.ndarray, means: list[float], risk_free_rate: float) 
     return np.vstack((stressed, np.repeat(crash, count, axis=0)))
 
 
+def _stress_targets(cfg: dict[str, Any]) -> dict[str, float | None]:
+    metrics = compute_scenario_metrics(cfg)
+    if metrics is None:
+        raise ValueError("Invalid stress inputs")
+    _, terminal, states = metrics
+    mean = math.fsum(p * r for p, r in states)
+    targets: dict[str, float | None] = {
+        "annualizedExpectedTerminal": terminal,
+        "annualMeanDown3pp": mean - 0.03 if mean > -0.97 else None,
+    }
+    for name, factor in (("exitPeDown10", 0.9), ("exitPeUp10", 1.1), ("bullToBear5pp", 1.0)):
+        trial = copy.deepcopy(cfg)
+        active = _active_scenarios(trial)
+        if name == "bullToBear5pp":
+            ids = [s.get("id") for s in active]
+            if ids.count("bull") != 1 or ids.count("bear") != 1:
+                targets[name] = None
+                continue
+            active[ids.index("bull")]["prob"] -= 0.05
+            active[ids.index("bear")]["prob"] += 0.05
+        else:
+            for state in active:
+                row = (
+                    state["valuation"]
+                    if state.get("valuation", {}).get("exitPe") is not None
+                    else state
+                )
+                row["exitPe"] *= factor
+        updated = compute_scenario_metrics(trial)
+        targets[name] = math.fsum(p * r for p, r in updated[2]) if updated else None
+    return targets
+
+
+def _path_risk(
+    returns: np.ndarray, weights: np.ndarray, rate: float, continuous: bool
+) -> dict[str, Any]:
+    """Historical fixed-weight diagnostic using raw returns, with initial NAV in the peak."""
+    daily = returns @ weights[:-1] + weights[-1] * math.expm1(
+        math.log1p(rate) / TRADING_DAYS_PER_YEAR
+    )
+    levels = np.cumprod(np.r_[1.0, 1.0 + daily])
+    drawdown = 1 - levels / np.maximum.accumulate(levels)
+    active = weights[:-1] > 1e-10
+    joint = (
+        np.all(returns[:, active] < 0, axis=1) if active.any() else np.zeros(len(daily), dtype=bool)
+    )
+    return dict(
+        peakToTroughLoss=float(drawdown.max()) if continuous else None,
+        worstSession=float(daily.min()),
+        dailyCvar95=compute_daily_cvar(daily),
+        allRiskyDownSessions=int(joint.sum()),
+        worstJointSession=float(daily[joint].min()) if joint.any() else None,
+    )
+
+
+def _contiguous(days: list[str]) -> bool:
+    return all(
+        session_on_or_after(date.fromisoformat(a) + timedelta(days=1)).isoformat() == b
+        for a, b in zip(days, days[1:], strict=False)
+    )
+
+
+def _require_current_window(days: list[str], prices: dict[str, Any], selected: list[str]) -> None:
+    """Never move the optimization back in time to conceal a missing close."""
+    if not _contiguous(days):
+        raise ValueError("Missing session within the joint return window")
+    for symbol in [*selected, "^GSPC"]:
+        for key in prices.get(symbol, {}):
+            if not isinstance(key, str) or key[:10] <= days[-1]:
+                continue
+            try:
+                stamp = date.fromisoformat(key[:10])
+            except ValueError:
+                continue
+            if stamp.year >= 2018 and is_session(stamp):
+                raise ValueError(f"Joint history ends before the {symbol} session on {stamp}")
+
+
+def _risk_sensitivity(
+    configs: dict[str, dict[str, Any]],
+    selected: list[str],
+    annual_means: list[float],
+    days: list[str],
+    history: np.ndarray,
+    baseline: np.ndarray,
+    current: np.ndarray,
+    optimized: np.ndarray,
+    upper: np.ndarray,
+    caps: Sequence[tuple[Sequence[int], float]],
+    rate: float,
+    loss: float,
+    tolerance: float,
+) -> dict[str, Any]:
+    """Revalue fixed weights before independently refitting each capped stress case."""
+    targets = {sym: _stress_targets(configs[sym]) for sym in selected}
+    results: dict[str, Any] = {}
+
+    def compare(sample: np.ndarray, drifts: list[float]) -> dict[str, Any]:
+        gross = build_recentered_gross_returns(sample, drifts, rate)
+        fixed = compute_portfolio_brb_bound(gross, optimized, loss)
+        fit, _ = solve_joint_brb_kelly(gross, upper, loss, tolerance, caps)
+        return dict(
+            observations=len(sample),
+            start=days[-len(sample)],
+            end=days[-1],
+            fixedBound=round(fixed, 6),
+            exceedsTolerance=fixed > tolerance + 1e-8,
+            refitBound=round(compute_portfolio_brb_bound(gross, fit, loss), 6),
+            refitCash=round(float(fit[-1]), 6),
+            refitWeights={s: round(float(fit[i]), 6) for i, s in enumerate(selected)},
+        )
+
+    for window in (126, 252, 504):
+        key = f"{window}Sessions"
+        if len(history) < window or not _contiguous(days[-window:]):
+            results[key] = {"unavailable": "Incomplete session window"}
+        else:
+            results[key] = compare(history[-window:], annual_means)
+    for case in next(iter(targets.values())):
+        missing = [s for s in selected if targets[s][case] is None]
+        if missing:
+            results[case] = {"unavailable": missing}
+        else:
+            results[case] = compare(
+                baseline, [v for s in selected if (v := targets[s][case]) is not None]
+            )
+    continuous = _contiguous(days[-len(baseline) :])
+    return dict(
+        version="annual-scenario-means-v1",
+        wealthFloor=1 - loss,
+        assumption=(
+            "Conditional initial-wealth bounds under recentered daily returns, before costs. "
+            "Portfolio inputs stay fixed except for the named change. "
+            "Historical peak losses use constant weights and raw returns."
+        ),
+        targets=targets,
+        cases=results,
+        historical=dict(
+            continuous=continuous,
+            current=_path_risk(baseline, current, rate, continuous),
+            optimized=_path_risk(baseline, optimized, rate, continuous),
+        ),
+    )
+
+
 def _forecast_sensitivity(
     daily_returns: np.ndarray,
     cagrs: list[float],
@@ -1050,9 +1170,14 @@ def analyze_portfolio_kelly(
         configs, current_weights, tickers
     )
     cluster_caps, cluster_meta = _extract_cluster_caps(policy, selected)
-    common_dates, daily_returns = extract_aligned_daily_returns(
-        historical_prices, selected, lookback_days=lookback_days
-    )
+    if lookback_days < 0:
+        raise ValueError("Invalid joint return window")
+    dates, history = extract_aligned_daily_returns(historical_prices, selected, lookback_days=0)
+    span = lookback_days or len(dates)
+    common_dates, daily_returns = dates[-span:], history[-span:]
+    if len(common_dates) < 30:
+        raise ValueError(f"Only {len(common_dates)} overlapping trading days (< 30)")
+    _require_current_window(common_dates, historical_prices, selected)
     means, adverse, diagnostics = _scenario_assumptions(
         configs, selected, probability_mass, stress_haircut
     )
@@ -1155,6 +1280,21 @@ def analyze_portfolio_kelly(
         "forecastSensitivity": _forecast_sensitivity(
             daily_returns, means, w_joint_brb_cap, risk_free_rate, max_drawdown
         ),
+        "riskSensitivity": _risk_sensitivity(
+            configs,
+            selected,
+            means,
+            dates,
+            history,
+            daily_returns,
+            w_current,
+            w_joint_brb_cap,
+            upper_capped,
+            cluster_caps,
+            risk_free_rate,
+            max_drawdown,
+            drawdown_tolerance,
+        ),
         "annualScenarioMeans": dict(zip(selected, means, strict=True)),
         "scenarioDiagnostics": diagnostics,
         "robust": {
@@ -1211,6 +1351,20 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
     lines.append(
         "Table uses annual scenario means. Floor UB bounds loss from initial wealth under the fitted distribution before costs."
     )
+    sensitivity = result["riskSensitivity"]
+    lines.append(sensitivity["assumption"])
+    for name, row in sensitivity["cases"].items():
+        if "unavailable" in row:
+            lines.append(f"  {name} unavailable ({row['unavailable']})")
+        else:
+            lines.append(
+                f"  {name} fixed bound {row['fixedBound']:.2%}, refitted bound {row['refitBound']:.2%}, cash {row['refitCash']:.2%}"
+            )
+    for label in ("current", "optimized"):
+        observed = sensitivity["historical"][label]
+        lines.append(
+            f"  {label} peak loss {observed['peakToTroughLoss']:.2%}, daily CVaR95 {observed['dailyCvar95']:.2%}, all risky assets down on {observed['allRiskyDownSessions']} sessions"
+        )
     robust = result["robust"]
     lines.extend(
         [

@@ -6,12 +6,14 @@ import calendar
 import math
 import re
 from datetime import date, timedelta
-from statistics import median
+from itertools import combinations
+from statistics import correlation, mean, median
 from urllib.parse import urlsplit
 
 from scripts.analysis.annual_plan import digest, require
 from scripts.analysis.valuation_consensus import Row, number
 
+BLEND_VERSION = "paired-reliability-v2"
 MODELS = ("runRate", "guidance", "trend", "structural", "street")
 Ledger = dict[tuple[int, int], Row]
 DAY = timedelta(days=1)
@@ -199,7 +201,7 @@ def _persistence(settled: list[Row]) -> float | None:
     return max(0.0, min(1.0, float(xy / xx)))
 
 
-def _blend(models: Row, settled: list[Row]) -> Row:
+def _weights(models: Row, settled: list[Row], legacy: bool) -> Row:
     """Relative absolute error against run-rate on paired years, shrunk toward parity."""
     stats: Row = {}
     for name in MODELS:
@@ -220,16 +222,76 @@ def _blend(models: Row, settled: list[Row]) -> Row:
             rawWeight=score,
             weight=0.0,
         )
-    total = sum(x["rawWeight"] for x in stats.values())
+        if not legacy:
+            # The run rate is available without estimating a relative advantage.
+            reliability = 1.0 if name == "runRate" else n / (n + 3)
+            stats[name].update(reliability=reliability, effectiveWeight=score * reliability)
+    key = "rawWeight" if legacy else "effectiveWeight"
+    total = sum(x[key] for x in stats.values())
     if not total:
         return dict(stats=stats, salesM=None)
     for row in stats.values():
-        row["weight"] = row["rawWeight"] / total
+        row["weight"] = row[key] / total
     return dict(stats=stats, salesM=sum(stats[k]["weight"] * v for k, v in models.items()))
 
 
+def _paired_errors(settled: list[Row]) -> Row:
+    """Compare only simultaneous forecasts of the same issuer's same fiscal year."""
+    errors = []
+    for row in settled:
+        predictions = dict(row["models"], equal=mean(row["models"].values()))
+        if row.get("salesM") is not None:
+            predictions["baseline"] = row["salesM"]
+        errors.append({k: v / row["actualM"] - 1 for k, v in predictions.items()})
+    comparisons = {}
+    for a, b in combinations((*MODELS, "equal", "baseline"), 2):
+        pairs = [(e[a], e[b]) for e in errors if a in e and b in e]
+        if not pairs:
+            continue
+        x, y = zip(*pairs, strict=True)
+        comparisons[f"{a}/{b}"] = dict(
+            n=len(pairs),
+            mape={a: mean(map(abs, x)), b: mean(map(abs, y))},
+            signedErrorCorrelation=(
+                correlation(x, y) if len(pairs) >= 3 and min(len(set(x)), len(set(y))) > 1 else None
+            ),
+        )
+    return comparisons
+
+
+def _blend(models: Row, settled: list[Row], *, legacy: bool = False) -> Row:
+    result = _weights(models, settled, legacy)
+    if legacy:
+        return result
+    # Delete one settled error at a time while keeping each issued forecast fixed.
+    influence = []
+    for i, row in enumerate(settled):
+        fit = _weights(models, settled[:i] + settled[i + 1 :], False)
+        influence.append(
+            dict(
+                omittedEnd=row.get("issuerEnd"),
+                salesM=fit["salesM"],
+                weights={k: v["weight"] for k, v in fit["stats"].items()},
+            )
+        )
+    return dict(
+        **result,
+        blendVersion=BLEND_VERSION,
+        equalSalesM=mean(models.values()),
+        pairedErrors=_paired_errors(settled),
+        leaveOneYearOut=influence,
+    )
+
+
 def _issue(
-    data: Row, rows: Ledger, label: date, decision: date, settled: list[Row], street: Row
+    data: Row,
+    rows: Ledger,
+    label: date,
+    decision: date,
+    settled: list[Row],
+    street: Row,
+    *,
+    legacy: bool = False,
 ) -> Row:
     y = label.year - 1
     q = data["quarter"]
@@ -277,11 +339,13 @@ def _issue(
         structural=structure,
         street=street,
         trainingCount=len(settled),
-        **_blend(models, settled),
+        **_blend(models, settled, legacy=legacy),
     )
 
 
-def build(data: Row, manifest: Row, decision: date, street: Row, through: str) -> Row:
+def build(
+    data: Row, manifest: Row, decision: date, street: Row, through: str, *, legacy: bool = False
+) -> Row:
     """Issue each historical year before revealing its first annual filing to later origins."""
     require(
         data["symbol"] == manifest["symbol"] and data["currency"] == "USD",
@@ -328,7 +392,7 @@ def build(data: Row, manifest: Row, decision: date, street: Row, through: str) -
                     )
                 )
         benchmark = _vintage(data["vintages"], target, day) if i else street
-        issue = _issue(data, rows, target, day, settled, benchmark)
+        issue = _issue(data, rows, target, day, settled, benchmark, legacy=legacy)
         if i and issue:
             history.append(issue)
     require(

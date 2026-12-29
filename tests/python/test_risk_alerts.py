@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import datetime
 import json
 from pathlib import Path
@@ -517,15 +518,16 @@ def test_evaluate_alpha_decay_alerts_offline_and_triggers(tmp_path: Path) -> Non
         noise = 0.0005 * math.sin(idx * 5.1)
         r_pos = rf + 0.006 + 1.0 * mkt + noise
         r_neg = rf - 0.010 + 1.0 * mkt + noise
+        month_end = f"{year}-{month:02d}-{calendar.monthrange(year, month)[1]}"
         perf_pos.append(
             {
-                "date": f"{year}-{month:02d}-28",
+                "date": month_end,
                 "value": round(perf_pos[-1]["value"] * (1 + r_pos), 6),
             }
         )
         perf_neg.append(
             {
-                "date": f"{year}-{month:02d}-28",
+                "date": month_end,
                 "value": round(perf_neg[-1]["value"] * (1 + r_neg), 6),
             }
         )
@@ -536,6 +538,12 @@ def test_evaluate_alpha_decay_alerts_offline_and_triggers(tmp_path: Path) -> Non
     assert risk_alerts.evaluate_alpha_decay_alerts(perf_path, factors_csv, policy) == []
 
     perf_path.write_text(json.dumps({"^LZ": perf_neg}), encoding="utf-8")
+    assert (
+        risk_alerts.evaluate_alpha_decay_alerts(
+            perf_path, factors_csv, policy, as_of=datetime.date(2025, 1, 1)
+        )
+        == []
+    )
     decay_alerts = risk_alerts.evaluate_alpha_decay_alerts(perf_path, factors_csv, policy)
     assert len(decay_alerts) == 1
     assert decay_alerts[0]["id"] == "ALPHA_DECAY:PORTFOLIO"
@@ -1063,3 +1071,27 @@ def test_bear_cap_uses_dashboard_terminal_wealth_and_distinguishes_exposures():
     assert risk_alerts._compute_bear_drawdown(cfg) == pytest.approx(1 - metrics[0])
     cfg["model"]["preferences"]["dilutionRate"] = -1
     assert risk_alerts._compute_bear_drawdown(cfg) is None
+
+
+def test_alerts_use_adjacent_sessions_and_ignore_later_closes(tmp_path):
+    from scripts.analysis import monitor_report
+
+    day = datetime.date(2026, 1, 20)
+    quotes = {"2026-01-16": 100, "2026-01-19": 99, "2026-01-20": 102, "2026-01-22": 51}
+    expected = {"2026-01-20": pytest.approx(0.02)}
+    assert monitor_report.weekday_daily_returns(quotes, 60, day) == expected
+    assert monitor_report.weekday_daily_returns(quotes, 60) == expected
+    with pytest.raises(ValueError, match="Duplicate session"):
+        monitor_report.weekday_daily_returns({**quotes, "2026-01-20T17:00": 99}, 60)
+
+    levels = {"^LZ": [{"date": d, "value": v / 100} for d, v in quotes.items()]}
+    path = tmp_path / "ratios.txt"
+    path.write_text("| ^LZ | 1 | 1 | 99% | 1 | 5% | 2 |\n")
+    view = monitor_report.build_performance_summary(levels, path, day)
+    assert view["lz"]["asOf"] == "2026-01-20"
+    assert view["lz"]["ret1d"] == pytest.approx(0.02)
+    assert not view["ratios"]
+    assert monitor_report.build_performance_summary(levels, path)["lz"]["ret1d"] is None
+    assert monitor_report.build_performance_summary(levels, path, day.replace(day=1)) == {}
+    assert not risk_alerts.evaluate_portfolio_drawdown_alerts(levels, _base_policy(), day)
+    assert risk_alerts.evaluate_portfolio_drawdown_alerts(levels, _base_policy())

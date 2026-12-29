@@ -436,6 +436,7 @@ def test_score_originals_after_market_moves(pilot):
         "analyst",
         "street",
         "baseline",
+        "equal",
         "runRate",
         "trend",
         "structural",
@@ -519,7 +520,16 @@ def test_five_model_walk_and_physical_truncation(pilot):
             prior["street"],
             truncated["statements"][-1]["end"],
         )
-        for key in ["models", "stats", "salesM", "persistence", "trainingCount"]:
+        for key in [
+            "models",
+            "stats",
+            "salesM",
+            "persistence",
+            "trainingCount",
+            "leaveOneYearOut",
+            "pairedErrors",
+            "equalSalesM",
+        ]:
             assert earlier[key] == prior[key]
     data["vintages"][0]["salesM"] += 5
     save(run / "baseline.json", data)
@@ -591,8 +601,8 @@ def test_matched_loss_beats_larger_error_only_on_paired_support():
     assert w["runRate"]["mape"] == pytest.approx(0.55)
     assert w["guidance"]["rawWeight"] == pytest.approx(0.21 / 0.16)
     assert (
-        w["guidance"]["weight"]
-        > w["runRate"]["weight"]
+        w["runRate"]["weight"]
+        > w["guidance"]["weight"]
         > w["street"]["weight"]
         > w["trend"]["weight"]
         == 0
@@ -774,3 +784,32 @@ def test_archive_reproduction_and_new_comparison_rejects_margin_only(pilot):
         ),
     )
     assert "leverage" not in shadow.report(run, run.parent)["comparison"]
+
+
+def test_sparse_forecast_weight_and_paired_influence():
+    m = shadow.shadow_baseline
+    models = dict(runRate=115, guidance=90)
+    rows = [dict(issuerEnd="2025-01-01", actualM=100, models=dict(runRate=80, guidance=100))]
+    old = m._blend(models, rows, legacy=True)
+    assert old["stats"]["guidance"]["weight"] == pytest.approx(21 / 37)
+    new = m._blend(models, rows)
+    assert new["stats"]["guidance"]["weight"] == pytest.approx(21 / 85)
+    assert new["stats"]["guidance"]["reliability"] == 0.25
+    assert new["equalSalesM"] == 102.5
+    assert new["leaveOneYearOut"][0]["salesM"] is None
+    assert new["pairedErrors"]["runRate/guidance"]["signedErrorCorrelation"] is None
+    for j in (1, 2):
+        rows.append(dict(actualM=100, models=dict(runRate=80 + j * 10, guidance=100 - 10 * j)))
+    result = m._blend(models, rows)
+    assert result["pairedErrors"]["runRate/guidance"]["signedErrorCorrelation"] == pytest.approx(-1)
+    assert result["leaveOneYearOut"][0]["salesM"] == m._blend(models, rows[1:])["salesM"]
+
+
+def test_historical_unchanged_blend_still_reproducible(pilot):
+    run, _ = pilot
+    seal(run)
+    previous = shadow._compare(run, run.parent, archived=False, legacy=True)
+    assert "blendVersion" not in previous["baseline"]
+    save(run / "comparison.json", previous)
+    change(run / "challenge.json", "comparisonId", previous["comparisonId"])
+    assert shadow.report(run, run.parent)["comparison"] == previous

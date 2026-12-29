@@ -18,6 +18,7 @@ if _REPO_ROOT not in sys.path:
 from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
+from scripts.utils.market_sessions import is_session, session_returns, sessions  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 getcontext().prec = 12
@@ -385,7 +386,7 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
         how='left',
         suffixes=('', '_broker'),
     )
-    holdings_frame.set_index('Symbol', inplace=True)
+    holdings_frame = holdings_frame.set_index('Symbol')
 
     fallback_display = holdings_frame.index.to_series()
     holdings_frame['display_symbol'] = holdings_frame['display_symbol'].combine_first(
@@ -471,11 +472,27 @@ def get_performance_series():
         last["closingPrices"] = {
             t: data[last["date"]] for t, data in basket.items() if last["date"] in data
         }
+        holdings = marks_path.with_name("holdings_daily.parquet")
+        if holdings.exists():
+            shares = pd.read_parquet(holdings)
+            as_of = pd.Timestamp(last["date"])
+            if as_of in shares.index:
+                marks = shares.loc[as_of].reindex(last["closingPrices"]) * pd.Series(
+                    last["closingPrices"], dtype=float
+                )
+                if not marks.empty and np.isfinite(marks).all() and marks.gt(0).all():
+                    last["closingWeights"] = (marks / marks.sum()).to_dict()
     for col in prices_df.columns:
         growth = index_growth(prices_df[col], pd.DatetimeIndex(twrr_df.index))
         if not growth.empty:
+            # Price charts can carry a holiday level. Daily inference needs observed closes.
+            observed = set(prices_df[col].dropna().index)
             series[col] = [
-                {"date": day.strftime("%Y-%m-%d"), "value": float(value)}
+                {
+                    "date": day.strftime("%Y-%m-%d"),
+                    "value": float(value),
+                    **({"carried": True} if day not in observed and is_session(day.date()) else {}),
+                }
                 for day, value in zip(growth.index, growth, strict=True)
             ]
     return series
@@ -645,17 +662,17 @@ def calculate_annual_returns(series_map):
 
 
 def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
-    """Return weekday-only daily returns (falls back to all days if < 2 weekday points)."""
+    """Return adjacent US session changes, excluding market holidays."""
     if not points or len(points) < 2:
         return pd.Series(dtype=float)
 
     df = pd.DataFrame(points)
     df['date'] = pd.to_datetime(df['date'])
     df = df.set_index('date').sort_index()
-    weekday_df = df[cast(pd.DatetimeIndex, df.index).day_of_week < 5]
-    if len(weekday_df) >= 2:
-        df = weekday_df
-    return df['value'].pct_change().dropna()
+    levels = df['value']
+    if "carried" in df:
+        levels = levels.mask(df["carried"].eq(True))
+    return session_returns(levels)
 
 
 def load_rf_rates(rf_path: Path = RF_DAILY_RATES_PATH) -> Any:
@@ -679,7 +696,11 @@ def _resolve_daily_rf(index: Any, risk_free_rate: Union[float, Any]) -> Union[fl
     if isinstance(risk_free_rate, pd.Series):
         # Only a yield observed before the return date is known at the open.
         prior = risk_free_rate.dropna().sort_index()
-        aligned = prior.reindex(pd.DatetimeIndex(index) - pd.Timedelta(days=1), method="ffill")
+        aligned = prior.reindex(
+            pd.DatetimeIndex(index) - pd.Timedelta(days=1),
+            method="ffill",
+            tolerance=pd.Timedelta(days=6),
+        )
         aligned.index = index
         if aligned.isna().all():
             return DEFAULT_RISK_FREE_RATE / TRADING_DAYS_PER_YEAR
@@ -760,8 +781,10 @@ def benchmark_comparison(
     dates = [point["date"] for point in portfolio]
     if dates != sorted(set(dates)):
         raise ValueError("Expected unique, increasing portfolio dates for benchmark pairing.")
-    sessions = sorted(raw["^GSPC"])
-    levels = pd.DataFrame({t: raw[t] for t in CAPM_MARKETS}, index=sessions, dtype=float)
+    calendar = sessions(pd.Timestamp(dates[0]).date(), pd.Timestamp(dates[-1]).date())
+    levels = pd.DataFrame(
+        {t: raw[t] for t in CAPM_MARKETS}, index=calendar.strftime("%Y-%m-%d"), dtype=float
+    )
     levels[PORTFOLIO_SERIES_KEY] = pd.Series({point["date"]: point["value"] for point in portfolio})
     levels.index = pd.to_datetime(levels.index)
     valid = levels.where(np.isfinite(levels) & levels.gt(0))
@@ -922,7 +945,7 @@ def calculate_ratios(
 
     if isinstance(effective_rf, pd.Series) and not effective_rf.empty:
         rf_note = (
-            f"historical ^IRX risk-free rate "
+            f"historical ^IRX risk-free rate, prior 7 days or 4% fallback "
             f"(avg {float(effective_rf.mean()):.2%}, latest {float(effective_rf.iloc[-1]):.2%})"
         )
     else:
@@ -935,12 +958,15 @@ def calculate_ratios(
 
     indent = '  '
     notes = [
-        f"{indent}Note: Weekday daily returns, {rf_note}, {benchmark_key} benchmark.",
+        f"{indent}Note: US equity sessions, {rf_note}, {benchmark_key} benchmark.",
+        f"{indent}Historical returns estimate equity performance with gross distributions,",
+        f"{indent}inferred funding and incomplete fees. Verify archive units before attribution.",
         f"{indent}Beta, alpha and information ratio use paired closes against {benchmark_key}.",
         '',
-        f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)",
+        f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of daily excess returns)",
         f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252",
-        f"{indent}- PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N",
+        f"{indent}- PSR(>0): Probabilistic Sharpe Ratio vs. zero, adjusted for skew, kurtosis & N",
+        f"{indent}  PSR assumes independent observations and omits strategy selection.",
         f"{indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. {benchmark_key}",
         f"{indent}- Info Ratio: Annualized active return vs. {benchmark_key} / Tracking Error",
     ]

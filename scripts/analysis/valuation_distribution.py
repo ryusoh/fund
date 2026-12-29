@@ -43,6 +43,7 @@ def _forecast(cfg: Row, now: datetime) -> tuple[int, Row]:
         "quoteAt": stamp.isoformat(),
         "price": cfg["market"]["price"],
         "point": point,
+        "stateMean": math.fsum(p * x for p, x in states) / mass,
         "states": [v for _, v in states],
         "raw": [p / mass for p, _ in states],
     }
@@ -80,6 +81,56 @@ def _mix(raw: list[float], share: float) -> list[float]:
     return [(1 - share) * p + share / len(raw) for p in raw]
 
 
+def _support(row: Row) -> Row:
+    """Inclusive quantiles of the authored discrete distribution, before Kelly shocks."""
+    pairs = sorted((x, p) for x, p in zip(row["states"], row["raw"], strict=True) if p > 0)
+
+    def quantile(q: float) -> float:
+        for i, (x, _) in enumerate(pairs):
+            if math.fsum(p for _, p in pairs[: i + 1]) >= q - 1e-14:
+                return float(x)
+        raise ValueError("Missing forecast probability mass")
+
+    low, high = quantile(0.1), quantile(0.9)
+    probability = math.fsum(p for x, p in pairs if x < 0)
+    depth = math.fsum(-x * p for x, p in pairs if x < 0)
+    return dict(
+        minimum=pairs[0][0],
+        maximum=pairs[-1][0],
+        q10=low,
+        q90=high,
+        intervalMass=math.fsum(p for x, p in pairs if low <= x <= high),
+        lossProbability=probability,
+        zeroLossSupport=probability == 0,
+        conditionalLoss=depth / probability if probability else None,
+        expectedLoss=depth,
+    )
+
+
+def _coverage(row: Row, realized: float) -> Row:
+    support = _support(row)
+    return dict(
+        intervalMass=support["intervalMass"],
+        covered=int(support["q10"] <= realized <= support["q90"]),
+        belowMinimum=int(realized < support["minimum"]),
+        aboveMaximum=int(realized > support["maximum"]),
+        lossProbability=support["lossProbability"],
+        lost=int(realized < 0),
+        unexpectedLoss=int(realized < 0 and support["zeroLossSupport"]),
+        expectedLoss=support["expectedLoss"],
+        realizedLoss=max(0.0, -realized),
+    )
+
+
+def _coverage_history(periods: list[Row]) -> Row:
+    measured = [r for r in periods if "coverage" in r]
+    return dict(
+        windows=len(measured),
+        unmeasured=len(periods) - len(measured),
+        mean=_mean(measured, "coverage") if measured else None,
+    )
+
+
 def _loss(row: Row, realized: float) -> Row:
     raw = row["raw"]
     states = row["states"]
@@ -96,7 +147,15 @@ def _loss(row: Row, realized: float) -> Row:
         ** 2
         for key, weights in distributions.items()
     }
-    return {"annualized": realized, "crps": scores, "lossBrier": downside}
+    result: Row = {
+        "annualized": realized,
+        "crps": scores,
+        "lossBrier": downside,
+        "coverage": _coverage(row, realized),
+    }
+    if "stateMean" in row:
+        result["squaredError"] = {k: (row[k] - realized) ** 2 for k in ("point", "stateMean")}
+    return result
 
 
 def _mean(rows: list[Row], metric: str) -> dict[str, float]:
@@ -202,6 +261,10 @@ def _settle(group: Row, provider: market.Provider) -> Row:
         "inference": _compare(group["rows"], results),
         "crps": _mean(items, "crps"),
         "lossBrier": _mean(items, "lossBrier"),
+        "coverage": _mean(items, "coverage"),
+        "squaredError": (
+            _mean(items, "squaredError") if all("squaredError" in r for r in items) else None
+        ),
     }
 
 
@@ -267,12 +330,16 @@ def run(
     summary = {}
     for months, scores in history.items():
         periods = _periods(scores)
+        paired = [p for p in periods if p.get("squaredError")]
         summary[str(months)] = {
+            "annualizationWindows": len(paired),
+            "annualizationMse": _mean(paired, "squaredError") if paired else None,
             "disjoint": len(periods),
             "completed": len(scores),
             "inferenceScores": [p["inference"] for p in periods if p.get("inference")],
             "crps": _mean(periods, "crps"),
             "lossBrier": _mean(periods, "lossBrier"),
+            "coverage": _coverage_history(periods),
         }
     excluded: Row = {}
     if not path.exists():
@@ -310,6 +377,9 @@ def run(
                 k: group[k] for k in ("start", "end", "equalShare", "suspended")
             }
             registered[str(group["months"])]["count"] = len(group["rows"])
+            registered[str(group["months"])]["support"] = {
+                k: _support(v) for k, v in group["rows"].items()
+            }
             registered[str(group["months"])]["inference"] = {
                 symbol: (
                     dict(

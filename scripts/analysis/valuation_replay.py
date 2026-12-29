@@ -18,6 +18,8 @@ from typing import Any
 
 from scripts.analysis.kelly_math import is_finite_number
 from scripts.analysis.scenario_math import compute_scenario_metrics
+from scripts.analysis.valuation_snapshot import engine_files
+from scripts.utils.market_sessions import session_on_or_after
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / ".agents/state/valuation_cohorts"
@@ -127,15 +129,69 @@ def _timely(candidate: Record, generated: datetime, now: datetime) -> bool:
     return stamp.tzinfo is not None and now - timedelta(days=7) <= stamp <= generated
 
 
+def _decision_board(root: Path, now: datetime, configs: Record) -> Record:
+    """Keep that day's published recommendations and contemporaneous journal links."""
+    from scripts.diagnostics import model_report
+
+    if not (root / "data/analysis/snapshot/manifest.json").is_file():
+        return {"unavailable": "No published decision snapshot"}
+    try:
+        request, meta = model_report.capture(root, now.isoformat())
+        if {
+            c["symbol"]: {k: v for k, v in c.items() if k != "eventForecast"}
+            for c in request["configs"]
+        } != configs:
+            raise ValueError("Configs changed during registration")
+        rows = model_report.evaluate(model_report.ROOT, request)
+    except (OSError, ValueError) as exc:
+        return {"unavailable": str(exc)}
+    registered = {}
+    recommendations = {}
+    for symbol, result in sorted(rows.items()):
+        gate = result["gates"]
+        recommendations[symbol] = {
+            "price": result["metrics"]["price"],
+            "verdict": gate["verdictCode"],
+            "targetWeight": gate["targetWeight"],
+            "richTargetWeight": gate["richTargetWeight"],
+            "currentWeight": gate["currentWeight"],
+            "reasons": gate["gate1Reasons"],
+        }
+        for entry in configs[symbol].get("decision_journal", []):
+            key = str(entry.get("decision_id") or "").strip()
+            if not key or entry.get("date") != now.date().isoformat():
+                continue
+            if key in registered:
+                raise ValueError("Duplicate decision ID")
+            registered[key] = {
+                "ticker": symbol,
+                "action": entry["action"],
+                "overrideReason": entry.get("override_reason"),
+                "journalDigest": _hash(entry),
+            }
+    engine = model_report.ROOT / "js/pages/analysis"
+    return dict(
+        publication=meta["publication"],
+        frozenInputs=meta["frozenInputs"],
+        request=request,
+        engine={
+            file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in engine.glob("*.js")
+        },
+        recommendations=recommendations,
+        decisions=registered,
+    )
+
+
 def capture(data: Path, ledger: Path, now: datetime, *, screen: Record | None = None) -> Path:
     """Create an exclusive daily vintage. The CLI always uses the current UTC clock."""
     analysis = data / "analysis"
     if screen is None:
         screen = json.loads((analysis / "screener_public.json").read_text())
-    day = now.date()
     generated = datetime.fromisoformat(screen["generatedAt"])
     if now.tzinfo is None or generated.tzinfo is None or generated > now:
         raise ValueError("Future screen")
+    now = now.astimezone(timezone.utc)
+    day = now.date()
     if now - generated > timedelta(days=7):
         raise ValueError("Refresh screener before freezing a cohort")
     names = json.loads((analysis / "index.json").read_text())["tickers"]
@@ -172,13 +228,11 @@ def capture(data: Path, ledger: Path, now: datetime, *, screen: Record | None = 
         "registeredAt": now.isoformat(),
         "screen": screen,
         "configs": configs,
+        "decisionBoard": _decision_board(data.parent, now, configs),
         "signals": signals,
         "scenarioCoverage": _coverage(tracked, signals),
         "policy": json.loads((analysis / "risk_policy.json").read_text()),
-        "model": {
-            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in Path(__file__).parent.glob("*.py")
-        },
+        "model": engine_files(),
     }
     ledger.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = ledger / f"{day}.json"
@@ -222,17 +276,19 @@ def score(path: Path, levels: Record, round_trip_bps: float, months: int = 12) -
     sessions = sorted(date.fromisoformat(d) for d in levels["VT"] if date.fromisoformat(d) > day)
     if not sessions:
         return {"status": "pending"}
-    entry = sessions[0]
+    entry = session_on_or_after(day + timedelta(days=1))
     year, month = divmod(entry.month - 1 + months, 12)
     target = entry.replace(
         year=entry.year + year,
         month=month + 1,
         day=min(entry.day, calendar.monthrange(entry.year + year, month + 1)[1]),
     )
-    end = next((d for d in sessions if d >= target), None)
-    if not end:
+    end = session_on_or_after(target)
+    if entry not in sessions:
+        raise ValueError("Benchmark entry session gap")
+    if sessions[-1] < end:
         return {"status": "pending"}
-    if (entry - day).days > 7 or (end - target).days > 7:
+    if end not in sessions:
         raise ValueError("Benchmark session gap")
 
     def gross(sym: str) -> float | None:

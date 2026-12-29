@@ -33,6 +33,15 @@ def fingerprint(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
+def engine_files() -> Row:
+    """Include the shared session calendar in cache invalidation and frozen research."""
+    folder = Path(__file__).parent
+    return {
+        **{p.name: fingerprint(p) for p in folder.glob("*.py")},
+        "utils/market_sessions.py": fingerprint(folder.parent / "utils/market_sessions.py"),
+    }
+
+
 def inputs(folder: Path) -> Row:
     """Capture file membership as well as contents, including optional inputs."""
     data = folder.parent
@@ -64,7 +73,7 @@ def inputs(folder: Path) -> Row:
     if sources != folder:
         paths.extend(sources.glob("*.json"))
     result = {p.relative_to(data.parent).as_posix(): fingerprint(p) for p in sorted(paths)}
-    result["engine"] = digest({p.name: fingerprint(p) for p in Path(__file__).parent.glob("*.py")})
+    result["engine"] = digest(engine_files())
     return result
 
 

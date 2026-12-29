@@ -1,3 +1,4 @@
+import { publishedPoints as settledPoints, sessionReturns } from '../../sessionReturns.js';
 import { logger } from '../../../utils/logger.js';
 import { transactionState } from '../../state.js';
 import { ensurePerformanceSeries, whenPerformanceRealtimeReady } from '../../dataLoader.js';
@@ -54,15 +55,6 @@ async function _getLivePerformanceSeries() {
         logger.warn('Live performance series unavailable for stats:', error);
         return null;
     }
-}
-
-function settledPoints(points) {
-    if (!Array.isArray(points)) {
-        return [];
-    }
-    return points
-        .filter((p) => p && !p.provisional)
-        .map((p) => (p.settledValue === undefined ? p : { date: p.date, value: p.settledValue }));
 }
 
 export function buildCagrTextFromSeries(seriesMap) {
@@ -287,40 +279,15 @@ function _resolveDailyRf(dates, rfEntries) {
     let lastSeen = null;
     return dates.map((date) => {
         while (rfIdx < rfEntries.length && rfEntries[rfIdx].date < date) {
-            lastSeen = rfEntries[rfIdx].rate;
+            lastSeen = rfEntries[rfIdx];
             rfIdx += 1;
         }
-        const annual = lastSeen ?? DEFAULT_RISK_FREE_RATE;
+        const annual =
+            lastSeen && _parseIsoUtcMs(date) - _parseIsoUtcMs(lastSeen.date) <= 7 * 86400000
+                ? lastSeen.rate
+                : DEFAULT_RISK_FREE_RATE;
         return annual / TRADING_DAYS_PER_YEAR;
     });
-}
-
-function _computeWeekdayDailyReturns(points) {
-    if (!Array.isArray(points) || points.length < 2) {
-        return [];
-    }
-    const sorted = settledPoints(points)
-        .filter((p) => typeof p.date === 'string' && Number.isFinite(Number(p.value)))
-        .map((p) => ({ date: p.date, value: Number(p.value) }))
-        .sort((a, b) => a.date.localeCompare(b.date));
-    const weekdays = sorted.filter((p) => {
-        const ms = _parseIsoUtcMs(p.date);
-        if (!Number.isFinite(ms)) {
-            return false;
-        }
-        const dow = new Date(ms).getUTCDay();
-        return dow >= 1 && dow <= 5;
-    });
-    const source = weekdays.length >= 2 ? weekdays : sorted;
-    const returns = [];
-    for (let i = 1; i < source.length; i += 1) {
-        const prev = source[i - 1].value;
-        const curr = source[i].value;
-        if (prev > 0 && Number.isFinite(curr)) {
-            returns.push({ date: source[i].date, value: curr / prev - 1 });
-        }
-    }
-    return returns;
 }
 
 function _mean(vals) {
@@ -448,7 +415,7 @@ function matchesPortfolio(comparison, benchmarkKey, portfolio) {
     if (!Array.isArray(portfolio)) {
         return false;
     }
-    const settled = portfolio.filter((point) => point && !point.provisional);
+    const settled = settledPoints(portfolio);
     const last = settled[settled.length - 1];
     return (
         comparison?.status === 'ok' &&
@@ -479,17 +446,17 @@ export function buildRatioTextFromSeries(
     if (!seriesMap || typeof seriesMap !== 'object') {
         return null;
     }
-    const weekdayReturns = {};
+    const returnsBySeries = {};
     for (const [name, points] of Object.entries(seriesMap)) {
-        weekdayReturns[name] = _computeWeekdayDailyReturns(points);
+        returnsBySeries[name] = sessionReturns(points);
     }
     const benchReturns =
-        benchmarkKey === BENCHMARK_SERIES_KEY ? null : weekdayReturns[benchmarkKey];
+        benchmarkKey === BENCHMARK_SERIES_KEY ? null : returnsBySeries[benchmarkKey];
     const matched = matchesPortfolio(comparison, benchmarkKey, seriesMap['^LZ']);
-    const orderedNames = _orderSeriesNames(Object.keys(weekdayReturns));
+    const orderedNames = _orderSeriesNames(Object.keys(returnsBySeries));
     const rows = [];
     for (const name of orderedNames) {
-        const returns = weekdayReturns[name];
+        const returns = returnsBySeries[name];
         if (returns.length < 2) {
             continue;
         }
@@ -518,16 +485,19 @@ export function buildRatioTextFromSeries(
     });
     const rfNote =
         Array.isArray(rfEntries) && rfEntries.length > 0
-            ? `historical ^IRX risk-free rate (avg ${(_mean(rfEntries.map((r) => r.rate)) * 100).toFixed(2)}%, latest ${(rfEntries[rfEntries.length - 1].rate * 100).toFixed(2)}%)`
+            ? `historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg ${(_mean(rfEntries.map((r) => r.rate)) * 100).toFixed(2)}%, latest ${(rfEntries[rfEntries.length - 1].rate * 100).toFixed(2)}%)`
             : `${(DEFAULT_RISK_FREE_RATE * 100).toFixed(1)}% risk-free rate`;
     const indent = '  ';
     const notes = [
-        `${indent}Note: Weekday daily returns, ${rfNote}, ${benchmarkKey} benchmark.`,
+        `${indent}Note: US equity sessions, ${rfNote}, ${benchmarkKey} benchmark.`,
+        `${indent}Historical returns estimate equity performance with gross distributions,`,
+        `${indent}inferred funding and incomplete fees. Verify archive units before attribution.`,
         `${indent}Beta, alpha and information ratio use paired closes against ${benchmarkKey}.`,
         '',
-        `${indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)`,
+        `${indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of daily excess returns)`,
         `${indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252`,
-        `${indent}- PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N`,
+        `${indent}- PSR(>0): Probabilistic Sharpe Ratio vs. zero, adjusted for skew, kurtosis & N`,
+        `${indent}  PSR assumes independent observations and omits strategy selection.`,
         `${indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. ${benchmarkKey}`,
         `${indent}- Info Ratio: Annualized active return vs. ${benchmarkKey} / Tracking Error`,
     ];

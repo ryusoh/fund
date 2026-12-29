@@ -48,7 +48,7 @@ def test_stability_cli_refits_frozen_means_without_live_data(monkeypatch, capsys
     import pandas as pd
 
     pk = stability.pk
-    days = pd.bdate_range("2024-01-02", periods=316).strftime("%Y-%m-%d")
+    days = pd.bdate_range("2024-01-02", periods=340).strftime("%Y-%m-%d")
     prices = {s: dict.fromkeys(days, 10.0) for s in ["ABC", "^GSPC"]}
     report = {
         "tickers": ["ABC"],

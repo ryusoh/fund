@@ -1,4 +1,5 @@
 import { transactionState, getShowChartLabels } from '../../state.js';
+import { publishedPoints } from '../../sessionReturns.js';
 import {
     stopPerformanceAnimation,
     stopContributionAnimation,
@@ -57,8 +58,7 @@ function ensureRollingVisibilityDefaults(orderedKeys) {
     }
 }
 
-function computeRollingSeriesForKey(key, performanceSeries, selectedCurrency) {
-    const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+function computeRollingSeriesForKey(key, rawPoints, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
 
     // Pre-parse dates to avoid repeated Date object creation
@@ -131,9 +131,9 @@ function buildVisibleRollingSeries(
         if (visibility[key] === false) {
             continue;
         }
-        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const rawPoints = publishedPoints(performanceSeries[key]);
         const data = getCachedSeriesData('rolling', key, rawPoints, selectedCurrency, fxRef, () =>
-            computeRollingSeriesForKey(key, performanceSeries, selectedCurrency)
+            computeRollingSeriesForKey(key, rawPoints, selectedCurrency)
         );
         visibleSeries.push({
             key,

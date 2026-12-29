@@ -439,3 +439,20 @@ def test_filing_units_must_match_before_reuse(universe, monkeypatch):
     assert "historicalMultiples" not in config["market"]
     assert "filingThrough" not in config["refresh"]
     assert any("share count mismatch" in issue for issue in config["refresh"]["issues"])
+
+
+def test_forecast_registration_cannot_duplicate_or_postdate_observation():
+    from scripts.analysis.valuation_refresh import register
+
+    claim = dict(
+        id="c",
+        claim="growth",
+        target_date="2027-01-05",
+        resolved=False,
+        direction="bullish",
+        probability=0.4,
+    )
+    for invalid in ([claim, claim], [dict(claim, registered_date="2026-12-27")]):
+        with pytest.raises(ValueError, match="forecast"):
+            register(dict(predictions=invalid), NOW.date())
+    assert snapshot.engine_files()["utils/market_sessions.py"]

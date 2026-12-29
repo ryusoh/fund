@@ -4,24 +4,11 @@ from __future__ import annotations
 
 import calendar
 import math
-from datetime import date, datetime, timedelta
-from functools import lru_cache
+from datetime import date, timedelta
 from typing import Callable
 
-from pandas.tseries.holiday import (
-    AbstractHolidayCalendar,
-    GoodFriday,
-    Holiday,
-    USLaborDay,
-    USMartinLutherKingJr,
-    USMemorialDay,
-    USPresidentsDay,
-    USThanksgivingDay,
-    nearest_workday,
-    sunday_to_monday,
-)
-
 from scripts.analysis.valuation_learning import HORIZONS, Row, _number, evaluate
+from scripts.utils.market_sessions import session_on_or_after
 
 Provider = Callable[[str, date, date], dict[date, float]]
 
@@ -67,36 +54,10 @@ def _read(provider: Provider, symbol: str, start: date, end: date) -> dict[date,
         raise ValueError(f"Missing verified USD series for {symbol}") from exc
 
 
-@lru_cache(maxsize=16)
-def _closures(year: int) -> frozenset[date]:
-    """Regular US equity sessions from 2022. Early closes remain trading days."""
-    # https://www.nyse.com/trade/hours-calendars
-    calendar = AbstractHolidayCalendar(
-        rules=[
-            Holiday("New Year", month=1, day=1, observance=sunday_to_monday),
-            USMartinLutherKingJr,
-            USPresidentsDay,
-            GoodFriday,
-            USMemorialDay,
-            Holiday("Juneteenth", month=6, day=19, observance=nearest_workday),
-            Holiday("Independence Day", month=7, day=4, observance=nearest_workday),
-            USLaborDay,
-            USThanksgivingDay,
-            Holiday("Christmas", month=12, day=25, observance=nearest_workday),
-            Holiday("National day of mourning", year=2025, month=1, day=9),
-        ]
-    )
-    days = calendar.holidays(start=datetime(year, 1, 1), end=datetime(year, 12, 31))
-    return frozenset(d.date() for d in days)
-
-
 def _session(target: date) -> date:
-    """Choose the scheduled session independently of the availability of quotes."""
     if target.year < 2022:
         raise ValueError("Unsupported US session calendar before 2022")
-    while target.weekday() >= 5 or target in _closures(target.year):
-        target += timedelta(days=1)
-    return target
+    return session_on_or_after(target)
 
 
 def _pair(levels: dict[date, float], start: date, end: date) -> list[float] | None:

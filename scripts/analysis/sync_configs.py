@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, cast
 
+from scripts.utils.market_sessions import session_returns
 from scripts.utils.yf_cache import configure_yfinance_cache
 
 try:
@@ -678,7 +679,7 @@ def fetch_market_metadata(
     if hasattr(ticker, "history"):
         try:
             history = ticker.history(period='1y', interval='1d', auto_adjust=True)
-            closes = history['Close'].pct_change(fill_method=None).dropna()
+            closes = session_returns(history['Close'], latest_run=True)
             if len(closes) > 1:
                 result_metadata["volatilityThrough"] = str(closes.index[-1].date())
                 if (

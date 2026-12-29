@@ -150,3 +150,36 @@ def test_load_transactions_reads_optional_columns(
     assert df["fee"].tolist() == [2.5]
     assert df["cashflow_type"].tolist() == ["External"]
     assert df["lot_id"].tolist() == ["lot_abc"]
+
+
+def test_explicit_free_fills_are_distinct_from_unknown_fees_and_funding():
+    from scripts.twrr.step05_cashflows import compute_flow_legs
+
+    trades = step01.clean_transactions(
+        _frame(
+            [
+                ["01/02/2024", "Buy", "A", 1.0, 100.0, "", "", "", ""],
+                ["01/03/2024", "Sell", "A", 1.0, 110.0, "0", "External", "", ""],
+            ],
+            FULL_COLUMNS,
+        )
+    )
+    daily = compute_flow_legs(trades, diagnostics=True)
+    assert daily["missing_fees"].tolist() == [1, 0]
+    assert daily["assumed_funding"].tolist() == [1, 0]
+
+
+@pytest.mark.parametrize(
+    "symbol,quantity,price",
+    [
+        ('', 1, 2),
+        ('A', -1, 1),
+        ('A', 0, 1),
+        ('B', float('nan'), 2),
+        ('B', 1, float('inf')),
+        ('A', 1, -1),
+    ],
+)
+def test_invalid_share_records_cannot_disappear_during_aggregation(symbol, quantity, price):
+    with pytest.raises(ValueError, match='Invalid security'):
+        step01.clean_transactions(_frame([["01/02/2024", "Buy", symbol, quantity, price]]))

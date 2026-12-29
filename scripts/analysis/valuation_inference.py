@@ -13,7 +13,7 @@ from statistics import mean, median, stdev
 
 from scripts.analysis import kelly_math as km
 from scripts.analysis import parameter_proposals as proposals
-from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
+from scripts.analysis.calibration_report import is_scorable_forecast, manual_forecasts
 from scripts.analysis.scenario_math import compute_scenario_metrics, is_retired_scenario
 from scripts.analysis.valuation_cycle import _read
 from scripts.analysis.valuation_inputs import evidence_dir
@@ -139,8 +139,8 @@ def bridge(cfg: Row, day: date) -> Row:
 def reliability(cfg: Row, day: date) -> Row:
     """Only signed, pre-registered, resolved manual predictions inform direction."""
     grouped: dict[str, list[float]] = defaultdict(list)
-    for p in cfg.get("predictions", []):
-        if is_checkpoint_prediction(p) or not is_scorable_forecast(p, day - timedelta(days=1)):
+    for p in manual_forecasts(cfg):
+        if not is_scorable_forecast(p, day - timedelta(days=1)):
             continue
         if p.get("direction") in ("bullish", "bearish"):
             grouped[p.get("independenceGroup") or p["target_date"]].append(

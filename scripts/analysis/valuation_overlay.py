@@ -10,13 +10,17 @@ from __future__ import annotations
 import math
 import statistics
 from collections import defaultdict
-from datetime import date
+from collections.abc import Callable
+from datetime import date, timedelta
 from typing import Any
 
 from scripts.analysis.valuation_replay import _rank
+from scripts.utils.market_sessions import sessions
 
 Row = dict[str, Any]
 VERSION = "scenario-residual-v1"
+CHECKS_VERSION = "paired-stress-v1"
+MIN_WINDOWS = 5
 INPUTS = ("earnings", "cash", "margin")
 ARMS = ("equal", "peer", "scenario", "overlay", "learned")
 TOL = 1e-12
@@ -122,6 +126,14 @@ def freeze(rows: Row, training: list[Row]) -> Row:
             raise ValueError("Invalid scenario allocation")
     return {
         "version": VERSION,
+        "review": dict(
+            version=CHECKS_VERSION,
+            minimumWindows=MIN_WINDOWS,
+            minimumNetIncrement=0.0,
+            primaryMonths=12,
+            extraRoundTrips=1,
+            stressRoundTrips=2,
+        ),
         "signals": signals,
         "allocation": allocation,
         "excluded": excluded,
@@ -130,7 +142,88 @@ def freeze(rows: Row, training: list[Row]) -> Row:
     }
 
 
-def score(frozen: Row, realized: Row, cost: float) -> Row:
+def risk_match(
+    frozen: Row,
+    day: date,
+    provider: Callable[[str, date, date], dict[date, float]] | None,
+) -> Row:
+    """Scale the more volatile frozen arm down to the other's prior daily volatility."""
+    weights = frozen["allocation"]
+    if not weights or provider is None:
+        return {"unavailable": "No matched portfolio or verified return source"}
+    # Leave a full session for publication. Risk is estimated before any outcome is collected.
+    days = [d.date() for d in sessions(day - timedelta(days=420), day - timedelta(days=1))][-254:-1]
+    levels: Row = {}
+    changes: Row = {}
+    for name in weights:
+        try:
+            raw = provider(name, days[0], days[-1])
+            quotes = [raw[d] for d in days]
+            if any(isinstance(x, bool) or not math.isfinite(x) or x <= 0 for x in quotes):
+                raise ValueError
+        except (ValueError, TypeError, KeyError, OSError):
+            return {"unavailable": f"Missing 253 verified adjusted closes for {name}"}
+        levels[name] = quotes
+        changes[name] = [b / a - 1 for a, b in zip(quotes, quotes[1:], strict=False)]
+    volatility = {
+        arm: statistics.stdev(
+            math.fsum(w[arm] * changes[name][i] for name, w in weights.items()) for i in range(252)
+        )
+        for arm in ("peer", "overlay")
+    }
+    target = min(volatility.values())
+    if target <= TOL or not all(map(math.isfinite, volatility.values())):
+        return {"unavailable": "Degenerate risk estimate"}
+    return dict(
+        dates=[str(d) for d in days],
+        levels=levels,
+        dailyVolatility=volatility,
+        riskyShare={arm: target / v for arm, v in volatility.items()},
+        cashReturn=0.0,
+    )
+
+
+def _omit(weights: Row, realized: Row, removed: set[str], cost: float) -> float | None:
+    """Drop the same names from each frozen arm and renormalize without reranking."""
+    others = set(weights) - removed
+    if not others:
+        return None
+
+    def value(arm: str) -> float:
+        scale = math.fsum(weights[s][arm] for s in others)
+        return math.fsum(weights[s][arm] * realized[s] for s in others) / scale
+
+    return value("overlay") - value("peer") - cost
+
+
+def _checks(
+    frozen: Row, realized: Row, groups: Row, net: Row, cost: float, fees: Row | None
+) -> Row:
+    allocations = frozen["allocation"]
+    comparison = net["overlay"] - net["peer"]
+    estimated = None
+    if fees and fees["status"] == "available":
+        ratio = (1 - fees["Sell"]["forecastBps"] / 10000) / (1 + fees["Buy"]["forecastBps"] / 10000)
+        estimated = (1 + net["overlay"] + cost) * ratio**2 - (1 + net["peer"] + cost) * ratio
+    shares = frozen.get("riskMatch", {}).get("riskyShare")
+    matched = (
+        shares["overlay"] * (net["overlay"] - cost) - shares["peer"] * net["peer"]
+        if shares
+        else None
+    )
+    return dict(
+        version=frozen.get("review", {}).get("version"),
+        doubleCost=comparison - 2 * cost,
+        riskMatched=matched,
+        estimatedFees=estimated,
+        withoutTheme={
+            k: _omit(allocations, realized, set(names), cost) for k, names in groups.items()
+        },
+        withoutIssuer={s: _omit(allocations, realized, {s}, cost) for s in allocations},
+    )
+
+
+def score(frozen: Row, realized: Row, cost: float, fees: Row | None = None) -> Row:
     weights = frozen["allocation"]
     if not weights:
         return {}
@@ -155,12 +248,52 @@ def score(frozen: Row, realized: Row, cost: float) -> Row:
     return {
         "version": VERSION,
         "size": len(weights),
+        "checks": _checks(frozen, realized, groups, net, cost, fees),
         "themes": themes,
         "net": net,
         "excess": {k: v - realized["VT"] for k, v in net.items()},
         "overlayShare": frozen["overlayShare"],
         "stressedIncrement": net["overlay"] - net["peer"] - cost,
     }
+
+
+def _omissions(rows: list[Row], key: str) -> Row:
+    """Keep unaffected dates. Never drop a date made unscorable by the omission."""
+    names = {s for r in rows for s in r["checks"][key]}
+    output: Row = {}
+    for s in sorted(names):
+        gains = [r["checks"][key].get(s, r["stressedIncrement"]) for r in rows]
+        output[s] = None if None in gains else statistics.mean(gains)
+    return output
+
+
+def _review(training: list[Row], gains: list[float], log_e: float) -> Row:
+    complete = [
+        p["scenarioOverlay"]
+        for p in training
+        if p["scenarioOverlay"].get("checks", {}).get("version") == CHECKS_VERSION
+    ]
+    blockers = []
+    if len(complete) < MIN_WINDOWS:
+        blockers.append("fewer than five prospectively checked windows")
+    if not complete or len(complete) != len(training):
+        blockers.append("missing matched coverage or prior checks")
+    if not gains or math.fsum(gains) - max(gains) <= TOL:
+        blockers.append("no positive gain without best window")
+    if log_e < math.log(20):
+        blockers.append("conditional sign evidence below 20")
+    result: Row = dict(version=CHECKS_VERSION, checkedWindows=len(complete), blockers=blockers)
+    for key in ("doubleCost", "riskMatched", "estimatedFees"):
+        values = [row["checks"][key] for row in complete]
+        result[key] = statistics.mean(values) if values and None not in values else None
+        if result[key] is None or result[key] <= TOL:
+            blockers.append(f"{key} unavailable or nonpositive")
+    for key in ("withoutIssuer", "withoutTheme"):
+        results = _omissions(complete, key)
+        result[key] = results
+        if not results or any(x is None or x <= TOL for x in results.values()):
+            blockers.append(f"{key} unavailable or nonpositive")
+    return result
 
 
 def summary(training: list[Row]) -> Row:
@@ -175,6 +308,7 @@ def summary(training: list[Row]) -> Row:
     return {
         "version": VERSION,
         "primary": "overlay minus peer less one extra round trip",
+        "review": _review(training, gains, log_e),
         "nonOverlappingWindows": len(gains),
         "nextOverlayShare": _share(training),
         "meanNetDifferenceVsPeer": {

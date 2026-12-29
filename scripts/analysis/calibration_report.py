@@ -76,7 +76,7 @@ def is_scorable_forecast(pred: dict[str, Any], as_of: datetime.date) -> bool:
     return (
         pred.get("resolved") is True
         and registered < available <= resolved <= as_of
-        and pred.get("outcome") in (False, True)
+        and isinstance(pred.get("outcome"), bool)
         and probability is not None
         and 0.0 <= probability <= 1.0
     )
@@ -127,6 +127,154 @@ def _grouped_losses(
     return len(groups), sum(k[0] == "single" for k in groups), mean(0), mean(1), mean(2)
 
 
+def _log_loss(probability: float, outcome: bool) -> float:
+    if probability == (0 if outcome else 1):
+        return math.inf
+    return -math.log(probability) if outcome else -math.log1p(-probability)
+
+
+def observed_forecasts(
+    symbol: str, predictions: list[dict[str, Any]], origins: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """A claimed earlier date cannot precede the first captured forecast."""
+    forecasts = []
+    for pred in predictions:
+        dated = dict(pred, issuer=symbol)
+        if origins is not None:
+            origin = origins.get(str(pred.get("id") or "")) or {}
+            observed = _iso_day(origin.get("observed"))
+            registered = _iso_day(pred.get("registered_date"))
+            # Unpublished edits must not inherit a captured forecast's eligibility.
+            if (
+                "registered" in origin and origin["registered"] != pred.get("registered_date")
+            ) or any(
+                pred.get(key) != original for key, original in origin.get("fields", {}).items()
+            ):
+                raise ValueError(f"Registered forecast changed for {symbol} {pred.get('id')}")
+            dated["registered_date"] = (
+                max(observed, registered).isoformat() if observed and registered else None
+            )
+        forecasts.append(dated)
+    return forecasts
+
+
+def manual_forecasts(cfg: dict[str, Any], symbol: str = "") -> list[dict[str, Any]]:
+    """Guarded configurations require a captured origin even for a dated resolution."""
+    return observed_forecasts(
+        symbol or cfg.get("symbol", ""),
+        _manual_predictions(cfg.get("predictions") or []),
+        cfg.get("forecastOrigins"),
+    )
+
+
+def _cluster_losses(groups: list[str], losses: list[float]) -> dict[str, Any]:
+    """Disclose sensitivity to cluster size and concentration without assuming independence."""
+    grouped: dict[str, list[float]] = {}
+    for key, loss in zip(groups, losses, strict=True):
+        grouped.setdefault(key, []).append(loss)
+    averages = [statistics.fmean(values) for values in grouped.values()]
+    return dict(
+        clusters=len(averages),
+        equalClusterBrier=statistics.fmean(averages) if averages else None,
+        worstWithoutOne=(
+            (math.fsum(averages) - min(averages)) / (len(averages) - 1)
+            if len(averages) > 1
+            else None
+        ),
+    )
+
+
+def _prior_comparison(scored: list[dict[str, Any]]) -> dict[str, Any]:
+    """Use only same-issuer resolutions known strictly before registration."""
+    losses: dict[str, list[float]] = {
+        "forecastBrier": [],
+        "baselineBrier": [],
+        "forecastLogLoss": [],
+        "baselineLogLoss": [],
+    }
+    for pred in scored:
+        prior = [
+            r["outcome"]
+            for r in scored
+            if r["issuer"] == pred["issuer"] and r["resolved_date"] < pred["registered_date"]
+        ]
+        if not prior:
+            continue
+        baseline = (1 + sum(prior)) / (2 + len(prior))
+        outcome = pred["outcome"]
+        for model, prob in (("forecast", pred["probability"]), ("baseline", baseline)):
+            losses[model + "Brier"].append((prob - outcome) ** 2)
+            losses[model + "LogLoss"].append(_log_loss(prob, outcome))
+    return {
+        "pairs": len(losses["forecastBrier"]),
+        "infiniteLogLossCount": losses["forecastLogLoss"].count(math.inf),
+        **{k: statistics.mean(v) if v and math.inf not in v else None for k, v in losses.items()},
+    }
+
+
+def calibration_evidence(predictions: list[dict[str, Any]], day: datetime.date) -> dict[str, Any]:
+    """Bound the full registered cohort without assuming missing answers are random."""
+    scored = _resolved_predictions(predictions, as_of=day, include_checkpoints=False)
+    known = [(r["probability"] - r["outcome"]) ** 2 for r in scored]
+    unknown = []
+    grouped: dict[tuple[str, str], list[tuple[float, float]]] = {}
+    for i, pred in enumerate(_manual_predictions(predictions)):
+        registered = _iso_day(pred.get("registered_date"))
+        prob = _finite_float(pred.get("probability"))
+        if not registered or registered > day or prob is None or not 0 <= prob <= 1:
+            continue
+        group = pred.get("independenceGroup")
+        key = ("group", str(group)) if group else ("single", str(i))
+        if is_scorable_forecast(pred, day):
+            score = (prob - pred["outcome"]) ** 2
+            bounds = (score, score)
+        else:
+            bounds = (prob**2, (1 - prob) ** 2)
+            unknown.append(bounds)
+        grouped.setdefault(key, []).append(bounds)
+    n = len(scored) + len(unknown)
+    issuers = {p["issuer"] for p in scored}
+    months = {p["outcome_available_date"][:7] for p in scored}
+    groups = {p.get("independenceGroup") or p["issuer"] for p in scored}
+    return {
+        "registered": n,
+        "unknown": len(unknown),
+        "issuers": len(issuers),
+        "disclosureMonths": len(months),
+        "driverGroups": len(groups),
+        "limitedSupport": min(len(issuers), len(months), len(groups)) < PORTFOLIO_LOW_N_THRESHOLD,
+        "registeredGroups": len(grouped),
+        "groupedBrierBounds": (
+            [
+                statistics.fmean(
+                    statistics.fmean(select(pair) for pair in rows) for rows in grouped.values()
+                )
+                for select in (min, max)
+            ]
+            if grouped
+            else None
+        ),
+        "brierBounds": (
+            [
+                (math.fsum(known) + math.fsum(select(pair) for pair in unknown)) / n
+                for select in (min, max)
+            ]
+            if n
+            else None
+        ),
+        "clusterSensitivity": dict(
+            issuer=_cluster_losses([r["issuer"] for r in scored], known),
+            disclosureMonth=_cluster_losses(
+                [r["outcome_available_date"][:7] for r in scored], known
+            ),
+            driver=_cluster_losses(
+                [r.get("independenceGroup") or r["issuer"] for r in scored], known
+            ),
+        ),
+        "priorIssuerRate": _prior_comparison(scored),
+    }
+
+
 def compute_brier_summary(
     predictions: list[Any],
     *,
@@ -143,6 +291,7 @@ def compute_brier_summary(
         predictions, include_checkpoints=include_checkpoints, as_of=as_of
     )
     n, ungrouped, brier, bias, outcome = _grouped_losses(resolved)
+    losses = [_log_loss(p["probability"], p["outcome"]) for p in resolved]
     # Hoeffding bound for the mean of independent [0,1] group losses.
     interval = None
     if brier is not None:
@@ -150,6 +299,8 @@ def compute_brier_summary(
         interval = [max(0.0, brier - radius), min(1.0, brier + radius)]
     return {
         "count": len(resolved),
+        "logLoss": statistics.mean(losses) if losses and math.inf not in losses else None,
+        "infiniteLogLossCount": losses.count(math.inf),
         "independentGroups": n,
         "ungroupedCount": ungrouped,
         "brierScore": round(brier, 4) if brier is not None else None,
@@ -352,6 +503,7 @@ def build_calibration_report(
 
     symbols = [ticker.upper()] if ticker else sorted(configs)
     all_predictions: list[dict[str, Any]] = []
+    cohort: list[dict[str, Any]] = []
     all_checkpoints: list[dict[str, Any]] = []
     per_ticker: list[dict[str, Any]] = []
     numeric_errors: list[dict[str, Any]] = []
@@ -369,10 +521,18 @@ def build_calibration_report(
             if isinstance(p, dict)
             and (_iso_day(p.get("registered_date")) or datetime.date.min) <= today
         ]
-        raw_manual = _manual_predictions(preds)
+        raw_manual = [
+            r
+            for r in observed_forecasts(sym, _manual_predictions(preds), cfg.get("forecastOrigins"))
+            if (_iso_day(r.get("registered_date")) or today) <= today
+        ]
+        cohort.extend(raw_manual)
         ckpt_preds = [p for p in preds if is_checkpoint_prediction(p)]
         manual_preds = _resolved_predictions(raw_manual, as_of=today)
-        unverified = sum(p.get("resolved") is True for p in raw_manual) - len(manual_preds)
+        unverified = sum(
+            p.get("resolved") is True and (_iso_day(p.get("resolved_date")) or today) <= today
+            for p in raw_manual
+        ) - len(manual_preds)
         excluded += unverified
         signed = signed_surprises(manual_preds, as_of=today)
         all_predictions.extend(manual_preds)
@@ -425,6 +585,7 @@ def build_calibration_report(
         "asOf": today.isoformat(),
         "tickerFilter": ticker.upper() if ticker else None,
         "portfolio": portfolio_summary,
+        "evidence": calibration_evidence(cohort, today),
         "directional": directional_summary(
             signed_surprises(all_predictions, as_of=today), PORTFOLIO_LOW_N_THRESHOLD
         ),
@@ -451,6 +612,9 @@ def _fmt_pct(val: float | None, signed: bool = False) -> str:
 def format_calibration_report(report: dict[str, Any]) -> str:
     """Format a human-readable calibration and post-mortem report."""
     port = report["portfolio"]
+    evidence = report["evidence"]
+    comparison = evidence["priorIssuerRate"]
+    loss = "infinite" if port["infiniteLogLossCount"] else _fmt_num(port["logLoss"])
     low_note = (
         f" [low-N: {port['independentGroups']} < {PORTFOLIO_LOW_N_THRESHOLD} resolved groups]"
         if port["lowSample"]
@@ -472,6 +636,11 @@ def format_calibration_report(report: dict[str, Any]) -> str:
         f"Equal-weight groups={port['independentGroups']} (ungrouped forecasts={port['ungroupedCount']}) "
         f"95% Brier bounds assuming independence={port['brier95IfIndependent']}",
         f"Excluded manual resolutions (unverified, invalid or after cutoff): {report['excludedResolutions']}",
+        f"Per-forecast log loss={loss} | prior issuer rate (add-one smoothed) pairs={comparison['pairs']} | "
+        f"paired Brier={_fmt_num(comparison['forecastBrier'])} vs {_fmt_num(comparison['baselineBrier'])}",
+        f"Registered={evidence['registered']} | unknown={evidence['unknown']} | issuers={evidence['issuers']} | "
+        f"driver groups={evidence['driverGroups']} | disclosure months={evidence['disclosureMonths']}",
+        f"Full cohort by group ({evidence['registeredGroups']}) Brier bounds={evidence['groupedBrierBounds']}",
         ckpt_line,
         "",
         "Probability Buckets:",

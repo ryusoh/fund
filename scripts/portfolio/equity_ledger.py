@@ -8,6 +8,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from scripts.utils.market_sessions import is_session
+
 
 def distributions(cache: dict[str, Any], symbols: pd.Index) -> pd.DataFrame:
     """One non-negative, split-adjusted cash distribution per symbol and ex-date."""
@@ -51,7 +53,7 @@ def _check_quotes(
 ) -> None:
     if (held & quotes.notna() & (~np.isfinite(quotes) | quotes.le(0))).any():
         raise ValueError(f"Invalid observed price for {symbol}")
-    missing = held & sessions & quotes.isna()
+    missing = held & quotes.isna() & (sessions | quotes.ffill().isna())
     if missing.any():
         detail = f"{symbol} is missing {int(missing.sum())} held session quotes starting {missing.idxmax().date()}"
         if not frozen:
@@ -72,7 +74,7 @@ def equity_ledger(
         raise ValueError("Expected ordered, unique equity valuation dates.")
     if not np.isfinite(holdings.to_numpy()).all() or (holdings < -0.01).any().any():
         raise ValueError("Long-only holdings must be finite and nonnegative.")
-    sessions = observations.get("^GSPC", pd.Series(dtype=float)).reindex(holdings.index).notna()
+    sessions = pd.Series([is_session(day.date()) for day in holdings.index], index=holdings.index)
     panel = observations.reindex_like(holdings)
     daily = payments.reindex_like(holdings).fillna(0.0)
     opening = holdings.shift(fill_value=0.0).where(lambda frame: frame > 0.01, 0.0)
@@ -80,9 +82,10 @@ def equity_ledger(
     marks: dict[str, pd.Series] = {}
     for symbol in holdings:
         quotes = panel[symbol]
-        _check_quotes(symbol, quotes, holdings[symbol] > 0.01, sessions, symbol in delisted)
         if (income[symbol].gt(0) & quotes.isna()).any():
             raise ValueError(f"Missing ex-date price for {symbol}")
+        active = (holdings[symbol] > 0.01) | opening[symbol].gt(0)
+        _check_quotes(symbol, quotes, active, sessions, symbol in delisted)
         # Exclude events beyond a closed listing's last archived observation.
         inside = quotes.notna().cummax() & quotes.notna()[::-1].cummax()[::-1]
         dividend = daily[symbol].where(inside, 0.0)
@@ -172,6 +175,6 @@ def transaction_flows(transactions: pd.DataFrame) -> pd.DataFrame:
     # The equity sleeve recognizes income on the ex-date. A later DRIP buys
     # shares with previously recognized cash, so deduct its purchase cost.
     signed_value = df["trade_value"].where(sell_mask, -df["trade_value"])
-    df["settlement"] = signed_value - fee
-    df["internal_cash"] = df["settlement"].where(~external_mask, 0.0)
+    df["settlement"] = signed_value.where(~zero_price_mask, 0.0) - fee
+    df["internal_cash"] = df["settlement"].where(~external_mask | zero_price_mask, 0.0)
     return df

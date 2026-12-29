@@ -350,3 +350,100 @@ def test_observed_lots_coexist_with_aggregate_history(
     legacy_shares = sum(lot.quantity for lot_id, lot in after.lots.items() if lot_id != 'lot_obs1')
     assert legacy_shares == before.shares
     assert legacy_cost == before.total_cost
+
+
+def test_explicit_broker_decisions_are_unique_prior_and_preserved(tmp_path):
+    repo = _repo(tmp_path)
+    event = _buy("execution", "2026-07-01", decision_id="review-1")
+    statement = _statement(tmp_path, [event, event])
+    args = _import_args(repo, statement, "--apply")
+    assert importer.main(args) == 2
+    assert repo["ledger"].read_text() == LEDGER
+    folder = tmp_path / "analysis"
+    folder.mkdir()
+    (folder / "index.json").write_text('{"tickers":[{"symbol":"XYZ"}]}')
+    journal = folder / "XYZ.json"
+    claim = dict(decision_id="review-1", action="BUY", date="2026-07-01")
+    journal.write_text(json.dumps(dict(symbol="XYZ", decision_journal=[claim])))
+    repo['ledger'].write_text(
+        LEDGER.replace("Price\n", "Price,Decision ID\n").replace("100\n", "100,\n")
+    )
+    assert importer.main(args) == 2
+    claim['date'] = "2026-06-30"
+    journal.write_text(json.dumps(dict(symbol="XYZ", decision_journal=[claim])))
+    assert importer.main(args) == 0
+    text = repo['ledger'].read_text()
+    assert text.count("review-1") == 1
+    assert importer.main(args) == 0
+    for changed in ["other", " ", 5]:
+        _statement(tmp_path, [dict(event, decision_id=changed)])
+        assert importer.main(args) == 2
+        assert repo['ledger'].read_text() == text
+
+
+def test_broker_csv_maps_journal_links_explicitly(tmp_path):
+    from scripts.portfolio.broker_adapters import MappedCsvAdapter
+
+    path = tmp_path / "fills.csv"
+    spec = "date=d,ticker=t,side=s,quantity=q,price=p,source_id=i"
+    path.write_text("d,t,s,q,p,i,parent\n2026-07-01,XYZ,Buy,1,100,a,journal-1\n")
+    assert MappedCsvAdapter.from_spec([spec], []).parse(path, "x")[0].decision_id is None
+    event = MappedCsvAdapter.from_spec([spec + ",decision_id=parent"], []).parse(path, "x")[0]
+    assert event.decision_id == "journal-1"
+    with pytest.raises(importer.ImportFailure, match="Decision ID"):
+        importer.format_ledger_rows([event], LEDGER.splitlines()[0].split(","))
+    with pytest.raises(importer.ImportFailure, match="missing columns"):
+        MappedCsvAdapter.from_spec([spec + ",decision_id=missing"], []).parse(path, "x")
+
+
+def test_missing_execution_cost_is_distinct_from_reported_zero(tmp_path):
+    repo = _repo(tmp_path)
+    ledger = repo["ledger"]
+    ledger.write_text(LEDGER.replace("Price\n", "Price,Fee\n").replace("100\n", "100,\n"))
+    one = _buy("one", "2026-07-01")
+    one.pop("fee", None)
+    two = _buy("two", "2026-07-02", fee="0")
+    path = _statement(tmp_path, [one, two])
+    args = _import_args(repo, path, "--apply")
+    assert importer.main(args) == 0
+    assert [line.split(",")[-1] for line in ledger.read_text().splitlines()[-2:]] == ["", "0"]
+    for invalid in ("NaN", "-1"):
+        _statement(tmp_path, [dict(two, fee=invalid)])
+        assert importer.main(args) == 2
+
+
+def test_statement_funding_preserves_explicit_internal_and_unknown(tmp_path):
+    from scripts.portfolio.broker_adapters import MappedCsvAdapter
+
+    repo = _repo(tmp_path)
+    buy = _buy('funded', '2026-07-01', cashflow_type='internal')
+    another = _buy('unknown', '2026-07-03')
+    path = _statement(tmp_path, [buy, another])
+    args = _import_args(repo, path)
+    assert importer.main(args) == 2
+    repo['ledger'].write_text(
+        LEDGER.replace("Price\n", "Price,Cashflow Type\n").replace("100\n", "100,\n")
+    )
+    assert importer.main([*args, '--apply']) == 0
+    rows = repo['ledger'].read_text().splitlines()
+    assert rows[-2].endswith(',Internal') and rows[-1].endswith(',')
+    for change in [
+        dict(buy, cashflow_type='external'),
+        dict(buy, cashflow_type='other'),
+        dict(another, cashflow_type=False),
+        dict(another, cashflow_type=0),
+        dict(another, fee='0'),
+    ]:
+        _statement(tmp_path, [change])
+        assert importer.main(args) == 2
+        assert repo['ledger'].read_text().splitlines() == rows
+    path.write_text("d,t,s,q,p,i,f\n2026-07-01,XYZ,Buy,1,100,a,External\n")
+    spec = 'date=d,ticker=t,side=s,quantity=q,price=p,source_id=i,cashflow_type=f'
+    event = MappedCsvAdapter.from_spec([spec], []).parse(path, 'a')[0]
+    assert event.cashflow_type == 'External'
+    assert (
+        importer.classify_events(
+            [event], importer.date(2026, 5, 1), {'a': event.canonical_hash(legacy=True)}
+        )[0]
+        == []
+    )

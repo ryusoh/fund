@@ -452,7 +452,9 @@ class TestCalculateRatios(unittest.TestCase):
         import pandas as pd
 
         rng = np.random.default_rng(101)
-        bdays = pd.bdate_range('2024-01-02', periods=60)
+        bdays = pd.bdate_range('2024-01-02', periods=62).difference(
+            pd.to_datetime(['2024-01-15', '2024-02-19'])
+        )
         rf_daily = 0.04 / 252.0
         r_m = rng.normal(0.0005, 0.01, size=59)
         # Construct r_p = rf_daily + 0.0002 + 1.5 * (r_m - rf_daily) + tiny orthogonal noise
@@ -494,7 +496,7 @@ class TestCalculateRatios(unittest.TestCase):
         self.assertIn("1.50", table)
         self.assertIn("+5.04%", table)
 
-    def test_weekend_only_series_falls_back_to_calendar_returns(self):
+    def test_weekend_only_series_cannot_supply_trading_returns(self):
         if not self.has_pandas:
             self.skipTest("pandas is not available")
         points = [
@@ -504,8 +506,21 @@ class TestCalculateRatios(unittest.TestCase):
 
         returns = self.cr._compute_weekday_daily_returns(points)
 
-        self.assertEqual(len(returns), 1)
-        self.assertAlmostEqual(float(returns.iloc[0]), 0.1)
+        self.assertTrue(returns.empty)
+
+    def test_us_sessions_and_rates_use_only_available_observations(self):
+        import pandas as pd
+
+        days = pd.to_datetime(['2026-01-16', '2026-01-19', '2026-01-20', '2026-01-22'])
+        points = [dict(date=d, value=v) for d, v in zip(days, [100, 200, 102, 112], strict=True)]
+        returns = self.cr._compute_weekday_daily_returns(points)
+        self.assertEqual(returns.index.tolist(), [days[2]])
+        self.assertAlmostEqual(returns.iloc[0], 0.02)
+        rates = pd.Series([0.03, 0.05], index=days[[1, 3]])
+        aligned = self.cr._resolve_daily_rf(days[[0, 2, 3]], rates)
+        self.assertEqual(
+            aligned.tolist(), [self.cr.DEFAULT_RISK_FREE_RATE / 252, 0.03 / 252, 0.03 / 252]
+        )
 
     def test_constant_benchmark_and_disjoint_dates_return_no_relative_metrics(self):
         if not self.has_pandas:

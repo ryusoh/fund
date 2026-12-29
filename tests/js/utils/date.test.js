@@ -19,31 +19,19 @@ describe('Date Utils', () => {
 
     describe('getNyDate internal formatting edge case', () => {
         it('should correctly format hour 24 as 00', () => {
-            const originalDateTimeFormat = Intl.DateTimeFormat;
-
-            global.Intl.DateTimeFormat = function () {
-                return {
-                    formatToParts: () => [
-                        { type: 'year', value: '2023' },
-                        { type: 'month', value: '05' },
-                        { type: 'day', value: '15' },
-                        { type: 'hour', value: '24' },
-                        { type: 'minute', value: '30' },
-                        { type: 'second', value: '45' },
-                    ],
-                };
-            };
-
-            /** @type {any} */
-            let dateModule;
-            jest.isolateModules(() => {
-                dateModule = require('../../../js/utils/date.js');
-            });
-
-            const result = dateModule.getNyDate();
-            expect(result.getHours()).toBe(0);
-
-            global.Intl.DateTimeFormat = originalDateTimeFormat;
+            const spy = jest.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockReturnValue([
+                { type: 'year', value: '2023' },
+                { type: 'month', value: '05' },
+                { type: 'day', value: '15' },
+                { type: 'hour', value: '24' },
+                { type: 'minute', value: '30' },
+                { type: 'second', value: '45' },
+            ]);
+            try {
+                expect(getNyDate().getHours()).toBe(0);
+            } finally {
+                spy.mockRestore();
+            }
         });
     });
 
@@ -79,9 +67,9 @@ describe('Date Utils', () => {
                 const nyObservedMon = new Date('2023-01-02T12:00:00');
                 expect(isTradingDay(nyObservedMon)).toBe(false);
 
-                // Observed on Friday when Dec 31 is Friday (Jan 1 is Saturday)
+                // NYSE traded on the Friday before Saturday, Jan 1, 2022.
                 const nyObservedFri = new Date('2021-12-31T12:00:00');
-                expect(isTradingDay(nyObservedFri)).toBe(false);
+                expect(isTradingDay(nyObservedFri)).toBe(true);
             });
 
             it('should return false for Juneteenth', () => {
@@ -93,9 +81,9 @@ describe('Date Utils', () => {
                 const juneteenthObservedMon = new Date('2022-06-20T12:00:00');
                 expect(isTradingDay(juneteenthObservedMon)).toBe(false);
 
-                // Observed on Friday
+                // The exchange first observed this holiday in 2022.
                 const juneteenthObservedFri = new Date('2021-06-18T12:00:00');
-                expect(isTradingDay(juneteenthObservedFri)).toBe(false);
+                expect(isTradingDay(juneteenthObservedFri)).toBe(true);
             });
 
             it('should return false for Independence Day', () => {

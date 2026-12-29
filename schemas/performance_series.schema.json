@@ -17,7 +17,20 @@
             "additionalProperties": true,
             "properties": {
                 "date": { "type": "string" },
-                "value": { "type": "number" }
+                "value": { "type": "number" },
+                "carried": { "type": "boolean" },
+                "closingPrices": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+                },
+                "closingWeights": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                    }
+                }
             }
         }
     }

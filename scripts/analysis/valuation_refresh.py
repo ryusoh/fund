@@ -15,7 +15,11 @@ from typing import Any
 from scripts.analysis import burn_in
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis import valuation_inference as inference
-from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
+from scripts.analysis.calibration_report import (
+    is_checkpoint_prediction,
+    is_scorable_forecast,
+    manual_forecasts,
+)
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.kelly_math import is_finite_number as finite
 from scripts.analysis.valuation_inputs import valuation_dir
@@ -65,11 +69,15 @@ def rebuild(d: Row) -> Row:
 def register(cfg: Row, today: date) -> None:
     """Preserve the first observed forecast. Never infer the outcome publication date."""
     ledger = cfg.setdefault("forecastOrigins", {})
-    invalid = unsigned = 0
+    unsigned = 0
+    seen: set[str] = set()
     for p in cfg.get("predictions", []):
         if is_checkpoint_prediction(p):
             continue
         key = p["id"]
+        if not isinstance(key, str) or not key.strip() or key in seen:
+            raise ValueError("Invalid or duplicate forecast ID")
+        seen.add(key)
         target = clocks.day(p.get("target_date"))
         fields = {
             k: p.get(k)
@@ -83,6 +91,9 @@ def register(cfg: Row, today: date) -> None:
                 p.get(k) is None for k in ("outcome", "outcome_available_date", "resolved_date")
             )
         ):
+            registered = clocks.day(p.get("registered_date", str(today)))
+            if registered is None or registered > today:
+                raise ValueError("Invalid or future forecast registration")
             ledger.setdefault(
                 key,
                 dict(
@@ -96,8 +107,11 @@ def register(cfg: Row, today: date) -> None:
             ledger[key]["fields"] != fields or p.get("registered_date") != ledger[key]["registered"]
         ):
             raise ValueError("Registered forecast changed. Preserve the original and use a new id")
-        invalid += bool(p.get("resolved") and not is_scorable_forecast(p, today))
         unsigned += p.get("direction") not in ("bearish", "bullish")
+    invalid = sum(
+        bool(p.get("resolved") and not is_scorable_forecast(p, today))
+        for p in manual_forecasts(cfg)
+    )
     if invalid or unsigned:
         cfg["refresh"]["issues"].append(
             f"forecasts need review ({invalid} unscorable, {unsigned} unsigned)"

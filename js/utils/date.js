@@ -164,12 +164,19 @@ function isDynamicHoliday(date) {
 function isMarketHoliday(date) {
     const month = date.getMonth();
     const day = date.getDate();
-    const dayOfWeek = date.getDay();
 
-    if (checkStaticHoliday(date, 0, 1) || (month === 11 && day === 31 && dayOfWeek === 5)) {
+    // NYSE remains open on Dec 31 when Jan 1 falls on Saturday.
+    const year = date.getFullYear();
+    if (checkStaticHoliday(date, 0, 1)) {
         return true;
     }
-    if (checkStaticHoliday(date, 5, 19)) {
+    if (
+        (year === 2018 && month === 11 && day === 5) ||
+        (year === 2025 && month === 0 && day === 9)
+    ) {
+        return true;
+    }
+    if (year >= 2022 && checkStaticHoliday(date, 5, 19)) {
         return true;
     }
     if (checkStaticHoliday(date, 6, 4)) {
@@ -281,7 +288,7 @@ export function parseYearFromDate(value) {
 
 /**
  * @param {unknown} token
- * @param {number} fallbackYear
+ * @param {unknown} [fallbackYear]
  * @returns {{year: number, quarter: number} | null}
  */
 export function parseQuarterToken(token, fallbackYear) {
@@ -296,7 +303,7 @@ export function parseQuarterToken(token, fallbackYear) {
         };
     }
     const simple = token.match(/^\s*q([1-4])\s*$/i);
-    if (simple && Number.isFinite(fallbackYear)) {
+    if (simple && typeof fallbackYear === 'number' && Number.isFinite(fallbackYear)) {
         return {
             year: fallbackYear,
             quarter: Number.parseInt(simple[1], 10),
@@ -306,13 +313,18 @@ export function parseQuarterToken(token, fallbackYear) {
 }
 
 /**
- * @param {number} year
- * @param {number} quarter
+ * @param {unknown} year
+ * @param {unknown} quarter
  * @param {string} [mode]
  * @returns {{from: string | null, to: string | null}}
  */
 export function resolveQuarterRange(year, quarter, mode = 'full') {
-    if (!Number.isFinite(year) || !Number.isFinite(quarter)) {
+    if (
+        typeof year !== 'number' ||
+        typeof quarter !== 'number' ||
+        !Number.isFinite(year) ||
+        !Number.isFinite(quarter)
+    ) {
         return { from: null, to: null };
     }
     const startDate = new Date(Date.UTC(year, (quarter - 1) * 3, 1));
@@ -332,7 +344,7 @@ export function resolveQuarterRange(year, quarter, mode = 'full') {
 }
 
 /**
- * @param {string | number | Date | null | undefined} input
+ * @param {string | number | Date | null | undefined | false} input
  * @returns {Date | null}
  */
 export function normalizeDateOnly(input) {
