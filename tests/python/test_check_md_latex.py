@@ -244,3 +244,36 @@ def test_operatorname_in_inline_and_display_math_becomes_mathrm(tmp_path: Path) 
     assert main(['--fix', str(md)]) == 0
     assert main([str(md)]) == 0
     assert md.read_text(encoding='utf-8') == 'Value $\\mathrm{clamp}(x, 0, 1)$.\n'
+
+
+def test_inline_math_paren_suffix_before_closing_paren_fails(tmp_path: Path) -> None:
+    """Inline math ending in ) immediately followed by ) is rejected; safe forms pass."""
+    bad = (
+        'Boundary ($V_{\\text{buy}} = V(r_{\\text{tgt}}, 0)$):\n'
+        'and drift in $q(\\theta)$) plus $f(x)$) and $a$ $f(y)$).\n'
+    )
+    fixed, violations = check_text(bad, Path('paren.md'))
+    assert [v.code for v in violations] == ['inline-math-paren-suffix'] * 4
+    assert [v.line_no for v in violations] == [1, 2, 2, 2]
+    assert fixed == bad
+
+    md = tmp_path / 'paren.md'
+    md.write_text(bad, encoding='utf-8')
+    assert main([str(md)]) == 1
+    assert main(['--fix', str(md)]) == 1
+    assert md.read_text(encoding='utf-8') == bad
+
+    safe = (
+        'Boundary $V_{\\text{buy}} = V(r_{\\text{tgt}}, 0)$, ($x$), ($V_{\\text{buy}}$), '
+        '$x}$), `($f(x)$)` and $g(y)$.\n'
+        '\n'
+        '```markdown\n'
+        '($f(x)$)\n'
+        '```\n'
+        '\n'
+        '$$\n'
+        'f(x)) \n'
+        '$$\n'
+    )
+    _, safe_violations = check_text(safe, Path('safe.md'))
+    assert safe_violations == []

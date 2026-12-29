@@ -29,7 +29,7 @@ Under Karl Friston's **Free Energy Principle (Active Inference)**, an investor m
 1. **Sensory / Price Surprisal** ($P_0 \neq V_{\text{buy}}$): The market price implies expectations that diverge sharply from modeled scenarios (`DEEP_VALUE`, `OVERVALUED`, or silent mid-quarter trigger crossings).
 2. **Policy / Revealed-Preference Surprisal** ($w_{\text{curr}} \neq w_{\text{rec}}$): Actual portfolio allocation diverges substantially from the model's GH-7 Half-Kelly recommendation beyond the Constantinides no-trade deadband $\delta = \max(0.005, 0.10 \cdot w_{\text{max}})$, while `decision_journal` continues recording `HOLD`.
 
-Minimizing variational free energy $F$ requires choosing between **Pragmatic Action** (buy/add/trim/sell in the world) and **Epistemic Inference** (foraging for missing primary evidence or fixing basis/parameter drift in $q(\theta)$).
+Minimizing variational free energy $F$ requires choosing between **Pragmatic Action** (buy/add/trim/sell in the world) and **Epistemic Inference** — foraging for missing primary evidence or fixing basis/parameter drift in $q(\theta)$.
 
 `plot decision` (`js/pages/analysis/decision.js`) already solves the **pragmatic action** mapping deterministically, assuming infinite model precision whenever Gate 1 (`thesis_intact_probability >= 0.15` and effective `eps > 0`) holds. However, asking an LLM ad-hoc for "a TODO list to investigate" lacks mathematical grounding: without inverting the generative model first, ad-hoc checklists produce generic boilerplate ("check margins, check competition") and confirmation bias.
 
@@ -132,7 +132,7 @@ When $w_{\text{curr}} > 0$ and $\lvert w_{\text{curr}} - w_{\text{rec}} \rvert >
 
 1. **Implied Volatility** ($\sigma^{\ast}$): Since GH-7 Kelly is monotonically non-increasing in $\sigma$ for excess-return distributions, bisect $\sigma \in [0, 3.0]$ (60 iterations) to solve $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}, \sigma^{\ast}) = w_{\text{target}}$ when reachable (`UNREACHABLE` if even $\sigma = 0$ falls short of $w_{\text{target}}$ or $w_{\text{target}} > \text{kellyScale}$).
 2. **Implied Kelly Growth Shift** ($\Delta g_{\text{kelly}}^{\ast}$): Holding $\sigma$ fixed, bisect $\Delta g \in [-0.8, 2.0]$ (60 iterations) solving $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}(\Delta g), \sigma) = w_{\text{target}}$.
-3. **Counterfactual Forward-EPS Half-Kelly** ($\tfrac{1}{2}K(\text{forwardEps})$): Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
+3. **Counterfactual Forward-EPS Half-Kelly** — $\tfrac{1}{2}K(\text{forwardEps})$: Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
 
 ### 3.5 Step 2 — Expected Information Gain (EIG) Sensitivity & Epistemic Context
 
@@ -231,7 +231,7 @@ $$
 Auditing only $q_{\text{json}}(\theta)$ against $o_{\text{filings}, P_0}$ leaves `/thesis-update <TICKER> gap` blind to $p(\theta \mid \psi_{\text{anki}})$:
 
 1. **Revealed-Preference Misattribution:** When $w_{\text{curr}} \gg w_{\text{rec}}$, a 2-way audit cannot distinguish **(a)** uncompiled causal priors in `金融` (structural unit-economics floors or switching-cost mechanics) that justify tighter downside bounds from **(b)** a stale pre-system mental card refuted by post-card disclosures, or **(c)** unanchored sizing drift.
-2. **Missing Prior Precision** ($\Pi$): In FEP, prediction error updates are scaled by inverse-variance precision ($\Pi_{\text{obs}} / (\Pi_{\text{prior}} + \Pi_{\text{obs}})$). The local Anki graph and review logs already encode both **structural precision** (PageRank centrality over explicit cross-references) and **cognitive consolidation precision** (review stability: `reps`, `ivl`, `lapses`).
+2. **Missing Prior Precision** ($\Pi$): In FEP, prediction error updates are scaled by inverse-variance precision $\Pi_{\text{obs}} / (\Pi_{\text{prior}} + \Pi_{\text{obs}})$. The local Anki graph and review logs already encode both **structural precision** (PageRank centrality over explicit cross-references) and **cognitive consolidation precision** (review stability: `reps`, `ivl`, `lapses`).
 3. **Unreconsolidated Biological Memory:** When a `gap` audit falsifies a pre-system causal syllogism (e.g., _"Ethernet wins therefore Arista wins"_ in `data/analysis/ANET.json`), patching `<TICKER>.json` alone leaves any corresponding flashcard intact — so FSRS continues rehearsing a refuted prior across future review cycles.
 
 ```mermaid

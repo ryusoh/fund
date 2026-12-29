@@ -24,6 +24,9 @@ GitHub's GFM math parser (cmark-gfm) silently fails to render math when:
    display math, which GitHub's MathJax safe mode rejects with "The following
    macros are not allowed: operatorname". Rewritten to ``\\mathrm{...}``.
 
+10. Inline ``$...$`` whose body ends with ``)`` and is immediately followed by
+    ``)`` (e.g. ``($V(r, 0)$)``), which GitHub's parser leaves as literal text.
+
 Fenced code blocks and inline code spans are left untouched.
 """
 
@@ -73,6 +76,7 @@ UNFIXABLE_CODES = frozenset(
         'emphasis-underscore-in-math',
         'math-in-bold',
         'inline-math-boundary',
+        'inline-math-paren-suffix',
     }
 )
 
@@ -560,6 +564,18 @@ def _check_inline_container(
                         message=(
                             'inline $...$ cannot be glued to a hyphen or alphanumeric character '
                             '(e.g. write "excess over $r_f$" instead of "excess-over-$r_f$")'
+                        ),
+                    )
+                )
+            if inner.endswith(')') and next_ch == ')':
+                violations.append(
+                    LatexViolation(
+                        path=path,
+                        line_no=line_no,
+                        code='inline-math-paren-suffix',
+                        message=(
+                            'inline $...$ ending in ) immediately before ) fails to render on '
+                            'GitHub; drop the outer parentheses or add text/space before the outer )'
                         ),
                     )
                 )
