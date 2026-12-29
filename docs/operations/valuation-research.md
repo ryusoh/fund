@@ -2905,3 +2905,35 @@ absolute errors in P/E turns for sensitivity to near-zero earnings. Report
 missing outcomes, losses, issuer coverage and overlapping windows separately.
 Spot, own-history and sector medians are mechanical benchmarks. An archived
 agent comparison requires matched original horizons and earnings definitions.
+
+## Private earnings forecast comparison
+
+Use `scripts.analysis.eps_forecast_trial` on a frozen June 15 cohort of
+December-year USD issuers. See `tests/python/test_eps_forecast_trial.py`
+for a synthetic case. Call `benchmarks(case, horizon)` for the current and
+next fiscal years (1 and 2). Supply three consecutive annual filings,
+comparable first quarters, dated guidance and two analyst vintages per
+target where available. Filter split-affected per-share observations at
+ingestion. Keep source evidence and individual answers outside the checkout.
+
+- A and F are separate masked analyst submissions decoded by `analyst`.
+  Only F sees analyst estimates. Lock both before joining any outcomes.
+- B uses the published mean. D adds half the same-target revision over
+  75–105 days, clipping the revision to ±25%. Missing revisions abstain.
+- C uses comparable full-year management midpoints for sales and reported
+  diluted EPS. Keep adjusted guidance separate.
+- E averages annual and first-quarter sales growth and adds half the
+  year-over-year quarterly change in operating margin to last year's margin.
+  Halve growth in year two. Hold operating income conversion constant.
+
+Join one row per issuer and horizon. Use the first annual filing for
+`sales`, `margin` and `gaap`. Score `eps` only against a documented same-provider
+outcome. Index each series to its own prior annual value of 100, except
+margin in percentage points. Both EPS horizons share the same historical
+base. A next-year estimate's prior field can contain a forecast.
+
+Use `paired(rows, "eps", 1, "F", "B")` for the primary test. A negative
+delta favors F. Check the second horizon, A, matched sample counts, signed
+bias and interval coverage separately. A reconstruction cannot stand in
+for a dated production forecast. Keep these trials out of live valuations
+and prospective validation ledgers.
