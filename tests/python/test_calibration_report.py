@@ -421,3 +421,128 @@ def test_correlated_copies_do_not_raise_effective_sample_size():
     rows = [dict(hit, independenceGroup=f"case-{i}") for i in range(200)]
     lower, upper = calibration_report.compute_brier_summary(rows)["brier95IfIndependent"]
     assert lower == 0 and 0 < upper < 0.1
+
+
+def test_log_loss_and_previous_base_rate_are_as_of_the_frozen_issue():
+    first = {**RESOLUTION, "outcome": True, "probability": 0.75, "issuer": "A"}
+    second = {
+        **first,
+        "registered_date": "2024-02-03",
+        "outcome_available_date": "2024-03-05",
+        "resolved_date": "2024-03-06",
+        "outcome": False,
+        "probability": 0.25,
+    }
+    future = {**second, "registered_date": "2026-01-01", "probability": 0.99, "resolved": False}
+    unknown = {**second, "resolved": False, "probability": 0.1}
+    day = datetime.date(2024, 4, 1)
+    report = calibration_report.calibration_evidence([first, second, unknown], day)
+    assert calibration_report.calibration_evidence([future, unknown, second, first], day) == report
+    assert report['unknown'] == 1
+    assert report['issuers'] == 1 and report['disclosureMonths'] == 2
+    assert report['brierBounds'] == pytest.approx(
+        [(2 * 0.0625 + 0.01) / 3, (2 * 0.0625 + 0.81) / 3]
+    )
+    paired = report['priorIssuerRate']
+    assert paired['pairs'] == 1
+    assert paired['baselineBrier'] == pytest.approx((2 / 3) ** 2)
+    assert paired['forecastBrier'] == pytest.approx(0.25**2)
+    assert paired['forecastLogLoss'] == pytest.approx(0.2876820724517809)
+    assert paired['baselineLogLoss'] == pytest.approx(1.098612288668)
+    # Neither an outcome first logged on issue day nor a different issuer may enter the baseline.
+    for other in [{**first, 'resolved_date': second['registered_date']}, {**first, 'issuer': 'Z'}]:
+        assert (
+            calibration_report.calibration_evidence([other, second], day)['priorIssuerRate'][
+                'pairs'
+            ]
+            == 0
+        )
+
+
+def test_certain_wrong_forecast_has_explicit_infinite_log_loss_without_invalid_json():
+    prediction = {**RESOLUTION, "outcome": False, "probability": 1.0, "issuer": "A"}
+    report = calibration_report.compute_brier_summary([prediction])
+    assert report["logLoss"] is None and report["infiniteLogLossCount"] == 1
+    json.dumps(report, allow_nan=False)
+    assert not calibration_report.is_scorable_forecast(
+        {**prediction, "outcome": 1}, datetime.date(2025, 1, 1)
+    )
+    assert (
+        calibration_report.compute_brier_summary([{**prediction, "outcome": True}])["logLoss"] == 0
+    )
+
+
+def test_first_observation_can_only_delay_an_authored_registration():
+    pred = {**RESOLUTION, "id": "p", "probability": 0.4, "outcome": True}
+    result = calibration_report.observed_forecasts("A", [pred], {"p": {"observed": "2024-02-01"}})
+    assert not calibration_report.is_scorable_forecast(result[0], datetime.date(2024, 3, 1))
+    assert pred["registered_date"] == "2024-01-01"
+
+
+def test_forecast_origins_reach_alerts_proposals_pulse_and_reliability():
+    from scripts.analysis import (
+        monitor_report,
+        parameter_proposals,
+        risk_alerts,
+        valuation_inference,
+        verify_thesis,
+    )
+
+    pred = {
+        **RESOLUTION,
+        "id": "p",
+        "probability": 0.1,
+        "outcome": True,
+        "direction": "bullish",
+        "target_date": "2024-02-01",
+    }
+    day = datetime.date(2024, 3, 1)
+    cfg = dict(symbol="C", predictions=[pred], forecastOrigins={})
+    for origin in [{}, {"p": {"observed": pred["outcome_available_date"]}}]:
+        cfg["forecastOrigins"] = origin
+        assert monitor_report.build_calibration_pulse({"C": cfg}, day, 0)["resolved"] == 0
+        assert verify_thesis.check_calibration_overconfidence(cfg)["status"] == "SKIP"
+        assert not risk_alerts.evaluate_calibration_alerts(
+            {"C": cfg}, {"calibration": {"minResolved": 1}}, as_of=day
+        )
+        assert parameter_proposals._signed_surprises(cfg, day) == []
+        assert valuation_inference.reliability(cfg, day)["groups"] == 0
+    cfg["forecastOrigins"] = {"p": {"observed": pred["registered_date"]}}
+    assert monitor_report.build_calibration_pulse({"C": cfg}, day, 0)["resolved"] == 1
+    assert parameter_proposals._signed_surprises(cfg, day) == pytest.approx([0.9])
+    assert calibration_report._cluster_losses(["a", "a", "b"], [0, 0, 1]) == dict(
+        clusters=2, equalClusterBrier=0.5, worstWithoutOne=1.0
+    )
+
+
+def test_full_cohort_bounds_match_the_weighting_of_the_scored_groups():
+    first = dict(RESOLUTION, issuer="A", probability=0.9, outcome=True, independenceGroup="same")
+    pending = dict(first, resolved=False, probability=0.8)
+    other = dict(first, issuer="B", outcome=False, independenceGroup="other")
+    day = datetime.date(2025, 1, 1)
+    cohort = [first, pending, other]
+    evidence = calibration_report.calibration_evidence(cohort, day)
+    assert evidence["registeredGroups"] == 2
+    assert evidence["groupedBrierBounds"] == pytest.approx(
+        [((0.01 + 0.04) / 2 + 0.81) / 2, ((0.01 + 0.64) / 2 + 0.81) / 2]
+    )
+    resolved = [first, dict(pending, resolved=True), other]
+    score = calibration_report.compute_brier_summary(resolved, as_of=day)["brierScore"]
+    assert calibration_report.calibration_evidence(resolved, day)[
+        "groupedBrierBounds"
+    ] == pytest.approx([score, score])
+    assert calibration_report.calibration_evidence([], day)["groupedBrierBounds"] is None
+
+
+def test_edited_claim_or_date_cannot_reuse_a_captured_origin():
+    old = dict(RESOLUTION, id="p", probability=0.2, outcome=True)
+    origins = {
+        "p": {"observed": "2024-01-02", "registered": "2024-01-01", "fields": {"probability": 0.2}}
+    }
+    assert (
+        calibration_report.observed_forecasts("A", [old], origins)[0]["registered_date"]
+        == "2024-01-02"
+    )
+    for revised in (dict(old, probability=0.9), dict(old, registered_date="2023-10-01")):
+        with pytest.raises(ValueError, match="forecast changed"):
+            calibration_report.observed_forecasts("A", [revised], origins)

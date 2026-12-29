@@ -15,6 +15,7 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
+import { rollingVolatility } from '../../sessionReturns.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
@@ -60,69 +61,9 @@ function ensureVolatilityVisibilityDefaults(orderedKeys) {
 function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency) {
     const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-
-    // 1. Convert cumulative values once per point and calculate daily returns
-    const dailyReturns = [];
-    let prevVal =
-        points.length > 0
-            ? convertBetweenCurrencies(
-                  Number(points[0].value),
-                  sourceCurrency,
-                  points[0].date,
-                  selectedCurrency
-              )
-            : 0;
-    for (let i = 1; i < points.length; i++) {
-        const endVal = convertBetweenCurrencies(
-            Number(points[i].value),
-            sourceCurrency,
-            points[i].date,
-            selectedCurrency
-        );
-
-        if (prevVal !== 0) {
-            const ret = endVal / prevVal - 1;
-            dailyReturns.push({
-                date: points[i].date,
-                value: ret,
-            });
-        }
-        prevVal = endVal;
-    }
-
-    // 2. Calculate rolling standard deviation of daily returns (90-day window)
-    const volatilityData = [];
-    const windowSize = 90;
-
-    // Bolt: Optimize O(N * W) slice allocations by iterating indices directly over dailyReturns array
-    for (let i = windowSize - 1; i < dailyReturns.length; i++) {
-        let sum = 0;
-        const startIdx = i - windowSize + 1;
-
-        for (let j = startIdx; j <= i; j++) {
-            sum += dailyReturns[j].value;
-        }
-        const mean = sum / windowSize;
-
-        let varianceSum = 0;
-        for (let j = startIdx; j <= i; j++) {
-            const diff = dailyReturns[j].value - mean;
-            varianceSum += diff * diff;
-        }
-        const variance = varianceSum / (windowSize - 1);
-
-        const dailyStdDev = Math.sqrt(variance);
-
-        // Annualize (multiply by sqrt(252))
-        const annualizedVolatility = dailyStdDev * Math.sqrt(252) * 100; // in percentage
-
-        volatilityData.push({
-            date: dailyReturns[i].date,
-            value: annualizedVolatility,
-        });
-    }
-
-    return volatilityData;
+    return rollingVolatility(points, (value, date) =>
+        convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+    );
 }
 
 function buildVisibleVolatilitySeries(
@@ -132,7 +73,7 @@ function buildVisibleVolatilitySeries(
     selectedCurrency,
     fxRef
 ) {
-    // Transform cumulative TWRR into 90-day annualized rolling volatility for visible series only,
+    // Transform cumulative TWRR into 90-session annualized rolling volatility for visible series only,
     // caching per (points, selectedCurrency, fxRef) across legend toggles.
     const visibleSeries = [];
     for (let i = 0; i < orderedKeys.length; i++) {

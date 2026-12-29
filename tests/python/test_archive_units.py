@@ -1,0 +1,189 @@
+"""Corporate actions after sale may change vendor share units, never the trade ledger."""
+
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+import pytest
+
+from scripts.portfolio.archive_units import align_archives, pending_reviews, read_factors
+
+
+@pytest.fixture()
+def archive(tmp_path):
+    days = pd.date_range("2024-02-05", periods=4)
+    trades = pd.DataFrame(
+        {
+            "security": ["ETF", "ETF"],
+            "trade_date": days[[0, 2]],
+            "trade_value": [100.0, 98.0],
+            "adjusted_quantity": [10.0, 10.0],
+            "order_type": ["Buy", "Sell"],
+            "split_adjustment_factor": [1.0, 1.0],
+        }
+    )
+    trades.to_parquet(tmp_path / "transactions_with_splits.parquet")
+    raw = pd.DataFrame(
+        {
+            "Close": [40.0, 39.2, 39.2, 40.0],
+            "Low": [39.0, 39.0, 39.0, 39.0],
+            "High": [41.0, 41.0, 41.0, 41.0],
+            "Capital Gains": [float("nan")] * 4,
+            "Dividends": [0.0, 0.8, 0.0, 0.0],
+            "Stock Splits": [0.0, 0.0, 0.0, 0.25],
+        },
+        index=days,
+    )
+    source = tmp_path / "quotes.parquet"
+    pd.concat({"ETF": raw}, names=["security", "date"]).to_parquet(source)
+    marks = raw.Close.to_frame("ETF")
+    cash = raw.Dividends.to_frame("ETF")
+    return (tmp_path, marks, cash), source
+
+
+def test_scale_price_distributions_and_income_once_and_verify_replays(archive):
+    inputs, source = archive
+    folder, marks, div = inputs
+    scaled, adjusted = align_archives(*inputs, source=source)
+    assert read_factors(folder) == {"ETF": 0.25}
+    assert scaled.ETF.tolist() == [10, 9.8, 9.8, 10]
+    assert adjusted.ETF.tolist() == [0, 0.2, 0, 0]
+    assert (scaled.ETF.iloc[1] + adjusted.ETF.iloc[1]) / scaled.ETF.iloc[0] == 1
+    assert marks.ETF.iloc[0] == 40 and div.ETF.iloc[1] == 0.8
+    assert align_archives(*inputs)[0].equals(scaled)
+    assert align_archives(*inputs, source=source)[1].equals(adjusted)
+    with pytest.raises(ValueError, match="changed"):
+        align_archives(folder, marks / 4, div)
+    with pytest.raises(ValueError, match="changed"):
+        align_archives(folder, marks, div * 2)
+    path = folder / "transactions_with_splits.parquet"
+    t = pd.read_parquet(path)
+    t.loc[1, "split_adjustment_factor"] = 0.25
+    t.to_parquet(path)
+    with pytest.raises(ValueError, match="changed"):
+        align_archives(*inputs)
+
+
+@pytest.mark.parametrize(
+    "field,index,value",
+    [
+        ("Low", 0, 41.0),
+        ("High", 2, 39.0),
+        ("High", 2, float("inf")),
+        ("Close", 1, 30.0),
+        ("Dividends", 1, 1.0),
+        ("Capital Gains", 1, 1.0),
+        ("Stock Splits", 3, 1.472),
+        ("Stock Splits", 1, 2.0),
+        ("Stock Splits", 3, 0.0),
+        ("Stock Splits", 3, -2.0),
+        ("Stock Splits", 3, float('nan')),
+    ],
+)
+def test_reject_unverified_conversions(archive, field, index, value):
+    inputs, source = archive
+    raw = pd.read_parquet(source)
+    raw.loc[raw.index[index], field] = value
+    raw.to_parquet(source)
+    assert align_archives(*inputs, source=source)[0].equals(inputs[1])
+    assert read_factors(inputs[0]) == {}
+
+
+def test_partial_evidence_cannot_erase_verified_units(archive):
+    inputs, source = archive
+    align_archives(*inputs, source=source)
+    raw = pd.read_parquet(source)
+    raw.iloc[1:].to_parquet(source)
+    with pytest.raises(ValueError, match="lost"):
+        align_archives(*inputs, source=source)
+    assert read_factors(inputs[0]) == {"ETF": 0.25}
+    checkpoint = inputs[0] / "archive_units.json"
+    data = json.loads(checkpoint.read_text())
+    data["ETF"]["events"]["2024-02-08"] = 1.1
+    checkpoint.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Invalid"):
+        align_archives(*inputs)
+
+
+def test_reopened_or_already_adjusted_trades_cannot_be_rescaled(archive):
+    inputs, source = archive
+    folder = inputs[0]
+    path = folder / "transactions_with_splits.parquet"
+    t = pd.read_parquet(path)
+    t["adjusted_quantity"] = [2.5, 2.5]
+    t["split_adjustment_factor"] = 0.25
+    t.to_parquet(path)
+    assert align_archives(*inputs, source=source)[0].equals(inputs[1])
+    assert read_factors(folder) == {}
+    t["adjusted_quantity"] = [10.0, 5.0]
+    t["split_adjustment_factor"] = 1.0
+    t.to_parquet(path)
+    assert align_archives(*inputs, source=source)[0].equals(inputs[1])
+    assert read_factors(folder) == {}
+
+
+def test_unexplained_archives_keep_nominal_prices_and_replay_warnings(archive, caplog):
+    inputs, source = archive
+    original = pd.read_parquet(source)
+    quotes = original.copy()
+    quotes["Stock Splits"] = 0.0
+    quotes.to_parquet(source)
+    folder = inputs[0]
+    assert align_archives(*inputs, source=source)[0].equals(inputs[1])
+    assert "outside" in pending_reviews(folder)["ETF"]
+    assert not read_factors(folder)
+    caplog.clear()
+    assert align_archives(*inputs)[1].equals(inputs[2])
+    assert "No conversion for ETF" in caplog.text
+    quotes.loc[quotes.index[1], "Stock Splits"] = 1.164
+    quotes.to_parquet(source)
+    align_archives(*inputs, source=source)
+    assert "In-position" in pending_reviews(folder)["ETF"]
+    original.to_parquet(source)
+    align_archives(*inputs, source=source)
+    assert read_factors(folder) == {"ETF": 0.25}
+    assert pending_reviews(folder) == {}
+    quotes.to_parquet(source)
+    with pytest.raises(ValueError, match="lost"):
+        align_archives(*inputs, source=source)
+    assert read_factors(folder) == {"ETF": 0.25}
+
+
+def test_unit_audit_ignores_normal_fills_without_a_conversion(archive):
+    inputs, source = archive
+    raw = pd.read_parquet(source)
+    raw["Stock Splits"] = 0.0
+    raw[["Low", "High"]] *= 0.25
+    raw.to_parquet(source)
+    align_archives(*inputs, source=source)
+    assert not pending_reviews(inputs[0])
+    assert not read_factors(inputs[0])
+
+
+@pytest.mark.parametrize(
+    "symbol,first,second,expected",
+    [("CVLG", 2, 2, 2), ("CVLG", 0, 2, 2), ("CVLG", 3, 2, None), ("ETF", 2, 2, None)],
+)
+def test_issuer_confirms_one_action_on_two_vendor_dates(archive, symbol, first, second, expected):
+    (folder, marks, cash), source = archive
+    path = folder / "transactions_with_splits.parquet"
+    trades = pd.read_parquet(path)
+    trades["security"] = symbol
+    trades["trade_value"] *= 8
+    trades.to_parquet(path)
+    bars = pd.read_parquet(source).loc["ETF"]
+    bars.loc[bars.index[-1], "Stock Splits"] = 0
+    for day, ratio in [("2024-12-31", first), ("2025-01-02", second)]:
+        bars.loc[pd.Timestamp(day)] = bars.iloc[-1]
+        bars.loc[pd.Timestamp(day), "Stock Splits"] = ratio
+    pd.concat({symbol: bars}, names=["security", "date"]).to_parquet(source)
+    marks.columns = cash.columns = [symbol]
+    result, _ = align_archives(folder, marks, cash, source=source)
+    assert read_factors(folder).get(symbol) == expected
+    assert result.equals(marks * (expected or 1))
+    if expected is not None:
+        row = json.loads((folder / "archive_units.json").read_text())[symbol]
+        assert row["events"] == {"2025-01-02": 2.0}
+    else:
+        assert symbol in pending_reviews(folder)

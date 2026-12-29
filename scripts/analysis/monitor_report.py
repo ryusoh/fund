@@ -20,10 +20,11 @@ from scripts.analysis.belief_gap import (
     evaluate_terminal_peg,
     extract_two_stage_growth,
 )
-from scripts.analysis.calibration_report import compute_brier_summary, is_checkpoint_prediction
+from scripts.analysis.calibration_report import compute_brier_summary, manual_forecasts
 from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 from scripts.analysis.verify_thesis import check_thesis_md_scenario_parity, valid_disclosure
+from scripts.utils.market_sessions import is_session, price_returns, session_on_or_after
 
 DEFAULT_FRESHNESS_SLAS: dict[str, int] = {
     "TWRR": 5,
@@ -75,7 +76,7 @@ def _series_points(
         return []
     pts: list[tuple[datetime.date, float]] = []
     for row in raw:
-        if not isinstance(row, dict):
+        if not isinstance(row, dict) or row.get("carried") or row.get("provisional"):
             continue
         dt = _parse_iso_date(row.get("date"))
         val = _to_pos_float(row.get("value"))
@@ -106,7 +107,10 @@ def _compute_series_metrics(pts: list[tuple[datetime.date, float]]) -> dict[str,
     if not pts:
         return {}
     latest_dt, latest_val = pts[-1]
-    prev_val = pts[-2][1] if len(pts) >= 2 else None
+    adjacent = (
+        len(pts) >= 2 and session_on_or_after(pts[-2][0] + datetime.timedelta(days=1)) == latest_dt
+    )
+    prev_val = pts[-2][1] if adjacent else None
     ret_1d = ((latest_val / prev_val) - 1.0) if (prev_val is not None and prev_val > 0) else None
     week_start = latest_dt - datetime.timedelta(days=latest_dt.weekday())
     month_start = latest_dt.replace(day=1)
@@ -156,15 +160,24 @@ def _parse_ratios_by_series(
 def build_performance_summary(
     performance_series: dict[str, Any],
     ratios_path: Path,
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any]:
     """Compute portfolio vs. benchmark return strip and risk ratios."""
     lz_pts = _series_points(performance_series, "^LZ")
-    if not lz_pts:
+    benchmark = _series_points(performance_series, "^GSPC")
+    cutoff = as_of or datetime.date.max
+
+    def visible(points: list[tuple[datetime.date, float]]) -> list[tuple[datetime.date, float]]:
+        return [(d, v) for d, v in points if d <= cutoff and is_session(d)]
+
+    lz = _compute_series_metrics(visible(lz_pts))
+    if not lz:
         return {}
-    lz = _compute_series_metrics(lz_pts)
-    gspc = _compute_series_metrics(_series_points(performance_series, "^GSPC"))
-    parsed_ratios = _parse_ratios_by_series(ratios_path)
-    comparison = _load_json_dict(ratios_path.with_name("capm.json"))
+    gspc = _compute_series_metrics(visible(benchmark))
+    # A table covering later observations cannot stand in for historical ratios.
+    future = any(day > cutoff for day, _ in lz_pts + benchmark)
+    parsed_ratios = {} if future else _parse_ratios_by_series(ratios_path)
+    comparison = {} if future else _load_json_dict(ratios_path.with_name("capm.json"))
     if not (
         comparison.get("status") == "ok"
         and comparison.get("primary") == "SPY"
@@ -242,6 +255,7 @@ def build_universe_rows(
     reports: list[dict[str, Any]],
     configs: dict[str, dict[str, Any]],
     analysis_dir: Path,
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
     """Build per-ticker daily board rows (holdings + watchlist)."""
     rows: list[dict[str, Any]] = []
@@ -266,6 +280,8 @@ def build_universe_rows(
         if hist_path.is_file():
             try:
                 _s, series = load_price_series(hist_path)
+                if as_of:
+                    series = [p for p in series if p[0] <= as_of.isoformat()]
                 latest_move = compute_latest_move(series)
             except (OSError, ValueError, json.JSONDecodeError):
                 latest_move = None
@@ -315,23 +331,10 @@ def compute_lookthrough_sectors(
     return dict(sector_weights)
 
 
-def weekday_daily_returns(price_map: Any, lookback_days: int) -> dict[str, float]:
-    """Compute trailing weekday-only daily simple returns from a date->price map."""
-    if not isinstance(price_map, dict):
-        return {}
-    pts: list[tuple[str, float]] = []
-    for raw_d, raw_p in price_map.items():
-        dt = _parse_iso_date(raw_d)
-        px = _to_pos_float(raw_p)
-        if dt is not None and px is not None and dt.weekday() < 5:
-            pts.append((dt.isoformat(), px))
-    pts.sort(key=lambda item: item[0])
-    if lookback_days > 0:
-        pts = pts[-(lookback_days + 1) :]
-    return {
-        d_cur: (p_cur / p_prev) - 1.0
-        for (_, p_prev), (d_cur, p_cur) in zip(pts, pts[1:], strict=False)
-    }
+def weekday_daily_returns(
+    price_map: Any, lookback_days: int, as_of: datetime.date | None = None
+) -> dict[str, float]:
+    return price_returns(price_map, lookback_days, as_of)
 
 
 def pearson_correlation(
@@ -362,6 +365,7 @@ def build_risk_budget_summary(
     sector_allocations: dict[str, Any],
     ticker_metadata: dict[str, Any],
     historical_prices: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any]:
     """Summarize look-through sectors, thematic clusters, and 60d avg correlation."""
     sector_weights = compute_lookthrough_sectors(reports, sector_allocations, ticker_metadata)
@@ -386,7 +390,7 @@ def build_risk_budget_summary(
             }
         )
 
-    corr_summary = _compute_avg_correlation(reports, historical_prices, policy)
+    corr_summary = _compute_avg_correlation(reports, historical_prices, policy, as_of)
     return {
         "topSectors": [{"sector": s, "weight": w} for s, w in top_sectors],
         "clusters": clusters,
@@ -398,6 +402,7 @@ def _compute_avg_correlation(
     reports: list[dict[str, Any]],
     historical_prices: dict[str, Any],
     policy: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any] | None:
     if not historical_prices:
         return None
@@ -412,7 +417,7 @@ def _compute_avg_correlation(
         w = float(report.get("currentWeight") or 0.0)
         if w <= 0 or sym not in historical_prices:
             continue
-        rets = weekday_daily_returns(historical_prices.get(sym), lookback)
+        rets = weekday_daily_returns(historical_prices.get(sym), lookback, as_of)
         if len(rets) >= min_overlap:
             series_by_sym[sym] = rets
             weights[sym] = w
@@ -585,14 +590,15 @@ def build_calibration_pulse(
     for sym, cfg in sorted(configs.items()):
         if not isinstance(cfg, dict):
             continue
-        for p in cfg.get("predictions") or []:
-            if isinstance(p, dict) and not is_checkpoint_prediction(p):
-                registered = _parse_iso_date(p.get("registered_date"))
-                if registered and registered > as_of:
-                    continue
-                all_preds.append(p)
-                if p.get("resolved") is not True:
-                    open_count += 1
+        for p in manual_forecasts(cfg, sym):
+            if p.get("registered_date") and str(p["registered_date"]) > as_of.isoformat():
+                continue
+            all_preds.append(p)
+            if (
+                p.get("resolved") is not True
+                or str(p.get("resolved_date") or "") > as_of.isoformat()
+            ):
+                open_count += 1
         belief = cfg.get("belief_state")
         if isinstance(belief, dict):
             dt = _parse_iso_date(belief.get("as_of"))
@@ -759,12 +765,12 @@ def build_daily_snapshot(
     """Assemble the complete privacy-safe daily report snapshot."""
     return {
         "performance": build_performance_summary(
-            performance_series, root_data_dir / "output" / "ratios.txt"
+            performance_series, root_data_dir / "output" / "ratios.txt", as_of
         ),
-        "universe": build_universe_rows(reports, configs, analysis_dir),
+        "universe": build_universe_rows(reports, configs, analysis_dir, as_of),
         "parameters": build_parameter_rows(reports, configs, policy, analysis_dir, as_of),
         "riskBudget": build_risk_budget_summary(
-            reports, policy, sector_allocations, ticker_metadata, historical_prices
+            reports, policy, sector_allocations, ticker_metadata, historical_prices, as_of
         ),
         "catalysts": build_catalyst_calendar(
             event_flags_data, upcoming_predictions, configs, as_of

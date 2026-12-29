@@ -5,7 +5,6 @@ describe('Volatility Chart Scaling', () => {
     let canvas;
 
     beforeEach(() => {
-        global.HTMLCanvasElement = global.HTMLCanvasElement || class {};
         jest.resetModules();
 
         canvas = {
@@ -18,6 +17,7 @@ describe('Volatility Chart Scaling', () => {
         ctxStub = {
             canvas,
             beginPath: jest.fn(),
+            closePath: jest.fn(),
             moveTo: jest.fn(),
             lineTo: jest.fn(),
             stroke: jest.fn(),
@@ -40,34 +40,12 @@ describe('Volatility Chart Scaling', () => {
         };
 
         // Mock document.createElement for offscreen canvas
-        global.document = global.document || {};
-        global.document.createElement = jest.fn((tag) => {
-            if (tag === 'canvas') {
-                return {
-                    width: 0,
-                    height: 0,
-                    getContext: jest.fn(() => ({
-                        beginPath: jest.fn(),
-                        moveTo: jest.fn(),
-                        lineTo: jest.fn(),
-                        closePath: jest.fn(),
-                        createLinearGradient: jest.fn(() => gradientStub),
-                        fill: jest.fn(),
-                        fillRect: jest.fn(),
-                        clearRect: jest.fn(),
-                        globalCompositeOperation: '',
-                    })),
-                };
-            }
-            return {};
-        });
-        global.window = global.window || {
-            innerWidth: 1024,
-            getComputedStyle: jest.fn(() => ({
-                getPropertyValue: jest.fn(),
-            })),
-        };
+        jest.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+            () => ctxStub
+        );
     });
+
+    afterEach(() => jest.restoreAllMocks());
 
     test('volatility chart should have a negative yMin buffer to keep 0% visible', async () => {
         const { transactionState } = require('../../../js/transactions/state.js');
@@ -85,10 +63,10 @@ describe('Volatility Chart Scaling', () => {
                 { date: '2024-01-02', value: 1.01 },
             ],
         };
-        // Fill up to 95 points so volatility can be calculated
-        for (let i = 2; i <= 95; i++) {
+        // Fill up to 160 calendar days so volatility can be calculated
+        for (let i = 2; i <= 159; i++) {
             transactionState.performanceSeries['^LZ'].push({
-                date: `2024-01-${i < 10 ? '0' + i : i}`,
+                date: new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10),
                 value: 1.0 + i * 0.001,
             });
         }
@@ -122,11 +100,11 @@ describe('Volatility Chart Scaling', () => {
 
         const points = [];
         let val = 1.0;
-        for (let i = 0; i <= 95; i++) {
+        for (let i = 0; i <= 159; i++) {
             const dailyReturn = i % 2 === 0 ? 0.01 : -0.01;
             val = val * (1 + dailyReturn);
             points.push({
-                date: `2024-01-${String(i + 1).padStart(2, '0')}`,
+                date: new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10),
                 value: val,
             });
         }

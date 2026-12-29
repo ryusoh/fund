@@ -431,3 +431,12 @@ def test_repeated_and_opposing_notes_cannot_multiply_observations(tmp_path: Path
     notes[1]["action"] = "TRIM"
     result = audit()
     assert result["conflictingWindows"] == 1 and result["evaluatedCount"] == 0
+
+
+def test_conflicting_rate_vintages_cannot_depend_on_csv_order(tmp_path):
+    evidence = tmp_path / "rates.csv"
+    evidence.write_text("month,RF\n2025-01,0.01\n2025-01,0.01\n2025-02,0.001\n2025-02,0.03\n")
+    february = audit_gates.audit_risk_free_rate(evidence, as_of=datetime.date(2025, 2, 15))
+    assert february["monthsUsed"] == 1 and february["latestMonth"] == "2025-01"
+    with pytest.raises(ValueError, match="Conflicting risk-free rates"):
+        audit_gates.audit_risk_free_rate(evidence, as_of=datetime.date(2025, 3, 1))

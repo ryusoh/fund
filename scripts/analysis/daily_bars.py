@@ -134,9 +134,8 @@ def journal_window(closes: dict[date, float], decision: date, as_of: date) -> Ro
         "latestClose": closes[latest],
         "forwardReturn": round(closes[latest] / base - 1.0, 4),
     }
-    for weeks in (13, 26):
-        end = _session(start + timedelta(weeks=weeks))
-        key = f"return{weeks}w"
+    for key, days in (("return13w", 91), ("return26w", 182), ("return365d", 365)):
+        end = _session(start + timedelta(days=days))
         result[key + "Date"] = str(end)
         close = closes.get(end) if end <= as_of else None
         result[key + "Close"] = close

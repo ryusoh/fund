@@ -69,7 +69,15 @@ class MappedCsvAdapter:
     fails closed with its row number.
     """
 
-    OPTIONAL = ('fee', 'currency', 'settle_date', 'lot_allocations', 'lot_id')
+    OPTIONAL = (
+        'fee',
+        'currency',
+        'settle_date',
+        'lot_allocations',
+        'lot_id',
+        'decision_id',
+        'cashflow_type',
+    )
 
     def __init__(
         self,
@@ -120,6 +128,9 @@ class MappedCsvAdapter:
                 for name in REQUIRED_CSV_FIELDS
                 if self.field_map[name] not in columns
             ]
+            for name in ("decision_id", "fee", "cashflow_type"):
+                if name in self.field_map and self.field_map[name] not in columns:
+                    absent.append(self.field_map[name])
             if absent:
                 raise ImportFailure(f'{path}: missing columns: {", ".join(absent)}')
             events = []
@@ -137,7 +148,11 @@ class MappedCsvAdapter:
                         currency=(
                             row.get(self.field_map.get('currency', ''), 'USD').strip() or 'USD'
                         ).upper(),
-                        fee=Decimal(row.get(self.field_map.get('fee', ''), '0').strip() or '0'),
+                        fee=(
+                            Decimal(charge)
+                            if (charge := (row.get(self.field_map.get('fee', '')) or '').strip())
+                            else None
+                        ),
                         settle_date=(
                             date.fromisoformat(row[self.field_map['settle_date']].strip())
                             if 'settle_date' in self.field_map
@@ -147,6 +162,16 @@ class MappedCsvAdapter:
                         lot_allocations=(
                             self._lot_allocations(account, row)
                             if 'lot_allocations' in self.field_map
+                            else None
+                        ),
+                        cashflow_type=(
+                            (row.get(self.field_map["cashflow_type"]) or "").strip() or None
+                            if "cashflow_type" in self.field_map
+                            else None
+                        ),
+                        decision_id=(
+                            (row.get(self.field_map["decision_id"]) or "").strip() or None
+                            if "decision_id" in self.field_map
                             else None
                         ),
                         lot_id=(
@@ -280,7 +305,7 @@ class IbkrFlexAdapter:
             quantity=quantity,
             price=Decimal(trade.get('price') or '0'),
             currency=(trade.get('currency') or 'USD').strip().upper(),
-            fee=Decimal(trade.get('commission') or '0'),
+            fee=Decimal(charge) if (charge := trade.get('commission')) else None,
             settle_date=(
                 date(int(settle[0:4]), int(settle[4:6]), int(settle[6:8]))
                 if len(settle) >= 8
@@ -361,7 +386,7 @@ class Ofx2Adapter:
             quantity=units,
             price=Decimal(_child_text(detail, 'UNITPRICE') or '0'),
             currency=currency,
-            fee=Decimal(_child_text(detail, 'COMMISSION') or '0'),
+            fee=Decimal(charge) if (charge := _child_text(detail, 'COMMISSION')) else None,
             settle_date=(
                 self._ofx_date(settle, path, fit_id)
                 if (settle := _child_text(invtran[0], 'DTSETTLE'))

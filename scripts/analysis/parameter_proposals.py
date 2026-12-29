@@ -42,7 +42,7 @@ from scripts.analysis.belief_gap import (
     infer_position_tier,
     load_analysis_universe,
 )
-from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
+from scripts.analysis.calibration_report import manual_forecasts, signed_surprises
 from scripts.analysis.parameter_posteriors import (
     build_report as build_posterior_report,
 )
@@ -315,16 +315,7 @@ def _visible_evidence(record: dict[str, Any], as_of: date) -> bool:
 
 
 def _signed_surprises(config: dict[str, Any], as_of: date) -> list[float]:
-    surprises: list[float] = []
-    for pred in config.get("predictions") or []:
-        if not isinstance(pred, dict) or is_checkpoint_prediction(pred):
-            continue
-        direction = str(pred.get("direction", "")).lower()
-        if direction not in ("bullish", "bearish") or not is_scorable_forecast(pred, as_of):
-            continue
-        sign = 1.0 if direction == "bullish" else -1.0
-        surprises.append(sign * (float(pred["outcome"]) - float(pred["probability"])))
-    return surprises
+    return signed_surprises(manual_forecasts(config), as_of=as_of)
 
 
 def _compute_evidence_and_checkpoint_tilt(

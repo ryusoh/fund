@@ -88,7 +88,7 @@ function buildVisiblePerformanceSeries(
         );
         visibleSeries.push({
             key,
-            name: key,
+            name: points[points.length - 1]?.provisional ? key + ' (price est.)' : key,
             data,
         });
     }

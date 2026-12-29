@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
+import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).parent))
@@ -95,8 +96,17 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
     # Preserve original casing Buy/Sell while ensuring canonical capitalization
     df['order_type'] = df['order_type'].str.title()
 
+    if (
+        df['security'].eq('').any()
+        or not np.isfinite(df[['quantity', 'executed_price']].to_numpy(dtype=float)).all()
+        or (df['quantity'] <= 0).any()
+        or (df['executed_price'] < 0).any()
+    ):
+        raise ValueError('Invalid security, quantity or executed price.')
     df['trade_value'] = df['quantity'] * df['executed_price']
 
+    df['fee_reported'] = _clean_optional_text(df, 'fee').ne('')
+    df['funding_reported'] = _clean_optional_text(df, 'cashflow_type').ne('')
     df = _clean_fee(df)
     df = _clean_cashflow_type(df)
     df['lot_id'] = _clean_optional_text(df, 'lot_id')
@@ -126,7 +136,7 @@ def _clean_fee(df: pd.DataFrame) -> pd.DataFrame:
         print(df.loc[invalid])
         raise ValueError('Fee must be numeric or blank')
     fee = parsed.fillna(0.0)
-    negative = fee < 0
+    negative = (fee < 0) | ~np.isfinite(fee)
     if negative.any():
         print('ERROR: The following rows have negative Fee values:')
         print(df.loc[negative])

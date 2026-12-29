@@ -209,7 +209,7 @@ def compare(run: Path, root: Path) -> Row:
     return _compare(run, root, archived=False)
 
 
-def _compare(run: Path, root: Path, *, archived: bool) -> Row:
+def _compare(run: Path, root: Path, *, archived: bool, legacy: bool = False) -> Row:
     manifest = _read(run / "manifest.json")
     symbol = manifest["symbol"]
     require(re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol), "Invalid ticker")
@@ -239,7 +239,7 @@ def _compare(run: Path, root: Path, *, archived: bool) -> Row:
     model = _control(cfg, end, now)
     street = _street(cfg, end, now)
     baseline = shadow_baseline.build(
-        _read(run / "baseline.json"), manifest, now.date(), street, model["through"]
+        _read(run / "baseline.json"), manifest, now.date(), street, model["through"], legacy=legacy
     )
     baseline["marginPct"] = model["marginPct"]
     baseline["profitProxyM"] = baseline["salesM"] * model["marginPct"] / 100
@@ -400,7 +400,12 @@ def _settlement_period(run: Path, packet: Row) -> Row:
 
 def report(run: Path, root: Path) -> Row:
     packet = _read(run / "comparison.json")
-    rebuilt = _compare(run, root, archived="salesLock" not in packet)
+    rebuilt = _compare(
+        run,
+        root,
+        archived="salesLock" not in packet,
+        legacy="blendVersion" not in packet.get("baseline", {}),
+    )
     require(digest(packet) == digest(rebuilt), "Frozen comparison changed")
     review = _review(run, packet)
     cfg = _read(root / "data/analysis" / (packet["manifest"]["symbol"] + ".json"))
@@ -450,6 +455,8 @@ def score(run: Path) -> Row:
     }
     if "baseline" in packet:
         controls["baseline"] = packet["baseline"]
+        if "equalSalesM" in packet["baseline"]:
+            controls["equal"] = dict(salesM=packet["baseline"]["equalSalesM"])
         for model, value in packet["baseline"]["models"].items():
             if model != "street":
                 controls[model] = dict(salesM=value)

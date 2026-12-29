@@ -536,6 +536,9 @@ export interface PeRatioFigurePayload {
 export interface PerformancePoint {
     date: string;
     value: number;
+    carried?: boolean;
+    closingPrices?: Record<string, number>;
+    closingWeights?: Record<string, number>;
     [key: string]: unknown;
 }
 

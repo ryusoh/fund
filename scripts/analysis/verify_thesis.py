@@ -36,6 +36,7 @@ from scripts.analysis.belief_gap import (
 from scripts.analysis.calibration_report import (
     _effective_eps,
     compute_brier_summary,
+    manual_forecasts,
 )
 from scripts.analysis.calibration_report import signed_surprises as _signed_surprises
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
@@ -1332,7 +1333,7 @@ def check_calibration_overconfidence(
     bias_warn_threshold: float = DEFAULT_BIAS_WARN_THRESHOLD,
 ) -> dict[str, Any]:
     """Separate two-sided event calibration from the investment direction of the miss."""
-    preds = [p for p in (config.get("predictions") or []) if isinstance(p, dict)]
+    preds = manual_forecasts(config)
     summary = compute_brier_summary(preds)
     gate = "CALIBRATION_OVERCONFIDENCE"
     if summary["meanBias"] is None:

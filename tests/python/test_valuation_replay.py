@@ -77,3 +77,40 @@ def test_exclusive_vintage_paired_excess_and_missing_exit(
     path.write_text(path.read_text().replace('"PASS"', '"REJECT"'))
     with pytest.raises(ValueError, match="digest"):
         vr.score(path, levels, 25)
+
+
+def test_daily_recommendations_link_contemporaneous_decisions_only(tmp_path, monkeypatch):
+    from scripts.diagnostics import model_report
+
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    manifest = tmp_path / "data/analysis/snapshot/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
+    entry = dict(decision_id="s1", action="TRIM", date="2026-01-02", override_reason="cap")
+    cfg = dict(
+        symbol="AA", decision_journal=[entry, dict(entry, decision_id="old", date="2026-01-01")]
+    )
+    request = dict(configs=[dict(cfg, eventForecast={})], nowMs=1)
+    monkeypatch.setattr(
+        model_report, "capture", lambda *_: (request, dict(publication="x", frozenInputs="z"))
+    )
+    row = dict(
+        gates=dict(
+            verdictCode="HOLD",
+            targetWeight=0.01,
+            richTargetWeight=0.02,
+            currentWeight=0.015,
+            gate1Reasons=["check"],
+        ),
+        metrics={"price": 10},
+    )
+    monkeypatch.setattr(model_report, "evaluate", lambda *_: {"AA": row})
+    board = vr._decision_board(tmp_path, now, {"AA": cfg})
+    assert board["recommendations"]["AA"]["verdict"] == "HOLD"
+    assert board["request"] == request and "decision.js" in board["engine"]
+    assert list(board["decisions"]) == ["s1"]
+    assert board["decisions"]["s1"]["overrideReason"] == "cap"
+    assert "Configs changed" in vr._decision_board(tmp_path, now, {})["unavailable"]
+    cfg["decision_journal"].append(entry)
+    with pytest.raises(ValueError, match="Duplicate"):
+        vr._decision_board(tmp_path, now, {"AA": cfg})

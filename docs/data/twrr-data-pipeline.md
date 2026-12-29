@@ -68,6 +68,56 @@ prices fail the ledger except for explicitly delisted positions, where a
 prior mark is carried with a warning. An earned distribution without an
 ex-date observation fails. There is no backward fill of an opening mark.
 
+**Archived units after an exit.** A provider can restate old bars after
+a later corporate action. If the account already sold the shares, the split
+need not exist in the broker ledger. The
+[unit check](../../scripts/portfolio/archive_units.py) uses only dated
+provider actions to set a candidate conversion. It requires a closed
+position, consistent split factors at every fill, matching historical closes
+and distributions throughout the traded window, and every paid execution
+inside the converted daily range within one cent. Only whole-number
+splits, their reciprocals and three-for-two qualify. An unusual action or a
+systematic range mismatch stays on the review list at its original units.
+Resolve these exceptions against the broker and the issuer.
+
+CVLG's [2024 Form 10-K](https://www.sec.gov/Archives/edgar/data/928658/000143774925005696/cvti20241231_10k.htm)
+reports one two-for-one split after the close on December 31. When the
+archive contains a factor of two both that day and on January 2, 2025,
+count it once on the first trading day after the action. This exception
+applies only to a position already closed before December 31 and retains
+every price, distribution and execution check.
+
+`data/checkpoints/archive_units.json` records the dated actions, hashes of
+the evidence and inputs, and unresolved checks. A certified factor multiplies
+the historical price, distribution and per-share earnings. Share counts and
+execution cash stay in ledger units. A changed trade, price or distribution
+in the certified window interrupts replay. Never estimate a conversion by
+dividing a fill by the closing price. Ordinary offline runs reuse the
+checkpoint without downloading evidence.
+
+To check a new archive, retain the source outside Git. Use a sorted Parquet
+table with a two-level index named `security` and `date`. Use the ledger
+symbol and the exchange-local date with no timezone. For each closed name,
+request `yfinance.download` with `auto_adjust=False` and `actions=True`,
+using the aliases in step 03. Include the full traded interval and later
+corporate actions through the inspection date. Drop rows without a close,
+keep `Close`, `Low`, `High`, `Stock Splits` and `Dividends`, plus `Capital
+Gains` for funds. Retain zero cash on non-payment dates. A partial file
+cannot replace a previously checked name or silently downgrade a conversion.
+
+```sh
+TWRR_ARCHIVE_QUOTES=scratch/quotes.parquet TWRR_OFFLINE=1 make twrr-refresh
+make twrr-validate
+venv/bin/python -m scripts.analysis.return_inference
+```
+
+The last command checks the daily accounting identity before reporting
+inference on the common sample. Read `accounting.pendingArchiveReviews`,
+`missingFeeFills`, `assumedFundingFills` and `offSessionFills` with the
+estimates. These counts measure different issues and may overlap. A blank
+fee remains unknown even when the calculation uses zero. A reported zero
+is a known fee. Late postings keep the recorded trade date.
+
 **Cash timing.** The daily approximation places gross external purchases
 $C_t$ at the open and net sale proceeds $W_t$ at the close. Fees increase
 purchase cost and reduce proceeds. The investor-signed `cashflow` equals
@@ -86,9 +136,13 @@ at 1.10 even after full liquidation. This daily convention can differ
 from an intraday, cash-account TWRR.
 
 **Live prices and benchmarks.** A later price-only point can be appended
-when the entire live basket reconciles to the last USD close within one
-part per million. The terminal omits provisional equity points from settled
-statistics. The filtered balance chart and its snapshot use split-only
+only for the next scheduled US session. Each dated quote must give
+the same previous close within a cent. The total and every position must
+reconcile to the published USD balance and `closingWeights` within one
+part per million of that balance. The terminal excludes provisional equity
+points and restores the published value under a same-day benchmark update.
+An index level carried through a US session is marked `carried`. It can be
+drawn but cannot create an observation or bridge two missing returns. The filtered balance chart and its snapshot use split-only
 per-symbol shards under `data/historical_prices/held/`, backed by the
 same `holding_closes.json`. A missing held mark ends the series at its
 last verifiable date. Net cash returned for appreciation includes internal
@@ -97,8 +151,7 @@ Balances use the last available FX rate on or before each valuation date.
 Contributions convert each cash flow at its own as-of rate before summing.
 An FX move alone cannot change historical net funding. Price index overlays
 start on the first available as-of close. Each CAGR uses its own date span
-and reports any difference from the portfolio window. Intraday quotes can
-move a chart but are excluded from the settled tables. For matched CAPM and HAC intervals
+and reports any difference from the portfolio window. For matched CAPM and HAC intervals
 see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-performance--factor-attribution).
 
 ## Silent-failure modes (all produce wrong data with no error)

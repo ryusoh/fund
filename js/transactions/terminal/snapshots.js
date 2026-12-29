@@ -4,6 +4,7 @@ import {
     getCompositionAssetClassFilter,
     hasActiveTransactionFilters,
 } from '../state.js';
+import { publishedPoints, rollingVolatility } from '../sessionReturns.js';
 import { chartLayouts } from '../chart/state.js';
 import {
     buildContributionSeriesFromTransactions,
@@ -374,7 +375,7 @@ function _processAllPercentageSeries(
             continue;
         }
 
-        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const rawPoints = publishedPoints(performanceSeries[key]);
         if (rawPoints.length > 0) {
             const line = _processPercentageDrawdownSeries(
                 key,
@@ -535,7 +536,12 @@ function _calculateSeriesPerformance(
         return showAllSeries ? `${key} –` : null;
     }
 
-    return `${key} ${formatPercentInline(percentChange)}`;
+    const live = rawPoints[rawPoints.length - 1];
+    const note =
+        live?.provisional && (!filterTo || parseLocalDate(live.date) <= filterTo)
+            ? ' (price est.)'
+            : '';
+    return `${key} ${formatPercentInline(percentChange)}${note}`;
 }
 
 function _getPerformanceSnapshotsForKeys(
@@ -553,7 +559,7 @@ function _getPerformanceSnapshotsForKeys(
         if (!showAllSeries && visibility[key] === false) {
             continue;
         }
-        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const rawPoints = publishedPoints(performanceSeries[key]);
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
 
         const snapshotStr = _calculateSeriesPerformance(
@@ -741,81 +747,28 @@ export function getVolatilitySnapshotLine({ includeHidden = false } = {}) {
             return;
         }
 
-        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const rawPoints = publishedPoints(performanceSeries[key]);
         if (rawPoints.length < 91) {
             return;
         }
 
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-        const latestPoint = rawPoints[rawPoints.length - 1];
-        const latestDate = new Date(latestPoint.date);
-
-        // Respect date filters if applied
-        const targetDate = filterTo && filterTo < latestDate ? filterTo : latestDate;
-
-        // Find relevant data for volatility calculation (90 day window)
-        // We need 90 daily returns, so 91 price points.
-        let startIndex = -1;
-        let endIndex = -1;
-
-        for (let i = rawPoints.length - 1; i >= 0; i--) {
-            const d = new Date(rawPoints[i].date);
-            if (endIndex === -1 && d <= targetDate) {
-                endIndex = i;
-            }
-            if (endIndex !== -1 && i <= endIndex - 90) {
-                startIndex = i;
-                break;
-            }
-        }
-
-        if (startIndex !== -1 && endIndex !== -1) {
-            const windowPoints = rawPoints.slice(startIndex, endIndex + 1);
-
-            // Bolt: Replaced O(N) array allocation and double array reduction with Welford's online variance calculation algorithm.
-            // Impact: Computes variance in a single O(1) space, O(N) time pass, significantly reducing GC pressure.
-            let count = 0;
-            let mean = 0;
-            let m2 = 0;
-
-            for (let i = 1; i < windowPoints.length; i++) {
-                const startVal = convertBetweenCurrencies(
-                    Number(windowPoints[i - 1].value),
-                    sourceCurrency,
-                    windowPoints[i - 1].date,
-                    selectedCurrency
-                );
-                const endVal = convertBetweenCurrencies(
-                    Number(windowPoints[i].value),
-                    sourceCurrency,
-                    windowPoints[i].date,
-                    selectedCurrency
-                );
-
-                if (startVal !== 0) {
-                    const ret = endVal / startVal - 1;
-                    count += 1;
-                    const delta = ret - mean;
-                    mean += delta / count;
-                    const delta2 = ret - mean;
-                    m2 += delta * delta2;
-                }
-            }
-
-            if (count >= 2) {
-                const variance = m2 / (count - 1);
-                const dailyStdDev = Math.sqrt(variance);
-                const annualizedVol = dailyStdDev * Math.sqrt(252) * 100;
-
-                snapshots.push(`${key} ${annualizedVol.toFixed(1)}%`);
-            }
+        const rolling = rollingVolatility(rawPoints, (value, date) =>
+            convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+        );
+        const visible = rolling.filter((point) => {
+            const date = parseLocalDate(point.date);
+            return (!filterFrom || date >= filterFrom) && (!filterTo || date <= filterTo);
+        });
+        if (visible.length) {
+            snapshots.push(`${key} ${visible[visible.length - 1].value.toFixed(1)}%`);
         }
     });
 
     if (snapshots.length === 0) {
         return null;
     }
-    const header = `90D Annualized Volatility (base ${selectedCurrency}):`;
+    const header = `90-session Annualized Volatility (base ${selectedCurrency}):`;
     const lines = [];
     for (let i = 0; i < snapshots.length; i += 4) {
         lines.push(snapshots.slice(i, i + 4).join('   '));
@@ -1413,7 +1366,7 @@ async function _getPortfolioTwrrPercent(dateRange) {
         loadedSeries && Object.keys(loadedSeries).length > 0
             ? loadedSeries
             : transactionState.performanceSeries || {};
-    const rawPoints = Array.isArray(performanceSeries['^LZ']) ? performanceSeries['^LZ'] : [];
+    const rawPoints = publishedPoints(performanceSeries['^LZ']);
     const selectedCurrency = transactionState.selectedCurrency || 'USD';
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY['^LZ'] || 'USD';
     const filterFrom = parseDateSafe(dateRange?.from);
@@ -1522,7 +1475,7 @@ export function getRollingSnapshotLine({ includeHidden = false } = {}) {
             return;
         }
 
-        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const rawPoints = publishedPoints(performanceSeries[key]);
         if (rawPoints.length === 0) {
             return;
         }

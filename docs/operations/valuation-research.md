@@ -527,6 +527,80 @@ and prior information represented by $\mathcal F_{t-1}$. It concerns
 direction. It cannot establish a positive mean return. A delayed eligible
 observation blocks the later overlay history.
 
+The monthly scenario experiment records `paired-stress-v1` separately
+from earlier allocations. The main comparison is one non-overlapping
+12-month observation per window, after one extra round trip at the cost
+frozen for that cohort. For example, at 25 bp the stress subtracts 50 bp
+instead. Keep equal weights on the same names, the peer book and VT
+separate. Only use historical fee estimates when both sides have enough
+complete days before registration. A fee estimate excludes spreads, impact
+and taxes. For equal-risk comparisons, freeze 253 consecutive prior adjusted
+closes, leave out the most recent session and scale the more volatile book
+down to the lower volatility. Residual cash earns zero. Missing risk inputs
+leave that comparison unavailable.
+
+Review after each completed primary window. The screen asks for strictly
+positive net improvement, including after removing the best period,
+doubling incremental costs and matching risk. Remove each issuer and each
+theme in turn on **both** arms, renormalizing frozen weights without
+reranking. Missing observations, unavailable fee checks, nonpositive
+stress results, fewer than five prospectively checked windows or a sign
+e-value below 20 block a positive research review. A favorable review
+still leaves `livePromotion` false. Freeze any revised specification under
+a new version and reserve future windows for validation.
+
+### Decision registration and scoring
+
+The private daily [capture](../../scripts/analysis/valuation_replay.py)
+keeps the candidate scope and exclusions, the verified publication, frozen
+model request and input hashes, browser engine digests, prices, weights,
+verdicts, targets and same-day decision journal entries. Record a unique
+`decision_id` and any `override_reason` in the journal **before** that
+day's capture. Daily snapshots are write-once. If the board is unavailable,
+keep its reason and do not count that day as prospectively linked.
+
+For future fills use the extended ledger's `Decision ID` column. The
+holdings command accepts `--extend-ledger --decision-id`. The mapped CSV
+and JSONL adapters accept `decision_id`. Each link must name one earlier
+decision for the same symbol and side. Never infer a parent ID from
+proximity or assign one retroactively. At day resolution an execution on
+the registration date cannot prove order. Keep all fills for costs and count
+one parent for selection. `make decision-attribution` separates explicit
+matches from the prospective subset verified against the dated private
+snapshots. Inspect unexecuted recommendations, exited names, unavailable
+endpoints and missing fees alongside the spreads.
+
+The quarterly `make audit-gates` journal diagnostic uses the first session
+strictly after the journal date and the first session on or after 13 weeks
+from that entry. The 26-week endpoint is supplemental. The cap-override
+diagnostic in `make decision-attribution` uses 365 days. Both use dated daily
+closes, skip missing endpoints and ignore later prices. These overlapping
+price changes omit dividends and costs. Only explicit fill links can enter
+the selection comparison. The risk-free audit compounds up to 12 contiguous
+months ending before the inspection month. Availability of a factor for
+a particular historical publication date requires a dated factor vintage.
+
+`make calibration-report` separates manual events from mechanical
+checkpoints. In guarded data the effective registration date is the later
+of the declared date and first captured origin. Require a matching origin,
+a Boolean outcome and registration strictly before first public disclosure.
+Disclosure must be no later than resolution, and resolution no later than
+the evaluation date. Use the same eligibility rule for evidence that can
+affect recommendations, monitoring or proposed parameters.
+
+Report Brier and log loss against a same-issuer rate using only resolutions
+known before registration, with one prior success and one failure. Report
+infinite losses as counts and omit the finite average when any prediction
+was certain and wrong. For unobserved outcomes at probability $p$, add the
+smaller or larger of $p^2$ and $(1-p)^2$ to the known losses before dividing
+by the full registered cohort size. `groupedBrierBounds` applies the
+headline weighting to the same bounds, first averaging inside each declared
+group and then across groups. An ungrouped forecast has one vote. These
+ranges describe missing outcomes. The separate Hoeffding interval assumes
+independent groups. Compare
+equal-cluster scores and deletion sensitivity by issuer, disclosure month
+and common driver. Sparse clusters cannot establish calibration.
+
 ### Tier 2 timing portfolios
 
 The [timing runner](../../scripts/analysis/valuation_timing.py) asks how much
@@ -805,7 +879,13 @@ with equal mass on the same outcomes and a fitted mixture. The fit uses
 the quadratic dependence of CRPS on the mixture share and shrinks toward
 the original forecast. Inspect the Brier score for loss probability
 separately. A model can estimate the frequency of losses well while
-underestimating their size.
+underestimating their size. Report the inclusive 10th–90th percentile
+interval and its actual mass, which can exceed 80% for discrete forecasts.
+Count realized coverage, observations outside support, losses when forecast
+loss mass was zero and the expected and realized negative part of annual
+return. Compare squared errors for annualized expected wealth and expected
+annualized return over the same original horizon. Keep previously settled
+periods without these diagnostics explicitly unmeasured.
 
 ## How a forecast earns weight
 
@@ -1276,6 +1356,17 @@ this research hold. The shadow calculation never updates a position, risk
 policy, live scenario or price. Use the
 [synthetic example](../../tests/python/test_underwriting.py) for a complete
 plan and validation input. Its numbers are test data.
+
+The [sales baseline](../../scripts/analysis/shadow_baseline.py) uses
+`paired-reliability-v2` for new packets. Match each model to run rate on
+identical settled fiscal years. Keep the existing three neutral observations
+and one percentage point error floor. Multiply a challenger's relative score
+by $n/(n+3)$ before normalizing across available models. The run-rate anchor
+has reliability one. Report the equal-weight control, paired error counts
+and absolute errors, signed error correlations for at least three
+nonconstant pairs, and weights with each settled year omitted. The latter
+holds the issued predictions fixed. Legacy packets retain their original
+weight rule for replay. This comparison measures sales forecasting only.
 
 ### Before opening any reference figures
 

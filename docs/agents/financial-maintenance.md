@@ -81,6 +81,24 @@ to data preparation, joint optimization, attribution, accounting and research
 with their own fixtures. Run the scoped checks and the usual full gate.
 Retain independent review and the [existing approval rules](parallel-work.md#review-policy-and-reports).
 
+### Checks for returns and calibration
+
+Run `TWRR_OFFLINE=1 make twrr-refresh` and `make twrr-validate` in a clean
+review checkout when changing the ledger. Run
+`venv/bin/python -m scripts.analysis.return_inference` to reconcile the
+daily chain and check the shared comparison window. Review the
+[archived unit exceptions](../data/twrr-data-pipeline.md#equity-returns-and-the-valuation-clock)
+before interpreting the estimates. Check whether a peak drawdown or an
+initial-wealth floor is being discussed with
+`venv/bin/python -m scripts.analysis.portfolio_kelly --json`. Compare the
+fixed weights and refits.
+
+When changing date filters, remove future prices and resolutions in a
+fixture and compare its earlier results with an explicit cutoff. Keep the
+weekly monitoring path usable without the scientific Python stack. After
+editing the analysis engine, run the guarded sync before verifying the full
+manifest. Dashboard-only verification covers a smaller set of inputs.
+
 ## Dependency boundaries
 
 `bin/agent model-map` generates JSON from the Python syntax tree on demand.

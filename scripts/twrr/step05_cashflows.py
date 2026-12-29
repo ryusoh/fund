@@ -15,6 +15,7 @@ from utils import append_changelog_entry
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.portfolio.equity_ledger import transaction_flows
+from scripts.utils.market_sessions import is_session
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -44,10 +45,21 @@ def load_transactions() -> pd.DataFrame:
     return df
 
 
-def compute_flow_legs(transactions: pd.DataFrame) -> pd.DataFrame:
+def compute_flow_legs(transactions: pd.DataFrame, *, diagnostics: bool = False) -> pd.DataFrame:
     """Aggregate individual legs after fees. Keep same-day gross funding visible."""
     df = transaction_flows(transactions)
     columns = ["cashflow", "contribution", "withdrawal", "internal_cash"]
+    if diagnostics:
+        df["off_session"] = df["trade_date"].map(lambda day: int(not is_session(day.date())))
+        columns.append("off_session")
+        # Pre-migration checkpoints have already replaced blank fees and funding.
+        for field, count in (
+            ("fee_reported", "missing_fees"),
+            ("funding_reported", "assumed_funding"),
+        ):
+            if field in df:
+                df[count] = (~df[field]).astype(int)
+                columns.append(count)
     return df.groupby(df["trade_date"].dt.normalize())[columns].sum().sort_index()
 
 
@@ -85,13 +97,16 @@ def summarize(daily_cashflow: pd.Series) -> None:
 def main() -> None:
     ensure_directories()
     transactions = load_transactions()
-    daily_cashflow = compute_flow_legs(transactions)
+    daily_cashflow = compute_flow_legs(transactions, diagnostics=True)
     write_cashflow(daily_cashflow)
 
     artifacts = [f"./{CASHFLOW_PATH.relative_to(PROJECT_ROOT)}"]
     update_status(artifacts, 'Computed daily external cashflows.')
     append_changelog_entry(STEP_NAME, artifacts)
     summarize(daily_cashflow["cashflow"])
+    for column in ("off_session", "missing_fees", "assumed_funding"):
+        value = int(daily_cashflow[column].sum()) if column in daily_cashflow else "unknown"
+        print(f"  {column}: {value}")
 
 
 if __name__ == '__main__':

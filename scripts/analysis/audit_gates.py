@@ -93,6 +93,8 @@ def audit_risk_free_rate(
             except ValueError:
                 continue
             if period < cutoff.replace(day=1) and math.isfinite(rf_val) and rf_val > -1.0:
+                if period in valid_rows and valid_rows[period] != rf_val:
+                    raise ValueError(f"Conflicting risk-free rates for {month}")
                 valid_rows[period] = rf_val
 
     if not valid_rows:

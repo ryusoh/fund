@@ -34,6 +34,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from scripts.portfolio.archive_units import align_archives  # noqa: E402
 from scripts.portfolio.dividend_sources import (  # noqa: E402
     fetch_vanguard_dividends,
     merge_dividend_histories,
@@ -197,7 +198,17 @@ def build_ledger(
     marks, income = equity_ledger(
         holdings, prices, payments, quoted_closes=quotes, delisted=delisted
     )
-    return marks, income, payments
+    archive_quotes = os.getenv("TWRR_ARCHIVE_QUOTES")
+    marks, aligned = align_archives(
+        HOLDINGS_PATH.parent,
+        marks,
+        payments,
+        source=Path(archive_quotes) if archive_quotes else None,
+    )
+    if aligned is not payments:
+        opening = holdings.shift(fill_value=0.0).where(lambda frame: frame > HELD_SHARE_FLOOR, 0.0)
+        income = aligned.reindex_like(holdings).fillna(0.0) * opening
+    return marks, income, aligned
 
 
 def write_yield_data(

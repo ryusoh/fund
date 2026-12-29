@@ -117,6 +117,7 @@ def run(samples: int, bps: float) -> Row:
     base = pk.DEFAULT_ROOT_DATA_DIR
     prices = pk._load_json_dict(base / "historical_prices.json")
     days, daily = pk.extract_aligned_daily_returns(prices, names, lookback_days=0)
+    pk._require_current_window(days, prices, names)
     caps, _ = pk._extract_cluster_caps(
         pk._load_json_dict(base / "analysis/risk_policy.json"), names
     )

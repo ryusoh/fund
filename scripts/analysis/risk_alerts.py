@@ -32,7 +32,7 @@ from scripts.analysis.belief_gap import (
     analyze_portfolio_gaps,
     load_analysis_universe,
 )
-from scripts.analysis.calibration_report import compute_brier_summary
+from scripts.analysis.calibration_report import compute_brier_summary, manual_forecasts
 from scripts.analysis.kelly_math import _resolve_balance_adjustments
 from scripts.analysis.monitor_report import (
     build_daily_snapshot,
@@ -537,6 +537,7 @@ def evaluate_correlation_alerts(
     historical_prices: dict[str, Any],
     sector_allocations: dict[str, Any],
     policy: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
     """Flag crowded return correlations across held positions over the trailing window."""
     if not historical_prices:
@@ -558,7 +559,7 @@ def evaluate_correlation_alerts(
         w = float(report.get("currentWeight") or 0.0)
         if w <= 0.0 or sym not in historical_prices:
             continue
-        rets = weekday_daily_returns(historical_prices.get(sym), lookback)
+        rets = weekday_daily_returns(historical_prices.get(sym), lookback, as_of)
         if len(rets) >= min_overlap:
             weights[sym] = w
             series_by_sym[sym] = rets
@@ -857,7 +858,7 @@ def evaluate_calibration_alerts(
         cfg = configs[sym]
         if not isinstance(cfg, dict):
             continue
-        preds = [p for p in (cfg.get("predictions") or []) if isinstance(p, dict)]
+        preds = manual_forecasts(cfg, sym)
         all_preds.extend(preds)
         alert = _evaluate_calibration_scope(
             sym,
@@ -888,6 +889,7 @@ def evaluate_calibration_alerts(
 def evaluate_portfolio_drawdown_alerts(
     performance_series: dict[str, Any],
     policy: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
     """Emit portfolio peak-to-trough drawdown review alerts (freeze adds & audit, never auto-sell)."""
     dd_cfg = policy.get("portfolioDrawdown") or {}
@@ -902,6 +904,8 @@ def evaluate_portfolio_drawdown_alerts(
     values: list[float] = []
     for row in raw_points:
         if isinstance(row, dict):
+            if as_of and str(row.get("date") or "") > as_of.isoformat():
+                continue
             val = _to_positive_float(row.get("value"))
             if val is not None:
                 values.append(val)
@@ -935,6 +939,7 @@ def evaluate_alpha_decay_alerts(
     perf_path: Path,
     factors_csv: Path,
     policy: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
     """Emit offline FKP Newey-West alpha-decay review alert when factor cache exists."""
     if not factors_csv.is_file() or not perf_path.is_file():
@@ -957,7 +962,7 @@ def evaluate_alpha_decay_alerts(
     series_key = str((policy.get("portfolioDrawdown") or {}).get("seriesKey") or "^LZ")
 
     try:
-        port_monthly = load_portfolio_monthly_returns(perf_path, series_key=series_key)
+        port_monthly = load_portfolio_monthly_returns(perf_path, series_key=series_key, as_of=as_of)
         factors_df = load_or_fetch_factors(
             cache_dir=factors_csv.parent, offline=True, factors_csv=factors_csv
         )
@@ -1016,7 +1021,7 @@ def evaluate_price_shock_alerts(
             continue
         try:
             _s, series = load_price_series(hist_path)
-            move = compute_latest_move(series)
+            move = compute_latest_move([p for p in series if p[0] <= as_of.isoformat()])
         except (OSError, ValueError, json.JSONDecodeError):
             continue
         if not isinstance(move, dict) or not move.get("isShock"):
@@ -1574,7 +1579,9 @@ def evaluate_all_alerts(
             *evaluate_sector_and_cluster_alerts(
                 reports, policy, sector_allocations, ticker_metadata
             ),
-            *evaluate_correlation_alerts(reports, historical_prices, sector_allocations, policy),
+            *evaluate_correlation_alerts(
+                reports, historical_prices, sector_allocations, policy, today
+            ),
             *evaluate_liquidity_alerts(reports, configs, holdings, policy),
             *evaluate_price_shock_alerts(reports, analysis_dir, today),
             *evaluate_insider_alerts(configs),
@@ -1583,8 +1590,8 @@ def evaluate_all_alerts(
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy, today),
-            *evaluate_portfolio_drawdown_alerts(performance_series, policy),
-            *evaluate_alpha_decay_alerts(perf_path, factors_csv, policy),
+            *evaluate_portfolio_drawdown_alerts(performance_series, policy, today),
+            *evaluate_alpha_decay_alerts(perf_path, factors_csv, policy, today),
             *evaluate_freshness_alerts(freshness_rows),
         ]
     )

@@ -1,0 +1,173 @@
+{
+  "AMC": {
+    "events": {
+      "2023-08-24": 0.1
+    },
+    "inputs": "acbeb604475adecde12aa4288abfa9fc219f1189d245ef1d6f405e2a4840b151",
+    "source": "1bba73593aa05c8dd268c94eeb2038b4abd180f1c615747b7f43bf449dc88d04",
+    "through": "2026-12-24"
+  },
+  "CELU": {
+    "events": {
+      "2024-02-29": 0.1
+    },
+    "inputs": "304b2a4fbff8b813b78f85e4b0c776bd513975c7e24af7a25213416a6c0d8a90",
+    "source": "ecd52f6908acb69675cfff9c2ecaf103bbf7c802eb9ed2dd64a77a11de848770",
+    "through": "2026-12-24"
+  },
+  "CVLG": {
+    "events": {
+      "2025-01-02": 2.0
+    },
+    "inputs": "66fac6f7cbabba8ca98b5ed1f7e059e4515613a83a02cbb0d01bc35c33191c67",
+    "source": "8e681fec07cfb7282678d1f631876f3e706033378dd5056693c0cb00f64373e3",
+    "through": "2026-12-24"
+  },
+  "DHR": {
+    "review": "Invalid archived share conversion",
+    "source": "6758080347e0b52275d633c34eb1a8c8caf290b308b898fbd7824e3ffbb5b501",
+    "through": "2026-12-24"
+  },
+  "HHH": {
+    "review": "Invalid archived share conversion",
+    "source": "15532fd96bd55d7d7d3b559ff7daf7dadece5bb82b34e5ad13d8c45759dcd4f6",
+    "through": "2026-12-24"
+  },
+  "IGV": {
+    "events": {
+      "2024-03-07": 5.0
+    },
+    "inputs": "541b6dd2fc70e8682bf6059e8be222b19916b00043276597d68e9a5010540682",
+    "source": "a5eb6549346d2c01aad124723704117d4e8d4714e1eee775da557e84741ad8b0",
+    "through": "2026-12-24"
+  },
+  "IHF": {
+    "events": {
+      "2024-03-07": 5.0
+    },
+    "inputs": "e10d76c9d8db9295e21e202ab951bb17bd3210a5ed560f126f9c46dae4fe9bc4",
+    "source": "7a07e047b6f8df08bfeb8403fc08a260d53d6a0e25213a2597a86edbf40ccd5e",
+    "through": "2026-12-24"
+  },
+  "LEN": {
+    "review": "Invalid archived share conversion",
+    "source": "4fc3ea7af34d4022cd4837dced9a5e92a973d139a30249538e38d186c7d9f58d",
+    "through": "2026-12-24"
+  },
+  "LH": {
+    "review": "In-position corporate action differs from the split ledger",
+    "source": "be0138ea37e03030f969f3ee2f65d1ab04af9265c90475c852b2dc7f9a3d058e",
+    "through": "2026-12-24"
+  },
+  "LILAK": {
+    "review": "Invalid archived share conversion",
+    "source": "f53e299798df8ebe47a8b6412319e4e8c009f8700414289f690f9ba5e3ced043",
+    "through": "2026-12-24"
+  },
+  "MNST": {
+    "events": {
+      "2026-08-11": 2.0
+    },
+    "inputs": "885eb665d35d7c59d7a609853b4f8b650ce9d0142e6f9c4ab9f2e6e523d618ff",
+    "source": "6e4a53ee3d7364e655b8c4246815389954e12b6a1613c2ece21e21f7eaf7cd53",
+    "through": "2026-12-24"
+  },
+  "NFLX": {
+    "events": {
+      "2025-11-17": 10.0
+    },
+    "inputs": "788d343e6eb27f6ca2c59563468a47291268df9ee4f508d89d3fc68a0bfc078b",
+    "source": "84a3dfdf433e8402f928ed42ffb71faf9127ce9a435f0c0d9d447ee2fbeb6b1d",
+    "through": "2026-12-24"
+  },
+  "PANW": {
+    "events": {
+      "2024-12-16": 2.0
+    },
+    "inputs": "1040892841f60d0f329c1ad3913a706e4c72a87da8033cb6e177daf87405c8db",
+    "source": "b8a36578630fe63a1c4e1505055cdf40162ed14cf78f2c76d0aea3479aa1e2ff",
+    "through": "2026-12-24"
+  },
+  "PSQ": {
+    "events": {
+      "2024-04-10": 0.2
+    },
+    "inputs": "7b136c21f809c0100621c2117f7ea4a712adcbf16932aa0dbf025f94d4e02dd5",
+    "source": "02bd82ef3a2661ada3203319d1b82248c3f0b8950a62b0bdb8c6f55d121e7c7d",
+    "through": "2026-12-24"
+  },
+  "RWM": {
+    "events": {
+      "2026-11-19": 0.5
+    },
+    "inputs": "0caaddd6ac18a0d7b055f8324c6f0f301806486d343a2eb6a24b45dcf838912a",
+    "source": "b75a0ff4862d3202aafc8d08c2725dfceadaff7a2d0b7810bf95ff8e5ab0f172",
+    "through": "2026-12-24"
+  },
+  "SH": {
+    "events": {
+      "2024-11-07": 0.25
+    },
+    "inputs": "7cb2a7c7a5c827c62e767e933af486c0eb790fa911bef5c06e9674189da5c25a",
+    "source": "79b8bf29617314885ce0f02b56040237d2ce79e2cc51f2683a19ee6278230802",
+    "through": "2026-12-24"
+  },
+  "SOXX": {
+    "events": {
+      "2024-03-07": 3.0,
+      "2026-11-05": 3.0
+    },
+    "inputs": "31a9bb96653cc6a6b4451b7d185530f125b06040ac047271a1d781b46e0cc7f5",
+    "source": "d7d610b579511c0e6712df638f50c4ef0e5642d178d5b99dddc3493de7761c65",
+    "through": "2026-12-24"
+  },
+  "VFFSX": {
+    "review": "All comparable fills outside the daily range",
+    "source": "0248f4c4e19f73e1f3d4b0d79088cf76afa6f0a1a8e5efc05129e1ad0656cf98",
+    "through": "2026-12-24"
+  },
+  "VGT": {
+    "events": {
+      "2026-04-21": 8.0
+    },
+    "inputs": "879945d91227cdbf8fa5f5784346cfe93030279d646b021bb6b6d6ce5b37f086",
+    "source": "9b9d6df038f03ced138005293365a128b7c9f24668cec0df562a8186ac60f2c7",
+    "through": "2026-12-24"
+  },
+  "VIEIX": {
+    "review": "All comparable fills outside the daily range",
+    "source": "d0ab6fe6e5bd500845e3791bc88271c7bc53f176f5e9be00c8201fd4867fd6dc",
+    "through": "2026-12-24"
+  },
+  "VMVAX": {
+    "review": "All comparable fills outside the daily range",
+    "source": "304c54a459d7a49830d7ead938095a0dd6768a84a4e054156267c28726ffd4d0",
+    "through": "2026-12-24"
+  },
+  "VSIAX": {
+    "review": "All comparable fills outside the daily range",
+    "source": "335608b76abb8cbbc76d4e893faa5f7b7a0aca9d6fe44c10dcb35748c384c79d",
+    "through": "2026-12-24"
+  },
+  "VTPSX": {
+    "review": "All comparable fills outside the daily range",
+    "source": "dd61f92b7c8b4231a4dc1dff01d986b77e2820b0947a768227b59e33d4bedc08",
+    "through": "2026-12-24"
+  },
+  "WMT": {
+    "events": {
+      "2024-02-26": 3.0
+    },
+    "inputs": "025468e436459ece264b73db4c2bad5274e523e3f58da3777334a3e6a98e3b75",
+    "source": "b81844c27a9576aaf93d67d00199cfbc17ce0876a6e9e674916dc9139a261eaa",
+    "through": "2026-12-24"
+  },
+  "WRB": {
+    "events": {
+      "2024-07-11": 1.5
+    },
+    "inputs": "6d193bbdcf4024faf0a457a3797504ff5fd0d83482319eb7b25bdeee52d14504",
+    "source": "15f84b8f9753e13d585310a2e1fd67bb6be95dffa0c64814342161c9fac3cc80",
+    "through": "2026-12-24"
+  }
+}

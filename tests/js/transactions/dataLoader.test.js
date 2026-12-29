@@ -574,36 +574,31 @@ describe('dataLoader basic history loaders', () => {
 
         it('resolves before realtime settles and dispatches performanceRealtimeUpdated', async () => {
             let resolveRealtime = /** @type {(v: any) => void} */ (() => {});
-            const realtimePending = new Promise((resolve) => {
+            const pending = new Promise((resolve) => {
                 resolveRealtime = resolve;
             });
-            mockFetch.mockImplementation((url) => {
-                const u = String(url);
-                if (u.includes('performance_series.json')) {
-                    return Promise.resolve(
-                        createMockResponse({
-                            '^LZ': [
-                                { date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } },
-                            ],
-                        })
-                    );
-                }
-                if (u.includes('holdings_details.json')) {
-                    return realtimePending;
-                }
-                if (u.includes('fx_data.json')) {
-                    return Promise.resolve(createMockResponse({ rates: { USD: 1.0 } }));
-                }
-                if (u.includes('balance_series')) {
-                    return Promise.resolve(
-                        createMockResponse({
-                            USD: [{ date: '2024-12-03', value: 10000 }],
-                        })
-                    );
-                }
-                return Promise.resolve(createMockResponse({ AAPL: 105 }));
+            const live = await import('../../../js/transactions/realtimeData.js');
+            const service = await import('../../../js/services/dataService.js');
+            jest.spyOn(live, 'fetchRealTimeData').mockReturnValueOnce(pending);
+            jest.spyOn(live, 'fetchRealtimeBenchmarks').mockResolvedValueOnce(null);
+            jest.spyOn(service, 'fetchBenchmarkQuotes').mockResolvedValueOnce({
+                AAPL: { price: 105, prevClose: 100, date: '2024-12-04', marketTime: null },
             });
-
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse({
+                    '^LZ': [
+                        {
+                            date: '2024-12-03',
+                            value: 1,
+                            closingPrices: { AAPL: 100 },
+                            closingWeights: { AAPL: 1 },
+                        },
+                    ],
+                })
+            );
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse({ USD: [{ date: '2024-12-03', value: 100 }] })
+            );
             const events = [];
             const onUpdate = () => events.push('updated');
             document.addEventListener('performanceRealtimeUpdated', onUpdate);
@@ -616,13 +611,20 @@ describe('dataLoader basic history loaders', () => {
                 expect(result['^LZ']).toHaveLength(1);
                 expect(events).toEqual([]);
 
-                resolveRealtime(
-                    createMockResponse({
-                        AAPL: { shares: 100 },
-                    })
-                );
-                await new Promise((r) => setTimeout(r, 20));
-
+                resolveRealtime({
+                    date: '2024-12-04',
+                    balance: 21000,
+                    holdings: { AAPL: { shares: 1 } },
+                    prices: { AAPL: 105 },
+                });
+                const { whenPerformanceRealtimeReady } =
+                    await import('../../../js/transactions/dataLoader.js');
+                await whenPerformanceRealtimeReady();
+                expect(result['^LZ'][1]).toEqual({
+                    date: '2024-12-04',
+                    value: 1.05,
+                    provisional: true,
+                });
                 expect(result['^LZ']).toHaveLength(2);
                 expect(events).toEqual(['updated']);
             } finally {
@@ -672,11 +674,22 @@ describe('dataLoader basic history loaders', () => {
         beforeEach(async () => {
             const mod = await import('../../../js/transactions/dataLoader.js');
             _estimateRealtimePerformance = mod._estimateRealtimePerformance;
+            const service = await import('../../../js/services/dataService.js');
+            jest.spyOn(service, 'fetchBenchmarkQuotes').mockResolvedValue({
+                AAPL: { price: 105, prevClose: 100, date: '2024-12-04', marketTime: null },
+            });
         });
 
         it('updates series if fetch succeeds and dates do not match', async () => {
             const seriesMap = {
-                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+                '^LZ': [
+                    {
+                        date: '2024-12-03',
+                        value: 1.0,
+                        closingPrices: { AAPL: 100 },
+                        closingWeights: { AAPL: 1 },
+                    },
+                ],
             };
             const realtime = {
                 balance: 105,
@@ -715,7 +728,14 @@ describe('dataLoader basic history loaders', () => {
 
         it('catches and logs error if balance series fetch fails', async () => {
             const seriesMap = {
-                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+                '^LZ': [
+                    {
+                        date: '2024-12-03',
+                        value: 1.0,
+                        closingPrices: { AAPL: 100 },
+                        closingWeights: { AAPL: 1 },
+                    },
+                ],
             };
             const realtime = {
                 balance: 105,
@@ -736,7 +756,14 @@ describe('dataLoader basic history loaders', () => {
 
         it('handles usdOpen as object with USD property', async () => {
             const seriesMap = {
-                '^LZ': [{ date: '2024-12-03', value: 1.0, closingPrices: { AAPL: 100 } }],
+                '^LZ': [
+                    {
+                        date: '2024-12-03',
+                        value: 1.0,
+                        closingPrices: { AAPL: 100 },
+                        closingWeights: { AAPL: 1 },
+                    },
+                ],
             };
             const realtime = {
                 balance: 105,
@@ -766,7 +793,14 @@ describe('dataLoader basic history loaders', () => {
             'withholds a live return for changed shares or missing quotes',
             async (holdings, prices) => {
                 const seriesMap = {
-                    '^LZ': [{ date: '2024-12-03', value: 1, closingPrices: { AAPL: 100 } }],
+                    '^LZ': [
+                        {
+                            date: '2024-12-03',
+                            value: 1,
+                            closingPrices: { AAPL: 100 },
+                            closingWeights: { AAPL: 1 },
+                        },
+                    ],
                 };
                 mockFetch.mockResolvedValueOnce(
                     createMockResponse([{ date: '2024-12-03', value: 100 }])
@@ -783,7 +817,14 @@ describe('dataLoader basic history loaders', () => {
 
         it('requires an opening USD mark on the settled close date', async () => {
             const seriesMap = {
-                '^LZ': [{ date: '2024-12-03', value: 1, closingPrices: { AAPL: 100 } }],
+                '^LZ': [
+                    {
+                        date: '2024-12-03',
+                        value: 1,
+                        closingPrices: { AAPL: 100 },
+                        closingWeights: { AAPL: 1 },
+                    },
+                ],
             };
             mockFetch.mockResolvedValueOnce(
                 createMockResponse([{ date: '2024-12-02', value: 100 }])
@@ -792,6 +833,68 @@ describe('dataLoader basic history loaders', () => {
                 date: '2024-12-04',
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
+            });
+            expect(seriesMap['^LZ']).toHaveLength(1);
+        });
+
+        it.each([
+            ['2024-12-04', '2024-12-03', 100],
+            ['2024-12-05', '2024-12-05', 100],
+            ['2024-12-04', '2024-12-04', 50],
+            ['2024-12-04', '2024-12-04', null],
+        ])(
+            'ignores stale and split quotes at %s quoted on %s against %s',
+            async (date, quoted, prevClose) => {
+                const service = await import('../../../js/services/dataService.js');
+                jest.mocked(service.fetchBenchmarkQuotes).mockResolvedValueOnce({
+                    AAPL: { price: 105, prevClose, date: quoted, marketTime: null },
+                });
+                const seriesMap = {
+                    '^LZ': [
+                        {
+                            date: '2024-12-03',
+                            value: 1,
+                            closingPrices: { AAPL: 100 },
+                            closingWeights: { AAPL: 1 },
+                        },
+                    ],
+                };
+                mockFetch.mockResolvedValueOnce(
+                    createMockResponse([{ date: '2024-12-03', value: 100 }])
+                );
+                await _estimateRealtimePerformance(seriesMap, {
+                    date,
+                    holdings: { AAPL: { shares: 1 } },
+                    prices: { AAPL: 105 },
+                });
+                expect(seriesMap['^LZ']).toHaveLength(1);
+            }
+        );
+
+        it('withholds the estimate after a value-neutral rebalance', async () => {
+            const service = await import('../../../js/services/dataService.js');
+            const date = '2024-12-04';
+            jest.mocked(service.fetchBenchmarkQuotes).mockResolvedValueOnce({
+                AAPL: { price: 105, prevClose: 100, date, marketTime: null },
+                XYZ: { price: 90, prevClose: 100, date, marketTime: null },
+            });
+            const seriesMap = {
+                '^LZ': [
+                    {
+                        date: '2024-12-03',
+                        value: 1,
+                        closingPrices: { AAPL: 100, XYZ: 100 },
+                        closingWeights: { AAPL: 0.5, XYZ: 0.5 },
+                    },
+                ],
+            };
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([{ date: '2024-12-03', value: 200 }])
+            );
+            await _estimateRealtimePerformance(seriesMap, {
+                date,
+                holdings: { AAPL: { shares: 1.5 }, XYZ: { shares: 0.5 } },
+                prices: { AAPL: 105, XYZ: 90 },
             });
             expect(seriesMap['^LZ']).toHaveLength(1);
         });
@@ -1740,6 +1843,28 @@ describe('dataLoader real-time integration', () => {
             } finally {
                 jest.useRealTimers();
             }
+        });
+
+        it('never marks the fund as an index or chains an unsettled or gapped benchmark', async () => {
+            const { _mergeRealtimeBenchmarks } =
+                await import('../../../js/transactions/dataLoader.js');
+            const base = { date: '2026-12-18', value: 1 };
+            const fresh = { price: 101, prevClose: 100, date: '2026-12-21' };
+            const data = {
+                '^LZ': [base],
+                '^DJI': [base],
+                '^GSPC': [base, { ...base, date: fresh.date }],
+                '^IXIC': [{ ...base, provisional: true }],
+            };
+            expect(
+                _mergeRealtimeBenchmarks(data, {
+                    '^LZ': fresh,
+                    '^DJI': { ...fresh, date: '2026-12-22' },
+                    '^IXIC': fresh,
+                    '^GSPC': fresh,
+                })
+            ).toBe(false);
+            expect(data['^LZ']).toEqual([base]);
         });
 
         it('_mergeRealtimeBenchmarks updates same-date forward-filled points, appends new dates, and skips stale quotes', async () => {

@@ -13,7 +13,11 @@ from scripts.ratios import calculate_ratios as ratios
 
 
 def _fixture():
-    days = pd.bdate_range("2025-01-02", periods=110).strftime("%Y-%m-%d").tolist()
+    days = (
+        ratios.sessions(pd.Timestamp("2025-01-02").date(), pd.Timestamp("2025-07-01").date())[:110]
+        .strftime("%Y-%m-%d")
+        .tolist()
+    )
     rng = np.random.default_rng(180)
     market = rng.normal(0.00025, 0.013, 109)
     active = 0.0002 + 1.2 * market + rng.normal(0, 0.003, 109)
@@ -130,6 +134,10 @@ def test_last_settled_basket_contains_only_held_closing_prices(tmp_path, monkeyp
     marks.parent.mkdir()
     marks.write_text(json.dumps({"ETF": {"2024-01-03": 10}, "SOLD": {"2024-01-02": 20}}))
     portfolio = ratios.get_performance_series()["^LZ"]
+    assert "closingWeights" not in portfolio[-1]
+    pd.DataFrame({"ETF": [0, 2]}, index=index).to_parquet(marks.with_name("holdings_daily.parquet"))
+    portfolio = ratios.get_performance_series()["^LZ"]
+    assert portfolio[-1]["closingWeights"] == {"ETF": 1.0}
     assert "closingPrices" not in portfolio[0]
     assert portfolio[-1]["closingPrices"] == {"ETF": 10}
 
@@ -158,7 +166,12 @@ def test_monitor_counts_only_groups_registered_and_scorable_by_cutoff():
         {"ABC": {"predictions": predictions}}, date(2024, 3, 5), 0
     )
     assert pulse["brierScore"] == 0.04 and pulse["independentGroups"] == 1
-    assert pulse["resolved"] == 2 and pulse["open"] == 1
+    # A resolution recorded on April 5 is still open at the March cutoff.
+    assert pulse["resolved"] == 2 and pulse["open"] == 2
+    predictions[2] = dict(event, resolved=False)
+    assert pulse == monitor_report.build_calibration_pulse(
+        {"ABC": {"predictions": predictions}}, date(2024, 3, 5), 0
+    )
 
 
 def test_holiday_start_never_promotes_a_future_quote_to_inception(tmp_path, monkeypatch):
@@ -188,3 +201,29 @@ def test_index_rebasing_rejects_bad_observations_and_never_fills_from_tomorrow()
     assert ratios.index_growth(values * float("nan"), dates).empty
     with pytest.raises(ValueError, match="Invalid index quotes"):
         ratios.index_growth(-values, dates)
+
+
+def test_missing_index_close_cannot_collapse_two_sessions_to_one():
+    portfolio, raw, *_ = _fixture()
+    raw["^GSPC"].pop(portfolio[40]["date"])
+    assert ratios.benchmark_comparison(portfolio, raw, 0)["n"] == 107
+    rates = pd.Series([0.08], index=pd.to_datetime(["2026-01-02"]))
+    daily = ratios._resolve_daily_rf(pd.to_datetime(["2026-01-09", "2026-01-12"]), rates)
+    np.testing.assert_allclose(daily * 252, [0.08, 0.04])
+
+
+def test_display_carry_never_becomes_a_return_or_a_dated_index_move(tmp_path, monkeypatch):
+    days = pd.date_range("2026-01-16", "2026-01-23")
+    monkeypatch.setattr(ratios, "DATA_DIR", tmp_path)
+    pd.DataFrame({"twrr": np.ones(len(days))}, index=days).to_parquet(
+        tmp_path / 'twrr_series.parquet'
+    )
+    raw = {"^GSPC": {"2026-01-16": 100, "2026-01-20": 102, "2026-01-22": 110, "2026-01-23": 111}}
+    (tmp_path / "historical_prices.json").write_text(json.dumps(raw))
+    series = ratios.get_performance_series()["^GSPC"]
+    assert [p["date"] for p in series if p.get("carried")] == ["2026-01-21"]
+    changes = ratios._compute_weekday_daily_returns(series)
+    assert changes.index.tolist() == [days[4], days[-1]]
+    np.testing.assert_allclose(changes, [0.02, 111 / 110 - 1])
+    points = monitor_report._series_points({"^GSPC": series[:-1]}, "^GSPC")
+    assert monitor_report._compute_series_metrics(points)["ret1d"] is None

@@ -802,3 +802,114 @@ def test_machine_noise_cannot_buy_a_zero_premium_asset():
 def test_invalid_cluster_constraints_cannot_be_silently_dropped(cap):
     with pytest.raises(ValueError, match="cluster cap"):
         portfolio_kelly.project_constrained_simplex(np.ones(3), np.ones(3), [cap])
+
+
+def test_joint_fit_does_not_reach_back_across_gaps_or_lag_the_benchmark():
+    days = ["2026-01-16", "2026-01-20"]
+    history = {"A": {days[-1]: 100}, "^GSPC": {"invalid-day": 300, "2026-01-24": 301}}
+    portfolio_kelly._require_current_window(days, history, ["A"])
+    with pytest.raises(ValueError, match="Missing session"):
+        portfolio_kelly._require_current_window(days + ["2026-01-22"], history, ["A"])
+    history["^GSPC"]["2026-01-21"] = 302
+    with pytest.raises(ValueError, match="ends before"):
+        portfolio_kelly._require_current_window(days, history, ["A"])
+
+
+def test_missing_reference_session_does_not_define_a_new_holiday():
+    days = ["2026-01-16", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23"]
+    levels = dict(zip(days, [4, 3, 8, 10, 12], strict=True))
+    market = dict(levels)
+    market.pop(days[2])
+    prices = {"A": levels, "^GSPC": market}
+    keys, matrix = portfolio_kelly.extract_aligned_daily_returns(prices, ["A"], min_overlap_days=1)
+    assert keys == [days[1], days[4]]
+    np.testing.assert_allclose(matrix[:, 0], [-0.25, 0.2])
+    with pytest.raises(ValueError, match="Missing session"):
+        portfolio_kelly._require_current_window(keys, prices, ["A"])
+    with pytest.raises(ValueError, match="Invalid joint"):
+        portfolio_kelly.extract_aligned_daily_returns(prices, ["A"], lookback_days=-1)
+
+
+def _stress_fixture():
+    return dict(
+        model={"preferences": {"horizon": 5}},
+        market={"eps": 10, "price": 100},
+        scenarios=[
+            dict(id="bull", prob=0.6, exitPe=20, epsCagr=0),
+            dict(id="bear", prob=0.4, valuation=dict(exitPe=5), epsCagr=0),
+        ],
+    )
+
+
+def test_empirical_tail_preserves_fractional_mass_and_peak_loss():
+    pk = portfolio_kelly
+    assert pk.compute_daily_cvar(np.array([-0.3, -0.1, -0.1, 0.1, 0.2]), 0.3) == pytest.approx(
+        -0.35 / 1.5
+    )
+    daily = np.array([[-0.2, 0.1], [0.5, 0.1], [-0.3, -0.1], [-0.1, -0.2]])
+    weights = np.array([1.0, 0.0, 0.0])
+    raw = pk._path_risk(daily, weights, 0.0, True)
+    assert raw["peakToTroughLoss"] == pytest.approx(1 - 0.7 * 0.9)
+    assert raw["worstJointSession"] == pytest.approx(-0.3)
+    assert raw["allRiskyDownSessions"] == 3
+    assert pk._path_risk(daily, weights, 0.0, False)["peakToTroughLoss"] is None
+    cash = pk._path_risk(daily, np.array([0.0, 0.0, 1.0]), 0.04, True)
+    assert cash["worstJointSession"] is None and cash["peakToTroughLoss"] == 0
+
+
+def test_annualization_and_named_probability_sensitivities_are_pure():
+    cfg = _stress_fixture()
+    original = json.dumps(cfg)
+    result = portfolio_kelly._stress_targets(cfg)
+    assert result["annualizedExpectedTerminal"] == pytest.approx(1.4**0.2 - 1)
+    assert result["annualMeanDown3pp"] == pytest.approx(0.6 * 2**0.2 + 0.4 * 0.5**0.2 - 1.03)
+    assert result["exitPeDown10"] == pytest.approx(0.6 * 1.8**0.2 + 0.4 * 0.45**0.2 - 1)
+    assert result["exitPeUp10"] == pytest.approx(0.6 * 2.2**0.2 + 0.4 * 0.55**0.2 - 1)
+    assert result["bullToBear5pp"] == pytest.approx(0.55 * 2**0.2 + 0.45 * 0.5**0.2 - 1)
+    assert json.dumps(cfg) == original
+    cfg["scenarios"][0]["prob"] = 0.01
+    cfg["scenarios"][1]["prob"] = 0.99
+    assert portfolio_kelly._stress_targets(cfg)["bullToBear5pp"] is None
+    with pytest.raises(ValueError, match="stress"):
+        portfolio_kelly._stress_targets({})
+
+
+def test_fixed_and_refitted_sensitivity_obey_calendar_and_caps():
+    from datetime import date
+
+    from scripts.utils.market_sessions import sessions
+
+    pk = portfolio_kelly
+    days = [str(d.date()) for d in sessions(date(2024, 1, 1), date(2026, 2, 1))][-504:]
+    x = np.random.default_rng(18).normal(0.001, 0.017, (504, 1))
+    w = np.array([0.25, 0.75])
+    inputs = dict(
+        configs={"X": _stress_fixture()},
+        selected=["X"],
+        annual_means=[0.12],
+        days=days,
+        history=x,
+        baseline=x[-252:],
+        current=w,
+        optimized=w,
+        upper=np.array([0.5, 1.0]),
+        caps=[((0,), 0.4)],
+        rate=0.04,
+        loss=0.30,
+        tolerance=0.05,
+    )
+    result = pk._risk_sensitivity(**inputs)
+    for n in (126, 252, 504):
+        case = result["cases"][f"{n}Sessions"]
+        gross = pk.build_recentered_gross_returns(x[-n:], [0.12], 0.04)
+        assert case["fixedBound"] == pytest.approx(
+            pk.compute_portfolio_brb_bound(gross, w, 0.3), abs=1e-6
+        )
+        assert case["refitWeights"]["X"] <= 0.400001
+        assert case["refitBound"] <= 0.050001
+        assert case["start"] == days[-n]
+    gaps = pk._risk_sensitivity(
+        **{**inputs, "days": days[:-5] + days[-4:], "history": np.delete(x, -5, axis=0)}
+    )
+    assert all("unavailable" in gaps["cases"][f"{n}Sessions"] for n in (126, 252, 504))
+    assert gaps["historical"]["optimized"]["peakToTroughLoss"] is None

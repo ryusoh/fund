@@ -9,7 +9,7 @@ import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from scripts.analysis import valuation_fees
+from scripts.analysis import valuation_fees, valuation_overlay
 from scripts.analysis import valuation_learning as model
 from scripts.analysis import valuation_outcomes as outcomes
 from scripts.analysis import valuation_replay as replay
@@ -213,16 +213,20 @@ def _history(state: Path, day: date, provider: outcomes.Provider) -> tuple[list[
     return history, gaps
 
 
-def diagnostics(root: Path, day: date) -> Row:
+def diagnostics(root: Path, day: date, state: Path) -> Row:
     data = root / "data"
     calibration = build_calibration_report(
         analysis_dir=data / "analysis", root_data_dir=data, as_of=day
     )
-    decisions = analyze_decision_attribution(analysis_dir=data / "analysis", root_data_dir=data)
+    decisions = analyze_decision_attribution(
+        analysis_dir=data / "analysis", root_data_dir=data, as_of=day, daily=state / "daily"
+    )
     registry = json.loads((root / "valuation/parameter-evaluations.json").read_text())
     parameters = build_report(registry, as_of=day)
     return {
         "calibration": calibration["portfolio"],
+        "calibrationEvidence": calibration.get("evidence"),
+        "prospectiveSelection": decisions.get("prospective"),
         "excludedResolutions": calibration["excludedResolutions"],
         "drivers": calibration["driverReconciliation"],
         "fillCounts": {k: v["count"] for k, v in decisions["byMatchMode"].items()},
@@ -268,6 +272,12 @@ def run(
                 raise ValueError("UTC day changed during market refresh")
             report["asOf"] = now.isoformat()
         daily = _daily(root / "data", state, now, screen)
+        board = daily["snapshot"].get("decisionBoard", {})
+        report["decisionBoard"] = {
+            "registered": len(board.get("decisions", {})),
+            "recommendations": len(board.get("recommendations", {})),
+            "unavailable": board.get("unavailable"),
+        }
         if "scenarioCoverage" in daily["snapshot"]:
             report["dailyScenarioCoverage"] = daily["snapshot"]["scenarioCoverage"]
         if source := daily["snapshot"].get("screen", {}).get("privateRefresh"):
@@ -278,6 +288,14 @@ def run(
         monthly = state / "plans" / (day.isoformat()[:7] + ".json")
         if not monthly.exists():
             proposed = model.plan(daily["snapshot"], [] if blocked else history, cost_bps)
+            source = provider if refresh or provider is not outcomes.adjusted else None
+            proposed["scenarioOverlay"]["riskMatch"] = valuation_overlay.risk_match(
+                proposed["scenarioOverlay"],
+                day,
+                (lambda s, a, b: outcomes._read(source, s, a, b)) if source else None,
+            )
+            if refresh and datetime.now(timezone.utc).date() != day:
+                raise ValueError("UTC day changed during risk freeze")
             proposed["fees"] = report["fees"]
             proposed["dailyDigest"] = daily["digest"]
             if proposed["rows"]:
@@ -307,12 +325,18 @@ def run(
                 overlay = frozen["scenarioOverlay"]
                 report["plan"]["scenarioOverlay"] = {
                     "version": overlay["version"],
+                    "riskMatch": {
+                        k: v
+                        for k, v in overlay.get("riskMatch", {}).items()
+                        if k not in {"levels", "dates"}
+                    },
+                    "review": overlay.get("review"),
                     "size": len(overlay["signals"]),
                     "themes": sorted({r["theme"] for r in overlay["signals"].values()}),
                     "overlayShare": overlay["overlayShare"],
                     "excluded": overlay["excluded"],
                 }
-    report["evidence"] = diagnostics(root, day)
+    report["evidence"] = diagnostics(root, day, state)
     _save(state / "latest.json", report, replace=True)
     return report
 

@@ -1,4 +1,5 @@
 import { transactionState, getShowChartLabels } from '../../state.js';
+import { publishedPoints } from '../../sessionReturns.js';
 import { chartLayouts } from '../state.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
 import { BENCHMARK_GRADIENTS, PERFORMANCE_SERIES_CURRENCY, getChartPadding } from '../config.js';
@@ -145,7 +146,7 @@ function buildVisibleDrawdownSeries(
         if (visibility[key] === false) {
             continue;
         }
-        const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const points = publishedPoints(performanceSeries[key]);
         const data = getCachedSeriesData('drawdown', key, points, selectedCurrency, fxRef, () =>
             convertAndBuildDrawdownSeries(key, points, selectedCurrency)
         );

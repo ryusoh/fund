@@ -209,3 +209,41 @@ def test_same_day_external_cashflows_with_fees_net_after_normalizing_order_types
     )
 
     assert daily.tolist() == [-43.0]
+
+
+def test_free_shares_pay_only_the_fee_even_on_a_nontrading_day() -> None:
+    legs = step05.compute_flow_legs(
+        pd.DataFrame(
+            {
+                "trade_date": ["2024-01-01"],
+                "trade_value": [0.0],
+                "executed_price": [0.0],
+                "order_type": ["Buy"],
+                "fee": [2.5],
+            }
+        ),
+        diagnostics=True,
+    )
+    assert legs["cashflow"].iat[0] == 0
+    assert legs["internal_cash"].iat[0] == -2.5
+    assert legs["off_session"].iat[0] == 1
+    assert "missing_fees" not in legs
+
+
+def test_quality_counts_are_not_currency_legs():
+    trades = pd.DataFrame(
+        dict(
+            trade_date=["2026-01-02"] * 2,
+            trade_value=[10, 5],
+            executed_price=[10, 5],
+            order_type=["Buy", "Buy"],
+            fee_reported=[True, False],
+            funding_reported=[False, False],
+        )
+    )
+    base = step05.compute_flow_legs(trades)
+    extended = step05.compute_flow_legs(trades, diagnostics=True)
+    assert set(base.columns) == {"cashflow", "contribution", "withdrawal", "internal_cash"}
+    pd.testing.assert_frame_equal(extended[base.columns], base)
+    assert extended["missing_fees"].sum() == 1
+    assert extended["assumed_funding"].sum() == 2

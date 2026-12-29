@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import csv
 import json
 import math
@@ -150,7 +151,8 @@ def test_decision_attribution_joins_splits_sizing_and_factors(
         year = 2025 + idx // 12
         month = (idx % 12) + 1
         val = round(1.0 * (1.015 ** (idx + 1)), 6)
-        perf_rows.append({"date": f"{year}-{month:02d}-28", "value": val})
+        end = calendar.monthrange(year, month)[1]
+        perf_rows.append({"date": f"{year}-{month:02d}-{end}", "value": val})
         mkt = round(0.015 * math.sin(idx * 1.1 + 0.1), 5)
         smb = round(0.008 * math.cos(idx * 1.7 + 0.3), 5)
         hml = round(0.009 * math.sin(idx * 2.3 + 0.5), 5)
@@ -282,3 +284,103 @@ def test_benchmark_identity_common_horizon_and_sell_reallocation() -> None:
         {**buy, "side": "Sell"}, {day: 120.0, end: 60.0}, benchmark
     )
     assert a == pytest.approx(0.1) and b == pytest.approx(-0.5) and d == end
+
+
+def test_frozen_parent_survives_exit_and_ignores_future_data(tmp_path):
+    from datetime import date
+
+    from scripts.analysis.valuation_cycle import _save
+
+    data = tmp_path / "data"
+    daily = tmp_path / "frozen"
+    (data / "analysis").mkdir(parents=True)
+    positions = {
+        "SELL-1": dict(ticker="EXITED", action="SELL", overrideReason="cap"),
+        "BUY-2": dict(ticker="NEXT", action="BUY", overrideReason=None),
+    }
+    board = dict(
+        decisions=positions, recommendations={"EXITED": {"targetWeight": 0.01}, "NEXT": {}}
+    )
+    snap = dict(registeredAt="2025-01-08T23:20:00+00:00", decisionBoard=board)
+    original = _save(daily / "2025-01-08.json", snap)
+    _save(daily / "2027-12-31.json", dict(snap, registeredAt="2027-12-31T00:00:00+00:00"))
+    (data / "historical_prices.json").write_text(
+        json.dumps(
+            {
+                "VT": {"2025-01-10": 100, "2026-01-12": 110},
+                "EXITED": {"2025-01-10": 120, "2026-01-12": 60},
+            }
+        )
+    )
+    _write_csv(
+        data / "transactions.csv",
+        [
+            "Trade Date",
+            "Order Type",
+            "Security",
+            "Quantity",
+            "Executed Price",
+            "Decision ID",
+            "Fee",
+        ],
+        [
+            ["01/10/2025", "Sell", "EXITED", "2", "120", "SELL-1", "1"],
+            ["01/13/2025", "Sell", "EXITED", "4", "115", "SELL-1", "0.4"],
+            ["02/01/2026", "Buy", "NEXT", "3", "4", "BUY-2", ""],
+        ],
+    )
+
+    def inspect(day):
+        return decision_attribution.analyze_decision_attribution(
+            analysis_dir=data / "analysis", root_data_dir=data, daily=daily, as_of=day
+        )
+
+    assert inspect(date(2026, 1, 11))["prospective"]["summary"]["scoredCount"] == 0
+    out = inspect(date(2026, 1, 12))
+    assert out["trackedFillCount"] == 2
+    assert out["prospective"]["summary"]["avgSelectionSpread"] == pytest.approx(0.6)
+    assert out["prospective"]["unexecuted"] == ["BUY-2"]
+    assert out["prospective"]["evidence"]["SELL-1"]["digest"] == original["digest"]
+    assert out["parents"][0]["fillCount"] == 2
+    assert out["parents"][0]["feeBps"] == pytest.approx(20)
+    assert "payment" not in json.dumps(out)
+    assert inspect(date(2026, 2, 2))["parents"][1]["feeBps"] is None
+    assert list(decision_attribution._registered(daily, date(2026, 1, 12), "next")) == ["BUY-2"]
+    with pytest.raises(ValueError, match="Reused"):
+        inspect(date(2028, 1, 1))
+    (daily / "2025-01-08.json").write_text(json.dumps(dict(original, digest="bad")))
+    with pytest.raises(ValueError, match="Invalid daily"):
+        inspect(date(2026, 1, 12))
+
+
+def test_scheduled_ends_do_not_follow_the_next_available_quote():
+    from datetime import date
+
+    start, later = date(2025, 1, 10), date(2026, 1, 13)
+    quotes = {start: 100, later: 125}
+    for day in [start, date(2025, 1, 9)]:
+        assert decision_attribution._matched_returns(
+            dict(side="Buy", tradeDate=day), quotes, quotes
+        ) == (None, None, None)
+
+
+def test_discipline_measures_actual_daily_closes_without_future_outcomes(tmp_path):
+    from datetime import date
+
+    cfg = {
+        "A": {
+            "decision_journal": [
+                {"date": "2025-01-08", "action": "TRIM"},
+                {"date": "2027-01-07", "action": "TRIM"},
+            ]
+        }
+    }
+    source = {
+        "prices": [{"d": "2025-01-10", "c": 1}, {"d": "2026-01-12", "c": 5}],
+        "daily": {"bars": [{"d": "2025-01-10", "c": 50}, {"d": "2026-01-12", "c": 40}]},
+    }
+    (tmp_path / "A.history.json").write_text(json.dumps(source))
+    inspect = decision_attribution._evaluate_sizing_discipline
+    assert inspect(cfg, tmp_path, cutoff=date(2026, 1, 11))["events"][0].get("return365d") is None
+    scored = inspect(cfg, tmp_path, cutoff=date(2026, 1, 12))["events"]
+    assert len(scored) == 1 and scored[0]["forwardReturn"] == scored[0]["return365d"] == -0.2

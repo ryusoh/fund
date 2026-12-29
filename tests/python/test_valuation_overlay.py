@@ -169,3 +169,78 @@ def test_cycle_reports_coverage_and_withholds_partial_evidence(tmp_path, monkeyp
     observed = cycle.run(tmp_path, state, next_day, 25, levels)
     assert observed["assessment"]["scenarioOverlay"]["losses"] == 1
     assert observed["plan"] == result["plan"]
+
+
+def test_pre_trade_matched_risk_no_forward_data_and_missing_quotes():
+    from datetime import timedelta
+
+    from scripts.utils.market_sessions import sessions
+
+    plan = model.plan(snapshot(), [], 25)
+    frozen = plan["scenarioOverlay"]
+    day = date(2024, 1, 10)
+
+    def quotes(symbol, a, b):
+        assert b < day - timedelta(days=1)
+        return {d.date(): 100 + (i % 3) * (ord(symbol) - 64) for i, d in enumerate(sessions(a, b))}
+
+    risk = overlay.risk_match(frozen, day, quotes)
+    assert len(risk["dates"]) == 253
+    scales = risk["riskyShare"]
+    assert max(scales.values()) == 1
+    assert scales["peer"] * risk["dailyVolatility"]["peer"] == pytest.approx(
+        scales["overlay"] * risk["dailyVolatility"]["overlay"]
+    )
+    assert all(0 < x <= 1 for x in scales.values())
+
+    def revised(s, a, b):
+        return {**quotes(s, a, b), day: 123456}
+
+    assert risk == overlay.risk_match(frozen, day, revised)
+    for bad in [
+        None,
+        lambda *_: {},
+        lambda s, a, b: dict.fromkeys(quotes(s, a, b), 0),
+        lambda s, a, b: dict.fromkeys(quotes(s, a, b), 100),
+    ]:
+        assert "unavailable" in overlay.risk_match(frozen, day, bad)
+    frozen["riskMatch"] = risk
+    plan["fees"] = dict(status="available", Buy={"forecastBps": 3}, Sell={"forecastBps": 7})
+    realized = {s: (i % 4) / 10 for i, s in enumerate([*plan["rows"], "VT"])}
+    scored = model.evaluate(plan, realized)["scenarioOverlay"]
+    checks = scored["checks"]
+    net = scored["net"]
+    assert checks["riskMatched"] == pytest.approx(
+        scales["overlay"] * (net["overlay"] - 0.0025) - scales["peer"] * net["peer"]
+    )
+    assert checks["doubleCost"] == pytest.approx(scored["stressedIncrement"] - 0.0025)
+    ratio = 0.9993 / 1.0003
+    assert checks["estimatedFees"] == pytest.approx(
+        (1.0025 + net["overlay"]) * ratio**2 - (1.0025 + net["peer"]) * ratio
+    )
+
+
+def test_omission_renormalizes_each_arm_and_missing_evidence_blocks_review():
+    frozen = model.plan(snapshot(), [], 25)["scenarioOverlay"]
+    levels = dict.fromkeys([*frozen["signals"], "VT"], 0.05)
+    levels["A"] = 0.99
+    score = overlay.score(frozen, levels, 0.0025)
+    assert score["checks"]["withoutIssuer"]["A"] == pytest.approx(-0.0025)
+    assert score["checks"]["withoutTheme"]["0"] == pytest.approx(-0.0025)
+    assert score["checks"]["riskMatched"] is None
+    assert overlay._omit(frozen["allocation"], levels, set(levels), 0.0025) is None
+    group = [window(i, 0.01) | dict(scenarioOverlay=score) for i in range(2000, 2016, 2)]
+    review = overlay.summary(group)["review"]
+    assert review["checkedWindows"] == 8 and review["withoutTheme"]["0"] == pytest.approx(-0.0025)
+    assert "withoutIssuer unavailable or nonpositive" in review["blockers"]
+    assert "riskMatched unavailable or nonpositive" in review["blockers"]
+    assert (
+        "missing matched coverage or prior checks"
+        in overlay.summary([window(2010, 0.02)])["review"]["blockers"]
+    )
+    assert not overlay.summary(group)["livePromotion"]
+    rows = [
+        dict(checks={"withoutTheme": {"a": None}}, stressedIncrement=0.01),
+        dict(checks={"withoutTheme": {"b": 0.03}}, stressedIncrement=0.02),
+    ]
+    assert overlay._omissions(rows, "withoutTheme") == {"a": None, "b": 0.02}

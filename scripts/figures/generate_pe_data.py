@@ -37,6 +37,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if not __package__:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from scripts.portfolio.archive_units import read_factors  # noqa: E402
 from scripts.utils.security_utils import scrub_secrets  # noqa: E402
 
 try:
@@ -1734,6 +1735,7 @@ def main() -> None:
     print("Loading holdings and prices...")
     holdings_df, prices_data_raw = load_data()
     dates = holdings_df.index
+    factors = read_factors(PRICES_JSON_PATH.parent)
     print("Loading daily held-position marks...")
     prices_df = pd.DataFrame(prices_data_raw)
     prices_df.index = pd.to_datetime(prices_df.index)
@@ -1786,7 +1788,7 @@ def main() -> None:
             elif t in stock_eps_daily.columns:
                 eps = stock_eps_daily.loc[dt, t]
                 if eps > 0:
-                    pe_map[t] = price / eps
+                    pe_map[t] = price / (eps * factors.get(t, 1.0))
         portfolio_pe = calculate_harmonic_pe(mv_map, pe_map)
         result_dates.append(dt.strftime("%Y-%m-%d"))
         result_portfolio_pe.append(round(portfolio_pe, 2) if portfolio_pe else None)

@@ -2,9 +2,9 @@ import { getVolatilitySnapshotLine } from '../../../../js/transactions/terminal/
 import {} from '../../../../js/transactions/state.js';
 
 const largeSeries = [];
-for (let i = 0; i < 100; i++) {
+for (let i = 0; i < 160; i++) {
     largeSeries.push({
-        date: new Date(2023, 0, i + 1).toISOString(),
+        date: new Date(Date.UTC(2023, 0, i + 1)).toISOString().slice(0, 10),
         value: 100 + (i % 2 === 0 ? 1 : -1),
     });
 }
@@ -46,6 +46,7 @@ describe('terminal/snapshots_more tests', () => {
 
     test('getVolatilitySnapshotLine returns valid line', () => {
         const result = getVolatilitySnapshotLine();
-        expect(typeof result).toBe('string');
+        expect(result).toContain('90-session');
+        expect(result).toContain('^LZ');
     });
 });

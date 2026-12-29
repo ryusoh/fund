@@ -193,7 +193,7 @@ describe('static stats', () => {
             expect(result).toContain('RISK RATIOS');
             expect(result).toContain('PSR(>0)');
             expect(result.replace(/\s+/g, ' ')).toContain(
-                'historical ^IRX risk-free rate (avg 4.10%, latest 4.20%)'
+                'historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg 4.10%, latest 4.20%)'
             );
             expect(result).toContain('^LZ');
             expect(result).toContain('^GSPC');

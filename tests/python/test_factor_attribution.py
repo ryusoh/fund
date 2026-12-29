@@ -304,3 +304,71 @@ def test_run_factor_regression_rejects_collinear_factor_columns() -> None:
     y = 0.001 + 1.0 * mkt
     with pytest.raises(ValueError, match="Collinear factor design matrix"):
         run_factor_regression(y, F, ["MKT", "QMJ"])
+
+
+def test_models_share_only_complete_months_and_report_simultaneous_uncertainty():
+    rng = np.random.default_rng(184)
+    dates = pd.period_range("2022-01", periods=36, freq="M").astype(str)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.02, (36, 5)), index=dates, columns=["MKT", "RF", "HML", "SMB", "UMD"]
+    )
+    factors.loc[dates[-1], "UMD"] = np.nan
+    port = factors["MKT"] + rng.normal(0, 0.02, 36)
+    result = analyze_portfolio_factors(port, factors, "A", "USA")
+    assert result["n_months"] == 35
+    assert set(result["models"]) == {"CAPM", "Carhart-4"}
+    for m in result["models"].values():
+        assert m["n_months"] == 35
+        assert m["end_month"] == dates[-2]
+        assert m["alpha_ci95_hac"][1] - m["alpha_annual"] == pytest.approx(
+            1.959964 * m["alpha_se_annual_hac"], rel=1e-6
+        )
+        assert m["alpha_ci95_family"][0] < m["alpha_ci95_hac"][0]
+    with pytest.raises(ValueError, match="Duplicate"):
+        analyze_portfolio_factors(pd.concat([port, port]), factors, "A", "USA")
+
+
+def test_last_partial_month_cannot_enter_monthly_attribution(tmp_path):
+    file = tmp_path / "levels.json"
+    file.write_text(
+        json.dumps(
+            {
+                "^LZ": [
+                    {"date": d, "value": v}
+                    for d, v in [("2026-01-30", 1), ("2026-02-27", 1.1), ("2026-03-18", 2)]
+                ]
+            }
+        )
+    )
+    observed = load_portfolio_monthly_returns(file)
+    assert observed.to_dict() == pytest.approx({"2026-02": 0.1})
+
+
+@pytest.mark.parametrize("feb", [[], [{"date": "2026-02-25", "value": 2}]])
+def test_interior_month_end_required_for_monthly_attribution(tmp_path, feb):
+    file = tmp_path / "levels.json"
+    rows = [{"date": "2026-01-30", "value": 1}, *feb, {"date": "2026-03-31", "value": 3}]
+    file.write_text(json.dumps({"^LZ": rows}))
+    with pytest.raises(ValueError, match="month-end"):
+        load_portfolio_monthly_returns(file)
+
+
+def test_missing_interior_factor_month_must_not_compress_hac_time():
+    months = pd.period_range("2024-01", periods=12, freq="M").astype(str)
+    factors = pd.DataFrame({"MKT": np.arange(12), "RF": 0.0}, index=months)
+    port = factors["MKT"].copy()
+    with pytest.raises(ValueError, match="interior"):
+        analyze_portfolio_factors(port, factors.drop(months[3]), "A", "USA")
+
+
+def test_as_of_excludes_even_invalid_later_months(tmp_path):
+    from datetime import date
+
+    path = tmp_path / "performance.json"
+    points = [{"date": d, "value": v} for d, v in [("2026-01-30", 1), ("2026-02-27", 1.1)]]
+    path.write_text(json.dumps({"^LZ": points + [{"date": "2026-03-31", "value": -1}]}))
+    prior = load_portfolio_monthly_returns(path, as_of=date(2026, 2, 28))
+    with pytest.raises(ValueError, match="in scope"):
+        load_portfolio_monthly_returns(path, as_of=date(2026, 1, 1))
+    path.write_text(json.dumps({"^LZ": points}))
+    pd.testing.assert_series_equal(prior, load_portfolio_monthly_returns(path))

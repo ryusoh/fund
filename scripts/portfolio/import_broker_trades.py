@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import sys
@@ -51,12 +52,14 @@ class BrokerEvent:
     quantity: Decimal
     price: Decimal
     currency: str = 'USD'
-    fee: Decimal = Decimal('0')
+    fee: Optional[Decimal] = None
     settle_date: Optional[date] = None
     lot_allocations: Optional[str] = None
     lot_id: Optional[str] = None
+    decision_id: Optional[str] = None
+    cashflow_type: Optional[str] = None
 
-    def canonical_hash(self) -> str:
+    def canonical_hash(self, *, legacy: bool = False) -> str:
         payload = '\x1f'.join(
             [
                 self.account,
@@ -67,11 +70,19 @@ class BrokerEvent:
                 format(self.quantity, 'f'),
                 format(self.price, 'f'),
                 self.currency,
-                format(self.fee, 'f'),
+                format(self.fee if self.fee is not None else Decimal(0), 'f'),
                 (self.settle_date or self.trade_date).isoformat(),
                 self.lot_allocations or '',
             ]
         )
+        # Old receipts represented unknown commission as zero. New receipts
+        # distinguish a statement recording zero from an absent field.
+        if not legacy:
+            payload += '\x1ffee=' + ('unknown' if self.fee is None else 'reported')
+        if self.cashflow_type:
+            payload += '\x1ffunding=' + self.cashflow_type.title()
+        if self.decision_id:
+            payload += '\x1fdecision=' + self.decision_id
         return hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
     def redacted(self, status: str) -> str:
@@ -79,7 +90,7 @@ class BrokerEvent:
         line = (
             f'  [{status}] {self.trade_date.isoformat()} {self.side} '
             f'{self.ticker} x{format(self.quantity, "f")} @ {format(self.price, "f")} '
-            f'{self.currency} fee={format(self.fee, "f")} src=…{digest}'
+            f'{self.currency} fee={format(self.fee, "f") if self.fee is not None else "unknown"} src=…{digest}'
         )
         if self.side == 'SELL' and not self.lot_allocations:
             line += f' ({STATUS_NEEDS_ALLOCATION}: joins the aggregate pool)'
@@ -170,7 +181,7 @@ class JsonLinesAdapter:
                         quantity=Decimal(str(raw['quantity'])),
                         price=Decimal(str(raw['price'])),
                         currency=str(raw.get('currency', 'USD')).strip().upper(),
-                        fee=Decimal(str(raw.get('fee', '0'))),
+                        fee=Decimal(str(raw['fee'])) if raw.get('fee') not in (None, '') else None,
                         settle_date=(
                             date.fromisoformat(str(raw['settle_date']))
                             if raw.get('settle_date')
@@ -178,6 +189,10 @@ class JsonLinesAdapter:
                         ),
                         lot_allocations=raw.get('lot_allocations'),
                         lot_id=raw.get('lot_id'),
+                        decision_id=raw.get('decision_id'),
+                        cashflow_type=(
+                            None if raw.get('cashflow_type') == '' else raw.get('cashflow_type')
+                        ),
                     )
                 )
             except (ValueError, ArithmeticError) as exc:
@@ -254,14 +269,31 @@ def classify_events(
                 f'{event.ticker} {event.trade_date.isoformat()}: '
                 f'unsupported currency {event.currency!r}'
             )
+        if event.fee is not None and (not event.fee.is_finite() or event.fee < 0):
+            raise ImportFailure("Invalid fee")
+        if event.cashflow_type is not None and (
+            not isinstance(event.cashflow_type, str)
+            or event.cashflow_type.title() not in ('Internal', 'External')
+        ):
+            raise ImportFailure('Invalid Cashflow Type')
+        if event.decision_id is not None and (
+            not isinstance(event.decision_id, str)
+            or not event.decision_id.strip()
+            or event.decision_id != event.decision_id.strip()
+            or not event.decision_id.isprintable()
+        ):
+            raise ImportFailure("Invalid Decision ID")
         digest = event.canonical_hash()
         known = applied.get(event.source_id)
         if known is not None:
-            if known != digest:
+            if known != digest and known != event.canonical_hash(legacy=True):
                 raise ImportFailure(
                     f'ambiguous duplicate: source {event.source_id!r} already '
                     f'imported with different content'
                 )
+            diagnostics.append(event.redacted(STATUS_DUPLICATE))
+            continue
+        if batch_hashes.get(event.source_id) == digest:
             diagnostics.append(event.redacted(STATUS_DUPLICATE))
             continue
         seen = batch_hashes.setdefault(event.source_id, digest)
@@ -285,7 +317,7 @@ def format_ledger_rows(events: Sequence[BrokerEvent], columns: List[str]) -> Lis
     rows = []
     index = {name: position for position, name in enumerate(columns)}
     for event in events:
-        if event.fee != 0 and 'Fee' not in index:
+        if event.fee and 'Fee' not in index:
             raise ImportFailure(f'{event.ticker}: fee-bearing event but ledger has no Fee column')
         cells = ['' for _ in columns]
         cells[index['Trade Date']] = event.trade_date.strftime('%m/%d/%Y')
@@ -293,15 +325,23 @@ def format_ledger_rows(events: Sequence[BrokerEvent], columns: List[str]) -> Lis
         cells[index['Security']] = event.ticker
         cells[index['Quantity']] = reconcile_holdings.format_decimal(event.quantity)
         cells[index['Executed Price']] = reconcile_holdings.format_decimal(event.price)
-        if 'Fee' in index:
+        if 'Fee' in index and event.fee is not None:
             cells[index['Fee']] = reconcile_holdings.format_decimal(event.fee)
-        if 'Cashflow Type' in index:
-            cells[index['Cashflow Type']] = 'External'
+        if event.cashflow_type:
+            if 'Cashflow Type' not in index:
+                raise ImportFailure('Explicit funding requires a Cashflow Type column')
+            cells[index['Cashflow Type']] = event.cashflow_type.title()
         if 'Lot Allocations' in index and event.lot_allocations:
             cells[index['Lot Allocations']] = event.lot_allocations
         if 'Lot ID' in index and event.lot_id:
             cells[index['Lot ID']] = event.lot_id
-        rows.append(','.join(cells))
+        if event.decision_id:
+            if 'Decision ID' not in index:
+                raise ImportFailure('Explicit Decision ID requires an extended transaction ledger')
+            cells[index['Decision ID']] = event.decision_id
+        encoded = io.StringIO(newline='')
+        csv.writer(encoded).writerow(cells)
+        rows.append(encoded.getvalue().rstrip('\r\n'))
     return rows
 
 
@@ -570,12 +610,41 @@ def _file_actions(
     return classify_actions(actions, watermark, applied, split_key_set(args.splits))
 
 
+def _validate_decisions(events: Sequence[BrokerEvent], ledger: Path) -> None:
+    from scripts.analysis import decision_attribution as attribution
+
+    linked = [event for event in events if event.decision_id]
+    if not linked:
+        return
+    if 'Decision ID' not in ledger_columns(ledger):
+        raise ImportFailure('Explicit Decision ID requires an extended transaction ledger')
+    configs, _, _ = attribution.load_analysis_universe(
+        ledger.parent / 'analysis',
+        fund_file=ledger.parent / 'fund_data.json',
+        holdings_file=ledger.parent / 'holdings_details.json',
+    )
+    index = attribution._collect_journal_index(configs)
+    for event in linked:
+        fill = dict(
+            decisionId=event.decision_id,
+            ticker=event.ticker,
+            tradeDate=event.trade_date,
+            side=event.side.title(),
+        )
+        if attribution._match_fill_to_decision(fill, *index)[1] != 'explicit':
+            raise ImportFailure(
+                'Decision ID must match one prior journal entry for ticker and side'
+            )
+
+
 def _run_import(args: argparse.Namespace) -> int:
     watermark = load_activation(args.state_root, args.account)
     adapter = _resolve_adapter(args)
     events = adapter.parse(args.file, args.account)
     applied = load_applied(args.state_root, args.account, 'trade')
     candidates, diagnostics = classify_events(events, watermark, applied)
+    _validate_decisions(candidates, args.ledger)
+    rows = format_ledger_rows(candidates, ledger_columns(args.ledger)) if candidates else []
     action_candidates, action_diagnostics = _file_actions(adapter, args, watermark)
     for line in diagnostics + action_diagnostics:
         print(line)
@@ -587,7 +656,6 @@ def _run_import(args: argparse.Namespace) -> int:
         print('No new events; ledger unchanged.', file=sys.stderr)
         return 0
     if candidates:
-        rows = format_ledger_rows(candidates, ledger_columns(args.ledger))
         apply_import(args.ledger, rows, args.splits, args.state_root, args.account, candidates)
         print(f'APPLIED: {len(candidates)} row(s) to {args.ledger}', file=sys.stderr)
     if action_candidates:

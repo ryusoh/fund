@@ -1,3 +1,5 @@
+import { fetchBenchmarkQuotes } from '@services/dataService.js';
+import { nextSessionAfter } from './sessionReturns.js';
 import { logger } from '@utils/logger.js';
 import { fetchSeriesJson } from './seriesTransport.js';
 
@@ -830,6 +832,8 @@ export function _parsePerformancePayload(payload) {
                 normalizedPoints.push({
                     date: point.date,
                     value: Number(point.value),
+                    ...(point.carried === true ? { carried: true } : {}),
+                    ...(point.closingWeights ? { closingWeights: point.closingWeights } : {}),
                     ...(point.closingPrices ? { closingPrices: point.closingPrices } : {}),
                 });
             }
@@ -857,9 +861,31 @@ function _findLastPointBefore(series, targetDate) {
     return null;
 }
 
+function livePositionMarks(realtime, base, opening, quotes, symbol) {
+    const shares = Number(realtime.holdings?.[symbol]?.shares);
+    const close = Number(base.closingPrices[symbol]);
+    const live = Number(realtime.prices?.[symbol]);
+    if (![shares, close, live].every((x) => Number.isFinite(x) && x > 0)) {
+        return null;
+    }
+    const quote = quotes?.[symbol];
+    const weight = base.closingWeights?.[symbol];
+    if (
+        !validBenchmarkQuote(quote) ||
+        quote.date !== realtime.date ||
+        Math.abs(quote.prevClose - close) > 0.01 ||
+        !Number.isFinite(weight) ||
+        weight <= 0 ||
+        Math.abs((shares * close) / opening.value - weight) > 1e-6
+    ) {
+        return null;
+    }
+    return { prior: shares * close, live: shares * quote.price };
+}
+
 // The live feed has quotes and current positions, but no verified intraday
 // transaction ledger. Reprice only an unchanged basket after the last close.
-function livePriceFactor(realtime, base, opening) {
+function livePriceFactor(realtime, base, opening, quotes) {
     const symbols = Object.keys(base.closingPrices || {});
     if (!symbols.length || !opening || opening.date !== base.date || !(opening.value > 0)) {
         return null;
@@ -873,14 +899,12 @@ function livePriceFactor(realtime, base, opening) {
     let priorMark = 0;
     let liveMark = 0;
     for (const symbol of symbols) {
-        const shares = Number(realtime.holdings?.[symbol]?.shares);
-        const close = Number(base.closingPrices[symbol]);
-        const live = Number(realtime.prices?.[symbol]);
-        if (![shares, close, live].every((x) => Number.isFinite(x) && x > 0)) {
+        const marks = livePositionMarks(realtime, base, opening, quotes, symbol);
+        if (!marks) {
             return null;
         }
-        priorMark += shares * close;
-        liveMark += shares * live;
+        priorMark += marks.prior;
+        liveMark += marks.live;
     }
     // Holdings files round fractional shares. A material difference means
     // today's share basis or funding no longer reconciles to the last close.
@@ -893,15 +917,22 @@ function livePriceFactor(realtime, base, opening) {
 export async function _estimateRealtimePerformance(seriesMap, realtime) {
     const series = seriesMap?.['^LZ'];
     const base = series?.[series.length - 1];
-    if (!realtime?.date || !base || realtime.date <= base.date || !base.closingPrices) {
+    if (
+        !realtime?.date ||
+        !base?.closingPrices ||
+        base.provisional ||
+        !(base.value > 0) ||
+        nextSessionAfter(base.date) !== realtime.date
+    ) {
         return;
     }
     try {
         const balPayload = await loadBalanceSeriesPayload();
         const usdSeries = Array.isArray(balPayload) ? balPayload : balPayload?.USD;
         const opening = _findLastPointBefore(usdSeries, realtime.date);
-        const factor = livePriceFactor(realtime, base, opening);
-        if (factor !== null) {
+        const quotes = await fetchBenchmarkQuotes(Object.keys(base.closingPrices));
+        const factor = livePriceFactor(realtime, base, opening, quotes);
+        if (factor !== null && Number.isFinite(base.value * factor) && series.at(-1) === base) {
             series.push({ date: realtime.date, value: base.value * factor, provisional: true });
         }
     } catch (error) {
@@ -921,6 +952,29 @@ function validBenchmarkQuote(quote) {
     );
 }
 
+function benchmarkLevel(symbol, series, lastPoint, quote) {
+    if (!lastPoint || quote.date < lastPoint.date || !nextSessionAfter(quote.date)) {
+        return null;
+    }
+    const basePoint = _findLastPointBefore(series, quote.date);
+    const base = basePoint?.settledValue ?? (basePoint?.provisional ? null : basePoint?.value);
+    if (!(base > 0) || basePoint.carried) {
+        return null;
+    }
+    if (
+        ['^GSPC', '^DJI', '^IXIC'].includes(symbol) &&
+        ((lastPoint.date === quote.date && !lastPoint.provisional) ||
+            nextSessionAfter(basePoint.date) !== quote.date)
+    ) {
+        return null;
+    }
+    const nextValue = base * (quote.price / quote.prevClose);
+    if (!Number.isFinite(nextValue) || nextValue <= 0) {
+        return null;
+    }
+    return nextValue;
+}
+
 /**
  * Merge live benchmark quotes into performance_series using each index's own
  * exchange-local quote date and regularMarketPreviousClose baseline so
@@ -936,25 +990,24 @@ export function _mergeRealtimeBenchmarks(seriesMap, benchmarkQuotes) {
     let updated = false;
     for (const [symbol, quote] of Object.entries(benchmarkQuotes)) {
         const series = seriesMap[symbol];
-        if (!Array.isArray(series) || !series.length || !validBenchmarkQuote(quote)) {
+        if (
+            symbol === '^LZ' ||
+            !Array.isArray(series) ||
+            !series.length ||
+            !validBenchmarkQuote(quote)
+        ) {
             continue;
         }
         const lastPoint = series[series.length - 1];
-        if (!lastPoint || quote.date < lastPoint.date) {
-            continue;
-        }
-        const basePoint = _findLastPointBefore(series, quote.date);
-        if (!basePoint || !(basePoint.value > 0)) {
-            continue;
-        }
-        const nextValue = basePoint.value * (quote.price / quote.prevClose);
-        if (!Number.isFinite(nextValue) || nextValue <= 0) {
+        const nextValue = benchmarkLevel(symbol, series, lastPoint, quote);
+        if (nextValue === null) {
             continue;
         }
         if (lastPoint.date === quote.date) {
             if (lastPoint.value !== nextValue) {
                 if (!lastPoint.provisional) {
                     lastPoint.settledValue ??= lastPoint.value;
+                    lastPoint.provisional = true;
                 }
                 lastPoint.value = nextValue;
                 updated = true;

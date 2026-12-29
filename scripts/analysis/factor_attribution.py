@@ -12,6 +12,7 @@ import sys
 import zipfile
 from datetime import date, timedelta
 from pathlib import Path
+from statistics import NormalDist
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.utils.market_sessions import session_on_or_after  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 DEFAULT_PERF_PATH = ROOT / "data" / "output" / "performance_series.json"
@@ -207,7 +209,9 @@ def parse_aqr_xlsx(raw_bytes: bytes, region: str = "USA", factor_name: str = "BA
     return series
 
 
-def load_portfolio_monthly_returns(perf_path: Path, series_key: str = "^LZ") -> pd.Series:
+def load_portfolio_monthly_returns(
+    perf_path: Path, series_key: str = "^LZ", *, as_of: date | None = None
+) -> pd.Series:
     """Compute month-end total returns (decimal) for a series in performance_series.json."""
     payload = json.loads(perf_path.read_text(encoding="utf-8"))
     if series_key not in payload:
@@ -218,7 +222,24 @@ def load_portfolio_monthly_returns(perf_path: Path, series_key: str = "^LZ") -> 
     df = pd.DataFrame(points)
     df["date"] = pd.to_datetime(df["date"])
     df = df.set_index("date").sort_index()
-    monthly = df["value"].resample("ME").last().pct_change(fill_method=None).dropna()
+    if as_of:
+        df = df.loc[: pd.Timestamp(as_of)]
+    if df.empty:
+        raise ValueError("No portfolio dates in scope")
+    if not df.index.is_unique:
+        raise ValueError("Duplicate portfolio dates")
+    # A missing month-end must not splice partial and multi-month returns into the HAC sample.
+    endings = df.groupby(df.index.to_period("M")).tail(1)
+    complete = [
+        session_on_or_after(stamp.date() + timedelta(days=1)).month != stamp.month
+        for stamp in endings.index
+    ]
+    if not all(complete[:-1]):
+        raise ValueError("Missing month-end portfolio close")
+    levels = endings.loc[complete, "value"].resample("ME").last()
+    if not np.isfinite(levels).all() or (levels <= 0).any():
+        raise ValueError("Missing or invalid month-end portfolio value")
+    monthly = levels.pct_change(fill_method=None).dropna()
     monthly.index = pd.Index([idx.strftime("%Y-%m") for idx in monthly.index], name="month")
     monthly.name = series_key
     return monthly
@@ -279,6 +300,16 @@ def load_or_fetch_factors(
     return merged
 
 
+def _bandwidth(n: int) -> int:
+    return min(max(1, int(math.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))), max(1, n - 2))
+
+
+def alpha_interval(annual: float, se: float, family_size: int = 1) -> list[float]:
+    """Normal-approximation two-sided 95% interval, optionally Bonferroni adjusted."""
+    width = NormalDist().inv_cdf(1 - 0.025 / family_size) * se
+    return [annual - width, annual + width]
+
+
 def _newey_west_se(
     X: np.ndarray, resid: np.ndarray, xtx_inv: np.ndarray, *, lag_count: int | None = None
 ) -> np.ndarray:
@@ -286,10 +317,7 @@ def _newey_west_se(
     dof = n - k_plus_1
     scores = X * resid[:, None]
     meat = scores.T @ scores
-    bandwidth = (
-        lag_count if lag_count is not None else max(1, math.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))
-    )
-    max_lag = min(bandwidth, n - 2)
+    max_lag = _bandwidth(n) if lag_count is None else min(lag_count, n - 2)
     for lag in range(1, max_lag + 1):
         weight = 1.0 - lag / (max_lag + 1.0)
         gamma = scores[lag:].T @ scores[:-lag]
@@ -347,6 +375,8 @@ def run_factor_regression(
     if n <= k + 2:
         raise ValueError(f"Insufficient overlapping months ({n}) for {k} factors")
 
+    if not np.isfinite(y).all() or not np.isfinite(F).all():
+        raise ValueError("Non-finite factor observations")
     X = np.column_stack([np.ones(n, dtype=float), F])
     _validate_design_rank(X, F, factor_names)
     coef, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
@@ -386,6 +416,9 @@ def run_factor_regression(
         "n_months": n,
         "alpha_monthly": alpha_monthly,
         "alpha_annual": alpha_annual,
+        "hac_lags": _bandwidth(n),
+        "alpha_se_annual_hac": 12.0 * float(se_hac[0]),
+        "alpha_ci95_hac": alpha_interval(alpha_annual, 12.0 * float(se_hac[0])),
         "alpha_t_ols": _safe_t_stat(alpha_monthly, float(se_ols[0])),
         "alpha_t_hac": _safe_t_stat(alpha_monthly, float(se_hac[0])),
         "betas": betas,
@@ -403,12 +436,18 @@ def analyze_portfolio_factors(
     region: str,
 ) -> dict[str, Any]:
     """Align portfolio monthly returns with factor table and fit all attribution models."""
-    joined = factors_df.join(portfolio_monthly.rename("PORT"), how="inner")
-    joined = joined.dropna(subset=["PORT", "RF"])
+    if not factors_df.index.is_unique or not portfolio_monthly.index.is_unique:
+        raise ValueError("Duplicate return or factor months")
+    models = {name: cols for name, cols in FACTOR_MODELS.items() if set(cols) <= set(factors_df)}
+    needed = sorted({key for cols in models.values() for key in cols})
+    joined = factors_df.join(portfolio_monthly.rename("PORT"), how="inner").sort_index()
+    joined = joined.dropna(subset=["PORT", "RF", *needed])
     if len(joined) < 6:
         raise ValueError(
             f"Insufficient overlapping months ({len(joined)}) between {series_key} and factors"
         )
+    if len(pd.period_range(joined.index[0], joined.index[-1], freq="M")) != len(joined):
+        raise ValueError("Missing interior return or factor month")
 
     port_excess = joined["PORT"] - joined["RF"]
     mean_excess_ann = float(port_excess.mean()) * 12.0
@@ -419,11 +458,8 @@ def analyze_portfolio_factors(
     )
 
     models_out: dict[str, dict[str, Any]] = {}
-    for model_name, cols in FACTOR_MODELS.items():
-        missing_cols = [c for c in cols if c not in joined.columns]
-        if missing_cols:
-            continue
-        sub = joined[["PORT", "RF", *cols]].dropna()
+    for model_name, cols in models.items():
+        sub = joined[["PORT", "RF", *cols]]
         if len(sub) <= len(cols) + 2:
             continue
         y = (sub["PORT"] - sub["RF"]).to_numpy(dtype=float)
@@ -431,6 +467,9 @@ def analyze_portfolio_factors(
         res = run_factor_regression(y, F, cols)
         res["start_month"] = str(sub.index.min())
         res["end_month"] = str(sub.index.max())
+        res["alpha_ci95_family"] = alpha_interval(
+            res["alpha_annual"], res["alpha_se_annual_hac"], len(FACTOR_MODELS)
+        )
         models_out[model_name] = res
 
     if not models_out:
@@ -491,6 +530,10 @@ def format_attribution_report(report: dict[str, Any]) -> str:
             + " ".join(f"{c:>9s}" for c in beta_cells)
             + f" {res['r_squared']:>5.2f} {res['adj_r_squared']:>7.2f} {res['appraisal_ratio']:>+5.2f}"
         )
+    lines.append("95% annual alpha intervals (Newey-West, common months, Bonferroni across models)")
+    for name, item in report["models"].items():
+        low, high = item["alpha_ci95_family"]
+        lines.append(f"{name:<16s} {low:+.2%} to {high:+.2%}  (lag {item['hac_lags']})")
     return "\n".join(lines)
 
 

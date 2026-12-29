@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis import valuation_fees
 from scripts.analysis.belief_gap import load_analysis_universe
 from scripts.analysis.daily_bars import completed_closes, journal_window
 from scripts.analysis.factor_attribution import (
@@ -32,7 +33,8 @@ from scripts.analysis.factor_attribution import (
     load_or_fetch_factors,
     load_portfolio_monthly_returns,
 )
-from scripts.analysis.valuation_outcomes import _session
+from scripts.analysis.valuation_replay import _hash
+from scripts.utils.market_sessions import is_session, session_on_or_after
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -162,6 +164,11 @@ def load_transactions_for_attribution(
                     "side": side,
                     "adjustedPrice": adj_price,
                     "decisionId": decision_id,
+                    "payment": (
+                        valuation_fees._payment(row)
+                        if (row.get("Fee") or "").strip() and row.get("Quantity")
+                        else None
+                    ),
                 }
             )
     rows.sort(key=lambda r: (r["tradeDate"], r["ticker"], r["side"]))
@@ -194,7 +201,7 @@ def _collect_journal_index(
             action = str(entry.get("action") or "").strip().upper()
             if dt is None or not action or (cutoff is not None and dt > cutoff):
                 continue
-            jid = str(entry.get("decision_id") or "").strip() or f"{sym}:{dt.isoformat()}:{action}"
+            jid = str(entry.get("decision_id") or "").strip() or None
             rec = {
                 "decisionId": jid,
                 "ticker": sym,
@@ -206,9 +213,10 @@ def _collect_journal_index(
                 "thesisCommit": entry.get("thesis_commit"),
                 "artifactPath": entry.get("artifact_path"),
             }
-            if jid in by_id:
-                ambiguous.add(jid)
-            by_id[jid] = rec
+            if jid:
+                if jid in by_id:
+                    ambiguous.add(jid)
+                by_id[jid] = rec
             by_ticker.setdefault(sym, []).append(rec)
     for jid in ambiguous:
         del by_id[jid]
@@ -270,21 +278,66 @@ def _matched_returns(
 ) -> tuple[float | None, float | None, datetime.date | None]:
     """Compare matched closes over a fixed horizon. Selling reallocates to VT."""
     start = fill["tradeDate"]
-    if (
-        start.year < 2022
-        or _session(start) != start
-        or start not in prices
-        or start not in benchmark
-    ):
+    if start.year < 2018 or not is_session(start):
         return None, None, None
-    end = _session(start + datetime.timedelta(days=365))
-    if end not in prices or end not in benchmark:
+    end = session_on_or_after(start + datetime.timedelta(days=365))
+    if any(d not in prices or d not in benchmark for d in (start, end)):
         return None, None, None
     asset_return = prices[end] / prices[start] - 1.0
     benchmark_return = benchmark[end] / benchmark[start] - 1.0
     if fill["side"] == "Buy":
         return asset_return, benchmark_return, end
     return benchmark_return, asset_return, end
+
+
+def _registered(daily: Path, through: datetime.date, ticker: str | None) -> dict[str, Any]:
+    """Recover explicit decisions even when an issuer has left the live universe."""
+    records: dict[str, Any] = {}
+    for path in sorted(daily.glob("*.json")):
+        day = datetime.date.fromisoformat(path.stem)
+        if day > through:
+            continue
+        saved = json.loads(path.read_text())
+        snap = saved["snapshot"]
+        registered_at = datetime.datetime.fromisoformat(snap["registeredAt"])
+        if (
+            _hash(snap) != saved["digest"]
+            or registered_at.utcoffset() != datetime.timedelta(0)
+            or registered_at.date() != day
+        ):
+            raise ValueError("Invalid daily decision record")
+        board = snap.get("decisionBoard", {})
+        for key, item in board.get("decisions", {}).items():
+            symbol = item["ticker"]
+            if ticker and ticker.strip().upper() != symbol:
+                continue
+            if key in records:
+                raise ValueError("Reused frozen decision ID")
+            records[key] = {
+                **item,
+                "date": day,
+                "decisionId": key,
+                "side": _journal_direction(item["action"]),
+                "snapshotDigest": saved["digest"],
+                "recommendation": board["recommendations"][symbol],
+            }
+    return records
+
+
+def _parents(rows: list[dict[str, Any]], payments: dict[str, list[Any]]) -> list[dict[str, Any]]:
+    decisions: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if row["matchedBy"] == "explicit":
+            decisions.setdefault(row["decisionId"], dict(row))
+    for key, record in decisions.items():
+        fees = payments[key]
+        record["fillCount"] = len(fees)
+        record["feeBps"] = (
+            None
+            if None in fees
+            else 10000 * math.fsum(p[1] for p in fees) / math.fsum(p[0] for p in fees)
+        )
+    return list(decisions.values())
 
 
 def _summarize_fill_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -354,6 +407,7 @@ def _evaluate_sizing_discipline(
                 }
             )
     return {
+        "basis": "From next session to latest available, 13 and 26 weeks and 365 days. Price only.",
         "trimOrExitCount": sum(1 for r in rows if r["classification"] == "trim_or_exit"),
         "capOverrideCount": sum(1 for r in rows if r["classification"] == "cap_override"),
         "events": rows,
@@ -368,7 +422,7 @@ def _load_offline_factor_context(
     if not perf_path.is_file() or not factors_csv.is_file():
         return None
     try:
-        port_m = load_portfolio_monthly_returns(perf_path, series_key="^LZ")
+        port_m = load_portfolio_monthly_returns(perf_path, series_key="^LZ", as_of=cutoff)
         port_m = port_m.loc[port_m.index < cutoff.strftime("%Y-%m")]
         factors_df = load_or_fetch_factors(
             cache_dir=DEFAULT_CACHE_DIR, offline=True, factors_csv=factors_csv
@@ -401,16 +455,23 @@ def analyze_decision_attribution(
     perf_path: Path | None = None,
     ticker: str | None = None,
     as_of: datetime.date | None = None,
+    daily: Path | None = None,
 ) -> dict[str, Any]:
     """Join transactions, decision_journal entries, VT benchmarks, and offline FKP factors."""
-    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
     fund_file = root_data_dir / "fund_data.json"
     holdings_file = root_data_dir / "holdings_details.json"
     configs, _fund_data, _holdings = load_analysis_universe(
         analysis_dir, fund_file=fund_file, holdings_file=holdings_file
     )
-    tracked_symbols = set(configs)
-    splits_map = load_splits_map(root_data_dir / "split_history.csv")
+    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
+    registered = _registered(
+        daily or root_data_dir.parent / ".agents/state/valuation_learning/daily", cutoff, ticker
+    )
+    tracked_symbols = set(configs) | {r["ticker"] for r in registered.values()}
+    splits_map = {
+        sym: [(d, r) for d, r in values if d <= cutoff]
+        for sym, values in load_splits_map(root_data_dir / "split_history.csv").items()
+    }
     fills = load_transactions_for_attribution(
         root_data_dir / "transactions.csv",
         splits_map,
@@ -418,6 +479,8 @@ def analyze_decision_attribution(
         ticker_filter=ticker,
     )
     by_id, by_ticker = _collect_journal_index(configs, cutoff)
+    by_id.update(registered)
+    payments: dict[str, list[Any]] = {}
 
     hist_prices = _load_json_dict(root_data_dir / "historical_prices.json")
     vt_points = {d: p for d, p in _sorted_price_points(hist_prices.get("VT")) if d <= cutoff}
@@ -436,6 +499,8 @@ def analyze_decision_attribution(
         excess_vs_vt = fill_ret - vt_ret if fill_ret is not None and vt_ret is not None else None
 
         decision, matched_by = _match_fill_to_decision(fill, by_id, by_ticker)
+        if decision and matched_by == "explicit":
+            payments.setdefault(decision["decisionId"], []).append(fill["payment"])
         joined_rows.append(
             {
                 "ticker": sym,
@@ -460,12 +525,8 @@ def analyze_decision_attribution(
         sub = [r for r in joined_rows if r["matchedBy"] == mode]
         by_match_mode[mode] = _summarize_fill_group(sub)
 
-    # A parent decision contributes one observation at its first execution.
-    decisions: dict[str, dict[str, Any]] = {}
-    for row in joined_rows:
-        if row["matchedBy"] == "explicit":
-            decisions.setdefault(row["decisionId"], row)
-    parents = list(decisions.values())
+    parents = _parents(joined_rows, payments)
+    frozen = [row for row in parents if row["decisionId"] in registered]
     by_sym: dict[str, dict[str, Any]] = {}
     for sym in sorted({r["ticker"] for r in parents}):
         by_sym[sym] = _summarize_fill_group([r for r in parents if r["ticker"] == sym])
@@ -473,16 +534,30 @@ def analyze_decision_attribution(
     resolved_perf = (
         perf_path if perf_path is not None else root_data_dir / "output" / "performance_series.json"
     )
-    if not resolved_perf.is_file() and perf_path is None:
+    if not resolved_perf.is_file() and perf_path is None and root_data_dir == DEFAULT_ROOT_DATA_DIR:
         resolved_perf = DEFAULT_PERF_PATH
 
     return {
         "asOf": cutoff.isoformat(),
         "tickerFilter": ticker.strip().upper() if ticker else None,
         "summary": _summarize_fill_group(parents),
+        "parents": parents,
+        "prospective": {
+            "registered": len(registered),
+            "unexecuted": sorted(set(registered) - {row["decisionId"] for row in frozen}),
+            "summary": _summarize_fill_group(frozen),
+            "evidence": {
+                k: {
+                    "digest": v["snapshotDigest"],
+                    "recommendation": v["recommendation"],
+                    "overrideReason": v["overrideReason"],
+                }
+                for k, v in registered.items()
+            },
+        },
         "trackedFillCount": len(joined_rows),
         "returnBasis": "365-day matched historical closes, first explicit fill per decision, sells switch to VT",
-        "scope": "Currently tracked securities only. Excludes execution costs and unlinked trades from headline.",
+        "scope": "Tracked or frozen issuers. Explicit links measure selection at matched closes before costs. Prospective counts require a pre-trade daily snapshot.",
         "byMatchMode": by_match_mode,
         "byTicker": by_sym,
         "sizingDiscipline": _evaluate_sizing_discipline(
@@ -511,6 +586,8 @@ def format_decision_attribution(report: dict[str, Any]) -> str:
         f"=== Decision -> Trade -> Factor Attribution [{scope}] ===",
         f"Tracked fills={report['trackedFillCount']} | {report['returnBasis']}",
         report["scope"],
+        f"Frozen before execution={report['prospective']['summary']['count']} | "
+        f"unexecuted={len(report['prospective']['unexecuted'])}",
         (
             f"Decisions: count={s['count']} (scored={s['scoredCount']}) | "
             f"avgSelected={_fmt_pct(s['avgSelectedReturn'], signed=True)} vs "

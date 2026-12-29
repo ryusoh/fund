@@ -15,6 +15,7 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
+import { sessionReturns } from '../../sessionReturns.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
@@ -77,33 +78,9 @@ function enforceSingleBenchmarkRule() {
 
 function computeDailyReturnsForKey(key, points, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-    const returns = [];
-    let prevVal =
-        points.length > 0
-            ? convertBetweenCurrencies(
-                  Number(points[0].value),
-                  sourceCurrency,
-                  points[0].date,
-                  selectedCurrency
-              )
-            : 0;
-    for (let j = 1; j < points.length; j++) {
-        const endVal = convertBetweenCurrencies(
-            Number(points[j].value),
-            sourceCurrency,
-            points[j].date,
-            selectedCurrency
-        );
-        if (prevVal !== 0) {
-            returns.push({
-                date: points[j].date,
-                time: parseLocalDate(points[j].date).getTime(),
-                val: endVal / prevVal - 1,
-            });
-        }
-        prevVal = endVal;
-    }
-    return returns;
+    return sessionReturns(points, (value, date) =>
+        convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+    );
 }
 
 function getCachedDailyReturns(key, performanceSeries, selectedCurrency, fxRef) {
@@ -118,6 +95,9 @@ function computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize) {
 
     // Master timeline from market returns
     for (let i = windowSize - 1; i < marketReturns.length; i++) {
+        if (marketReturns[i].run < windowSize) {
+            continue;
+        }
         if (key === MARKET_REF) {
             betaData.push({ date: marketReturns[i].date, value: 1.0 });
             continue;
@@ -135,12 +115,12 @@ function computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize) {
             const aVal = assetReturnMap.get(mR.date);
             if (aVal !== undefined) {
                 n++;
-                mSum += mR.val;
+                mSum += mR.value;
                 aSum += aVal;
             }
         }
 
-        if (n < windowSize * 0.8) {
+        if (n < windowSize) {
             continue;
         }
 
@@ -155,13 +135,16 @@ function computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize) {
             const mR = marketReturns[j];
             const aVal = assetReturnMap.get(mR.date);
             if (aVal !== undefined) {
-                const mDiff = mR.val - mMean;
+                const mDiff = mR.value - mMean;
                 cov += (aVal - aMean) * mDiff;
                 mVar += mDiff * mDiff;
             }
         }
 
-        const beta = mVar < 1e-12 ? 0 : cov / mVar;
+        if (mVar < 1e-12) {
+            continue;
+        }
+        const beta = cov / mVar;
         betaData.push({
             date: marketReturns[i].date,
             value: beta,
@@ -201,7 +184,7 @@ function buildVisibleBetaSeries(
                 const assetReturnMap = new Map();
                 for (let i = 0; i < assetReturns.length; i++) {
                     const r = assetReturns[i];
-                    assetReturnMap.set(r.date, r.val);
+                    assetReturnMap.set(r.date, r.value);
                 }
                 return computeAssetBetaData(key, marketReturns, assetReturnMap, BETA_WINDOW_SIZE);
             },
