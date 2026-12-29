@@ -22,6 +22,10 @@ jobs:
             - uses: actions/setup-python@v7
               with:
                   python-version: '3.12'
+                  cache: 'pip'
+                  cache-dependency-path: requirements.txt
+            - name: Install audit dependencies
+              run: python -m pip install -r requirements.txt
             - name: Run quarterly gate-recalibration and decision-attribution audits
               run: |
                   python -m scripts.analysis.audit_gates > /tmp/audit_gates.txt

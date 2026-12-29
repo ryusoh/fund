@@ -251,7 +251,8 @@ async function mergeYieldDividends(
         contributionSource,
         yieldData,
         selectedCurrency,
-        activeTickers
+        activeTickers,
+        filtersActive ? filteredTransactions : transactionState.allTransactions
     );
 }
 
@@ -287,7 +288,8 @@ function prepareBalanceSource(balanceCtx) {
         ? buildFilteredBalanceSeries(
               filteredTransactions,
               balanceCtx.historicalPrices,
-              transactionState.splitHistory
+              transactionState.splitHistory,
+              { settledOnly: true }
           )
         : currencyPortfolioSeries;
     const balanceSource = convertBalanceSourceCurrency(

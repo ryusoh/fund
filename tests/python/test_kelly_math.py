@@ -185,12 +185,32 @@ def test_residual_volatility_decomposition_and_guards() -> None:
     states = [(0.5, 0.25), (0.5, -0.05)]  # mean = 0.10, std = 0.15
     scen_sig = compute_scenario_volatility(states)
     assert scen_sig == pytest.approx(0.15, abs=1e-12)
-    assert compute_residual_volatility(0.25, states) == pytest.approx(0.20, abs=1e-12)
+    scale = math.sqrt((1.25**2 + 0.95**2) / 2)
+    assert compute_residual_volatility(0.25, states) == pytest.approx(0.20 / scale, abs=1e-12)
     assert compute_residual_volatility(0.10, states) == pytest.approx(0.0, abs=1e-12)
     assert compute_residual_volatility(None, states) is None
     assert compute_residual_volatility(-0.1, states) is None
     assert compute_scenario_volatility([]) is None
     assert compute_scenario_volatility([(0.5, 0.1)]) is None
+    assert compute_residual_volatility(0.3, []) is None
+    assert compute_residual_volatility(51.0, states) is None
+
+
+@pytest.mark.parametrize("sigma", [0.1, 0.55, 1.35, 2.5])
+def test_expanded_states_preserve_the_mean_and_total_risk_budget(sigma: float) -> None:
+    states = [(0.2, 0.65), (0.5, 0.12), (0.3, -0.32)]
+    residual = compute_residual_volatility(sigma, states)
+    assert residual is not None
+    expanded = _expand_gh7_states(states, residual)
+    assert expanded
+    mean = sum(p * r for p, r in states)
+    floor = math.sqrt(sum(p * (r - mean) ** 2 for p, r in states))
+    assert sum(p for p, _ in expanded) == pytest.approx(1.0, abs=1e-12)
+    assert sum(p * r for p, r in expanded) == pytest.approx(mean, abs=1e-12)
+    assert sum(p * (r - mean) ** 2 for p, r in expanded) == pytest.approx(
+        max(floor, sigma) ** 2, abs=1e-11
+    )
+    assert all(r > -1 for _, r in expanded)
 
 
 def test_gh7_matches_arithmetic_variance_and_rejects_excessive_sigma() -> None:
@@ -203,4 +223,7 @@ def test_gh7_matches_arithmetic_variance_and_rejects_excessive_sigma() -> None:
     # Variance-matched lognormal quadrature reproduces sigma^2 rather than exp(sigma^2) - 1
     assert var_ret == pytest.approx(sigma**2, rel=0.02)
     assert solve_gh7_kelly([(1.0, 0.1)], 51.0) is None
+    assert solve_gh7_kelly([(1.0, 0.1)], 50.0) is None
+    assert solve_gh7_kelly([(1.0, 1e-160)], 0.5, 0.0) == 0
+    assert solve_gh7_kelly([(1.0, 0.04)], 0.5, 0.04) == 0
     assert solve_brb_kelly([(1.0, 0.1)], 51.0) is None

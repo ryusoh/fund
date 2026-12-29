@@ -105,6 +105,28 @@ def _extract_prob_and_outcome(pred: dict[str, Any]) -> tuple[float, float]:
     return p_val, outcome
 
 
+def _grouped_losses(
+    resolved: list[dict[str, Any]],
+) -> tuple[int, int, float | None, float | None, float | None]:
+    """Give every declared group equal weight. Ungrouped forecasts each have one vote."""
+    groups: dict[tuple[str, str], list[tuple[float, float, float]]] = {}
+    for i, pred in enumerate(resolved):
+        group = pred.get("independenceGroup")
+        key = ("group", str(group)) if group else ("single", str(i))
+        prob, outcome = _extract_prob_and_outcome(pred)
+        error = prob - outcome
+        groups.setdefault(key, []).append((error**2, error, outcome))
+
+    def mean(column: int) -> float | None:
+        if not groups:
+            return None
+        return statistics.fmean(
+            statistics.fmean(row[column] for row in rows) for rows in groups.values()
+        )
+
+    return len(groups), sum(k[0] == "single" for k in groups), mean(0), mean(1), mean(2)
+
+
 def compute_brier_summary(
     predictions: list[Any],
     *,
@@ -120,35 +142,24 @@ def compute_brier_summary(
     resolved = _resolved_predictions(
         predictions, include_checkpoints=include_checkpoints, as_of=as_of
     )
-    count = len(resolved)
-    if count == 0:
-        return {
-            "count": 0,
-            "brierScore": None,
-            "brierSkillScore": None,
-            "meanBias": None,
-            "eventRate": None,
-            "lowSample": True,
-        }
-
-    sum_sq = 0.0
-    sum_err = 0.0
-    sum_out = 0.0
-    for pred in resolved:
-        prob, outcome = _extract_prob_and_outcome(pred)
-        err = prob - outcome
-        sum_sq += err * err
-        sum_err += err
-        sum_out += outcome
-
-    brier = sum_sq / count
+    n, ungrouped, brier, bias, outcome = _grouped_losses(resolved)
+    # Hoeffding bound for the mean of independent [0,1] group losses.
+    interval = None
+    if brier is not None:
+        radius = math.sqrt(math.log(2 / 0.05) / (2 * n))
+        interval = [max(0.0, brier - radius), min(1.0, brier + radius)]
     return {
-        "count": count,
-        "brierScore": round(brier, 4),
-        "brierSkillScore": round(1.0 - (brier / BASELINE_COIN_FLIP_BRIER), 4),
-        "meanBias": round(sum_err / count, 4),
-        "eventRate": round(sum_out / count, 4),
-        "lowSample": count < low_n_threshold,
+        "count": len(resolved),
+        "independentGroups": n,
+        "ungroupedCount": ungrouped,
+        "brierScore": round(brier, 4) if brier is not None else None,
+        "brier95IfIndependent": interval,
+        "brierSkillScore": (
+            round(1.0 - brier / BASELINE_COIN_FLIP_BRIER, 4) if brier is not None else None
+        ),
+        "meanBias": round(bias, 4) if bias is not None else None,
+        "eventRate": round(outcome, 4) if outcome is not None else None,
+        "lowSample": n < low_n_threshold,
     }
 
 
@@ -156,33 +167,18 @@ def compute_calibration_buckets(resolved: list[dict[str, Any]]) -> list[dict[str
     """Group resolved predictions into probability buckets for reliability diagnostics."""
     buckets: list[dict[str, Any]] = []
     for label, lo, hi in CALIBRATION_BINS:
-        items = [
-            _extract_prob_and_outcome(p)
-            for p in resolved
-            if lo <= _extract_prob_and_outcome(p)[0] < hi
-        ]
-        n = len(items)
-        if n == 0:
-            buckets.append(
-                {
-                    "bucket": label,
-                    "count": 0,
-                    "avgPredicted": None,
-                    "actualRate": None,
-                    "brierScore": None,
-                }
-            )
-            continue
-        avg_p = sum(p for p, _o in items) / n
-        actual = sum(o for _p, o in items) / n
-        brier = sum((p - o) ** 2 for p, o in items) / n
+        items = [p for p in resolved if lo <= _extract_prob_and_outcome(p)[0] < hi]
+        n, _, brier, bias, actual = _grouped_losses(items)
         buckets.append(
             {
                 "bucket": label,
-                "count": n,
-                "avgPredicted": round(avg_p, 4),
-                "actualRate": round(actual, 4),
-                "brierScore": round(brier, 4),
+                "count": len(items),
+                "independentGroups": n,
+                "avgPredicted": (
+                    round(actual + bias, 4) if actual is not None and bias is not None else None
+                ),
+                "actualRate": round(actual, 4) if actual is not None else None,
+                "brierScore": round(brier, 4) if brier is not None else None,
             }
         )
     return buckets
@@ -362,20 +358,23 @@ def build_calibration_report(
     driver_audits: list[dict[str, Any]] = []
 
     excluded = 0
-    surprises: list[float] = []
     for sym in symbols:
         cfg = configs.get(sym)
         if not isinstance(cfg, dict):
             continue
         raw_preds = cfg.get("predictions") or []
-        preds = [p for p in raw_preds if isinstance(p, dict)]
+        preds = [
+            p
+            for p in raw_preds
+            if isinstance(p, dict)
+            and (_iso_day(p.get("registered_date")) or datetime.date.min) <= today
+        ]
         raw_manual = _manual_predictions(preds)
         ckpt_preds = [p for p in preds if is_checkpoint_prediction(p)]
         manual_preds = _resolved_predictions(raw_manual, as_of=today)
         unverified = sum(p.get("resolved") is True for p in raw_manual) - len(manual_preds)
         excluded += unverified
         signed = signed_surprises(manual_preds, as_of=today)
-        surprises.extend(signed)
         all_predictions.extend(manual_preds)
         all_checkpoints.extend(ckpt_preds)
         summary = compute_brier_summary(
@@ -426,7 +425,9 @@ def build_calibration_report(
         "asOf": today.isoformat(),
         "tickerFilter": ticker.upper() if ticker else None,
         "portfolio": portfolio_summary,
-        "directional": directional_summary(surprises, PORTFOLIO_LOW_N_THRESHOLD),
+        "directional": directional_summary(
+            signed_surprises(all_predictions, as_of=today), PORTFOLIO_LOW_N_THRESHOLD
+        ),
         "excludedResolutions": excluded,
         "checkpointSummary": checkpoint_summary,
         "buckets": buckets,
@@ -451,7 +452,7 @@ def format_calibration_report(report: dict[str, Any]) -> str:
     """Format a human-readable calibration and post-mortem report."""
     port = report["portfolio"]
     low_note = (
-        f" [low-N: {port['count']} < {PORTFOLIO_LOW_N_THRESHOLD} resolved]"
+        f" [low-N: {port['independentGroups']} < {PORTFOLIO_LOW_N_THRESHOLD} resolved groups]"
         if port["lowSample"]
         else ""
     )
@@ -468,6 +469,8 @@ def format_calibration_report(report: dict[str, Any]) -> str:
             f"Bias={_fmt_pct(port['meanBias'], signed=True)} | "
             f"EventRate={_fmt_pct(port['eventRate'])}{low_note}"
         ),
+        f"Equal-weight groups={port['independentGroups']} (ungrouped forecasts={port['ungroupedCount']}) "
+        f"95% Brier bounds assuming independence={port['brier95IfIndependent']}",
         f"Excluded manual resolutions (unverified, invalid or after cutoff): {report['excludedResolutions']}",
         ckpt_line,
         "",

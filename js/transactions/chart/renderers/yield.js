@@ -157,7 +157,7 @@ function computeYieldTimesAndExtents(filteredData, filterFrom) {
 }
 
 function computeYieldRanges(filteredData, selectedCurrency) {
-    // Y-Axis 1: Forward Yield (%), Y-Axis 2: TTM Income
+    // Y-Axis 1: Indicated Yield (%), Y-Axis 2: Gross Income (365d)
     // Bolt: Use explicit O(N) loop instead of chained .map() and Math.max(...spread) to eliminate GC overhead and avoid call stack limits
     const yields = [];
     const incomes = [];
@@ -347,7 +347,7 @@ function buildYieldInteractionSeries(
     const yieldSeries = {
         key: 'Yield',
         name: 'Yield',
-        label: 'Forward Yield',
+        label: 'Indicated Yield',
         color: gradientStops[1],
         points: yieldCoords,
         yScale,
@@ -358,7 +358,7 @@ function buildYieldInteractionSeries(
     const incomeSeries = {
         key: 'Income',
         name: 'Income',
-        label: 'TTM Income',
+        label: 'Gross Income (365d)',
         color: colors.portfolio || '#7a7a7a',
         points: incomePoints,
         yScale: y2Scale,
@@ -566,7 +566,7 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
     const monoFont =
         'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 
-    // 1. Draw Secondary Y-Axis (Right) for TTM Income
+    // 1. Draw Secondary Y-Axis (Right) for Gross Income (365d)
     // Use the same vertical positions as the left axis for alignment
     drawYieldSecondaryAxis(
         ctx,
@@ -581,7 +581,7 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
         monoFont
     );
 
-    // 2. Draw TTM Income Bars (Background)
+    // 2. Draw Gross Income (365d) Bars (Background)
     drawIncomeBars(
         ctx,
         filteredData,
@@ -594,7 +594,7 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
         (colors.portfolio || '#7a7a7a') + '44'
     );
 
-    // 3. Draw Forward Yield Line
+    // 3. Draw Indicated Yield Line
     const yieldColor = colors.contribution || '#b3b3b3';
     const gradientStops = BENCHMARK_GRADIENTS['^LZ'] || [yieldColor, yieldColor];
 

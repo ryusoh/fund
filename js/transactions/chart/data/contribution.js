@@ -5,6 +5,7 @@ import { parseLocalDate, createTimeInterpolator } from '../helpers.js';
 
 const contributionSeriesCache = new WeakMap();
 const filteredBalanceSeriesCache = new WeakMap();
+const settledBalanceSeriesCache = new WeakMap();
 
 // Format a Date as YYYY-MM-DD using LOCAL calendar components. Never use
 // toISOString() for day keys derived from local-midnight dates: in UTC+
@@ -129,12 +130,9 @@ function _insertPaddingIfNeeded(series, cumulativeAmount, prevDateStr, currentDa
     // eslint-disable-next-line no-restricted-syntax -- UTC-domain (see above)
     if (prevDate.toISOString().split('T')[0] !== currentDate.toISOString().split('T')[0]) {
         const intermediateDate = new Date(currentDate);
-        intermediateDate.setDate(intermediateDate.getDate() - 1);
+        intermediateDate.setUTCDate(intermediateDate.getUTCDate() - 1);
 
         // Only add padding if there is actually a gap > 1 day
-        const prevPlusOne = new Date(prevDate);
-        prevPlusOne.setDate(prevPlusOne.getDate() + 1);
-
         if (intermediateDate > prevDate) {
             series.push({
                 // eslint-disable-next-line no-restricted-syntax -- UTC-domain (see above)
@@ -229,7 +227,7 @@ function _addSyntheticStart(series) {
     const firstDate = _shouldAddSyntheticStart(firstActual, epsilon);
     if (firstDate) {
         const syntheticDate = new Date(firstDate);
-        syntheticDate.setDate(syntheticDate.getDate() - 1);
+        syntheticDate.setUTCDate(syntheticDate.getUTCDate() - 1);
         // eslint-disable-next-line no-restricted-syntax -- UTC-domain: tradeDate is a normalized YYYY-MM-DD string, parsed as UTC midnight
         const syntheticDateStr = syntheticDate.toISOString().split('T')[0];
         const existing = series.find((point) => point.tradeDate === syntheticDateStr);
@@ -321,7 +319,7 @@ function getPriceFromHistoricalData(historicalPrices, symbol, dateStr) {
         return null;
     }
     for (let i = 0; i < 10; i += 1) {
-        fallbackDate.setDate(fallbackDate.getDate() - 1);
+        fallbackDate.setUTCDate(fallbackDate.getUTCDate() - 1);
         // eslint-disable-next-line no-restricted-syntax -- UTC-domain: dateStr is a YYYY-MM-DD string, parsed as UTC midnight
         const priorStr = fallbackDate.toISOString().split('T')[0];
         if (priceSeries[priorStr] !== undefined) {
@@ -331,14 +329,39 @@ function getPriceFromHistoricalData(historicalPrices, symbol, dateStr) {
     return null;
 }
 
-export function buildFilteredBalanceSeries(transactions, historicalPrices, splitHistory) {
+// The sparse ledger has one split-only price per held calendar day.
+// A filter that leaves an unexplained short or an incomplete basket has no
+// verifiable equity value after that date.
+function settledValue(holdings, prices, splits, day) {
+    let total = 0;
+    for (const [symbol, quantity] of holdings) {
+        const shares = quantity * getSplitAdjustment(splits, symbol, day);
+        if (Math.abs(shares) <= 0.01) {
+            continue;
+        }
+        const close = prices?.[symbol]?.[day];
+        if (shares < 0 || !Number.isFinite(shares) || !Number.isFinite(close) || close <= 0) {
+            return null;
+        }
+        total += shares * close;
+    }
+    return total;
+}
+
+export function buildFilteredBalanceSeries(
+    transactions,
+    historicalPrices,
+    splitHistory,
+    { settledOnly = false } = {}
+) {
     if (!Array.isArray(transactions) || transactions.length === 0) {
         return [];
     }
 
     // Identity-based cache: same (transactions, historicalPrices, splitHistory)
     // objects return the same computed series.
-    const cachedSeries = _getFromBalanceCache(filteredBalanceSeriesCache, transactions, historicalPrices, splitHistory);
+    const cache = settledOnly ? settledBalanceSeriesCache : filteredBalanceSeriesCache;
+    const cachedSeries = _getFromBalanceCache(cache, transactions, historicalPrices, splitHistory);
     if (cachedSeries) {
         return cachedSeries;
     }
@@ -368,8 +391,17 @@ export function buildFilteredBalanceSeries(transactions, historicalPrices, split
     today.setHours(0, 0, 0, 0);
     const lastDate = today > lastTransactionDate ? today : lastTransactionDate;
 
-    const splitsByDate = _prepareSplitsByDate(splitHistory, parseLocalDate, toLocalISODate, normalizeSymbolForPricing);
-    const transactionsByDate = _prepareTransactionsByDate(sortedTransactions, parseLocalDate, toLocalISODate);
+    const splitsByDate = _prepareSplitsByDate(
+        splitHistory,
+        parseLocalDate,
+        toLocalISODate,
+        normalizeSymbolForPricing
+    );
+    const transactionsByDate = _prepareTransactionsByDate(
+        sortedTransactions,
+        parseLocalDate,
+        toLocalISODate
+    );
 
     const holdings = new Map();
     const lastKnownPrices = new Map(); // Track last known price from transactions
@@ -383,9 +415,30 @@ export function buildFilteredBalanceSeries(transactions, historicalPrices, split
         const dateStr = toLocalISODate(iterDate);
 
         _processDailySplits(splitsByDate.get(dateStr), holdings, lastKnownPrices);
-        _processDailyTransactions(transactionsByDate.get(dateStr) || [], holdings, lastKnownPrices, normalizeSymbolForPricing);
+        _processDailyTransactions(
+            transactionsByDate.get(dateStr) || [],
+            holdings,
+            lastKnownPrices,
+            normalizeSymbolForPricing
+        );
 
-        const totalValue = _calculateDailyValue(holdings, historicalPrices, splitHistory, dateStr, lastKnownPrices, getPriceFromHistoricalData, getSplitAdjustment);
+        const totalValue = settledOnly
+            ? settledValue(holdings, historicalPrices, splitHistory, dateStr)
+            : _calculateDailyValue(
+                  holdings,
+                  historicalPrices,
+                  splitHistory,
+                  dateStr,
+                  lastKnownPrices,
+                  getPriceFromHistoricalData,
+                  getSplitAdjustment
+              );
+        if (totalValue === null) {
+            if (series.length <= 1) {
+                return [];
+            }
+            break;
+        }
 
         series.push({ date: dateStr, value: totalValue });
         iterDate.setDate(iterDate.getDate() + 1);
@@ -393,7 +446,7 @@ export function buildFilteredBalanceSeries(transactions, historicalPrices, split
 
     _adjustSyntheticStartForBalance(series);
 
-    _setInBalanceCache(filteredBalanceSeriesCache, transactions, historicalPrices, splitHistory, series);
+    _setInBalanceCache(cache, transactions, historicalPrices, splitHistory, series);
 
     return series;
 }
@@ -522,17 +575,18 @@ export function _mergeDividendMapIntoSeries(contributionSeries, dividendMap, cur
 
         if (seriesMap.has(dateStr)) {
             const idx = seriesMap.get(dateStr);
-            merged[idx].sellVolume = (merged[idx].sellVolume || 0) + convertedDividend;
+            const volume = convertedDividend < 0 ? 'buyVolume' : 'sellVolume';
+            merged[idx][volume] = (merged[idx][volume] || 0) + Math.abs(convertedDividend);
             merged[idx].netAmount = (merged[idx].netAmount || 0) - convertedDividend;
         } else {
             merged.push({
                 tradeDate: dateStr,
                 amount: 0,
                 value: 0,
-                orderType: 'sell',
+                orderType: convertedDividend < 0 ? 'buy' : 'sell',
                 netAmount: -convertedDividend,
-                buyVolume: 0,
-                sellVolume: convertedDividend,
+                buyVolume: Math.max(0, -convertedDividend),
+                sellVolume: Math.max(0, convertedDividend),
             });
         }
     }
@@ -558,24 +612,36 @@ export function _mergeDividendMapIntoSeries(contributionSeries, dividendMap, cur
  * @param {Array|null} yieldData - from yield_data.json [{date, daily_dividend, ...}]
  * @param {string} currency - target currency
  * @param {Array|null} filterTickers - optional array of ticker symbols to filter by
- * @returns {Array} merged series with dividends subtracted
+ * @param {Array} transactions - trades selected for this balance series
+ * @returns {Array} merged series with net cash income subtracted
  */
 export function mergeDividendsIntoContribution(
     contributionSeries,
     yieldData,
     currency,
-    filterTickers = null
+    filterTickers = null,
+    transactions = []
 ) {
-    if (!Array.isArray(yieldData) || yieldData.length === 0) {
-        return contributionSeries;
+    const dividendMap = _buildDividendMap(Array.isArray(yieldData) ? yieldData : [], filterTickers);
+    for (const trade of transactions) {
+        if (Number.isFinite(trade.internalCash) && trade.internalCash !== 0) {
+            const date = parseLocalDate(trade.tradeDate);
+            if (date) {
+                const day = toLocalISODate(date);
+                dividendMap.set(day, (dividendMap.get(day) || 0) + trade.internalCash);
+            }
+        }
     }
-
-    const dividendMap = _buildDividendMap(yieldData, filterTickers);
     if (dividendMap.size === 0) {
         return contributionSeries;
     }
 
-    return _mergeDividendMapIntoSeries(contributionSeries, dividendMap, currency, convertValueToCurrency);
+    return _mergeDividendMapIntoSeries(
+        contributionSeries,
+        dividendMap,
+        currency,
+        convertValueToCurrency
+    );
 }
 
 export function _getFromBalanceCache(filteredBalanceSeriesCache, transactions, historicalPrices, splitHistory) {

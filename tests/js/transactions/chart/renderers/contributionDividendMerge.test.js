@@ -138,7 +138,9 @@ jest.mock('../../../../../js/transactions/chart/renderers/contributionComponents
 }));
 
 jest.mock('../../../../../js/transactions/chart/helpers.js', () => {
-    const actual = jest.requireActual('../../../../../js/transactions/chart/helpers.js');
+    const actual = /** @type {typeof import('../../../../../js/transactions/chart/helpers.js')} */ (
+        jest.requireActual('../../../../../js/transactions/chart/helpers.js')
+    );
     return {
         ...actual,
         getChartColors: jest.fn(() => ({
@@ -243,7 +245,8 @@ describe('drawContributionChart – dividend merge when yield data is not pre-ca
             expect.any(Array), // contributionSource
             FAKE_YIELD_DATA, // the yield data that was loaded
             'USD', // selectedCurrency
-            ['FSGGX'] // activeTickers from filtered transactions
+            ['FSGGX'],
+            [expect.objectContaining({ security: 'FSGGX' })]
         );
     });
 
@@ -264,8 +267,12 @@ describe('drawContributionChart – dividend merge when yield data is not pre-ca
         expect(mockLoadYieldData).not.toHaveBeenCalled();
 
         // But merge MUST still happen
-        expect(mockMergeDividends).toHaveBeenCalledWith(expect.any(Array), FAKE_YIELD_DATA, 'USD', [
-            'FSGGX',
-        ]);
+        expect(mockMergeDividends).toHaveBeenCalledWith(
+            expect.any(Array),
+            FAKE_YIELD_DATA,
+            'USD',
+            ['FSGGX'],
+            [expect.objectContaining({ security: 'FSGGX' })]
+        );
     });
 });

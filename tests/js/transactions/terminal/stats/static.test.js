@@ -199,6 +199,59 @@ describe('static stats', () => {
             expect(result).toContain('^GSPC');
         });
 
+        it('requires a matching frozen NAV to display investable benchmark estimates', () => {
+            const series = {
+                '^LZ': [
+                    { date: '2026-01-05', value: 1 },
+                    { date: '2026-01-06', value: 1.02 },
+                    { date: '2026-01-07', value: 1.01 },
+                ],
+            };
+            const report = {
+                status: 'ok',
+                primary: 'SPY',
+                end: '2026-01-07',
+                endLevel: 1.01,
+                portfolioAsOf: '2026-01-07',
+                portfolioLevel: 1.01,
+                notes: ['Matched interval includes zero'],
+                relative: { '^LZ': { beta: 0.83, alpha: 0.123, info_ratio: 0.5 } },
+            };
+            const text = buildRatioTextFromSeries(series, null, 'SPY', report);
+            expect(text).toContain('+12.30%');
+            expect(text).toContain('Matched interval includes zero');
+            const live = {
+                '^LZ': [...series['^LZ'], { date: '2026-01-08', value: 99, provisional: true }],
+            };
+            expect(buildRatioTextFromSeries(live, null, 'SPY', report)).toEqual(text);
+            expect(
+                buildRatioTextFromSeries(live, null, 'SPY', {
+                    ...report,
+                    end: '2026-01-08',
+                    endLevel: 99,
+                })
+            ).toContain('withheld');
+            const stale = buildRatioTextFromSeries(series, null, 'SPY', {
+                ...report,
+                endLevel: 1.5,
+            });
+            expect(stale).not.toContain('+12.30%');
+            expect(stale).toContain('withheld');
+            const later = {
+                '^LZ': [...series['^LZ'], { date: '2026-01-08', value: 1.02 }],
+                SPY: series['^LZ'],
+            };
+            const staleTail = buildRatioTextFromSeries(later, null, 'SPY', report);
+            expect(staleTail).not.toContain('+12.30%');
+            expect(staleTail).toContain('withheld');
+            const missing = buildRatioTextFromSeries(series, null, 'SPY', {
+                ...report,
+                relative: {},
+            });
+            expect(missing).not.toContain('+12.30%');
+            expect(missing).toContain('N/A');
+        });
+
         it('returns null from builders when series data is insufficient', () => {
             expect(
                 buildCagrTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
@@ -208,6 +261,35 @@ describe('static stats', () => {
                 buildRatioTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
             ).toBeNull();
         });
+    });
+
+    it('annualizes from each first close and leaves live quotes out of settled tables', () => {
+        const history = {
+            '^LZ': [
+                { date: '2022-01-01', value: 1 },
+                { date: '2023-01-01', value: 1.08 },
+                { date: '2024-01-01', value: 1.1 },
+            ],
+            '^HSI': [
+                { date: '2023-01-01', value: 1 },
+                { date: '2023-04-01', value: 1.06 },
+                { date: '2024-01-01', value: 1.21 },
+            ],
+        };
+        const live = {
+            '^LZ': [...history['^LZ'], { date: '2024-01-02', value: 99, provisional: true }],
+            '^HSI': [
+                ...history['^HSI'].slice(0, -1),
+                { date: '2024-01-01', value: 9, settledValue: 1.21 },
+            ],
+        };
+        expect(buildCagrTextFromSeries(live)).toContain('21.02%');
+        expect(buildCagrTextFromSeries(live)).toContain('^HSI 2023-01-01');
+        expect(buildCagrTextFromSeries(live)).toEqual(buildCagrTextFromSeries(history));
+        expect(buildAnnualReturnTextFromSeries(live)).toEqual(
+            buildAnnualReturnTextFromSeries(history)
+        );
+        expect(buildRatioTextFromSeries(live)).toEqual(buildRatioTextFromSeries(history));
     });
 
     describe('parity with Python-generated output files', () => {
@@ -257,9 +339,10 @@ describe('static stats', () => {
             );
 
             const ratiosExpected = fs.readFileSync('data/output/ratios.txt', 'utf8');
-            expect(parseTableRows(buildRatioTextFromSeries(seriesMap, rfEntries))).toEqual(
-                parseTableRows(ratiosExpected)
-            );
+            const matched = JSON.parse(fs.readFileSync('data/output/capm.json', 'utf8'));
+            expect(
+                parseTableRows(buildRatioTextFromSeries(seriesMap, rfEntries, 'SPY', matched))
+            ).toEqual(parseTableRows(ratiosExpected));
         });
     });
 });

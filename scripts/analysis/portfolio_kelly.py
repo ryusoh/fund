@@ -1,6 +1,6 @@
 """Joint Multi-Asset Busseti-Ryu-Boyd (BRB) Drawdown-Constrained Kelly CLI.
 
-Combines Fermat-Pascal expected CAGRs (`data/analysis/<SYM>.json`) with empirical
+Combines probability-weighted annualized scenario returns (`data/analysis/<SYM>.json`) with empirical
 aligned weekday return distributions (`data/historical_prices.json`) so cross-asset
 correlations and joint crash tails shape portfolio weights across holdings + cash.
 
@@ -33,6 +33,7 @@ from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
     compute_residual_volatility,
+    compute_scenario_volatility,
     is_finite_number,
     solve_gh7_kelly,
 )
@@ -63,7 +64,9 @@ def _brb_lambda(max_drawdown: float, drawdown_tolerance: float) -> float:
     return math.log(float(drawdown_tolerance)) / math.log(1.0 - float(max_drawdown))
 
 
-def _weekday_simple_returns(price_map: Any) -> dict[str, float]:
+def _weekday_simple_returns(
+    price_map: Any, sessions: dict[str, int] | None = None
+) -> dict[str, float]:
     if not isinstance(price_map, dict):
         return {}
     points: list[tuple[str, float]] = []
@@ -77,12 +80,15 @@ def _weekday_simple_returns(price_map: Any) -> dict[str, float]:
             parsed = date.fromisoformat(raw_day[:10])
         except ValueError:
             continue
-        if parsed.weekday() < 5:
+        if parsed.weekday() < 5 and (sessions is None or parsed.isoformat() in sessions):
             points.append((parsed.isoformat(), price))
     points.sort(key=lambda item: item[0])
     returns = {}
     for (day_prev, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False):
-        if np.busday_count(date.fromisoformat(day_prev), date.fromisoformat(day_cur)) != 1:
+        if sessions is not None:
+            if sessions[day_cur] - sessions[day_prev] != 1:
+                continue
+        elif np.busday_count(date.fromisoformat(day_prev), date.fromisoformat(day_cur)) != 1:
             continue
         returns[day_cur] = (price_cur / price_prev) - 1.0
     return returns
@@ -97,12 +103,22 @@ def extract_aligned_daily_returns(
     """Return aligned weekday simple daily returns (M x N) for the requested symbols."""
     if not symbols:
         raise ValueError("At least one symbol is required")
-    per_symbol = {sym: _weekday_simple_returns(historical_prices.get(sym)) for sym in symbols}
+    # The unfilled US market calendar keeps post-holiday returns while rejecting
+    # adjacent quotes that straddle a missing session for any individual asset.
+    reference = historical_prices.get("^GSPC")
+    sessions = None
+    if isinstance(reference, dict) and reference:
+        sessions = {day: i for i, day in enumerate(sorted(reference))}
+    per_symbol = {
+        sym: _weekday_simple_returns(historical_prices.get(sym), sessions) for sym in symbols
+    }
     missing = [sym for sym, series in per_symbol.items() if not series]
     if missing:
         raise ValueError(f"Missing weekday return history for: {', '.join(missing)}")
 
     common_dates = sorted(set.intersection(*(set(per_symbol[sym]) for sym in symbols)))
+    if sessions and common_dates and common_dates[-1] != max(sessions):
+        raise ValueError("Stale joint return window at the US session close")
     if lookback_days > 0:
         common_dates = common_dates[-lookback_days:]
     if len(common_dates) < min_overlap_days:
@@ -244,29 +260,9 @@ def _project_halfspace(vec: np.ndarray, idx_arr: np.ndarray, cap: float) -> np.n
 def _has_cluster_violation(
     vec: np.ndarray,
     indexed_caps: list[tuple[np.ndarray, float]],
-    tol: float = 1e-10,
+    tol: float = 1e-13,
 ) -> bool:
     return any(float(np.sum(vec[idx_arr])) > cap + tol for idx_arr, cap in indexed_caps)
-
-
-def _clamp_feasible_weights(
-    weights: np.ndarray,
-    upper: np.ndarray,
-    indexed: list[tuple[np.ndarray, float]],
-) -> np.ndarray:
-    out: np.ndarray = np.clip(weights, 0.0, upper)
-    for idx_arr, cap in indexed:
-        cluster_sum = float(np.sum(out[idx_arr]))
-        if cluster_sum > cap > 0.0:
-            out[idx_arr] *= cap / cluster_sum
-        elif cluster_sum > 0.0 and cap == 0.0:
-            out[idx_arr] = 0.0
-    risky_sum = float(np.sum(out[:-1]))
-    if risky_sum <= 1.0 and 1.0 - risky_sum <= float(upper[-1]):
-        out[-1] = 1.0 - risky_sum
-        return out
-    total = float(np.sum(out))
-    return out / total if total > 0.0 else out
 
 
 def project_constrained_simplex(
@@ -275,15 +271,23 @@ def project_constrained_simplex(
     cluster_caps: Sequence[tuple[Sequence[int], float]] | None = None,
 ) -> np.ndarray:
     """Project values onto capped simplex intersected with sum_{i in C} b_i <= cap_C."""
+    if not np.isfinite(values).all() or not np.isfinite(upper).all() or (upper < 0).any():
+        raise ValueError("Non-finite weights or invalid position limits")
     proj = project_capped_simplex(values, upper)
     if not cluster_caps:
         return proj
 
-    indexed = [
-        (np.array(idxs, dtype=np.intp), float(cap))
-        for idxs, cap in cluster_caps
-        if idxs and is_finite_number(cap) and float(cap) >= 0.0
-    ]
+    indexed = []
+    for idxs, cap in cluster_caps:
+        if (
+            not is_finite_number(cap)
+            or cap < 0
+            or len(set(idxs)) != len(idxs)
+            or any(i < 0 or i >= values.size for i in idxs)
+        ):
+            raise ValueError("Invalid cluster cap or membership")
+        if len(idxs):
+            indexed.append((np.array(idxs, dtype=np.intp), float(cap)))
     if not indexed or not _has_cluster_violation(proj, indexed):
         return proj
 
@@ -294,25 +298,31 @@ def project_constrained_simplex(
     x = np.array(values, dtype=np.float64)
     p_simplex = np.zeros_like(x)
     p_clusters = [np.zeros_like(x) for _ in indexed]
-    for _ in range(400):
+    for _ in range(1500):
         prev = x.copy()
+        dual_change = 0.0
         for m, (idx_arr, cap) in enumerate(indexed):
             y = x + p_clusters[m]
             x_new = _project_halfspace(y, idx_arr, cap)
+            dual_change = max(dual_change, float(np.max(np.abs(x - x_new))))
             p_clusters[m] = y - x_new
             x = x_new
         y_s = x + p_simplex
         x = project_capped_simplex(y_s, upper)
         p_simplex = y_s - x
-        if float(np.max(np.abs(x - prev))) < 1e-10 and not _has_cluster_violation(x, indexed):
+        if (
+            dual_change < 1e-13
+            and float(np.max(np.abs(x - prev))) < 1e-13
+            and not _has_cluster_violation(x, indexed)
+        ):
             return x
-    return _clamp_feasible_weights(x, upper, indexed)
+    raise ValueError("Cluster projection failed to converge or constraints are infeasible")
 
 
 def brb_moment_portfolio(gross_returns: np.ndarray, weights: np.ndarray, lam: float) -> float:
     """Evaluate E[(r^T b)^(-lam)] safely; returns math.inf on ruin or float overflow."""
     wealth = gross_returns @ weights
-    if np.any(wealth <= 1e-12):
+    if not np.isfinite(wealth).all() or np.any(wealth <= 1e-12):
         return math.inf
     exponents = -float(lam) * np.log(wealth)
     if np.any(exponents > 700.0):
@@ -331,7 +341,10 @@ def _penalized_obj_grad(
         return -math.inf, np.zeros_like(weights)
     log_w = np.log(wealth)
     log_growth = float(np.mean(log_w))
+    # On the unit simplex any constant gradient component cancels. Retaining
+    # it in the spectral step can reduce the step by orders of magnitude.
     grad_l = (gross_returns.T @ (1.0 / wealth)) / float(len(wealth))
+    grad_l -= grad_l.mean()
     if nu == 0.0:
         return log_growth, grad_l
 
@@ -341,6 +354,7 @@ def _penalized_obj_grad(
     tilted = np.exp(exponents)
     moment = float(np.mean(tilted))
     grad_g = (-float(lam) / float(len(wealth))) * (gross_returns.T @ (tilted / wealth))
+    grad_g -= grad_g.mean()
     return log_growth - nu * moment, grad_l - nu * grad_g
 
 
@@ -359,7 +373,8 @@ def _line_search_step(
     while t > 1e-12:
         candidate = project_constrained_simplex(weights + t * grad, upper, cluster_caps)
         cand_val, cand_grad = _penalized_obj_grad(gross_returns, candidate, lam, nu)
-        if cand_val >= val + 1e-4 * float(grad @ (candidate - weights)):
+        required = val + 1e-4 * float(grad @ (candidate - weights))
+        if cand_val >= required - 8 * math.ulp(max(1.0, abs(val))):
             return candidate, cand_val, cand_grad, t
         t *= 0.5
     return weights, val, grad, t
@@ -382,15 +397,21 @@ def solve_penalized_kelly(
     else:
         weights = project_constrained_simplex(np.array(b0, dtype=np.float64), upper, cluster_caps)
 
-    step = 1.0
     val, grad = _penalized_obj_grad(gross_returns, weights, lam, nu)
+    # The simplex directional gap bounds any further gain by concavity.
+    # In a zero-edge market keep cash, avoiding a trade on floating-point noise.
+    if math.isfinite(val) and float(np.max(grad) - grad @ weights) <= 1e-13:
+        return weights
+    # Aim for a small initial move even with near-constant or heavily penalized assets.
+    step = min(1e4, 0.005 / max(float(np.linalg.norm(grad)), 1e-12))
     for _ in range(max_iters):
         next_w, next_val, next_grad, used_t = _line_search_step(
             gross_returns, upper, weights, val, grad, step, lam, nu, cluster_caps
         )
         diff = next_w - weights
         if float(np.linalg.norm(diff)) < 1e-10:
-            return next_w
+            weights, val, grad = next_w, next_val, next_grad
+            break
         grad_diff = next_grad - grad
         denom = float(grad_diff @ grad_diff)
         if denom > 1e-24 and float(diff @ grad_diff) < 0.0:
@@ -398,6 +419,11 @@ def solve_penalized_kelly(
         else:
             step = min(1e4, used_t * 1.5)
         weights, val, grad = next_w, next_val, next_grad
+    # A tiny accepted step or an exhausted iteration budget alone says
+    # nothing about optimality. Check the projected first-order condition.
+    residual = project_constrained_simplex(weights + grad, upper, cluster_caps) - weights
+    if not math.isfinite(val) or np.linalg.norm(residual) > 1e-9 * max(1.0, abs(lam * nu)):
+        raise ValueError("Kelly optimizer did not converge to a stationary allocation")
     return weights
 
 
@@ -410,6 +436,16 @@ def solve_joint_brb_kelly(
 ) -> tuple[np.ndarray, float]:
     """Solve joint BRB drawdown-constrained Kelly weights and dual multiplier nu."""
     lam = _brb_lambda(max_drawdown, drawdown_tolerance)
+    if (
+        gross_returns.ndim != 2
+        or gross_returns.size == 0
+        or gross_returns.shape[1] != len(upper)
+        or not np.isfinite(upper).all()
+        or (upper < 0).any()
+        or not np.isfinite(gross_returns).all()
+        or (gross_returns <= 0).any()
+    ):
+        raise ValueError("Expected finite positive gross return scenarios aligned to caps")
     b_full = solve_penalized_kelly(gross_returns, upper, lam, 0.0, cluster_caps=cluster_caps)
     if brb_moment_portfolio(gross_returns, b_full, lam) <= 1.0:
         return b_full, 0.0
@@ -426,6 +462,8 @@ def solve_joint_brb_kelly(
             gross_returns, upper, lam, nu_hi, b_hi, cluster_caps=cluster_caps
         )
 
+    if brb_moment_portfolio(gross_returns, b_hi, lam) > 1.0:
+        raise ValueError("BRB constraint infeasible or solver failed to find a feasible portfolio")
     b_best = b_hi
     for _ in range(35):
         nu_mid = 0.5 * (nu_lo + nu_hi)
@@ -449,7 +487,7 @@ def compute_portfolio_brb_bound(
     if not is_finite_number(max_drawdown) or not 0.0 < float(max_drawdown) < 1.0:
         raise ValueError(f"max_drawdown must be in (0, 1); got {max_drawdown}")
     wealth = gross_returns @ weights
-    if np.any(wealth <= 1e-12):
+    if not np.isfinite(wealth).all() or np.any(wealth <= 1e-12):
         return 1.0
     if bool(np.all(wealth >= 1.0)):
         return 0.0
@@ -517,9 +555,11 @@ def compute_daily_cvar(simple_returns: np.ndarray, alpha: float = 0.05) -> float
         raise ValueError(f"alpha must be in (0, 1]; got {alpha}")
     if simple_returns.size == 0:
         return 0.0
-    cutoff = float(np.quantile(simple_returns, alpha))
-    tail = simple_returns[simple_returns <= cutoff]
-    return float(np.mean(tail)) if tail.size > 0 else cutoff
+    ordered = np.sort(simple_returns)
+    mass = float(alpha) * len(ordered)
+    count = int(mass)
+    extra = float(ordered[count]) * (mass - count) if count < len(ordered) else 0.0
+    return (float(ordered[:count].sum()) + extra) / mass
 
 
 def _portfolio_stats(
@@ -641,6 +681,67 @@ def _select_active_tickers(
     return selected, target_cagrs, max_weights, scaled_kellys, scales
 
 
+def adverse_states(
+    states: list[tuple[float, float]], probability_mass: float
+) -> list[tuple[float, float]]:
+    """Minimize annual mean within a total-variation ball on the specified support."""
+    if not is_finite_number(probability_mass) or not 0 <= probability_mass <= 1:
+        raise ValueError("Adverse probability mass must be in [0, 1]")
+    order = sorted(range(len(states)), key=lambda i: states[i][1])
+    worst = order[0]
+    probabilities = [p for p, _ in states]
+    remaining = probability_mass
+    for i in reversed(order[1:]):
+        if states[i][1] == states[worst][1] or remaining <= 0:
+            break
+        shift = min(remaining, probabilities[i])
+        probabilities[worst] += shift
+        probabilities[i] -= shift
+        remaining -= shift
+    return [(p, state[1]) for p, state in zip(probabilities, states, strict=True)]
+
+
+def _scenario_assumptions(
+    configs: dict[str, dict[str, Any]], selected: list[str], probability_mass: float, haircut: float
+) -> tuple[list[float], list[float], dict[str, Any]]:
+    """Keep terminal valuation, the annual Kelly mean and the adverse mean distinct."""
+    if not is_finite_number(haircut) or haircut < 0:
+        raise ValueError("Annual haircut must be finite and nonnegative")
+    means, adverse = [], []
+    diagnostics = {}
+    for sym in selected:
+        cfg = configs[sym]
+        metrics = compute_scenario_metrics(cfg)
+        if metrics is None:
+            raise ValueError(f"Invalid scenario valuation for {sym}")
+        states = metrics[2]
+        shifted = adverse_states(states, probability_mass)
+        means.append(math.fsum(p * r for p, r in states))
+        shifted_mean = math.fsum(p * r for p, r in shifted)
+        adverse.append(shifted_mean - haircut)
+        inputs = _extract_model_inputs(cfg, cfg["market"]["price"])
+        sigma = compute_scenario_volatility(states)
+        residual = compute_residual_volatility(inputs["volatility"], shifted)
+        full = solve_gh7_kelly(shifted, residual, inputs["riskFreeRate"])
+        if sigma is None or full is None:
+            raise ValueError(f"Invalid stressed Kelly distribution for {sym}")
+        diagnostics[sym] = {
+            "scenarioVolatility": sigma,
+            "volatilityFloorBinds": sigma > inputs["volatility"],
+            "shiftedMean": shifted_mean,
+            "probabilityStressScaledKelly": full * inputs["kellyScale"],
+        }
+    return means, adverse, diagnostics
+
+
+def stress_matrix(daily: np.ndarray, means: list[float], risk_free_rate: float) -> np.ndarray:
+    """Overlay one simultaneous marginal-worst day per 252 observations, at least one."""
+    stressed = build_recentered_gross_returns(daily, means, risk_free_rate)
+    count = max(1, round(len(stressed) / TRADING_DAYS_PER_YEAR))
+    crash = np.min(stressed, axis=0, keepdims=True)
+    return np.vstack((stressed, np.repeat(crash, count, axis=0)))
+
+
 def _forecast_sensitivity(
     daily_returns: np.ndarray,
     cagrs: list[float],
@@ -749,6 +850,7 @@ def compute_macro_state_stress(
     brb_w = brb_entry.get("weights") or {}
     brb_cash = float(brb_entry.get("cashWeight") or 0.0)
 
+    robust = allocations.get("jointBrbRobust") or {}
     out: list[dict[str, Any]] = []
     for state, members in shared:
         out.append(
@@ -757,6 +859,14 @@ def compute_macro_state_stress(
                 "matchedTickers": members,
                 "current": _eval_weighted_stress(
                     curr_w, curr_cash, selected, profiles, state, risk_free_rate
+                ),
+                "jointBrbRobust": _eval_weighted_stress(
+                    robust.get("weights", {}),
+                    robust.get("cashWeight", 0),
+                    selected,
+                    profiles,
+                    state,
+                    risk_free_rate,
                 ),
                 "jointBrbCapped": _eval_weighted_stress(
                     brb_w, brb_cash, selected, profiles, state, risk_free_rate
@@ -811,6 +921,7 @@ def _summarize_cluster_caps(
     curr_w = (allocations.get("current") or {}).get("weights") or {}
     fk_w = (allocations.get("jointFullKellyCapped") or {}).get("weights") or {}
     brb_w = (allocations.get("jointBrbCapped") or {}).get("weights") or {}
+    robust_w = (allocations.get("jointBrbRobust") or {}).get("weights") or {}
     out: list[dict[str, Any]] = []
     for item in cluster_meta:
         members = item["tickers"]
@@ -823,6 +934,9 @@ def _summarize_cluster_caps(
                 "currentWeight": round(sum(float(curr_w.get(sym, 0.0)) for sym in members), 6),
                 "jointFullKellyCappedWeight": round(
                     sum(float(fk_w.get(sym, 0.0)) for sym in members), 6
+                ),
+                "jointBrbRobustWeight": round(
+                    sum(float(robust_w.get(sym, 0)) for sym in members), 6
                 ),
                 "jointBrbCappedWeight": round(
                     sum(float(brb_w.get(sym, 0.0)) for sym in members), 6
@@ -860,6 +974,53 @@ def _transition_cost(
     }
 
 
+def solve_stressed_brb(
+    gross: np.ndarray,
+    upper: np.ndarray,
+    current: np.ndarray,
+    fixed: np.ndarray,
+    caps: Sequence[tuple[Sequence[int], float]],
+    loss: float,
+    tolerance: float,
+    cost_bps: float,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Re-optimize with a conservative reserve for self-financing transition costs."""
+    if not is_finite_number(cost_bps) or not 0 <= cost_bps < 10000:
+        raise ValueError("Trading cost must be in [0, 10000) basis points")
+    rate = cost_bps / 10000
+    # Drag c <= rate * (current risky + (1-c) * max risky) by the triangle inequality.
+    risky_cap = min(1.0, float(upper[:-1].sum()))
+    reserve = rate * (float(current[:-1].sum()) + risky_cap) / (1.0 + rate * risky_cap)
+    if reserve >= loss:
+        raise ValueError("Cannot certify the initial loss budget with this turnover reserve")
+    remaining = (loss - reserve) / (1 - reserve)
+    weights, nu = solve_joint_brb_kelly(gross, upper, remaining, tolerance, caps)
+    moment = brb_moment_portfolio(gross, weights, _brb_lambda(remaining, tolerance))
+    transition = _transition_cost(current, weights, gross, cost_bps, loss)
+    if (
+        not math.isfinite(moment)
+        or moment > 1
+        or not np.isfinite(weights).all()
+        or abs(weights.sum() - 1) > 1e-8
+        or weights.min() < -1e-8
+        or np.any(weights > upper + 1e-8)
+        or any(float(weights[list(idx)].sum()) > cap + 1e-8 for idx, cap in caps)
+        or transition["initialWealthLossBound"] > tolerance + 5e-7
+    ):
+        raise ValueError("Post-cost BRB feasibility check failed")
+    return weights, {
+        "costBps": cost_bps,
+        "reservedCost": reserve,
+        "remainingLossBudget": remaining,
+        "moment": moment,
+        "nu": nu,
+        "fixedWeightsBound": _transition_cost(current, fixed, gross, cost_bps, loss)[
+            "initialWealthLossBound"
+        ],
+        "transition": transition,
+    }
+
+
 def analyze_portfolio_kelly(
     *,
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
@@ -871,6 +1032,8 @@ def analyze_portfolio_kelly(
     risk_free_rate: float = 0.04,
     tickers: list[str] | None = None,
     trade_cost_bps: float | None = None,
+    stress_haircut: float = 0.03,
+    probability_mass: float = 0.05,
 ) -> dict[str, Any]:
     """Compare current, per-ticker scaled Kelly, joint Full Kelly, and joint BRB Kelly portfolios."""
     configs, fund_prices, holdings = load_analysis_universe(
@@ -890,7 +1053,10 @@ def analyze_portfolio_kelly(
     common_dates, daily_returns = extract_aligned_daily_returns(
         historical_prices, selected, lookback_days=lookback_days
     )
-    gross = build_recentered_gross_returns(daily_returns, cagrs, risk_free_rate=risk_free_rate)
+    means, adverse, diagnostics = _scenario_assumptions(
+        configs, selected, probability_mass, stress_haircut
+    )
+    gross = build_recentered_gross_returns(daily_returns, means, risk_free_rate=risk_free_rate)
 
     n_assets = len(selected)
     upper_capped = np.array([*max_weights, 1.0], dtype=np.float64)
@@ -921,7 +1087,33 @@ def analyze_portfolio_kelly(
         gross, upper_uncapped, max_drawdown=max_drawdown, drawdown_tolerance=drawdown_tolerance
     )
 
+    cost = 10.0 if trade_cost_bps is None else trade_cost_bps
+    stressed = stress_matrix(daily_returns, adverse, risk_free_rate)
+    comparisons: dict[str, Any] = {}
+    for label, sample in (
+        ("costOnly", gross),
+        ("costAndMeans", stressed[: len(gross)]),
+        ("jointShock", stressed),
+    ):
+        weights, detail = solve_stressed_brb(
+            sample,
+            upper_capped,
+            w_current,
+            w_joint_brb_cap,
+            cluster_caps,
+            max_drawdown,
+            drawdown_tolerance,
+            cost,
+        )
+        comparisons[label] = {
+            **detail,
+            "weights": {sym: float(w) for sym, w in zip(selected, weights[:-1], strict=True)},
+            "cashWeight": float(weights[-1]),
+        }
+    robust = comparisons.pop("jointShock")
+    w_robust = np.array([*robust["weights"].values(), robust["cashWeight"]])
     allocations = {
+        "jointBrbRobust": _portfolio_stats(gross, w_robust, selected, max_drawdown, daily_returns),
         "current": _portfolio_stats(gross, w_current, selected, max_drawdown, daily_returns),
         "perTickerScaledKelly": _portfolio_stats(
             gross, w_scaled_k, selected, max_drawdown, daily_returns
@@ -961,8 +1153,20 @@ def analyze_portfolio_kelly(
         "markSources": {sym: mark_sources[sym] for sym in selected},
         "kellyScales": scales,
         "forecastSensitivity": _forecast_sensitivity(
-            daily_returns, cagrs, w_joint_brb_cap, risk_free_rate, max_drawdown
+            daily_returns, means, w_joint_brb_cap, risk_free_rate, max_drawdown
         ),
+        "annualScenarioMeans": dict(zip(selected, means, strict=True)),
+        "scenarioDiagnostics": diagnostics,
+        "robust": {
+            **robust,
+            "comparisons": comparisons,
+            "costAssumed": trade_cost_bps is None,
+            "adverseMeans": dict(zip(selected, adverse, strict=True)),
+            "annualHaircut": stress_haircut,
+            "probabilityMass": probability_mass,
+            "jointCrashRows": len(stressed) - len(gross),
+            "scope": "Conditional initial-wealth floor under the stated shocks. Excludes ongoing trading costs.",
+        },
         "targetCagrs": {sym: round(c, 6) for sym, c in zip(selected, cagrs, strict=True)},
         "maxWeights": {sym: round(w, 6) for sym, w in zip(selected, max_weights, strict=True)},
         "clusterCaps": cluster_summary,
@@ -992,6 +1196,7 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
         ("jointFullKellyCapped", "Joint FullK (capped)"),
         ("jointBrbCapped", "Joint BRB (capped)"),
         ("jointBrbUncapped", "Joint BRB (uncapped)"),
+        ("jointBrbRobust", "Stressed BRB (capped)"),
     ]
     for key, label in labels:
         entry = result["allocations"][key]
@@ -1003,7 +1208,19 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             f"{entry['dailyCvar95']:>+7.2%} {entry['brbDrawdownBound']:>7.2%} "
             f"{entry['effectiveBets']:>7.2f}"
         )
-    lines.append("Floor UB is the model bound on crossing the specified loss from initial wealth.")
+    lines.append(
+        "Table uses annual scenario means. Floor UB bounds loss from initial wealth under the fitted distribution before costs."
+    )
+    robust = result["robust"]
+    lines.extend(
+        [
+            f"Stress test moves {robust['probabilityMass']:.1%} probability to the worst state, subtracts {100*robust['annualHaircut']:g} pp annually, "
+            f"and adds {robust['jointCrashRows']} joint worst days.",
+            f"One-way cost {robust['costBps']:g} bp ({'illustrative' if robust['costAssumed'] else 'supplied'}). "
+            f"Stressed post-cost bound at fixed weights {robust['fixedWeightsBound']:.2%}, after re-optimization {robust['transition']['initialWealthLossBound']:.2%}.",
+            robust["scope"],
+        ]
+    )
     lines.append(
         "Kelly scales: "
         + ", ".join(f"{sym} {scale:g}" for sym, scale in result["kellyScales"].items())
@@ -1015,6 +1232,14 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             for row in result["forecastSensitivity"]
         )
     )
+    for case, label in (
+        ("costOnly", "Cost only"),
+        ("costAndMeans", "Cost, probabilities and haircut"),
+    ):
+        step = robust["comparisons"][case]
+        lines.append(
+            f"{label} | fixed {step['fixedWeightsBound']:.2%} | re-solved {step['transition']['initialWealthLossBound']:.2%} | cash {step['cashWeight']:.1%}"
+        )
     transition = result.get("transition")
     if transition:
         lines.append(
@@ -1075,8 +1300,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--trade-cost-bps",
         type=float,
-        help="One-way all-in cost per risky dollar traded. Diagnostic only.",
+        help="One-way cost per risky dollar. Stress defaults to an illustrative 10 bp.",
     )
+    parser.add_argument("--stress-haircut", type=float, default=0.03)
+    parser.add_argument("--probability-mass", type=float, default=0.05)
     parser.add_argument("--rf", type=float, default=0.04)
     parser.add_argument(
         "--tickers",
@@ -1103,6 +1330,8 @@ def main(argv: list[str] | None = None) -> int:
             risk_free_rate=args.rf,
             tickers=tickers,
             trade_cost_bps=args.trade_cost_bps,
+            stress_haircut=args.stress_haircut,
+            probability_mass=args.probability_mass,
         )
     except ValueError as exc:
         sys.stderr.write(f"Error: {exc}\n")

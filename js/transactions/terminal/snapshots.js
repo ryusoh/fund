@@ -175,7 +175,8 @@ function _getPortfolioSeriesForDrawdown(selectedCurrency, filtersActive) {
     const rawBalanceSeries = buildFilteredBalanceSeries(
         transactionState.filteredTransactions || [],
         historicalPrices,
-        transactionState.splitHistory
+        transactionState.splitHistory,
+        { settledOnly: true }
     );
     if (selectedCurrency !== 'USD' && rawBalanceSeries.length > 0) {
         return rawBalanceSeries.map((entry) => ({
@@ -700,13 +701,12 @@ export async function getYieldSnapshotLine() {
     const selectedCurrency = transactionState.selectedCurrency || 'USD';
     const convertedIncome = convertValueToCurrency(last.ttm_income, last.date, selectedCurrency);
 
-    const earlyPeriodNote =
-        '\nNote: Early period yields may appear inflated due to the smaller portfolio base and TTM dividend proxy.';
+    const exDateNote = '\nGross amounts use ex-dates. Payment dates and withholding can differ.';
 
     return (
-        `Forward Yield: ${last.forward_yield.toFixed(2)}% (Range: ${minYield.toFixed(2)}% - ${maxYield.toFixed(2)}%)` +
-        `\nTTM Dividend Income: ${formatValueWithCurrency(convertedIncome, { currency: selectedCurrency })}` +
-        earlyPeriodNote
+        `Indicated yield ${last.forward_yield.toFixed(2)}% (range ${minYield.toFixed(2)}% - ${maxYield.toFixed(2)}%)` +
+        `\nGross income (365 days) ${formatValueWithCurrency(convertedIncome, { currency: selectedCurrency })}` +
+        exDateNote
     );
 }
 export function getVolatilitySnapshotLine({ includeHidden = false } = {}) {
@@ -1348,7 +1348,8 @@ function _getBalanceSource(filtersActive, historicalPrices) {
         let source = buildFilteredBalanceSeries(
             transactionState.filteredTransactions || [],
             historicalPrices,
-            transactionState.splitHistory || []
+            transactionState.splitHistory || [],
+            { settledOnly: true }
         );
         const selectedCurrency = transactionState.selectedCurrency || 'USD';
         if (selectedCurrency !== 'USD' && Array.isArray(source)) {
@@ -1379,7 +1380,8 @@ async function buildContributionChartSummary(dateRange = transactionState.chartD
             contributionSource,
             yieldData,
             selectedCurrency,
-            activeTickers
+            activeTickers,
+            filtersActive ? transactionState.filteredTransactions : transactionState.allTransactions
         );
     }
 

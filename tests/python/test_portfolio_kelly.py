@@ -142,6 +142,14 @@ def test_cli_json_and_text_roundtrip_and_privacy(
     raw_json = capsys.readouterr().out
     payload = json.loads(raw_json)
     assert payload["transition"]["costFraction"] > 0
+    stress = payload["robust"]
+    assert stress["annualHaircut"] == 0.03
+    assert stress["adverseMeans"]["AAA"] == pytest.approx(0.11)
+    assert stress["jointCrashRows"] == 1
+    assert stress["transition"]["costFraction"] <= stress["reservedCost"]
+    assert stress["transition"]["initialWealthLossBound"] <= payload["drawdownTolerance"]
+    assert stress["moment"] <= 1.0
+    assert payload["allocations"]["jointBrbRobust"]["weights"]["AAA"] <= 0.4
     assert "One-time transition" in portfolio_kelly.format_portfolio_kelly_report(payload)
     assert payload["tickers"] == ["AAA", "BBB"]
     assert "jointBrbCapped" in payload["allocations"]
@@ -286,6 +294,8 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     assert stress["ai_capex_boom"]["matchedTickers"] == ["AAA", "BBB"]
     current = stress["ai_capex_bust"]["current"]
     assert current["changeVsBaseline5y"] < 0
+    assert payload["annualScenarioMeans"]["AAA"] < payload["targetCagrs"]["AAA"]
+    assert payload["robust"]["adverseMeans"]["AAA"] < payload["annualScenarioMeans"]["AAA"] - 0.03
     assert current["stressedMultiple5y"] == pytest.approx(0.8 * 0.95**5 + 0.2 * 1.08**5, abs=5e-5)
     assert current["weightedStateCagr"] == pytest.approx(-0.024)
     expected_base = sum(
@@ -701,3 +711,94 @@ def test_transition_cost_is_self_financing():
     )
     with pytest.raises(ValueError, match="Trading cost"):
         portfolio_kelly._transition_cost(invested, cash, gross, -1, 0.3)
+
+
+def test_adverse_mass_transfer_respects_support_and_probability_budget():
+    states = [(0.02, 0.6), (0.58, 0.2), (0.40, -0.2)]
+    shifted = portfolio_kelly.adverse_states(states, 0.05)
+    assert [p for p, _ in shifted] == pytest.approx([0, 0.55, 0.45])
+    assert [r for _, r in states] == [r for _, r in shifted]
+    assert [p for p, _ in portfolio_kelly.adverse_states(states, 1)] == pytest.approx([0, 0, 1])
+    assert portfolio_kelly.adverse_states(states, 0) == states
+    for bad in (-0.1, 1.01, float("nan")):
+        with pytest.raises(ValueError, match="probability"):
+            portfolio_kelly.adverse_states(states, bad)
+
+
+def test_stress_resolve_enforces_post_cost_budget_and_constraints():
+    daily = np.tile([[-0.045, -0.01], [0.05, 0.015]], (126, 1))
+    base = portfolio_kelly.build_recentered_gross_returns(daily, [0.23, 0.13])
+    gross = portfolio_kelly.stress_matrix(daily, [0.17, 0.08], 0.04)
+    assert gross.shape == (253, 3)
+    np.testing.assert_allclose(gross[-1], gross[:-1].min(axis=0))
+    current = np.array([0.8, 0.2, 0.0])
+    upper = np.array([0.45, 0.55, 1.0])
+    caps = [([0, 1], 0.7)]
+    fixed, _ = portfolio_kelly.solve_joint_brb_kelly(base, upper, cluster_caps=caps)
+    weights, detail = portfolio_kelly.solve_stressed_brb(
+        gross, upper, current, fixed, caps, 0.3, 0.05, 50
+    )
+    assert sum(weights) == pytest.approx(1)
+    assert np.all(weights <= upper + 1e-9) and weights.min() >= 0
+    assert weights[:-1].sum() <= 0.7 + 1e-9
+    assert detail["fixedWeightsBound"] > 0.05
+    assert detail["moment"] <= 1.0
+    assert 0 < detail["remainingLossBudget"] < 0.3
+    assert detail["transition"]["initialWealthLossBound"] <= 0.05
+    with pytest.raises(ValueError, match="budget"):
+        portfolio_kelly.solve_stressed_brb(gross, upper, current, fixed, caps, 0.3, 0.05, 3000)
+
+
+def test_brb_refuses_an_unattainable_bound_and_non_finite_scenarios():
+    with pytest.raises(ValueError, match="infeasible"):
+        portfolio_kelly.solve_joint_brb_kelly(np.array([[0.8], [0.9]]), np.ones(1))
+    with pytest.raises(ValueError, match="finite"):
+        portfolio_kelly.solve_joint_brb_kelly(np.array([[1], [np.nan]]), np.ones(1))
+
+
+def test_shortfall_uses_exact_fractional_tail_mass():
+    sample = np.array([-0.20, -0.10, -0.10, 0.0, 0.1])
+    assert portfolio_kelly.compute_daily_cvar(sample, alpha=0.3) == pytest.approx(-0.25 / 1.5)
+
+
+def test_preserve_post_holiday_moves_and_reject_stale_or_missing_sessions():
+    days = ["2026-01-16", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23"]
+    prices = {
+        "^GSPC": dict.fromkeys(days, 1.0),
+        "A": dict(zip(days, [10, 8, 9, 10, 11], strict=True)),
+    }
+    prices["A"].pop(days[2])
+    keys, matrix = portfolio_kelly.extract_aligned_daily_returns(prices, ["A"], min_overlap_days=1)
+    assert keys == [days[1], days[-1]]
+    np.testing.assert_allclose(matrix[:, 0], [-0.2, 0.1])
+    prices["A"].pop(days[-1])
+    with pytest.raises(ValueError, match="Stale"):
+        portfolio_kelly.extract_aligned_daily_returns(prices, ["A"], min_overlap_days=1)
+
+
+def test_simplex_solver_finds_deterministic_dominance_and_rejects_truncated_fit():
+    gross = np.tile([1.0003, 1.0002, 1.0001], (252, 1))
+    upper = np.array([0.3, 0.4, 1.0])
+    targets, _ = portfolio_kelly.solve_joint_brb_kelly(gross, upper, cluster_caps=[([0, 1], 0.5)])
+    np.testing.assert_allclose(targets, [0.3, 0.2, 0.5], atol=1e-9)
+    with pytest.raises(ValueError, match="stationary"):
+        portfolio_kelly.solve_penalized_kelly(gross, upper, 8, 0, max_iters=1)
+    with pytest.raises(ValueError, match="infeasible"):
+        portfolio_kelly.project_constrained_simplex(
+            np.array([1, 1, 1.0]), np.ones(3), [([0, 1], 0.1), ([1, 2], 0.1)]
+        )
+
+
+def test_machine_noise_cannot_buy_a_zero_premium_asset():
+    daily = np.zeros((20, 2))
+    daily[15, 1] = 0.05859375
+    gross = portfolio_kelly.build_recentered_gross_returns(daily, [0, 0], 0)
+    allocation, _ = portfolio_kelly.solve_joint_brb_kelly(gross, np.ones(3), 0.25, 0.25)
+    np.testing.assert_array_equal(allocation, [0, 0, 1])
+    assert portfolio_kelly.compute_portfolio_brb_bound(gross, allocation, 0.25) == 0
+
+
+@pytest.mark.parametrize("cap", [([0, 0], 0.5), ([0], -0.5), ([3], 0.5)])
+def test_invalid_cluster_constraints_cannot_be_silently_dropped(cap):
+    with pytest.raises(ValueError, match="cluster cap"):
+        portfolio_kelly.project_constrained_simplex(np.ones(3), np.ones(3), [cap])

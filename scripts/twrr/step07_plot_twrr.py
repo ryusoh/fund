@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import atexit
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -17,8 +18,9 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import yfinance as yf
 
-sys.path.append(str(Path(__file__).parent))
-from utils import append_changelog_entry  # noqa: E402
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
+from scripts.twrr.utils import append_changelog_entry  # noqa: E402
 
 # Configure yfinance to use a temporary directory for timezone cache
 _yf_cache_dir = tempfile.mkdtemp(prefix="yf-cache-")
@@ -28,7 +30,7 @@ atexit.register(shutil.rmtree, _yf_cache_dir, ignore_errors=True)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
 TWRR_PATH = DATA_DIR / 'twrr_series.parquet'
-PRICES_PATH = DATA_DIR / 'historical_prices.parquet'
+PRICES_PATH = DATA_DIR / 'historical_prices.json'
 OUTPUT_DIR = DATA_DIR / 'output/figures'
 OUTPUT_JSON = OUTPUT_DIR / 'twrr.json'
 OUTPUT_PNG = OUTPUT_DIR / 'twrr.png'
@@ -109,19 +111,9 @@ def build_figure(twrr: pd.Series) -> go.Figure:
 
 
 def _load_local_benchmark_prices(path: Optional[Path] = None) -> pd.DataFrame:
-    """Load pre-fetched benchmark closes from historical_prices.parquet."""
+    """Use dates with observed closes instead of the backward-filled parquet."""
     target = path or PRICES_PATH
-    if not target.exists():
-        return pd.DataFrame()
-    try:
-        df = pd.read_parquet(target)
-    except Exception as exc:
-        print(f'WARNING: Failed to read local benchmark prices ({target}): {exc}')
-        return pd.DataFrame()
-    if not isinstance(df.index, pd.DatetimeIndex):
-        return pd.DataFrame()
-    df.index = df.index.tz_localize(None)
-    return df
+    return read_price_indices(target) if target.is_file() else pd.DataFrame()
 
 
 def _fetch_benchmark_close(
@@ -136,6 +128,8 @@ def _fetch_benchmark_close(
         if not local_series.empty:
             return local_series.copy()
 
+    if os.getenv("TWRR_OFFLINE") == "1":
+        raise ValueError(f"Missing offline benchmark {name}")
     try:
         data = yf.Ticker(symbol).history(
             start=start.strftime('%Y-%m-%d'),
@@ -176,17 +170,10 @@ def build_benchmark_traces(
         if series is None:
             continue
 
-        aligned = series.reindex(date_index).ffill().bfill()
-        if aligned.isna().all():
+        normalized = index_growth(series, date_index) * 100
+        if normalized.empty:
             print(f'WARNING: Benchmark {symbol} could not align with portfolio dates; skipping.')
             continue
-
-        baseline = aligned.iloc[0]
-        if pd.isna(baseline) or baseline <= 0:
-            print(f'WARNING: Benchmark {symbol} has invalid baseline; skipping.')
-            continue
-
-        normalized = (aligned / baseline) * 100
         style = BENCHMARK_STYLES.get(name, {})
         traces.append(
             go.Scatter(

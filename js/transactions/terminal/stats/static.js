@@ -56,8 +56,17 @@ async function _getLivePerformanceSeries() {
     }
 }
 
+function settledPoints(points) {
+    if (!Array.isArray(points)) {
+        return [];
+    }
+    return points
+        .filter((p) => p && !p.provisional)
+        .map((p) => (p.settledValue === undefined ? p : { date: p.date, value: p.settledValue }));
+}
+
 export function buildCagrTextFromSeries(seriesMap) {
-    const baseSeries = seriesMap?.['^LZ'];
+    const baseSeries = settledPoints(seriesMap?.['^LZ']);
     if (!Array.isArray(baseSeries) || baseSeries.length < 2) {
         return null;
     }
@@ -69,15 +78,21 @@ export function buildCagrTextFromSeries(seriesMap) {
     }
 
     const orderedNames = _orderSeriesNames(Object.keys(seriesMap));
+    const otherRanges = [];
     const dataRows = orderedNames.map((name) => {
-        const series = seriesMap[name];
-        const hasRange = Array.isArray(series) && series.length > 1 && series[0].value > 0;
-        const totalReturn = hasRange ? series[series.length - 1].value / series[0].value - 1 : NaN;
-        const cagr =
-            hasRange && series[series.length - 1].value > 0
-                ? Math.pow(series[series.length - 1].value / series[0].value, 1 / years) - 1
-                : NaN;
-        return [name, _formatPercent(totalReturn), _formatPercent(cagr)];
+        const series = settledPoints(seriesMap[name]);
+        if (series.length < 2 || !(series[0].value > 0)) {
+            return [name, 'N/A', 'N/A'];
+        }
+        const first = series[0];
+        const last = series[series.length - 1];
+        const span = (_parseIsoUtcMs(last.date) - _parseIsoUtcMs(first.date)) / 86_400_000 / 365.25;
+        if (first.date !== startDate || last.date !== endDate) {
+            otherRanges.push(`${name} ${first.date} → ${last.date}`);
+        }
+        const gross = last.value / first.value;
+        const cagr = span > 0 && gross > 0 ? Math.pow(gross, 1 / span) - 1 : NaN;
+        return [name, _formatPercent(gross - 1), _formatPercent(cagr)];
     });
 
     const dataTable = renderAsciiTable({
@@ -86,15 +101,15 @@ export function buildCagrTextFromSeries(seriesMap) {
         rows: dataRows,
         alignments: ['left', 'right', 'right'],
     });
-    return `\n${dataTable}\n`;
+    return ['', dataTable, ...otherRanges, ''].join('\n');
 }
 
 function _annualReturnsForSeries(points) {
     if (!Array.isArray(points) || points.length < 2) {
         return {};
     }
-    const valid = points
-        .filter((p) => p && typeof p.date === 'string' && Number.isFinite(p.value) && p.value > 0)
+    const valid = settledPoints(points)
+        .filter((p) => typeof p.date === 'string' && Number.isFinite(p.value) && p.value > 0)
         .sort((a, b) => a.date.localeCompare(b.date));
     if (valid.length === 0) {
         return {};
@@ -197,7 +212,7 @@ const DEFAULT_RISK_FREE_RATE = 0.04;
 const TRADING_DAYS_PER_YEAR = 252;
 const SQRT_TRADING_DAYS = Math.sqrt(TRADING_DAYS_PER_YEAR);
 const SQRT_2 = Math.SQRT2;
-const BENCHMARK_SERIES_KEY = '^GSPC';
+const BENCHMARK_SERIES_KEY = 'SPY';
 let rfDailyRatesPromise = null;
 
 function _erf(x) {
@@ -270,13 +285,12 @@ function _resolveDailyRf(dates, rfEntries) {
     }
     let rfIdx = 0;
     let lastSeen = null;
-    const firstRate = rfEntries[0].rate;
     return dates.map((date) => {
-        while (rfIdx < rfEntries.length && rfEntries[rfIdx].date <= date) {
+        while (rfIdx < rfEntries.length && rfEntries[rfIdx].date < date) {
             lastSeen = rfEntries[rfIdx].rate;
             rfIdx += 1;
         }
-        const annual = lastSeen !== null ? lastSeen : firstRate;
+        const annual = lastSeen ?? DEFAULT_RISK_FREE_RATE;
         return annual / TRADING_DAYS_PER_YEAR;
     });
 }
@@ -285,8 +299,8 @@ function _computeWeekdayDailyReturns(points) {
     if (!Array.isArray(points) || points.length < 2) {
         return [];
     }
-    const sorted = points
-        .filter((p) => p && typeof p.date === 'string' && Number.isFinite(Number(p.value)))
+    const sorted = settledPoints(points)
+        .filter((p) => typeof p.date === 'string' && Number.isFinite(Number(p.value)))
         .map((p) => ({ date: p.date, value: Number(p.value) }))
         .sort((a, b) => a.date.localeCompare(b.date));
     const weekdays = sorted.filter((p) => {
@@ -430,10 +444,37 @@ function _fmtSignedPercent(value) {
     return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
 }
 
+function matchesPortfolio(comparison, benchmarkKey, portfolio) {
+    if (!Array.isArray(portfolio)) {
+        return false;
+    }
+    const settled = portfolio.filter((point) => point && !point.provisional);
+    const last = settled[settled.length - 1];
+    return (
+        comparison?.status === 'ok' &&
+        comparison.primary === benchmarkKey &&
+        Array.isArray(comparison.notes) &&
+        last?.date === comparison.portfolioAsOf &&
+        last?.value === comparison.portfolioLevel &&
+        settled.some(
+            (point) => point.date === comparison.end && point.value === comparison.endLevel
+        )
+    );
+}
+
+function matchedMetrics(row) {
+    return {
+        beta: row?.beta ?? null,
+        alpha: row?.alpha ?? null,
+        infoRatio: row?.info_ratio ?? null,
+    };
+}
+
 export function buildRatioTextFromSeries(
     seriesMap,
     rfEntries = null,
-    benchmarkKey = BENCHMARK_SERIES_KEY
+    benchmarkKey = BENCHMARK_SERIES_KEY,
+    comparison = null
 ) {
     if (!seriesMap || typeof seriesMap !== 'object') {
         return null;
@@ -442,7 +483,9 @@ export function buildRatioTextFromSeries(
     for (const [name, points] of Object.entries(seriesMap)) {
         weekdayReturns[name] = _computeWeekdayDailyReturns(points);
     }
-    const benchReturns = weekdayReturns[benchmarkKey];
+    const benchReturns =
+        benchmarkKey === BENCHMARK_SERIES_KEY ? null : weekdayReturns[benchmarkKey];
+    const matched = matchesPortfolio(comparison, benchmarkKey, seriesMap['^LZ']);
     const orderedNames = _orderSeriesNames(Object.keys(weekdayReturns));
     const rows = [];
     for (const name of orderedNames) {
@@ -451,6 +494,9 @@ export function buildRatioTextFromSeries(
             continue;
         }
         const m = _computeSeriesRatios(returns, benchReturns, rfEntries);
+        if (matched) {
+            Object.assign(m, matchedMetrics(comparison.relative?.[name]));
+        }
         rows.push([
             name,
             _fmtRatio(m.sharpe, (v) => v.toFixed(3)),
@@ -477,7 +523,7 @@ export function buildRatioTextFromSeries(
     const indent = '  ';
     const notes = [
         `${indent}Note: Weekday daily returns, ${rfNote}, ${benchmarkKey} benchmark.`,
-        `${indent}Higher values indicate better risk-adjusted returns.`,
+        `${indent}Beta, alpha and information ratio use paired closes against ${benchmarkKey}.`,
         '',
         `${indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)`,
         `${indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252`,
@@ -485,14 +531,37 @@ export function buildRatioTextFromSeries(
         `${indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. ${benchmarkKey}`,
         `${indent}- Info Ratio: Annualized active return vs. ${benchmarkKey} / Tracking Error`,
     ];
+    if (matched) {
+        notes.push('', ...comparison.notes);
+    } else if (!benchReturns) {
+        notes.push('', 'Matched SPY returns unavailable. Relative statistics withheld.');
+    }
     return `\n${table}\n\n${wrapTerminalText(notes.join('\n'))}\n`;
+}
+
+async function loadMatchedComparison() {
+    try {
+        const response = await fetch('../data/output/capm.json');
+        return response.ok ? await response.json() : null;
+    } catch (error) {
+        logger.warn('Unable to load matched CAPM estimates', error);
+        return null;
+    }
 }
 
 export async function getRatioText() {
     const liveSeries = await _getLivePerformanceSeries();
     if (liveSeries) {
-        const rfEntries = await _loadRfDailyRates();
-        const liveText = buildRatioTextFromSeries(liveSeries, rfEntries);
+        const [rfEntries, comparison] = await Promise.all([
+            _loadRfDailyRates(),
+            loadMatchedComparison(),
+        ]);
+        const liveText = buildRatioTextFromSeries(
+            liveSeries,
+            rfEntries,
+            BENCHMARK_SERIES_KEY,
+            comparison
+        );
         if (liveText) {
             return liveText;
         }

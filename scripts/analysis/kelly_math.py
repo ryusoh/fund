@@ -19,13 +19,13 @@ GH7_NODES = (
     3.7504397177,
 )
 GH7_WEIGHTS = (
-    0.0005482689,
-    0.030757124,
-    0.2401231786,
-    0.4571428571,
-    0.2401231786,
-    0.030757124,
-    0.0005482689,
+    0.0005482688559722135,
+    0.03075712396758647,
+    0.24012317860501278,
+    0.4571428571428571,
+    0.24012317860501278,
+    0.03075712396758647,
+    0.0005482688559722135,
 )
 
 
@@ -34,24 +34,25 @@ def is_finite_number(value: Any) -> TypeGuard[int | float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-def _shock_scenario(
-    probability: float, annual_return: float, sigma_value: float
-) -> list[tuple[float, float]] | None:
-    if probability == 0:
-        return []
-    if sigma_value == 0:
-        return [(probability, annual_return)]
-    shocked_states: list[tuple[float, float]] = []
-    # Match exact discrete arithmetic variance Var(exp(s*Z - 0.5*s^2)) = sigma^2
-    log_var = math.log1p(sigma_value * sigma_value)
-    sigma_log = math.sqrt(log_var)
-    half_var = 0.5 * log_var
-    for node, weight in zip(GH7_NODES, GH7_WEIGHTS, strict=True):
-        shocked = (1 + annual_return) * math.exp(sigma_log * node - half_var) - 1
-        if not math.isfinite(shocked) or shocked <= -1:
-            return None
-        shocked_states.append((probability * weight, shocked))
-    return shocked_states
+def _gh7_multipliers(sigma: float) -> tuple[float, ...] | None:
+    """Fit the moments of the seven positive, mean-one multipliers themselves."""
+    # Var(exp(sZ) / E exp(sZ)) increases with s by convexity of the log MGF.
+    lo, hi = 0.0, 8.0
+    target = sigma * sigma
+    for _ in range(52):
+        mid = (lo + hi) / 2
+        levels = [math.exp(mid * z) for z in GH7_NODES]
+        mean = sum(p * x for p, x in zip(GH7_WEIGHTS, levels, strict=True))
+        shocks = tuple(x / mean for x in levels)
+        variance = sum(p * (x - 1) ** 2 for p, x in zip(GH7_WEIGHTS, shocks, strict=True))
+        if math.isclose(variance, target, rel_tol=1e-13, abs_tol=1e-24):
+            return shocks
+        if variance < target:
+            lo = mid
+        else:
+            hi = mid
+    # A finite quadrature has a maximum attainable variance.
+    return shocks if math.isclose(variance, target, rel_tol=1e-10, abs_tol=1e-16) else None
 
 
 def _valid_return_state(probability: Any, annual_return: Any) -> tuple[float, float] | None:
@@ -65,21 +66,25 @@ def _valid_return_state(probability: Any, annual_return: Any) -> tuple[float, fl
 def _expand_gh7_states(
     scenario_returns: list[tuple[float, float]], sigma_value: float
 ) -> list[tuple[float, float]] | None:
+    multipliers = _gh7_multipliers(sigma_value) if sigma_value else (1.0,)
+    if multipliers is None:
+        return None
+    weights = GH7_WEIGHTS if sigma_value else (1.0,)
     probability_total = 0.0
     states: list[tuple[float, float]] = []
-    try:
-        for raw_prob, raw_ret in scenario_returns:
-            parsed = _valid_return_state(raw_prob, raw_ret)
-            if parsed is None:
+    for raw_prob, raw_ret in scenario_returns:
+        parsed = _valid_return_state(raw_prob, raw_ret)
+        if parsed is None:
+            return None
+        prob, ret = parsed
+        probability_total += prob
+        if prob == 0:
+            continue
+        for weight, level in zip(weights, multipliers, strict=True):
+            shocked = (1 + ret) * level - 1 if sigma_value else ret
+            if not math.isfinite(shocked) or shocked <= -1:
                 return None
-            prob, ret = parsed
-            probability_total += prob
-            expanded = _shock_scenario(prob, ret, sigma_value)
-            if expanded is None:
-                return None
-            states.extend(expanded)
-    except OverflowError:
-        return None
+            states.append((prob * weight, shocked))
     return states if math.isclose(probability_total, 1.0, rel_tol=0.0, abs_tol=1e-9) else None
 
 
@@ -136,13 +141,17 @@ def compute_scenario_volatility(scenario_returns: list[tuple[float, float]]) -> 
 def compute_residual_volatility(
     total_sigma: Any, scenario_returns: list[tuple[float, float]]
 ) -> float | None:
-    """Decompose idiosyncratic/residual sigma as sqrt(max(0, sigma^2 - sigma_scenarios^2))."""
-    if not is_finite_number(total_sigma) or float(total_sigma) < 0.0:
+    """Return the multiplier SD. Scenario dispersion is an irreducible floor."""
+    if not is_finite_number(total_sigma) or not 0 <= total_sigma <= MAX_SIGMA:
         return None
     scenario_sigma = compute_scenario_volatility(scenario_returns)
     if scenario_sigma is None:
         return None
-    return math.sqrt(max(0.0, float(total_sigma) ** 2 - scenario_sigma**2))
+    if total_sigma <= scenario_sigma:
+        return 0.0
+    # Var(G Z) = Var(G) + E[G²] Var(Z) for independent G and mean-one Z.
+    gross_second = sum(p * (1 + r) ** 2 for p, r in scenario_returns if p)
+    return math.sqrt((float(total_sigma) ** 2 - scenario_sigma**2) / gross_second)
 
 
 def solve_gh7_kelly(
@@ -162,7 +171,8 @@ def solve_gh7_kelly(
 
     rate = float(risk_free_rate)
     hi = _upper_fraction_bound(states, rate, float(cap))
-    if _kelly_derivative(states, rate, 0.0) <= 0:
+    # The multiplier mean is one. Check the edge before quadrature rounding.
+    if _kelly_derivative(scenario_returns, rate, 0.0) <= math.ulp(1.0):
         return 0.0
     if _kelly_derivative(states, rate, hi) >= 0:
         return hi

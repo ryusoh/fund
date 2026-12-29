@@ -105,8 +105,17 @@ def test_fetch_dividends():
         # Test exception
         mock_ticker.side_effect = Exception("API error")
         cache = {}
-        res = generate_yield_data.fetch_dividends(['ERR'], cache)
-        assert res['ERR'] == []
+        with pytest.raises(ValueError, match="Missing dividend history for ERR"):
+            generate_yield_data.fetch_dividends(['ERR'], cache)
+        assert 'ERR' not in cache
+
+
+def _prices(prices):
+    prices.to_parquet(generate_yield_data.PRICES_PATH)
+    raw = prices.copy()
+    raw["^GSPC"] = 100.0
+    raw.index = raw.index.strftime("%Y-%m-%d")
+    raw.to_json(generate_yield_data.PRICES_PATH.with_suffix(".json"))
 
 
 def test_calculate_yield_data_no_files(mock_dirs, caplog):
@@ -121,14 +130,14 @@ def test_calculate_yield_data(mock_dirs):
 
     dates = pd.date_range(start='2020-01-01', periods=3)
     holdings_df = pd.DataFrame(
-        {'AAPL': [10, 10, 10], 'TSLA': [5, 5, 5], 'ERR': [0, 0, 0], 'date': dates}, index=dates
+        {'AAPL': [10, 10, 10], 'TSLA': [0, 5, 5], 'ERR': [0, 0, 0], 'date': dates}, index=dates
     )
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
     prices_df = pd.DataFrame(
         {'AAPL': [100.0, 100.0, 100.0], 'TSLA': [np.nan, 200.0, 200.0]}, index=dates
     )
-    prices_df.to_parquet(generate_yield_data.PRICES_PATH)
+    _prices(prices_df)
 
     with (
         patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
@@ -147,7 +156,7 @@ def test_calculate_yield_data(mock_dirs):
         assert len(data) == 3
         # First day: AAPL div TTM=0, TSLA price=nan
         assert data[0]['date'] == '2020-01-01'
-        assert data[0]['market_value'] == 1000.0
+        assert data[0]['market_value'] == 1010.0  # $101 before the $1 distribution
         assert data[0]['ttm_income'] == 0.0
 
         # Second day: AAPL div event on 2020-01-02
@@ -167,7 +176,7 @@ def test_calculate_yield_data_empty_shares(mock_dirs):
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
     prices_df = pd.DataFrame({'AAPL': [100.0]}, index=dates)
-    prices_df.to_parquet(generate_yield_data.PRICES_PATH)
+    _prices(prices_df)
 
     with (
         patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
@@ -195,7 +204,7 @@ def test_calculate_yield_data_missing_price(mock_dirs):
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
     prices_df = pd.DataFrame({'TSLA': [100.0]}, index=dates)
-    prices_df.to_parquet(generate_yield_data.PRICES_PATH)
+    _prices(prices_df)
 
     with (
         patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
@@ -205,12 +214,9 @@ def test_calculate_yield_data_missing_price(mock_dirs):
         mock_load.return_value = {}
         mock_fetch.return_value = {'AAPL': []}
 
-        generate_yield_data.calculate_yield_data()
-
-        assert generate_yield_data.OUTPUT_FILE.exists()
-        with open(generate_yield_data.OUTPUT_FILE, 'r') as f:
-            data = json.load(f)
-        assert data[0]['market_value'] == 0.0
+        with pytest.raises(ValueError, match="missing 1 held session"):
+            generate_yield_data.calculate_yield_data()
+        assert not generate_yield_data.OUTPUT_FILE.exists()
 
 
 def test_load_dividend_cache_exception(tmp_path):
@@ -236,7 +242,7 @@ def test_daily_dividend_on_ex_date(mock_dirs):
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
     prices_df = pd.DataFrame({'AAPL': [100.0, 100.0]}, index=dates)
-    prices_df.to_parquet(generate_yield_data.PRICES_PATH)
+    _prices(prices_df)
 
     with (
         patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
@@ -264,7 +270,7 @@ def test_daily_dividend_multiple_tickers(mock_dirs):
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
     prices_df = pd.DataFrame({'AAPL': [100.0, 100.0], 'TSLA': [200.0, 200.0]}, index=dates)
-    prices_df.to_parquet(generate_yield_data.PRICES_PATH)
+    _prices(prices_df)
 
     with (
         patch('scripts.figures.generate_yield_data.load_dividend_cache') as mock_load,
@@ -390,3 +396,36 @@ def test_fetch_dividends_stale_yahoo_cannot_erase_newer_cached_event() -> None:
         updated = generate_yield_data.fetch_dividends(['VT'], cache, held_tickers=frozenset({'VT'}))
 
     assert ['2026-12-18', 1.1642] in updated['VT']
+
+
+def test_sale_on_ex_date_keeps_income_and_ttm_after_exit(mock_dirs):
+    dates = pd.date_range("2026-01-05", periods=3)
+    holds = pd.DataFrame({"AAA": [2, 0, 0]}, index=dates)
+    cash = pd.DataFrame({"AAA": [0, 4, 0]}, index=dates)
+    values = pd.Series([100, 0, 0], index=dates)
+    generate_yield_data.OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    generate_yield_data.write_yield_data(holds, values, cash, cash / 2)
+    data = json.loads(generate_yield_data.OUTPUT_FILE.read_text())
+    assert [r["daily_dividend"] for r in data] == [0, 4, 0]
+    assert [r["ttm_income"] for r in data] == [0, 4, 4]
+
+
+def test_replay_requires_unfilled_session_reference_and_keeps_actual_quotes(mock_dirs):
+    dates = pd.date_range("2024-01-02", periods=2)
+    holdings = pd.DataFrame({"A": [10, 10]}, index=dates)
+    prices = pd.DataFrame({"A": [9.49999, 9.5]}, index=dates)
+    generate_yield_data.HOLDINGS_PATH.parent.mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="Unfilled"):
+        generate_yield_data.build_ledger(holdings, prices, offline=True)
+    generate_yield_data.PRICES_PATH.with_suffix(".json").write_text("{}")
+    with pytest.raises(ValueError, match="session"):
+        generate_yield_data.build_ledger(holdings, prices, offline=True)
+    _prices(prices)
+    actual = pd.DataFrame({"A": [10.0, 9.5]}, index=dates)
+    actual.to_parquet(generate_yield_data.HOLDINGS_PATH.with_name("quoted_closes.parquet"))
+    generate_yield_data.DIVIDEND_CACHE_PATH.write_text(json.dumps({"A": [["2024-01-03", 0.5]]}))
+    with patch.object(generate_yield_data, "fetch_dividends") as refresh:
+        marks, cash, _ = generate_yield_data.build_ledger(holdings, prices, offline=True)
+    refresh.assert_not_called()
+    pd.testing.assert_frame_equal(marks, actual)
+    assert cash.A.tolist() == [0, 5]

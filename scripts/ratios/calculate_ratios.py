@@ -3,7 +3,7 @@
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal, getcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
@@ -15,13 +15,17 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
+from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 getcontext().prec = 12
 
 PORTFOLIO_SERIES_KEY = '^LZ'
-BENCHMARK_SERIES_KEY = '^GSPC'
+BENCHMARK_SERIES_KEY = 'SPY'
+CAPM_MARKETS = (BENCHMARK_SERIES_KEY, 'IVV', 'VOO', '^GSPC')
+HAC_LAGS = 21
 DEFAULT_RISK_FREE_RATE = 0.04
 TRADING_DAYS_PER_YEAR = 252
 
@@ -59,8 +63,17 @@ def load_fx_rates():
     missing = [currency for currency in SUPPORTED_CURRENCIES if currency not in fx_df.columns]
     if missing:
         raise ValueError(f'Missing FX columns: {missing}')
-    fx_df = fx_df[SUPPORTED_CURRENCIES].ffill().bfill()
+    fx_df = fx_df[SUPPORTED_CURRENCIES].ffill()
+    if not np.isfinite(fx_df.to_numpy()).all() or (fx_df <= 0).any().any():
+        raise ValueError("Expected positive FX rates without future backfills.")
     return fx_df
+
+
+def _prior_fx(rates: pd.Series, dates: pd.Index) -> pd.Series:
+    aligned = rates.reindex(dates, method="ffill")
+    if aligned.isna().any():
+        raise ValueError("Missing contemporaneous FX rate")
+    return aligned
 
 
 def build_fx_json(fx_df: pd.DataFrame) -> dict[str, Any]:
@@ -189,6 +202,7 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
         by=['trade_date', 'security', 'order_type']
     ).reset_index(drop=True)
 
+    transactions_df = transaction_flows(transactions_df)
     total_transactions = len(transactions_df)
     buy_mask = transactions_df['order_type'].str.lower() == 'buy'
     sell_mask = transactions_df['order_type'].str.lower() == 'sell'
@@ -204,7 +218,11 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
 
     securities = transactions_df['security'].to_numpy()
     qtys = transactions_df['adjusted_quantity'].to_numpy(dtype=float)
-    trade_values = transactions_df['trade_value'].to_numpy(dtype=float)
+    trade_values = (
+        transactions_df["settlement"]
+        .where(sell_mask, -transactions_df["settlement"])
+        .to_numpy(dtype=float)
+    )
     order_types = transactions_df['order_type'].to_numpy()
 
     for security, qty, trade_value, order_type in zip(
@@ -238,7 +256,7 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
         else:
             continue
 
-    net_contributions = total_buy_amount - total_sell_amount
+    net_contributions = -transactions_df["cashflow"].sum()
 
     counts_data = {
         'total_transactions': int(total_transactions),
@@ -436,7 +454,7 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
 
 
 def get_performance_series():
-    prices_df = pd.read_parquet(DATA_DIR / 'historical_prices.parquet')
+    prices_df = read_price_indices(DATA_DIR / 'historical_prices.json')
     twrr_df = pd.read_parquet(DATA_DIR / 'twrr_series.parquet')
 
     twrr_df_reset = twrr_df.reset_index()
@@ -444,15 +462,22 @@ def get_performance_series():
     twrr_df_reset['date'] = twrr_df_reset['date'].dt.strftime('%Y-%m-%d')
 
     series = {PORTFOLIO_SERIES_KEY: twrr_df_reset.to_dict('records')}
+    # A live estimate can reprice exactly the last closed basket without
+    # interpreting a new deposit or a missing quote as performance.
+    marks_path = DATA_DIR / "checkpoints" / "holding_closes.json"
+    if marks_path.exists() and series[PORTFOLIO_SERIES_KEY]:
+        last = series[PORTFOLIO_SERIES_KEY][-1]
+        basket = json.loads(marks_path.read_text(encoding="utf-8"))
+        last["closingPrices"] = {
+            t: data[last["date"]] for t, data in basket.items() if last["date"] in data
+        }
     for col in prices_df.columns:
-        if col.startswith('^'):
-            df = prices_df[[col]].dropna().reset_index()
-            df.columns = ['date', 'value']
-            df['date'] = df['date'].dt.strftime('%Y-%m-%d')
-            first_value = df['value'].iloc[0]
-            if first_value and np.isfinite(first_value) and first_value != 0:
-                df['value'] = df['value'] / first_value
-            series[col] = df.to_dict('records')
+        growth = index_growth(prices_df[col], pd.DatetimeIndex(twrr_df.index))
+        if not growth.empty:
+            series[col] = [
+                {"date": day.strftime("%Y-%m-%d"), "value": float(value)}
+                for day, value in zip(growth.index, growth, strict=True)
+            ]
     return series
 
 
@@ -479,6 +504,7 @@ def calculate_cagr(series_map):
         return "CAGR unavailable: invalid measurement period."
 
     data_rows = []
+    other_ranges = []
     for name in order_series_names(series_map.keys()):
         series = series_map[name]
         total_return = (
@@ -486,7 +512,15 @@ def calculate_cagr(series_map):
             if len(series) > 1 and series[0]['value'] > 0
             else None
         )
-        cagr = compute_cagr(series, years)
+        span = years
+        if len(series) > 1 and (series[0]["date"], series[-1]["date"]) != (
+            base_series[0]["date"],
+            base_series[-1]["date"],
+        ):
+            left, right = series[0]["date"], series[-1]["date"]
+            span = (pd.to_datetime(right) - pd.to_datetime(left)).days / 365.25
+            other_ranges.append(f"{name} {left} → {right}")
+        cagr = compute_cagr(series, span)
 
         data_rows.append([name, format_percent(total_return), format_percent(cagr)])
 
@@ -518,7 +552,7 @@ def calculate_cagr(series_map):
         width_hint=data_width,
     )
 
-    return '\n' + info_table + '\n' + data_table + '\n'
+    return '\n'.join(['', info_table, data_table, *other_ranges, ''])
 
 
 def compute_returns(points, period='daily'):
@@ -643,7 +677,10 @@ def load_rf_rates(rf_path: Path = RF_DAILY_RATES_PATH) -> Any:
 def _resolve_daily_rf(index: Any, risk_free_rate: Union[float, Any]) -> Union[float, Any]:
     """Return daily risk-free rate as a scalar or a Series aligned to index."""
     if isinstance(risk_free_rate, pd.Series):
-        aligned = risk_free_rate.sort_index().reindex(index).ffill().bfill()
+        # Only a yield observed before the return date is known at the open.
+        prior = risk_free_rate.dropna().sort_index()
+        aligned = prior.reindex(pd.DatetimeIndex(index) - pd.Timedelta(days=1), method="ffill")
+        aligned.index = index
         if aligned.isna().all():
             return DEFAULT_RISK_FREE_RATE / TRADING_DAYS_PER_YEAR
         return aligned.fillna(DEFAULT_RISK_FREE_RATE) / TRADING_DAYS_PER_YEAR
@@ -683,6 +720,106 @@ def _compute_relative_metrics(
         else None
     )
     return beta, alpha, info_ratio
+
+
+def _matched_model(returns: pd.Series, market: pd.Series, rf: Any) -> dict[str, Any]:
+    """Paired daily CAPM with a finite-sample-corrected Newey-West intercept interval."""
+    from scripts.analysis.factor_attribution import _newey_west_se
+
+    beta, alpha, info = _compute_relative_metrics(returns, market, rf)
+    result: dict[str, Any] = {
+        "beta": beta,
+        "alpha": alpha,
+        "info_ratio": info,
+        "n": len(returns),
+        "alpha95": None,
+    }
+    if beta is None or alpha is None or len(returns) <= HAC_LAGS + 2:
+        return result
+    daily = _resolve_daily_rf(returns.index, rf)
+    x = (market - daily).to_numpy(dtype=float)
+    y = (returns - daily).to_numpy(dtype=float)
+    design = np.column_stack((np.ones(len(x)), x))
+    if np.linalg.matrix_rank(design) < 2:
+        return result
+    residual = y - (alpha / TRADING_DAYS_PER_YEAR + beta * x)
+    se = _newey_west_se(design, residual, np.linalg.inv(design.T @ design), lag_count=HAC_LAGS)
+    radius = 1.96 * float(se[0]) * TRADING_DAYS_PER_YEAR
+    result["alpha95"] = [alpha - radius, alpha + radius]
+    return result
+
+
+def benchmark_comparison(
+    portfolio: list[dict[str, Any]],
+    raw: dict[str, Any],
+    rf: Any,
+) -> dict[str, Any]:
+    """Fit all proxies on identical observed session pairs, with no price imputation."""
+    if not portfolio or any(not raw.get(sym) for sym in CAPM_MARKETS):
+        return {"status": "unavailable"}
+    dates = [point["date"] for point in portfolio]
+    if dates != sorted(set(dates)):
+        raise ValueError("Expected unique, increasing portfolio dates for benchmark pairing.")
+    sessions = sorted(raw["^GSPC"])
+    levels = pd.DataFrame({t: raw[t] for t in CAPM_MARKETS}, index=sessions, dtype=float)
+    levels[PORTFOLIO_SERIES_KEY] = pd.Series({point["date"]: point["value"] for point in portfolio})
+    levels.index = pd.to_datetime(levels.index)
+    valid = levels.where(np.isfinite(levels) & levels.gt(0))
+    daily = valid.pct_change(fill_method=None).dropna()
+    if len(daily) <= HAC_LAGS + 2:
+        return {"status": "insufficient"}
+    rows = {
+        sym: _matched_model(daily[PORTFOLIO_SERIES_KEY], daily[sym], rf) for sym in CAPM_MARKETS
+    }
+    relative = {PORTFOLIO_SERIES_KEY: rows[BENCHMARK_SERIES_KEY]}
+    for name, values in raw.items():
+        if not name.startswith("^"):
+            continue
+        observations = pd.Series(values, dtype=float)
+        observations.index = pd.to_datetime(observations.index)
+        on_sessions = observations.reindex(levels.index)
+        returns = (
+            on_sessions.where(np.isfinite(on_sessions) & on_sessions.gt(0))
+            .pct_change(fill_method=None)
+            .reindex(daily.index)
+            .dropna()
+        )
+        relative[name] = _matched_model(returns, daily.loc[returns.index, BENCHMARK_SERIES_KEY], rf)
+    return {
+        "status": "ok",
+        "primary": BENCHMARK_SERIES_KEY,
+        "lags": HAC_LAGS,
+        "start": str(daily.index[0].date()),
+        "end": str(daily.index[-1].date()),
+        "n": len(daily),
+        "portfolio": rows,
+        "relative": relative,
+        "endLevel": float(valid.loc[daily.index[-1], PORTFOLIO_SERIES_KEY]),
+        "portfolioAsOf": dates[-1],
+        "portfolioLevel": portfolio[-1]["value"],
+    }
+
+
+def _comparison_lines(report: dict[str, Any]) -> list[str]:
+    if report.get("status") != "ok":
+        return ["Matched SPY returns unavailable. Relative statistics withheld."]
+    lines = [
+        f"CAPM on {report['n']} matched returns from {report['start']} through {report['end']}.",
+        f"Annual portfolio alpha with approximate 95% Newey-West intervals ({report['lags']} lags).",
+    ]
+    for symbol, fit in report["portfolio"].items():
+        label = "price index" if symbol.startswith("^") else "adjusted ETF"
+        interval = fit["alpha95"]
+        estimate = (
+            f"{fit['alpha']:+.2%} [{interval[0]:+.2%}, {interval[1]:+.2%}]" if interval else "N/A"
+        )
+        lines.append(f"{symbol} ({label})  {estimate}")
+    if all(
+        fit["alpha95"] and fit["alpha95"][0] <= 0 <= fit["alpha95"][1]
+        for fit in report["portfolio"].values()
+    ):
+        lines.append("All four intervals include zero.")
+    return lines
 
 
 def _compute_series_ratios(
@@ -736,6 +873,7 @@ def calculate_ratios(
     series_map: Dict[str, List[Dict[str, Any]]],
     risk_free_rate: Union[float, Any, None] = None,
     benchmark_key: str = BENCHMARK_SERIES_KEY,
+    comparison: dict[str, Any] | None = None,
 ) -> str:
     if risk_free_rate is None:
         loaded_rf = load_rf_rates()
@@ -755,6 +893,10 @@ def calculate_ratios(
         if len(returns) < 2:
             continue
         metrics = _compute_series_ratios(returns, bench_returns, effective_rf)
+        if comparison is not None:
+            matched = comparison.get("relative", {}).get(name, {})
+            for key in ("alpha", "beta", "info_ratio"):
+                metrics[key] = matched.get(key)
         ratio_data.append({'name': name, **metrics})
 
     sorted_items = sorted(ratio_data, key=lambda x: (x['name'] != PORTFOLIO_SERIES_KEY, x['name']))
@@ -794,7 +936,7 @@ def calculate_ratios(
     indent = '  '
     notes = [
         f"{indent}Note: Weekday daily returns, {rf_note}, {benchmark_key} benchmark.",
-        f"{indent}Higher values indicate better risk-adjusted returns.",
+        f"{indent}Beta, alpha and information ratio use paired closes against {benchmark_key}.",
         '',
         f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)",
         f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252",
@@ -802,78 +944,35 @@ def calculate_ratios(
         f"{indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. {benchmark_key}",
         f"{indent}- Info Ratio: Annualized active return vs. {benchmark_key} / Tracking Error",
     ]
+    if comparison is not None:
+        notes.extend(["", *_comparison_lines(comparison)])
     return '\n'.join(['', table, ''] + notes) + '\n'
 
 
-def main() -> None:
-    """Generate all stats files."""
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    fx_df = load_fx_rates()
-    fx_payload = build_fx_json(fx_df)
-
-    # --- Generate data for frontend charts ---
-    balance_df = pd.read_parquet(DATA_DIR / 'daily_market_value.parquet')
-    balance_df = (
-        balance_df.reset_index()
-        .rename(columns={'index': 'date', 'market_value': 'value'})
-        .sort_values('date')
-    )
-    balance_df['date'] = pd.to_datetime(balance_df['date'])
-    balance_df = balance_df.set_index('date')
-
-    balance_series_by_currency: dict[str, list[dict[str, Any]]] = {}
-    for currency in SUPPORTED_CURRENCIES:
-        rates = fx_df[currency].reindex(balance_df.index).ffill().bfill()
-        converted = balance_df['value'] * rates
-        converted_df = pd.DataFrame(
-            {
-                'date': cast(pd.DatetimeIndex, balance_df.index).strftime('%Y-%m-%d'),
-                'value': converted.astype(float),
-            }
-        )
-        balance_series_by_currency[currency] = cast(
-            List[Dict[str, Any]], converted_df.to_dict(orient='records')
-        )
-
-    with open(OUTPUT_DIR / 'balance_series.json', 'w') as f:
-        json.dump(balance_series_by_currency, f)
-    print("Successfully created balance_series.json")
-    write_series_slices('balance_series', balance_series_by_currency)
-
-    transactions_df = pd.read_parquet(DATA_DIR / 'checkpoints' / 'transactions_with_splits.parquet')
-    transactions_df = transactions_df.sort_values(
-        by=['trade_date', 'order_type', 'security']
-    ).reset_index(drop=True)
-
-    running_rows = []
+def contribution_rows(transactions_df: pd.DataFrame, as_of: pd.Timestamp) -> list[dict[str, Any]]:
+    """Carry net external contributions up to the final settled portfolio close."""
+    if transactions_df.empty:
+        return []
+    transactions_df = transaction_flows(transactions_df)
+    if transactions_df["trade_date"].max() > as_of:
+        raise ValueError("Trade after final settled portfolio close.")
+    baseline_date = pd.to_datetime(transactions_df.iloc[0]['trade_date']).date() - timedelta(days=1)
+    running_rows: list[dict[str, Any]] = [
+        {
+            'tradeDate': baseline_date.strftime('%Y-%m-%d'),
+            'amount': 0.0,
+            'orderType': 'padding',
+            'netAmount': 0.0,
+        }
+    ]
     running_total = 0.0
     last_trade_date = None
 
-    if not transactions_df.empty:
-        first_trade_date = pd.to_datetime(transactions_df.iloc[0]['trade_date']).date()
-        baseline_date = first_trade_date - timedelta(days=1)
-        running_rows.append(
-            {
-                'tradeDate': baseline_date.strftime('%Y-%m-%d'),
-                'amount': 0.0,
-                'orderType': 'padding',
-                'netAmount': 0.0,
-            }
-        )
-
-    date_idx = int(transactions_df.columns.get_loc('trade_date')) + 1  # type: ignore[arg-type]
-    type_idx = int(transactions_df.columns.get_loc('order_type')) + 1  # type: ignore[arg-type]
-    qty_idx = int(transactions_df.columns.get_loc('quantity')) + 1  # type: ignore[arg-type]
-    px_idx = int(transactions_df.columns.get_loc('executed_price')) + 1  # type: ignore[arg-type]
-
-    for txn in transactions_df.itertuples(index=True, name=None):
-        trade_date = pd.to_datetime(txn[date_idx]).date()
-        order_type = str(txn[type_idx]).strip().title()
-        quantity = float(txn[qty_idx])
-        price = float(txn[px_idx])
-
-        if quantity <= 0 or price <= 0:
+    for txn in transactions_df.itertuples(index=False):
+        trade_date = pd.Timestamp(txn.trade_date).date()
+        order_type = str(txn.order_type).strip().title()
+        net_amount = -float(txn.cashflow)
+        if net_amount == 0:
             continue
 
         if last_trade_date and trade_date > last_trade_date:
@@ -888,7 +987,6 @@ def main() -> None:
                     }
                 )
 
-        net_amount = quantity * price * (1 if order_type.lower() == 'buy' else -1)
         running_total += net_amount
 
         running_rows.append(
@@ -902,32 +1000,80 @@ def main() -> None:
 
         last_trade_date = trade_date
 
-    if last_trade_date:
-        today = datetime.now(timezone.utc).date()
-        if today > last_trade_date:
-            running_rows.append(
-                {
-                    'tradeDate': today.strftime('%Y-%m-%d'),
-                    'amount': running_total,
-                    'orderType': 'padding',
-                    'netAmount': 0.0,
-                }
-            )
+    if last_trade_date and as_of.date() > last_trade_date:
+        running_rows.append(
+            {
+                'tradeDate': as_of.strftime('%Y-%m-%d'),
+                'amount': running_total,
+                'orderType': 'padding',
+                'netAmount': 0.0,
+            }
+        )
 
+    return running_rows
+
+
+def _convert_contributions(rows: pd.DataFrame, fx: pd.Series) -> pd.DataFrame:
+    """Translate each external cash flow once, on its own settlement date."""
+    converted = rows.copy()
+    rates = _prior_fx(fx, rows.index)
+    converted["netAmount"] = rows["netAmount"].astype(float) * rates.values
+    converted["amount"] = converted["netAmount"].cumsum()
+    return converted
+
+
+def main() -> None:
+    """Generate all stats files."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    # --- Generate data for frontend charts ---
+    balance_df = pd.read_parquet(DATA_DIR / 'daily_market_value.parquet')
+    balance_df = (
+        balance_df.reset_index()
+        .rename(columns={'index': 'date', 'market_value': 'value'})
+        .sort_values('date')
+    )
+    balance_df['date'] = pd.to_datetime(balance_df['date'])
+    balance_df = balance_df.set_index('date')
+    fx_df = load_fx_rates().loc[: balance_df.index.max()]
+    fx_payload = build_fx_json(fx_df)
+
+    balance_series_by_currency: dict[str, list[dict[str, Any]]] = {}
+    for currency in SUPPORTED_CURRENCIES:
+        rates = _prior_fx(fx_df[currency], balance_df.index)
+        converted = balance_df['value'] * rates
+        converted_df = pd.DataFrame(
+            {
+                'date': cast(pd.DatetimeIndex, balance_df.index).strftime('%Y-%m-%d'),
+                'value': converted.astype(float),
+            }
+        )
+        balance_series_by_currency[currency] = cast(
+            List[Dict[str, Any]], converted_df.to_dict(orient='records')
+        )
+
+    with open(OUTPUT_DIR / 'balance_series.json', 'w') as f:
+        json.dump(balance_series_by_currency, f)
+    print("Successfully created balance_series.json")
+    write_series_slices('balance_series', balance_series_by_currency, OUTPUT_DIR)
+
+    transactions_df = pd.read_parquet(DATA_DIR / 'checkpoints' / 'transactions_with_splits.parquet')
+    transactions_df = transactions_df.sort_values(
+        by=['trade_date', 'order_type', 'security']
+    ).reset_index(drop=True)
+
+    running_rows = contribution_rows(transactions_df, pd.Timestamp(balance_df.index.max()))
     contribution_series_by_currency: dict[str, list[dict[str, Any]]] = {
         currency: [] for currency in SUPPORTED_CURRENCIES
     }
     if running_rows:
         running_df = pd.DataFrame(running_rows)
         running_df['tradeDate'] = pd.to_datetime(running_df['tradeDate'])
-        running_df = running_df.sort_values('tradeDate')
+        running_df = running_df.sort_values('tradeDate', kind='stable')
         running_df = running_df.set_index('tradeDate')
 
         for currency in SUPPORTED_CURRENCIES:
-            rates = fx_df[currency].reindex(running_df.index).ffill().bfill()
-            converted_df = running_df.copy()
-            converted_df['amount'] = converted_df['amount'].astype(float) * rates.values
-            converted_df['netAmount'] = converted_df['netAmount'].astype(float) * rates.values
+            converted_df = _convert_contributions(running_df, fx_df[currency])
             converted_df = converted_df.reset_index()
             converted_df['tradeDate'] = converted_df['tradeDate'].dt.strftime('%Y-%m-%d')
 
@@ -949,7 +1095,7 @@ def main() -> None:
     with open(OUTPUT_DIR / 'contribution_series.json', 'w') as f:
         json.dump(contribution_series_by_currency, f)
     print("Successfully created contribution_series.json")
-    write_series_slices('contribution_series', contribution_series_by_currency)
+    write_series_slices('contribution_series', contribution_series_by_currency, OUTPUT_DIR)
 
     with open(OUTPUT_DIR / 'fx_daily_rates.json', 'w') as f:
         json.dump(fx_payload, f)
@@ -987,7 +1133,13 @@ def main() -> None:
     (OUTPUT_DIR / 'annual_returns.txt').write_text(annual_returns_text)
     print("Successfully created annual_returns.txt")
 
-    ratios_text = calculate_ratios(perf_series)
+    rates = load_rf_rates()
+    effective_rf = DEFAULT_RISK_FREE_RATE if rates is None else rates.loc[: balance_df.index.max()]
+    raw = json.loads((DATA_DIR / "historical_prices.json").read_text())
+    comparison = benchmark_comparison(perf_series[PORTFOLIO_SERIES_KEY], raw, effective_rf)
+    comparison["notes"] = _comparison_lines(comparison)
+    (OUTPUT_DIR / "capm.json").write_text(json.dumps(comparison, allow_nan=False, indent=2) + "\n")
+    ratios_text = calculate_ratios(perf_series, effective_rf, comparison=comparison)
     (OUTPUT_DIR / 'ratios.txt').write_text(ratios_text)
     print("Successfully created ratios.txt")
 

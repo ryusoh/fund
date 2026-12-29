@@ -407,7 +407,12 @@ describe('plot command date range handling', () => {
         finishPerf();
         await completed;
 
-        expect(getLastTerminalMessage()).toContain('Showing performance chart');
+        const text = getLastTerminalMessage().replace(/\s+/g, ' ');
+        expect(text).toContain('Showing performance chart');
+        expect(text).toContain('contributions at the open and withdrawals at the close');
+        expect(text).toContain('closing value + withdrawals + gross distributions + internal cash');
+        expect(text).toContain('prior close + contributions');
+        expect(text).toContain('Index lines show price returns');
         stateModule.trackPerformanceDataLoad(null);
     });
 

@@ -1,6 +1,7 @@
 import {
     computeAppreciationSeries,
     buildFilteredBalanceSeries,
+    mergeDividendsIntoContribution,
     buildContributionSeriesFromTransactions,
     _getFromBalanceCache,
     _setInBalanceCache,
@@ -15,6 +16,44 @@ import * as helpers from '../../../../../js/transactions/chart/helpers.js';
 
 describe('Contribution Data Helpers', () => {
     describe('buildFilteredBalanceSeries', () => {
+        it('values split-adjusted shares until a required held close is missing', () => {
+            const tx = [
+                {
+                    tradeDate: '2024-01-02',
+                    security: 'ETF',
+                    quantity: '1',
+                    orderType: 'buy',
+                    price: '90',
+                },
+            ];
+            const splits = [{ symbol: 'ETF', splitDate: '2024-01-03', splitMultiplier: 2 }];
+            const marks = { ETF: { '2024-01-02': 50, '2024-01-03': 48, '2024-01-05': 55 } };
+            const strict = { settledOnly: true };
+            const raw = buildFilteredBalanceSeries(tx, marks, splits);
+            const series = buildFilteredBalanceSeries(tx, marks, splits, strict);
+            expect(series).not.toBe(raw);
+            expect(series.slice(-2).map((p) => [p.date, p.value])).toEqual([
+                ['2024-01-02', 100],
+                ['2024-01-03', 96],
+            ]);
+            expect(buildFilteredBalanceSeries(tx, marks, splits, strict)).toBe(series);
+            expect(buildFilteredBalanceSeries(tx, {}, splits, strict)).toEqual([]);
+            expect(
+                buildFilteredBalanceSeries([{ ...tx[0], orderType: 'sell' }], marks, splits, strict)
+            ).toEqual([]);
+        });
+
+        it('credits cash once across ex-date and reinvestment, including the fee', () => {
+            const series = [
+                { tradeDate: '2026-01-02', netAmount: 100 },
+                { tradeDate: '2026-01-06', netAmount: 0 },
+            ];
+            const payments = [{ date: '2026-01-05', daily_dividend: 10 }];
+            const trades = [{ tradeDate: '01/06/2026', internalCash: -10.5 }];
+            const merged = mergeDividendsIntoContribution(series, payments, 'USD', null, trades);
+            expect(merged.map((p) => p.amount)).toEqual([100, 90, 100.5]);
+            expect(merged[2].buyVolume).toBe(10.5);
+        });
         it('returns an identical cached series when inputs are the same objects', () => {
             const transactions = [
                 {
@@ -162,25 +201,12 @@ describe('Contribution Data Helpers', () => {
     });
 
     describe('buildContributionSeriesFromTransactions', () => {
-        let originalDateNow;
-        let mockDate;
-
-        beforeAll(() => {
-            originalDateNow = global.Date;
-            mockDate = new Date('2024-01-01T12:00:00Z');
-            global.Date = class extends originalDateNow {
-                constructor(...args) {
-                    if (args.length === 0) {
-                        return new originalDateNow(mockDate);
-                    }
-                    return new originalDateNow(...args);
-                }
-            };
-            global.Date.now = () => mockDate.getTime();
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2024-01-01T12:00:00Z') });
         });
 
-        afterAll(() => {
-            global.Date = originalDateNow;
+        afterEach(() => {
+            jest.useRealTimers();
         });
 
         it('returns empty array when transactions is empty or invalid', () => {
@@ -225,9 +251,19 @@ describe('Contribution Data Helpers', () => {
             expect(result[2].amount).toBe(1500);
         });
 
+        it('preserves the prior calendar day over the November clock change', () => {
+            const buy = { tradeDate: '2024-11-04', orderType: 'Buy', netAmount: 100 };
+            const one = buildContributionSeriesFromTransactions([buy], { includeSyntheticStart: true });
+            expect(one[0].tradeDate).toBe('2024-11-03');
+            const two = buildContributionSeriesFromTransactions([
+                { ...buy, tradeDate: '2024-11-01' },
+                buy,
+            ]);
+            expect(two[1].tradeDate).toBe('2024-11-03');
+        });
+
         it('handles padding to a specific date', () => {
-            // Need to make sure today logic works so restoring global.Date temporarily
-            global.Date = originalDateNow;
+            jest.setSystemTime(new Date('2024-01-05T12:00:00Z'));
             const transactions = [
                 { tradeDate: '2024-01-01', orderType: 'Buy', netAmount: 1000 }
             ];
@@ -237,17 +273,6 @@ describe('Contribution Data Helpers', () => {
             expect(result.length).toBe(2);
             expect(result[1].orderType).toBe('padding');
             expect(result[1].tradeDate).toBe('2024-01-03');
-
-            const mockDateObj = new originalDateNow('2024-01-01T12:00:00Z');
-            global.Date = /** @type {any} */ (class extends originalDateNow {
-                constructor(...args) {
-                    if (args.length === 0) {
-                        return new originalDateNow(mockDateObj);
-                    }
-                    return new originalDateNow(...args);
-                }
-            });
-            global.Date.now = () => mockDateObj.getTime();
         });
 
         it('adds synthetic start if requested', () => {
@@ -330,25 +355,13 @@ describe('Contribution Data Helpers', () => {
         });
 
         it('handles padding to a specific date when padToDate is not provided (defaults to today)', () => {
-            // Need to make sure today logic works so restoring global.Date temporarily
-            global.Date = originalDateNow;
+            jest.setSystemTime(new Date('2024-01-05T12:00:00Z'));
             const transactions = [
                 { tradeDate: '2024-01-01', orderType: 'Buy', netAmount: 1000 }
             ];
             const result = buildContributionSeriesFromTransactions(transactions);
             expect(result.length).toBeGreaterThan(1);
             expect(result[1].orderType).toBe('padding');
-
-            const mockDateObj = new originalDateNow('2024-01-01T12:00:00Z');
-            global.Date = /** @type {any} */ (class extends originalDateNow {
-                constructor(...args) {
-                    if (args.length === 0) {
-                        return new originalDateNow(mockDateObj);
-                    }
-                    return new originalDateNow(...args);
-                }
-            });
-            global.Date.now = () => mockDateObj.getTime();
         });
 
         it('does not add synthetic start if not required', () => {

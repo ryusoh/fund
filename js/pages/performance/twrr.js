@@ -3,18 +3,18 @@ const DATA_PATH = './twrr.json';
 
 /** @type {unknown} */
 const LAYOUT = {
-    title: { text: 'Portfolio Time-Weighted Performance (TWRR)' },
-    xaxis: { title: 'Date' },
-    yaxis: { title: 'Performance (Indexed to 100)' },
+    title: { text: 'Portfolio TWRR', x: 0.04, xanchor: 'left', y: 0.98, yanchor: 'top' },
+    xaxis: { automargin: true },
+    yaxis: { title: { text: 'Growth of 100' }, automargin: true },
     hovermode: 'x unified',
     template: 'plotly_white',
-    margin: { t: 48, r: 24, b: 48, l: 56 },
-    legend: { orientation: 'h', x: 0, y: 1.05 },
+    margin: { t: 58, r: 24, b: 80, l: 56 },
+    legend: { orientation: 'h', x: 0, y: -0.1, yanchor: 'top' },
 };
 
 /** @type {unknown} */
 const CONFIG = {
-    displayModeBar: true,
+    displayModeBar: 'hover',
     displaylogo: false,
     modeBarButtonsToRemove: ['pan2d', 'lasso2d', 'select2d'],
     responsive: true,

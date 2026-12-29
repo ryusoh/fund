@@ -37,12 +37,16 @@ TWRR_STEPS := scripts/twrr/step01_load_transactions.py \
 	 scripts/figures/generate_geography_data.py \
 	 scripts/figures/generate_marketcap_from_composition.py \
 	 scripts/figures/generate_pe_data.py \
-	 scripts/figures/generate_yield_data.py \
 	 scripts/twrr/step05_cashflows.py \
 	 scripts/twrr/step06_compute_twrr.py \
 	 scripts/data/fetch_rf_rates.py \
 	 scripts/ratios/calculate_ratios.py \
 	 scripts/twrr/step07_plot_twrr.py
+
+ifeq ($(TWRR_OFFLINE),1)
+# Replay the existing transaction, split, price, FX and fundamentals checkpoints.
+TWRR_STEPS := $(filter-out scripts/data/% scripts/twrr/step01% scripts/twrr/step02% scripts/twrr/step03%,$(TWRR_STEPS))
+endif
 
 PRETTIER_FILE_LIST = $(shell git ls-files --cached --others --exclude-standard '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs' '*.css' '*.json' '*.md' '*.html' '*.yml' '*.yaml' \
 	':!assets/**' ':!js/vendor/**' ':!data/**' ':!.claude/**' \

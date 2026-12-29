@@ -195,6 +195,18 @@ def test_decision_attribution_joins_splits_sizing_and_factors(
     assert payload["sizingDiscipline"]["trimOrExitCount"] == 1
     assert payload["sizingDiscipline"]["capOverrideCount"] == 1
     assert payload["factorContext"]["model"] == "Buffett-6 (FKP)"
+    from datetime import date
+
+    prior = decision_attribution.analyze_decision_attribution(
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        factors_csv=factors_csv,
+        as_of=date(2025, 12, 30),
+    )
+    assert prior["asOf"] == "2025-12-30"
+    assert prior["trackedFillCount"] == 2
+    assert prior["sizingDiscipline"]["events"] == []
+    assert all(row["selectionSpread"] is None for row in prior["fills"])
 
     text = decision_attribution.format_decision_attribution(payload)
     assert "Decision -> Trade -> Factor Attribution" in text

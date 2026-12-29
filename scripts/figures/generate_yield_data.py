@@ -3,21 +3,22 @@
 
 Reads daily holdings, historical prices, and dividend data from yfinance.
 Calculates:
-1. Aggregate Portfolio Forward Dividend Yield (%)
-2. Trailing 12-Month (TTM) Cash Dividends Collected (Absolute $)
+1. Indicated annual yield from trailing distributions at current holdings (%)
+2. Trailing 365-day gross dividend entitlement on ex-dates (USD)
 """
 
 import atexit
 import csv
 import json
 import logging
+import os
 import shutil
 import sys
 import tempfile
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -37,6 +38,7 @@ from scripts.portfolio.dividend_sources import (  # noqa: E402
     fetch_vanguard_dividends,
     merge_dividend_histories,
 )
+from scripts.portfolio.equity_ledger import distributions, equity_ledger  # noqa: E402
 
 DATA_DIR = PROJECT_ROOT / "data"
 OUTPUT_DIR = DATA_DIR / "output" / "figures"
@@ -139,9 +141,6 @@ def fetch_dividends(
                 updated = True
         except Exception as e:
             logging.error(f"Error fetching {ticker_symbol}: {e}")
-            if ticker_symbol not in cache:
-                cache[ticker_symbol] = []
-                updated = True
 
         try:
             issuer_history = fetch_vanguard_dividends(ticker_symbol)
@@ -155,146 +154,99 @@ def fetch_dividends(
         except Exception as e:
             logging.warning(f"Error fetching issuer dividends for {ticker_symbol}: {e}")
 
+    unresolved = sorted(set(tickers) - set(cache))
+    if unresolved:
+        raise ValueError(f"Missing dividend history for {', '.join(unresolved)}")
     if updated:
         save_dividend_cache(cache)
     return cache
 
 
-def _calculate_daily_yield(
-    current_date, holdings_df, prices_df, ticker_ttm_divs, ticker_divs, tickers
-):
-    portfolio_market_value = 0.0
-    portfolio_forward_dividend_income = 0.0
-    portfolio_ttm_dividend_collected = 0.0
-    portfolio_daily_dividend = 0.0
-    daily_dividends_by_ticker = {}
+def build_ledger(
+    holdings: pd.DataFrame, prices: pd.DataFrame, *, offline: bool = False
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Refresh distributions once, and use the unfilled observation dates as the price clock."""
+    source = PRICES_PATH.with_suffix(".json")
+    if not source.is_file():
+        raise FileNotFoundError("Unfilled prices required. Run step-03 first.")
+    observations = pd.DataFrame(json.loads(source.read_text(encoding="utf-8")))
+    observations.index = pd.to_datetime(observations.index)
+    observed = observations.reindex(prices.index)
+    if "^GSPC" not in observed or observed["^GSPC"].dropna().empty:
+        raise ValueError("Missing session reference in the unfilled market data.")
+    reference = observed["^GSPC"].dropna()
+    if (~np.isfinite(reference) | reference.le(0)).any():
+        raise ValueError("Invalid session reference in the unfilled market data.")
+    common = observed.columns.intersection(prices.columns)
+    diff = ~np.isclose(observed[common], prices[common], rtol=1e-8, atol=1e-8)
+    if (observed[common].notna() & diff).any().any():
+        raise ValueError("Unfilled historical observations disagree with the price checkpoint.")
+    prices = observed
+    checkpoint = HOLDINGS_PATH.with_name("quoted_closes.parquet")
+    quotes = pd.read_parquet(checkpoint) if checkpoint.is_file() else None
+    delisted = load_delisted_tickers()
+    history = load_dividend_cache()
+    if not offline:
+        history = fetch_dividends(
+            list(holdings.columns),
+            history,
+            held_tickers=_held_tickers_from_holdings(holdings),
+            delisted_tickers=delisted,
+        )
+    payments = distributions(history, holdings.columns)
+    marks, income = equity_ledger(
+        holdings, prices, payments, quoted_closes=quotes, delisted=delisted
+    )
+    return marks, income, payments
 
-    date_str = current_date.strftime("%Y-%m-%d")
-    ttm_start = current_date - timedelta(days=365)
 
-    for t in tickers:
-        shares = holdings_df.at[current_date, t]
-        if shares <= 0:
-            continue
-
-        # Skip tickers without price data (e.g., delisted stocks not in prices DataFrame)
-        if t not in prices_df.columns:
-            continue
-
-        price = prices_df.at[current_date, t]
-        if pd.isna(price) or price <= 0:
-            continue
-
-        portfolio_market_value += shares * price
-
-        # 1. Forward Dividend Income (Proxy using TTM sum at this date)
-        annual_div_per_share = ticker_ttm_divs[t].at[current_date]
-        portfolio_forward_dividend_income += shares * annual_div_per_share
-
-        # 2. TTM Dividends Collected (Actual cash based on historical shares)
-        div_series = ticker_divs[t]
-        ttm_div_events = div_series[
-            (div_series.index > ttm_start) & (div_series.index <= current_date)
-        ]
-        for ex_date, amt in ttm_div_events.items():
-            if ex_date in holdings_df.index:
-                portfolio_ttm_dividend_collected += holdings_df.at[ex_date, t] * amt
-
-        # 3. Daily dividends received on exactly this date
-        if current_date in div_series.index:
-            ticker_div = holdings_df.at[current_date, t] * div_series.at[current_date]
-            if ticker_div > 0:
-                portfolio_daily_dividend += ticker_div
-                daily_dividends_by_ticker[t] = round(ticker_div, 2)
-
-    forward_yield = 0.0
-    if portfolio_market_value > 0:
-        forward_yield = (portfolio_forward_dividend_income / portfolio_market_value) * 100.0
-
-    return {
-        "date": date_str,
-        "forward_yield": round(forward_yield, 4),
-        "ttm_income": round(portfolio_ttm_dividend_collected, 2),
-        "market_value": round(portfolio_market_value, 2),
-        "daily_dividend": round(portfolio_daily_dividend, 2),
-        "daily_dividends_by_ticker": daily_dividends_by_ticker,
-    }
+def write_yield_data(
+    holdings: pd.DataFrame, market_value: pd.Series, income: pd.DataFrame, payments: pd.DataFrame
+) -> None:
+    """Cash belongs to the opening holder, including positions sold on the ex-date."""
+    dates = holdings.index
+    annual = payments.reindex(payments.index.union(dates), fill_value=0.0).rolling("365D").sum()
+    projected = (holdings.where(holdings > HELD_SHARE_FLOOR, 0.0) * annual.reindex(dates)).sum(
+        axis=1
+    )
+    yields = (100 * projected / market_value.where(market_value > 0)).fillna(0)
+    daily = income.sum(axis=1)
+    trailing = daily.rolling("365D").sum()
+    results = []
+    for day in dates:
+        cash = income.loc[day]
+        results.append(
+            {
+                "date": day.strftime("%Y-%m-%d"),
+                "forward_yield": round(float(yields.at[day]), 4),
+                "ttm_income": round(float(trailing.at[day]), 2),
+                "market_value": round(float(market_value.at[day]), 2),
+                "daily_dividend": round(float(daily.at[day]), 2),
+                "daily_dividends_by_ticker": {
+                    t: round(float(v), 2) for t, v in cash[cash > 0].items()
+                },
+            }
+        )
+    with OUTPUT_FILE.open("w", encoding="utf-8") as f:
+        json.dump(results, f, indent=2, allow_nan=False)
+    logging.info("Yield data saved to %s", OUTPUT_FILE)
 
 
 def calculate_yield_data():
-    """Main calculation logic."""
+    """Generate the yield report independently from the holdings checkpoint."""
     if not HOLDINGS_PATH.exists() or not PRICES_PATH.exists():
         logging.error("Required data files (holdings/prices) not found.")
         return
-
-    holdings_df = pd.read_parquet(HOLDINGS_PATH)
-    prices_df = pd.read_parquet(PRICES_PATH)
-
-    # Ensure indices are datetime
-    holdings_df.index = pd.to_datetime(holdings_df.index)
-    prices_df.index = pd.to_datetime(prices_df.index)
-
-    # Common date range
-    start_date = max(holdings_df.index.min(), prices_df.index.min())
-    end_date = min(holdings_df.index.max(), prices_df.index.max())
-
-    dates = pd.date_range(start=start_date, end=end_date, freq='D')
-
-    # Reindex to full date range and forward fill
-    holdings_df = holdings_df.reindex(dates).ffill().fillna(0)
-    prices_df = prices_df.reindex(dates).ffill()
-
-    tickers = [c for c in holdings_df.columns if c != 'date']
-    held_tickers = _held_tickers_from_holdings(holdings_df)
-    delisted_tickers = load_delisted_tickers()
-    dividend_cache = load_dividend_cache()
-    dividend_cache = fetch_dividends(
-        tickers,
-        dividend_cache,
-        held_tickers=held_tickers,
-        delisted_tickers=delisted_tickers,
+    holdings = pd.read_parquet(HOLDINGS_PATH).drop(columns="date", errors="ignore")
+    prices = pd.read_parquet(PRICES_PATH)
+    marks, income, payments = build_ledger(
+        holdings, prices, offline=os.getenv("TWRR_OFFLINE") == "1"
     )
-
-    # Pre-process dividends into Series for faster access and pre-calculate TTM
-    ticker_divs = {}
-    ticker_ttm_divs = {}  # Pre-calculated TTM sum for forward yield proxy
-
-    for t in tickers:
-        div_data = dividend_cache.get(t, [])
-        if div_data:
-            df = pd.DataFrame(div_data, columns=['date', 'amount'])
-            df['date'] = pd.to_datetime(df['date']).dt.tz_localize(None)
-            df = df.set_index('date')['amount']
-            s = df.sort_index()
-            ticker_divs[t] = s
-
-            # Pre-calculate TTM sum for each possible date in our range
-            # We want the sum of dividends in [d - 365 days, d]
-            full_range_s = s.reindex(dates.union(s.index)).fillna(0)
-            # Rolling 365D sum
-            ticker_ttm_divs[t] = (
-                full_range_s.rolling(window=pd.Timedelta(days=365)).sum().reindex(dates)
-            )
-        else:
-            ticker_divs[t] = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-            ticker_ttm_divs[t] = pd.Series(0.0, index=dates)
-
-    results = []
-
-    logging.info(f"Processing {len(dates)} days...")
-
-    for current_date in dates:
-        results.append(
-            _calculate_daily_yield(
-                current_date, holdings_df, prices_df, ticker_ttm_divs, ticker_divs, tickers
-            )
-        )
-
-    # Save to JSON
-    with OUTPUT_FILE.open("w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2)
-
-    logging.info(f"Yield data saved to {OUTPUT_FILE}")
+    held = holdings > HELD_SHARE_FLOOR
+    if (held & (~np.isfinite(marks) | marks.le(0))).any().any():
+        raise ValueError("Missing or invalid price for a held position.")
+    market_value = (holdings * marks).where(held, 0.0).sum(axis=1)
+    write_yield_data(holdings, market_value, income, payments)
 
 
 if __name__ == "__main__":

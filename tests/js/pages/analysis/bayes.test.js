@@ -23,8 +23,18 @@ describe('computeBrierScore', () => {
         expect(result.resolved).toHaveLength(2);
     });
 
-    it('falls back to 0.5 probability when probability is non-numeric', () => {
-        const result = computeBrierScore([{ id: 'p1', resolved: true, outcome: 1 }]);
-        expect(result.brierScore).toBeCloseTo(0.25, 4);
+    it('excludes invalid probabilities and weights each declared group once', () => {
+        const hit = { resolved: true, outcome: true, probability: 1, independenceGroup: 'Q1' };
+        expect(computeBrierScore([{ resolved: true, outcome: 1 }])).toBeNull();
+        const result = computeBrierScore([
+            hit,
+            hit,
+            hit,
+            { resolved: true, outcome: false, probability: 1 },
+            { ...hit, probability: 2 },
+        ]);
+        expect(result.count).toBe(4);
+        expect(result.independentGroups).toBe(2);
+        expect(result.brierScore).toBe(0.5);
     });
 });

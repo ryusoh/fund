@@ -54,7 +54,7 @@ OUTPUT_DIR = DATA_DIR / "output" / "figures"
 
 HOLDINGS_PATH = DATA_DIR / "checkpoints" / "holdings_daily.parquet"
 HOLDINGS_DETAILS_PATH = DATA_DIR / "holdings_details.json"
-PRICES_JSON_PATH = DATA_DIR / "historical_prices.json"
+PRICES_JSON_PATH = DATA_DIR / "checkpoints" / "holding_closes.json"
 EPS_CACHE_PATH = DATA_DIR / "checkpoints" / "fetched_eps_cache.json"
 MANUAL_PATCH_PATH = DATA_DIR / "manual_eps_patch.json"
 SPLIT_HISTORY_PATH = DATA_DIR / "split_history.csv"
@@ -617,6 +617,11 @@ def _resolve_etf_pe_series(
     etf_pe_series: Dict[str, Any] = {}
     to_fetch: List[str] = []
     for t in etf_tickers:
+        if os.getenv("TWRR_OFFLINE") == "1":
+            cached = _series_from_existing_pe(existing_pe_data, t, dates)
+            if cached is not None:
+                etf_pe_series[t] = cached
+            continue
         if t.upper() not in held_tickers and t not in MANUAL_TICKER_PE_CURVES:
             cached = _series_from_existing_pe(existing_pe_data, t, dates)
             if cached is not None:
@@ -658,7 +663,9 @@ def fetch_stock_eps_data(
     cache = load_eps_cache()
     manual_patch = load_manual_patch()
 
-    if held_tickers is not None:
+    if os.getenv("TWRR_OFFLINE") == "1":
+        tickers_to_fetch = []
+    elif held_tickers is not None:
         tickers_to_fetch = [
             t
             for t in tickers
@@ -888,7 +895,8 @@ def fetch_stock_eps_data(
                         cache[t]["current_ttm"] = entry["current_ttm"]
                     cache[t]["currency"] = entry["currency"]
 
-    save_eps_cache(cache)
+    if os.getenv("TWRR_OFFLINE") != "1":
+        save_eps_cache(cache)
     results = {}
     for t in tickers:
         base = cache.get(t, {"points": {}, "current_ttm": None, "currency": "USD"})
@@ -1545,7 +1553,7 @@ def carry_forward_ticker_series(
         if not isinstance(new_prices, dict):
             new_prices = {}
             final_output["ticker_prices"] = new_prices
-        for ticker in restored_tickers:
+        for ticker in sorted(restored_tickers):
             if ticker not in new_prices and prev_prices.get(ticker) is not None:
                 new_prices[ticker] = prev_prices[ticker]
     return final_output
@@ -1726,10 +1734,10 @@ def main() -> None:
     print("Loading holdings and prices...")
     holdings_df, prices_data_raw = load_data()
     dates = holdings_df.index
-    print("Preprocessing prices (forward-fill)...")
+    print("Loading daily held-position marks...")
     prices_df = pd.DataFrame(prices_data_raw)
     prices_df.index = pd.to_datetime(prices_df.index)
-    prices_df = prices_df.reindex(dates).ffill()
+    prices_df = prices_df.reindex(dates)
     all_tickers = [t for t in holdings_df.columns if t not in ("date", "total_value", "Others")]
     held_tickers = _held_tickers_from_holdings(holdings_df)
     filtered_tickers = [
@@ -1766,19 +1774,12 @@ def main() -> None:
         total_mv = 0.0
         for t in all_tickers:
             shares = holdings_df.loc[dt, t]
-            if shares <= 1e-6:
+            if shares <= HELD_SHARE_FLOOR:
                 continue
-            price = None
-            t_clean = t.strip().upper().replace("-", "")
-            if t_clean in prices_df.columns:
-                price_val = prices_df.loc[dt, t_clean]
-                if pd.notna(price_val) and price_val > 0:
-                    price = float(price_val)
-            if not price:
-                continue
+            price = float(prices_df.at[dt, t]) if t in prices_df else 0.0
+            if not math.isfinite(price) or price <= 0:
+                raise ValueError(f"Missing held close for {t} on {dt.date()}")
             mv = shares * price
-            if mv < 1.0:
-                continue
             mv_map[t], total_mv = mv, total_mv + mv
             if t in etf_pe_daily.columns:
                 pe_map[t] = etf_pe_daily.loc[dt, t]
@@ -1802,9 +1803,8 @@ def main() -> None:
     # from a different source (which causes chart jumps).
     result_ticker_last_prices: Dict[str, float] = {}
     for t in all_tickers:
-        t_clean = t.strip().upper().replace("-", "")
-        if t_clean in prices_df.columns:
-            price_series = prices_df[t_clean].dropna()
+        if t in prices_df.columns:
+            price_series = prices_df[t].dropna()
             if not price_series.empty:
                 result_ticker_last_prices[t] = round(float(price_series.iloc[-1]), 4)
     final_output: Dict[str, Any] = {
@@ -1821,7 +1821,8 @@ def main() -> None:
 
     # Compute forward PE from current holdings
     print("Fetching Forward PE...")
-    forward_pe = fetch_forward_pe()
+    offline = os.getenv("TWRR_OFFLINE") == "1"
+    forward_pe = None if offline else fetch_forward_pe()
     if forward_pe:
         # Fail-open: keep the last good msci_pe_ratio if this run's MSCI scrape
         # failed, so VT's frontend-derived forward P/E doesn't disappear.
@@ -1848,7 +1849,11 @@ def main() -> None:
     print("Fetching Benchmark PE...")
     benchmark_pe: Dict[str, Any] = {}
     benchmark_fwd_pe: Dict[str, float] = {}
-    for bmk_ticker, proxy_etf in BENCHMARK_PE_TICKERS.items():
+    if offline:
+        if existing_pe_data.get("dates") != result_dates:
+            raise ValueError("Offline P/E replay requires the same session window")
+        benchmark_pe = existing_pe_data.get("benchmark_pe", {})
+    for bmk_ticker, proxy_etf in ([] if offline else BENCHMARK_PE_TICKERS.items()):
         # Use daily price/EPS approach for true daily granularity
         manual_anchors = MANUAL_TICKER_PE_CURVES.get(bmk_ticker)
 
@@ -1943,6 +1948,12 @@ def main() -> None:
     # Final safety net: never blank a block the previous file had just because
     # this run's fetch for it failed (e.g. benchmark_pe on a total scrape outage).
     final_output = apply_fail_open_backstop(final_output, existing_pe_data)
+
+    # A cached multiple may be the only EPS evidence. Its weight is always
+    # observable from today's ledger, even when the issuer has delisted.
+    final_output["ticker_weights"] = {
+        t: values for t, values in result_ticker_weights.items() if t in final_output["ticker_pe"]
+    }
 
     # portfolio_pe was computed from this run's pe_map before the fail-open
     # repairs above; recompute it from the per-ticker series actually written

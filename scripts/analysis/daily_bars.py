@@ -82,6 +82,71 @@ def attach(history: Row, factory: Any) -> None:
         )
 
 
+def completed_closes(history: Row, symbol: str, as_of: date) -> dict[date, float]:
+    """Use only dated daily USD closes from this symbol's completed session feed."""
+    daily = history.get("daily")
+    if history.get("symbol", symbol) != symbol or not isinstance(daily, dict):
+        return {}
+    bars = daily.get("bars")
+    if not isinstance(bars, list):
+        return {}
+    closes: dict[date, float] = {}
+    for bar in bars:
+        if not isinstance(bar, dict):
+            continue
+        try:
+            day = date.fromisoformat(str(bar.get("d")))
+        except ValueError:
+            continue
+        if day > as_of or day.year < 2022 or _session(day) != day:
+            continue
+        if day in closes:
+            return {}
+        value = bar.get("c")
+        if (
+            isinstance(value, (float, int))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value > 0
+        ):
+            closes[day] = float(value)
+    return closes
+
+
+def journal_window(closes: dict[date, float], decision: date, as_of: date) -> Row:
+    """A date-only decision can first use the next scheduled session's close."""
+    if decision.year < 2022 or decision >= as_of:
+        return {"status": "outside_calendar" if decision.year < 2022 else "pending"}
+    start = _session(decision + DAY)
+    if start > as_of:
+        return {"status": "pending"}
+    if start not in closes:
+        return {"status": "missing_entry"}
+    latest = max(day for day in closes if day <= as_of)
+    if latest <= start:
+        return {"status": "pending"}
+    base = closes[start]
+    result: Row = {
+        "status": "scored",
+        "entryPriceDate": str(start),
+        "entryClose": base,
+        "latestPriceDate": str(latest),
+        "latestClose": closes[latest],
+        "forwardReturn": round(closes[latest] / base - 1.0, 4),
+    }
+    for weeks in (13, 26):
+        end = _session(start + timedelta(weeks=weeks))
+        key = f"return{weeks}w"
+        result[key + "Date"] = str(end)
+        close = closes.get(end) if end <= as_of else None
+        result[key + "Close"] = close
+        result[key] = round(close / base - 1.0, 4) if close is not None else None
+        result[key + "Status"] = (
+            "pending" if end > as_of else "scored" if end in closes else "missing_close"
+        )
+    return result
+
+
 def _indicators(closes: list[float]) -> Row:
     """Wilder 14, Bollinger 20 and the chart's strict four-bar price flip."""
     gain = loss = 0.0

@@ -9,7 +9,8 @@ export const GH7_NODES = [
 ];
 
 export const GH7_WEIGHTS = [
-    0.0005482689, 0.030757124, 0.2401231786, 0.4571428571, 0.2401231786, 0.030757124, 0.0005482689,
+    0.0005482688559722135, 0.03075712396758647, 0.24012317860501278, 0.4571428571428571,
+    0.24012317860501278, 0.03075712396758647, 0.0005482688559722135,
 ];
 
 export const DEFAULT_RISK_FREE_RATE = 0.04;
@@ -360,11 +361,21 @@ export function computeScenarioVolatility(kellyReturns) {
     return Math.sqrt(variance);
 }
 
-export function computeResidualVolatility(totalSigma, scenarioSigma) {
-    if (!isFiniteNumber(totalSigma) || totalSigma < 0 || !isFiniteNumber(scenarioSigma)) {
+export function computeResidualVolatility(totalSigma, kellyReturns) {
+    const scenarioSigma = computeScenarioVolatility(kellyReturns);
+    if (
+        !isFiniteNumber(totalSigma) ||
+        totalSigma < 0 ||
+        totalSigma > MAX_SIGMA ||
+        !isFiniteNumber(scenarioSigma)
+    ) {
         return null;
     }
-    return Math.sqrt(Math.max(0, totalSigma * totalSigma - scenarioSigma * scenarioSigma));
+    if (totalSigma <= scenarioSigma) {
+        return 0;
+    }
+    const grossSecond = kellyReturns.reduce((sum, { prob, ret }) => sum + prob * (1 + ret) ** 2, 0);
+    return Math.sqrt((totalSigma ** 2 - scenarioSigma ** 2) / grossSecond);
 }
 
 function kellyGrowthDerivative(fraction, states, riskFreeRate) {
@@ -383,16 +394,42 @@ function kellyGrowthDerivative(fraction, states, riskFreeRate) {
 
 const MAX_SIGMA = 50;
 
-function expandScenarioShock(prob, ret, sigma, states) {
+// Fit the moments of the discrete multipliers, including the high-volatility tail.
+function gh7Multipliers(sigma) {
     if (sigma === 0) {
+        return [1];
+    }
+    const target = sigma * sigma;
+    let lo = 0;
+    let hi = 8;
+    let shocks = [];
+    let error = Infinity;
+    for (let i = 0; i < 52; i++) {
+        const mid = (lo + hi) / 2;
+        const levels = GH7_NODES.map((z) => Math.exp(mid * z));
+        const mean = levels.reduce((sum, x, k) => sum + GH7_WEIGHTS[k] * x, 0);
+        shocks = levels.map((x) => x / mean);
+        const variance = shocks.reduce((sum, x, k) => sum + GH7_WEIGHTS[k] * (x - 1) ** 2, 0);
+        error = Math.abs(variance - target);
+        if (error <= Math.max(1e-24, 1e-13 * target)) {
+            return shocks;
+        }
+        if (variance < target) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return error <= Math.max(1e-16, 1e-10 * target) ? shocks : null;
+}
+
+function expandScenarioShock(prob, ret, shocks, states) {
+    if (shocks.length === 1) {
         states.push({ prob, ret });
         return true;
     }
-    const logVar = Math.log1p(sigma * sigma);
-    const sigmaLog = Math.sqrt(logVar);
-    const halfVar = 0.5 * logVar;
-    for (let k = 0; k < GH7_NODES.length; k++) {
-        const shocked = (1 + ret) * Math.exp(sigmaLog * GH7_NODES[k] - halfVar) - 1;
+    for (let k = 0; k < shocks.length; k++) {
+        const shocked = (1 + ret) * shocks[k] - 1;
         if (!Number.isFinite(shocked) || shocked <= -1) {
             return false;
         }
@@ -405,6 +442,10 @@ function expandGh7States(kellyReturns, sigma) {
     if (!Array.isArray(kellyReturns) || kellyReturns.length === 0) {
         return null;
     }
+    const shocks = gh7Multipliers(sigma);
+    if (!shocks) {
+        return null;
+    }
     let probSum = 0;
     const states = [];
     for (let i = 0; i < kellyReturns.length; i++) {
@@ -414,7 +455,7 @@ function expandGh7States(kellyReturns, sigma) {
             return null;
         }
         probSum += prob;
-        if (prob > 0 && !expandScenarioShock(prob, ret, sigma, states)) {
+        if (prob > 0 && !expandScenarioShock(prob, ret, shocks, states)) {
             return null;
         }
     }
@@ -455,7 +496,7 @@ export function solveGh7Kelly(
         }
     }
 
-    if (kellyGrowthDerivative(0, states, riskFreeRate) <= 0) {
+    if (kellyGrowthDerivative(0, kellyReturns, riskFreeRate) <= Number.EPSILON) {
         return 0;
     }
     if (kellyGrowthDerivative(hi, states, riskFreeRate) >= 0) {
@@ -805,7 +846,7 @@ function summarizeMetrics(
     const expectedCagr = expectedMultiple ** (1 / safeHorizon) - 1;
     const geometricCagr = computeGeometricCagr(kellyReturns);
     const scenarioVolatility = computeScenarioVolatility(kellyReturns);
-    const residualVolatility = computeResidualVolatility(volatility, scenarioVolatility);
+    const residualVolatility = computeResidualVolatility(volatility, kellyReturns);
     const fullKelly = solveGh7Kelly(
         kellyReturns,
         residualVolatility,
@@ -1332,8 +1373,15 @@ function describeSplit(metrics, gate1, scenarios) {
     return summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
 }
 
-function sizingWarning(metrics) {
-    return metrics?.eventHold || 'KELLY UNAVAILABLE';
+function sizingWarnings(flags, metrics, unavailable) {
+    const warnings = [...flags];
+    if (unavailable) {
+        warnings.push(metrics?.eventHold || 'KELLY UNAVAILABLE');
+    }
+    if (isFiniteNumber(metrics?.volatility) && metrics.scenarioVolatility > metrics.volatility) {
+        warnings.push('SCENARIO VOL FLOOR');
+    }
+    return warnings;
 }
 
 function resolveBandInputs(config, metrics) {
@@ -1507,9 +1555,11 @@ export function evaluateTickerDecision(
         wCurr,
         safeMaxWeight
     );
-    const tickerWarnings = gate3.kellyUnavailable
-        ? [...flagState.tickerWarnings, sizingWarning(metrics)]
-        : [...flagState.tickerWarnings];
+    const tickerWarnings = sizingWarnings(
+        flagState.tickerWarnings,
+        metrics,
+        gate3.kellyUnavailable
+    );
     const hasTickerFlag = tickerWarnings.length > 0;
 
     return {
@@ -1622,8 +1672,13 @@ function formatCalibrationSummary(calibration) {
     if (!calibration || !isFiniteNumber(calibration.brierScore) || calibration.count < 1) {
         return '';
     }
-    const lowSuffix = calibration.count < 5 ? ' · low-N' : '';
-    return `Brier ${calibration.brierScore.toFixed(3)} (n=${calibration.count}${lowSuffix})`;
+    const groups = calibration.independentGroups;
+    const label =
+        groups === calibration.count
+            ? `n=${groups}`
+            : `groups=${groups} / forecasts=${calibration.count}`;
+    const lowSuffix = groups < 5 ? ' · low-N' : '';
+    return `Brier ${calibration.brierScore.toFixed(3)} (${label}${lowSuffix})`;
 }
 
 function formatSnapshotSizing(metrics, dec, deltaUsdFormatted, calibration = null) {

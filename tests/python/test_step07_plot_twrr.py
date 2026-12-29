@@ -62,3 +62,25 @@ def test_build_benchmark_traces_reuses_local_prices_before_yfinance() -> None:
 
     gspc_trace = next(t for t in traces if t.name == '^GSPC')
     assert list(gspc_trace.y) == [100.0, 101.0, 102.0]
+
+
+def test_offline_missing_benchmark_stops_without_a_download(monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("TWRR_OFFLINE", "1")
+    dates = pd.date_range("2026-12-01", periods=3)
+    with (
+        patch.object(step07.yf, "Ticker") as fetch,
+        pytest.raises(ValueError, match="offline benchmark"),
+    ):
+        step07.build_benchmark_traces(dates, prices_df=pd.DataFrame(index=dates))
+    fetch.assert_not_called()
+
+
+def test_late_benchmark_inception_never_uses_future_close():
+    dates = pd.date_range("2024-01-01", periods=5)
+    quotes = pd.DataFrame({"^HSI": [100, 110]}, index=dates[[2, 4]])
+    with patch.object(step07, "BENCHMARKS", {"^HSI": "^HSI"}):
+        (trace,) = step07.build_benchmark_traces(dates, prices_df=quotes)
+    assert list(pd.to_datetime(trace.x)) == list(dates[2:])
+    assert list(trace.y.round(8)) == [100, 100, 110]
