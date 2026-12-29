@@ -12,14 +12,19 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.utils.market_sessions import session_on_or_after
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TRANSACTIONS_PATH = PROJECT_ROOT / 'data' / 'transactions.csv'
@@ -27,6 +32,8 @@ DEFAULT_SPLITS_PATH = PROJECT_ROOT / 'data' / 'split_history.csv'
 DEFAULT_HOLDINGS_PATH = PROJECT_ROOT / 'data' / 'holdings_details.json'
 
 POSITION_DUST_SHARES = Decimal('0.01')
+# Per-share distributions and fills are rounded independently by the feeds.
+REINVESTMENT_LIMIT = Decimal('1.01')
 ACTIVE_SHARE_TOLERANCE = Decimal('0.0001')
 AVERAGE_COST_ABS_TOLERANCE = Decimal('0.0001')
 AVERAGE_COST_REL_TOLERANCE = Decimal('1e-8')
@@ -62,6 +69,8 @@ class Transaction:
     lot_id: Optional[str]
     lot_allocations: Optional[str]
     fee: Decimal = Decimal('0')
+    reinvestment_amount: Optional[Decimal] = None
+    reinvestment_ex_date: Optional[date] = None
 
 
 @dataclass(frozen=True)
@@ -173,8 +182,12 @@ def _parse_trade_date(raw: str, row_number: int) -> date:
         raise LotReplayError(f'Row {row_number}: invalid Trade Date: {raw!r}') from exc
 
 
+def normalize_symbol(raw: str) -> str:
+    return _SECURITY_NORMALIZATION.sub('', raw.strip()).upper()
+
+
 def _normalize_security(raw: str, row_number: int) -> str:
-    security = _SECURITY_NORMALIZATION.sub('', raw.strip()).upper()
+    security = normalize_symbol(raw)
     if not security:
         raise LotReplayError(f'Row {row_number}: Security is empty')
     return security
@@ -192,22 +205,68 @@ def load_transactions(path: Path) -> List[Transaction]:
     return transactions
 
 
+def parse_reinvestment(
+    source: str,
+    ex_date: str,
+    amount: str,
+    *,
+    trade_date: date,
+    order_type: str,
+    cashflow_type: str,
+    positive_fill: bool,
+) -> tuple[Optional[date], Optional[Decimal]]:
+    """A documented debit takes precedence over rounded quantity times price."""
+    if not (source or ex_date or amount):
+        return None, None
+    if order_type.upper() != 'BUY' or cashflow_type.lower() != 'internal' or not positive_fill:
+        raise LotReplayError('A reinvestment must be a positive Internal buy')
+    try:
+        earned = date.fromisoformat(ex_date)
+    except ValueError as exc:
+        raise LotReplayError('Invalid reinvestment ex-date') from exc
+    if earned.isoformat() != ex_date:
+        raise LotReplayError('Reinvestment ex-date must be YYYY-MM-DD')
+    if earned > trade_date:
+        raise LotReplayError('Reinvestment precedes its ex-date')
+    if source == 'Inferred' and not amount:
+        return earned, None
+    if source != 'Broker' or not amount:
+        raise LotReplayError('Invalid reinvestment source or missing broker amount')
+    try:
+        debit = Decimal(amount)
+    except InvalidOperation as exc:
+        raise LotReplayError('Invalid reinvestment amount') from exc
+    if not debit.is_finite() or not math.isfinite(float(debit)) or float(debit) <= 0:
+        raise LotReplayError('Reinvestment amount must be positive and finite')
+    return earned, debit
+
+
 def _parse_transaction_row(row: Dict[str, str], row_number: int) -> Transaction:
     quantity = _parse_decimal(row['Quantity'], 'Quantity', row_number)
     executed_price = _parse_decimal(row['Executed Price'], 'Executed Price', row_number)
     order_type = (row['Order Type'] or '').strip().upper()
     if order_type not in {'BUY', 'SELL'}:
         raise LotReplayError(f'Row {row_number}: Order Type must be Buy or Sell')
-    if quantity <= 0:
+    if not quantity.is_finite() or quantity <= 0:
         raise LotReplayError(f'Row {row_number}: Quantity must be positive')
-    if executed_price < 0:
+    if not executed_price.is_finite() or executed_price < 0:
         raise LotReplayError(f'Row {row_number}: Executed Price must be non-negative')
     fee = _parse_fee(row, row_number)
+    trade_date = _parse_trade_date(row['Trade Date'], row_number)
+    ex_date, debit = parse_reinvestment(
+        (row.get('Reinvestment Source') or '').strip(),
+        (row.get('Reinvestment Ex Date') or '').strip(),
+        (row.get('Reinvestment Amount') or '').strip(),
+        trade_date=trade_date,
+        order_type=order_type,
+        cashflow_type=(row.get('Cashflow Type') or '').strip(),
+        positive_fill=executed_price > 0,
+    )
     lot_id = (row.get('Lot ID') or '').strip() or None
     lot_allocations = (row.get('Lot Allocations') or '').strip() or None
     return Transaction(
         row_number=row_number,
-        trade_date=_parse_trade_date(row['Trade Date'], row_number),
+        trade_date=trade_date,
         order_type=order_type,
         security=_normalize_security(row['Security'], row_number),
         quantity=quantity,
@@ -215,6 +274,8 @@ def _parse_transaction_row(row: Dict[str, str], row_number: int) -> Transaction:
         lot_id=lot_id,
         lot_allocations=lot_allocations,
         fee=fee,
+        reinvestment_amount=debit,
+        reinvestment_ex_date=ex_date,
     )
 
 
@@ -231,18 +292,33 @@ def _parse_fee(row: Dict[str, str], row_number: int) -> Decimal:
 def parse_split_ratio(raw: str) -> Decimal:
     parts = raw.strip().split(':', 1)
     if len(parts) != 2:
-        raise LotReplayError(f'Invalid split ratio: {raw!r}')
+        raise LotReplayError(f'Invalid split ratio format: {raw!r}')
     try:
         numerator = Decimal(parts[0].strip())
         denominator = Decimal(parts[1].strip())
     except InvalidOperation as exc:
         raise LotReplayError(f'Non-numeric split ratio: {raw!r}') from exc
+    if not numerator.is_finite() or not denominator.is_finite():
+        raise LotReplayError(f'Split ratio must be finite: {raw!r}')
     if denominator == 0:
         raise LotReplayError(f'Split ratio denominator is zero: {raw!r}')
-    factor = numerator / denominator
-    if factor <= 0:
+    if numerator <= 0 or denominator < 0:
         raise LotReplayError(f'Split ratio must be positive: {raw!r}')
+    if not all(0 < float(x) < math.inf for x in (numerator, denominator)):
+        raise LotReplayError(f'Unrepresentable split ratio: {raw!r}')
+    factor = numerator / denominator
+    if not math.isfinite(factor) or float(factor) <= 0:
+        raise LotReplayError(f'Split ratio factor must be finite and positive: {raw!r}')
     return factor
+
+
+def adjacent_split_dates(first: date, second: date) -> bool:
+    """A payment after the close and the next price-effective day can be one action."""
+    earlier, later = sorted((first, second))
+    # The exchange calendar starts in 2018. Preserve older multi-split histories.
+    if earlier.year < 2018:
+        return (later - earlier).days <= 1
+    return later <= session_on_or_after(earlier + timedelta(days=1))
 
 
 def load_splits(path: Path) -> Dict[str, List[Split]]:
@@ -252,27 +328,38 @@ def load_splits(path: Path) -> Dict[str, List[Split]]:
         reader = csv.DictReader(handle)
         missing = REQUIRED_SPLIT_COLUMNS.difference(reader.fieldnames or [])
         if missing:
-            raise LotReplayError(f'{path}: missing columns: {", ".join(sorted(missing))}')
+            raise LotReplayError(f'{path}: missing required columns: {", ".join(sorted(missing))}')
         splits: Dict[str, List[Split]] = defaultdict(list)
-        seen: set[Tuple[str, str, str]] = set()
+        seen: set[Tuple[str, date, Decimal]] = set()
         for row_number, row in enumerate(reader, 2):
             security = _normalize_security(row['Symbol'], row_number)
+            raw_date = (row['Split Date'] or '').strip()
             try:
-                split_date = date.fromisoformat((row['Split Date'] or '').strip())
+                split_date = date.fromisoformat(raw_date)
+                if split_date.isoformat() != raw_date:
+                    raise ValueError('Expected YYYY-MM-DD')
             except ValueError as exc:
                 raise LotReplayError(
                     f'Row {row_number}: invalid Split Date: {row["Split Date"]!r}'
                 ) from exc
             ratio = (row['Split Ratio'] or '').strip()
-            # Exact (symbol, ex_date, ratio) duplicates apply once; a second
-            # identical row would otherwise multiply open lots twice.
-            key = (security, split_date.isoformat(), ratio)
+            factor = parse_split_ratio(ratio)
+            if 'Split Multiplier' in row:
+                multiplier = _parse_decimal(row['Split Multiplier'], 'Split Multiplier', row_number)
+                if not multiplier.is_finite() or abs(multiplier / factor - 1) > Decimal('1e-10'):
+                    raise LotReplayError(
+                        f'{security}: split multiplier disagrees with ratio on {split_date}'
+                    )
+            key = (security, split_date, factor)
             if key in seen:
                 continue
+            if any(
+                factor == s.factor and adjacent_split_dates(split_date, s.split_date)
+                for s in splits[security]
+            ):
+                raise LotReplayError(f'{security}: review repeated split on adjacent dates')
             seen.add(key)
-            splits[security].append(
-                Split(split_date=split_date, factor=parse_split_ratio(ratio), ratio=ratio)
-            )
+            splits[security].append(Split(split_date=split_date, factor=factor, ratio=ratio))
     for security_splits in splits.values():
         security_splits.sort(key=lambda split: split.split_date)
     return dict(splits)
@@ -411,7 +498,8 @@ def _add_buy_lot(transaction: Transaction, position: Position, occurrence: int) 
         raise LotReplayError(
             f'Row {transaction.row_number}: duplicate Lot ID {lot_id!r} for {transaction.security}'
         )
-    total_cost = transaction.quantity * transaction.executed_price + transaction.fee
+    principal = transaction.reinvestment_amount or transaction.quantity * transaction.executed_price
+    total_cost = principal + transaction.fee
     position.lots[lot_id] = OpenLot(
         lot_id=lot_id,
         quantity=transaction.quantity,

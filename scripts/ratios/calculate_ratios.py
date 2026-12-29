@@ -16,6 +16,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
+from scripts.portfolio.reconcile_holdings import load_splits  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
 from scripts.utils.market_sessions import is_session, session_returns, sessions  # noqa: E402
@@ -315,22 +316,10 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
     ).fillna(0.0)
 
     split_history_path = DATA_DIR / 'split_history.csv'
-    splits_by_symbol: dict[str, list[tuple[pd.Timestamp, Decimal]]] = {}
-    if split_history_path.exists():
-        splits_df = pd.read_csv(split_history_path)
-        if not splits_df.empty:
-            splits_df['Split Date'] = pd.to_datetime(splits_df['Split Date'])
-
-            sym_idx = int(splits_df.columns.get_loc('Symbol')) + 1  # type: ignore[arg-type]
-            mul_idx = int(splits_df.columns.get_loc('Split Multiplier')) + 1  # type: ignore[arg-type]
-            date_idx = int(splits_df.columns.get_loc('Split Date')) + 1  # type: ignore[arg-type]
-
-            for row in splits_df.itertuples(index=True, name=None):
-                symbol = str(row[sym_idx])
-                multiplier = Decimal(str(row[mul_idx]))
-                splits_by_symbol.setdefault(symbol, []).append((row[date_idx], multiplier))
-            for symbol_splits in splits_by_symbol.values():
-                symbol_splits.sort(key=lambda item: item[0])
+    splits_by_symbol = {
+        symbol: [(pd.Timestamp(action.split_date), action.factor) for action in actions]
+        for symbol, actions in load_splits(split_history_path).items()
+    }
 
     share_totals: dict[str, Decimal] = {}
 
@@ -348,7 +337,8 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
         order_type = row[type_idx]
 
         multiplier = Decimal('1')
-        for split_date, split_multiplier in splits_by_symbol.get(symbol, []):
+        split_symbol = ''.join(symbol.upper().split()).replace('-', '')
+        for split_date, split_multiplier in splits_by_symbol.get(split_symbol, []):
             if split_date > trade_date:
                 multiplier *= split_multiplier
 

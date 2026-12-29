@@ -6,39 +6,53 @@ import { logger } from '../../../utils/logger.js';
 
 let statsDataCache = null;
 
+function statsCurrency(requested) {
+    const fx = transactionState.fxRatesByCurrency?.[requested];
+    const date = fx?.sorted?.[fx.sorted.length - 1]?.date;
+    const rate = fx?.map?.get(date);
+    return Number.isFinite(rate) && rate > 0
+        ? { currency: requested, rate }
+        : { currency: 'USD', rate: 1 };
+}
+
 export async function getDynamicStatsText(currency = 'USD') {
     const transactions = transactionState.filteredTransactions || [];
     if (transactions.length === 0) {
         return '';
     }
 
-    const normalizedCurrency =
+    const requested =
         typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : 'USD';
+    // Match the latest-rate snapshot used by the unfiltered transaction report.
+    const { currency: display, rate } = statsCurrency(requested);
+    const money = (value) => formatCurrency(value * rate, { currency: display });
 
     let totalBuy = 0;
     let totalSell = 0;
-    let count = 0;
+    let netInvested = 0;
 
     for (const t of transactions) {
-        count++;
-        // Use netAmount if available (parsed from CSV)
         const rawAmt = parseFloat(t.netAmount);
-        if (Number.isFinite(rawAmt)) {
-            if (t.orderType && t.orderType.toLowerCase() === 'sell') {
-                totalSell += Math.abs(rawAmt);
-            } else {
-                totalBuy += Math.abs(rawAmt);
-            }
+        if (!Number.isFinite(rawAmt)) {
+            continue;
+        }
+        const sell = t.orderType?.toLowerCase() === 'sell';
+        // Legacy inputs carry only a magnitude and a side. New fills distinguish
+        // gross turnover from signed external funding, including fees.
+        const gross = Number.isFinite(t.tradeValue) ? t.tradeValue : Math.abs(rawAmt);
+        netInvested += Number.isFinite(t.tradeValue) ? rawAmt : sell ? -gross : gross;
+        if (sell) {
+            totalSell += gross;
+        } else {
+            totalBuy += gross;
         }
     }
 
-    const netInvested = totalBuy - totalSell; // Cost - Proceeds. Positive = Net Invested (Cash Out). Negative = Net Divested (Cash In).
-
     const rows = [
-        ['Transactions', getNumberFormatter(undefined, 0, 0).format(count)],
-        ['Total Buy', formatCurrency(totalBuy, { currency: normalizedCurrency })],
-        ['Total Sell', formatCurrency(totalSell, { currency: normalizedCurrency })],
-        ['Net Invested', formatCurrency(netInvested, { currency: normalizedCurrency })],
+        ['Transactions', getNumberFormatter(undefined, 0, 0).format(transactions.length)],
+        ['Total Buy', money(totalBuy)],
+        ['Total Sell', money(totalSell)],
+        ['Net Invested', money(netInvested)],
     ];
 
     const table = renderAsciiTable({

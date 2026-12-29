@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from scripts.portfolio.reconcile_holdings import REINVESTMENT_LIMIT
 from scripts.utils.market_sessions import is_session
 
 
@@ -112,6 +113,43 @@ def equity_ledger(
             restored = actual.combine_first(restored)
         marks[symbol] = restored
     return pd.DataFrame(marks, index=holdings.index).ffill(), income
+
+
+def validate_split_basis(transactions: pd.DataFrame, marks: pd.DataFrame) -> None:
+    """Reject persistent split-sized execution/close gaps, even after liquidation.
+
+    A single intraday move is insufficient evidence. Compare distinct trading
+    dates at equal weight. This diagnostic never chooses or applies a split.
+    """
+    fills = transactions[transactions["executed_price"] > 0].copy()
+    fills["unit_price"] = fills["executed_price"] / fills.get("split_adjustment_factor", 1.0)
+    dates = fills.groupby(["security", "trade_date"])["unit_price"].median()
+    suspect = []
+    for symbol, group in dates.groupby(level="security"):
+        unit = group.droplevel("security")
+        ratios = (unit / marks[symbol].reindex(unit.index)).dropna()
+        if len(ratios) < 2:
+            continue
+        scale = float(ratios.median())
+        size = max(scale, 1 / scale)
+        target = 1.5 if size < 1.75 else round(size)
+        tolerance = 0.01 if target == 1.5 else 0.03
+        if abs(size / target - 1) <= tolerance and (ratios / scale - 1).abs().max() <= 0.10:
+            suspect.append(f"{symbol} ({scale:.4g}x)")
+    if suspect:
+        raise ValueError("Review trade and quote split units: " + ", ".join(suspect))
+
+
+def validate_reinvestments(transactions: pd.DataFrame, income: pd.DataFrame) -> None:
+    """Check an ex-date's aggregate purchases against its opening-share entitlement."""
+    if "reinvestment_ex_date" not in transactions:
+        return
+    linked = transactions.dropna(subset=["reinvestment_ex_date"])
+    claims = linked.groupby(["security", "reinvestment_ex_date"])["trade_value"].sum()
+    for (symbol, day), spent in claims.items():
+        earned = income.at[day, symbol] if symbol in income and day in income.index else 0.0
+        if not 0 < spent <= earned * float(REINVESTMENT_LIMIT):
+            raise ValueError(f"Unfunded or duplicate reinvestment for {symbol} on {day.date()}")
 
 
 def transaction_flows(transactions: pd.DataFrame) -> pd.DataFrame:

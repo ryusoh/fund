@@ -148,6 +148,7 @@ def test_load_transactions_reads_optional_columns(
     df = step01.clean_transactions(step01.load_transactions())
 
     assert df["fee"].tolist() == [2.5]
+    assert df["fee"].dtype == 'float64'
     assert df["cashflow_type"].tolist() == ["External"]
     assert df["lot_id"].tolist() == ["lot_abc"]
 
@@ -183,3 +184,58 @@ def test_explicit_free_fills_are_distinct_from_unknown_fees_and_funding():
 def test_invalid_share_records_cannot_disappear_during_aggregation(symbol, quantity, price):
     with pytest.raises(ValueError, match='Invalid security'):
         step01.clean_transactions(_frame([["01/02/2024", "Buy", symbol, quantity, price]]))
+
+
+def _reinvest(**overrides):
+    row = {
+        "Trade Date": "01/04/2024",
+        "Security": "XYZ",
+        "Order Type": "Buy",
+        "Executed Price": 10,
+        "Quantity": 0.2,
+        "Cashflow Type": "Internal",
+        "Reinvestment Ex Date": "2024-01-02",
+        "Reinvestment Source": "Broker",
+        "Reinvestment Amount": "1.97",
+    }
+    return pd.DataFrame([row | overrides])
+
+
+def test_linked_trade_preserves_broker_debit_and_original_price():
+    df = step01.clean_transactions(_reinvest())
+    assert df.trade_value.tolist() == [1.97]
+    assert df.funding_reported.tolist() == [True]
+    assert df.executed_price.tolist() == [10]
+    assert df.reinvestment_ex_date.iloc[0] == pd.Timestamp('2024-01-02')
+    inferred = step01.clean_transactions(
+        _reinvest(**{'Reinvestment Source': 'Inferred', 'Reinvestment Amount': ''})
+    )
+    assert inferred.trade_value.tolist() == [2]
+    assert inferred.reinvestment_source.tolist() == ['Inferred']
+    assert inferred.funding_reported.tolist() == [False]
+
+
+@pytest.mark.parametrize(
+    'bad',
+    [
+        {'Reinvestment Ex Date': '2024-01-05'},
+        {'Reinvestment Ex Date': 'oops'},
+        {'Reinvestment Ex Date': '20240102'},
+        {'Reinvestment Ex Date': '2024-W01-2'},
+        {'Reinvestment Ex Date': ''},
+        {'Reinvestment Source': 'unknown'},
+        {'Cashflow Type': 'External'},
+        {'Order Type': 'Sell'},
+        {'Reinvestment Amount': 'bad'},
+        {'Reinvestment Amount': '-2'},
+        {'Reinvestment Amount': 'nan'},
+        {'Reinvestment Amount': 'inf'},
+        {'Reinvestment Amount': '1e999'},
+        {'Reinvestment Amount': ''},
+        {'Reinvestment Source': 'Inferred'},
+        {'Executed Price': 0},
+    ],
+)
+def test_invalid_linked_reinvestment_is_rejected(bad):
+    with pytest.raises(ValueError, match='[Rr]einvestment'):
+        step01.clean_transactions(_reinvest(**bad))

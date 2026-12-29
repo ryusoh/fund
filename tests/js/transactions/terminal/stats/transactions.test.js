@@ -63,6 +63,39 @@ describe('transactions.js test without mocks', () => {
             expect(res).toContain('10');
             // Format currency in USD should use USD symbols or so
         });
+
+        test('counts reinvested principal in turnover and only external cash in net invested', async () => {
+            const { parseCSV } = await import('../../../../../js/transactions/calculations.js');
+            const trades = parseCSV(
+                [
+                    'Trade Date,Order Type,Security,Quantity,Executed Price,Fee,Cashflow Type,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount',
+                    '01/03/2024,Buy,ABC,0.2,10,0.01,Internal,2024-01-02,Broker,1.97',
+                    '01/03/2024,Buy,ABC,3,10,1,External,,,',
+                    '01/04/2024,Sell,ABC,1,12,2,,,,',
+                ].join('\n')
+            );
+            transactionState.filteredTransactions = trades.slice(0, 1);
+            const drip = await getDynamicStatsText();
+            expect(drip).toMatch(/Total Buy.*\$1\.97/);
+            expect(drip).toMatch(/Net Invested.*\$0\.00/);
+            transactionState.filteredTransactions = trades;
+            const all = await getDynamicStatsText();
+            expect(all).toMatch(/Total Buy.*\$31\.97/);
+            expect(all).toMatch(/Total Sell.*\$12\.00/);
+            expect(all).toMatch(/Net Invested.*\$21\.00/);
+            transactionState.fxRatesByCurrency = {
+                CNY: {
+                    map: new Map([
+                        ['2024-01-03', 6],
+                        ['2024-01-04', 7],
+                    ]),
+                    sorted: [{ date: '2024-01-03' }, { date: '2024-01-04' }],
+                },
+            };
+            const converted = await getDynamicStatsText('CNY');
+            expect(converted).toMatch(/Total Buy.*223\.79/);
+            expect(converted).toMatch(/Net Invested.*147\.00/);
+        });
     });
 
     describe('getStatsText', () => {

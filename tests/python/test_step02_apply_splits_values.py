@@ -170,3 +170,46 @@ def test_apply_split_adjustments_preserves_input_and_non_default_index() -> None
     assert result.index.tolist() == [17]
     assert result['memo'].tolist() == ['original']
     assert result['adjusted_quantity'].tolist() == [4.0]
+
+
+def test_post_exit_actions_compound_once_even_for_duplicate_rows(tmp_path, monkeypatch):
+    path = tmp_path / "splits.csv"
+    path.write_text(
+        "Symbol,Split Date,Split Ratio,Split Multiplier\n"
+        "XYZ,2025-02-03,1:5,0.2\n xyz ,2025-02-03,1:5,0.2\n"
+        "XYZ,2026-01-12,3:1,3\n"
+    )
+    monkeypatch.setattr(step02, "SPLIT_HISTORY_PATH", path)
+    trades = _transactions([("2024-01-02", "XYZ", 20), ("2024-01-05", "XYZ", 20)])
+    trades["trade_value"] = [100, 102]
+    result = step02.apply_split_adjustments(trades, step02.load_split_history())
+    assert result.adjusted_quantity.tolist() == pytest.approx([12, 12])
+    assert result.trade_value.tolist() == [100, 102]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        "XYZ,2025-01-02,1:5,5",
+        "XYZ,2025-01-02,1:5,nan",
+        "XYZ,2025-01-02,1e308:1e-308,1",
+        "XYZ,2025-01-02,1e310:1e310,1",
+        "XYZ,20250102,1:5,0.2",
+        "XYZ,2025-01-02,-2:-1,2",
+        "XYZ,2025-01-01,2:1,2\nXYZ,2025-01-02,2:1,2",
+        "XYZ,2025-01-02,2:1,2\nXYZ,2024-12-31,4:2,2",
+    ],
+)
+def test_conflicting_or_ambiguous_units_stop_before_valuation(tmp_path, monkeypatch, rows):
+    path = tmp_path / "splits.csv"
+    path.write_text("Symbol,Split Date,Split Ratio,Split Multiplier\n" + rows + "\n")
+    monkeypatch.setattr(step02, "SPLIT_HISTORY_PATH", path)
+    with pytest.raises(ValueError):
+        step02.load_split_history()
+
+
+def test_older_distinct_splits_do_not_require_a_modern_market_calendar(tmp_path, monkeypatch):
+    path = tmp_path / 'splits.csv'
+    path.write_text('Symbol,Split Date,Split Ratio\nXYZ,2000-06-21,2:1\nXYZ,2005-02-28,2:1\n')
+    monkeypatch.setattr(step02, 'SPLIT_HISTORY_PATH', path)
+    assert step02.load_split_history().split_factor.tolist() == [2, 2]

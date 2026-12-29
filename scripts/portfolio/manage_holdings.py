@@ -32,6 +32,7 @@ DEFAULT_JS_CONFIG_PATH = BASE_DIR / "js" / "config.js"
 
 BASE_LEDGER_COLUMNS = ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price"]
 OPTIONAL_LEDGER_COLUMNS = ["Fee", "Cashflow Type", "Lot ID", "Lot Allocations"]
+REINVESTMENT_COLUMNS = ["Reinvestment Ex Date", "Reinvestment Source", "Reinvestment Amount"]
 DECISION_ID_COLUMN = "Decision ID"
 AGGREGATE_FALLBACK = "aggregate"
 
@@ -738,6 +739,7 @@ def _extend_ledger(path: Path) -> None:
         with path.open(encoding="utf-8", newline="") as stream:
             reader = csv.reader(stream, strict=True)
             header = next(reader)
+            full.extend(name for name in REINVESTMENT_COLUMNS if name in header)
             if (
                 header[:5] != BASE_LEDGER_COLUMNS
                 or not set(header) <= set(full)

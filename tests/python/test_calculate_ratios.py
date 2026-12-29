@@ -583,6 +583,25 @@ class TestCalculateRatios(unittest.TestCase):
             self.assertEqual(res_text, "No current holdings.")
             self.assertEqual(res_json, {})
 
+    def test_holdings_use_the_same_split_units_as_the_ledger(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as folder, patch.object(self.cr, 'DATA_DIR', Path(folder)):
+            root = Path(folder)
+            (root / 'transactions.csv').write_text(
+                'Trade Date,Order Type,Security,Quantity,Executed Price\n'
+                '01/02/2024,Buy,ABC-A,10,10\n'
+                '01/03/2024,Sell,ABC-A,3,20\n'
+            )
+            (root / 'split_history.csv').write_text(
+                'Symbol,Split Date,Split Ratio,Split Multiplier\n'
+                'ABC-A,2024-01-03,1:2,0.5\nABCA,2024-01-03,2:4,0.5\n'
+            )
+            (root / 'holdings_details.json').write_text('{"ABC-A":{"shares":2,"average_price":20}}')
+            _, snapshot = self.cr.calculate_holdings({'USD': 1, 'CNY': 7})
+            self.assertEqual(snapshot['USD'][0]['shares'], 2)
+            self.assertEqual(snapshot['CNY'][0]['total_cost'], 280)
+
     def test_get_performance_series(self):
         if not self.has_pandas:
             self.skipTest("pandas is not available")

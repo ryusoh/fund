@@ -17,6 +17,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from scripts.portfolio.equity_ledger import equity_ledger
+
 # Add project root to path so we can import scripts
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -58,6 +60,7 @@ def _load_twrr_module(module_name):
     return module
 
 
+step01 = _load_twrr_module('step01_load_transactions')
 step02 = _load_twrr_module('step02_apply_splits')
 step04 = _load_twrr_module('step04_compute_holdings')
 step05 = _load_twrr_module('step05_cashflows')
@@ -137,6 +140,49 @@ def test_buy_and_hold_earns_exactly_the_price_return():
     assert holdings['ACME'].tolist() == [10.0, 10.0, 10.0]
     assert market_value.tolist() == [100.0, 110.0, 120.0]
     assert twrr_index.iloc[-1] == pytest.approx(1.20)
+
+
+@pytest.mark.parametrize('factor', [1.0, 2.0, 0.25])
+def test_post_exit_split_and_reinvested_income_are_neutral(factor):
+    """A $10 distribution pays for two fills, alongside a separate $9 contribution."""
+    raw = pd.DataFrame(
+        [
+            ('01/01/2024', 'Buy', 10, 10, '', '', '', ''),
+            ('01/02/2024', 'Buy', 1, 9, '', '', '', ''),
+            ('01/02/2024', 'Buy', 0.5, 9, 'Internal', '2024-01-02', 'Inferred', ''),
+            ('01/03/2024', 'Buy', 0.5, 9.1, 'Internal', '2024-01-02', 'Broker', '4.50'),
+            ('01/04/2024', 'Sell', 12, 9, '', '', '', ''),
+        ],
+        columns=[
+            'Trade Date',
+            'Order Type',
+            'Quantity',
+            'Executed Price',
+            'Cashflow Type',
+            'Reinvestment Ex Date',
+            'Reinvestment Source',
+            'Reinvestment Amount',
+        ],
+    )
+    raw['Security'] = 'FUNDX'
+    clean = step01.clean_transactions(raw)
+    trades = step02.apply_split_adjustments(clean, _splits([('FUNDX', '2024-01-05', factor)]))
+    days = pd.date_range('2024-01-01', periods=4)
+    holdings = step04.build_holdings(trades, days)
+    closes = pd.DataFrame({'FUNDX': [10, 9, 9, 9]}, index=days) / factor
+    payouts = pd.DataFrame({'FUNDX': [0, 1, 0, 0]}, index=days) / factor
+    marks, income = equity_ledger(holdings, closes, payouts)
+    step04.validate_split_basis(trades, marks)
+    step04.validate_reinvestments(trades, income)
+    value = step04.compute_market_value(holdings, marks)
+    legs = step05.compute_flow_legs(trades)
+    assert value.tolist() == pytest.approx([100, 103.5, 108, 0])
+    assert income['FUNDX'].tolist() == [0, 10, 0, 0]
+    assert legs['contribution'].tolist() == [100, 9, 0, 0]
+    assert legs['internal_cash'].tolist() == [0, -4.5, -4.5, 0]
+    # Ex day (103.5 + 10 - 4.5) / (100 + 9), next day (108 - 4.5) / 103.5.
+    result = step06.compute_twrr(value, income=income['FUNDX'], **dict(legs.items()))
+    assert result.tolist() == pytest.approx([1, 1, 1, 1])
 
 
 def test_an_external_deposit_is_not_counted_as_investment_return():

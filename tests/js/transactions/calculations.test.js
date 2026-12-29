@@ -6,6 +6,12 @@ import {
 } from '../../../js/transactions/calculations.js';
 
 describe('calculations.js', () => {
+    test('split keys match the normalized share class before the effective date', () => {
+        const actions = [{ symbol: 'ABCA', splitDate: '2024-01-03', splitMultiplier: 0.5 }];
+        expect(getSplitAdjustment(actions, 'ABC-A', '01/02/2024')).toBe(0.5);
+        expect(getSplitAdjustment(actions, 'ABC-A', '01/03/2024')).toBe(1);
+    });
+
     test('getSplitAdjustment calculates adjustment multiplier', () => {
         const splitHistory = [
             { symbol: 'AAPL', splitDate: '2020-08-31', splitMultiplier: 4 },
@@ -392,6 +398,7 @@ describe('calculations.js', () => {
             security: 'AAPL',
             quantity: '10',
             price: '150',
+            tradeValue: 1500,
             netAmount: '1500',
             transactionId: 0,
         });
@@ -402,6 +409,7 @@ describe('calculations.js', () => {
             security: 'AAPL',
             quantity: '5',
             price: '200',
+            tradeValue: 1000,
             netAmount: '-1000',
             transactionId: 1,
         });
@@ -433,5 +441,42 @@ describe('calculations.js', () => {
         const splits = [{ symbol: 'ABC', splitDate: '2026-03-04', splitMultiplier: 2 }];
         expect(getSplitAdjustment(splits, 'ABC', '2026-03-03')).toBe(2);
         expect(getSplitAdjustment([], 'ABC', '2026-03-03')).toBe(1);
+    });
+});
+
+describe('linked dividend reinvestment', () => {
+    const header =
+        'Trade Date,Order Type,Security,Quantity,Executed Price,Cashflow Type,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount,Fee';
+    test('uses the debit once as lot cost and internal settlement after a reverse split', () => {
+        const trades = parseCSV(
+            [
+                header,
+                '01/03/2024,Buy,XYZ,0.2,10,Internal,2024-01-02,Broker,1.97,0.01',
+                '01/03/2024,Buy,XYZ,1,10,Internal,2024-01-03,Inferred,,',
+                '01/03/2024,Buy,XYZ,3,10,,,,,',
+            ].join('\n')
+        );
+        expect(trades.map((t) => t.netAmount)).toEqual(['0', '0', '30']);
+        expect(trades[0].price).toBe('10');
+        expect(trades[0].internalCash).toBeCloseTo(-1.98);
+        expect(trades[1].internalCash).toBe(-10);
+        const [lot] = applyTransactionFIFO([], trades[0], [
+            { symbol: 'XYZ', splitDate: '2024-03-01', splitMultiplier: 0.25 },
+        ]).lots;
+        expect(lot.qty).toBeCloseTo(0.05);
+        expect(lot.price * lot.qty).toBeCloseTo(1.98);
+    });
+    test.each([
+        'External,2024-01-03,Broker,1',
+        'Internal,2024-01-03,Broker,',
+        'Internal,2024-01-03,Broker,NaN',
+        'Internal,2024-01-03,Broker,1e999',
+        'Internal,20240102,Broker,1',
+        'Internal,2024-01-03,Inferred,1',
+        'Internal,2024-01-04,Inferred,',
+    ])('rejects invalid linked buy %s', (fields) => {
+        expect(() =>
+            parseCSV([header, '01/03/2024,Buy,XYZ,1,10,' + fields + ','].join('\n'))
+        ).toThrow(/reinvestment/);
     });
 });

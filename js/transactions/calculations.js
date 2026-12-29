@@ -4,6 +4,18 @@ import { parseCSVLine } from './utils.js';
 const splitAdjustmentCache = new Map();
 let cachedSplitHistory = null;
 
+function tradeDay(value) {
+    if (!value.includes('/')) {
+        return value;
+    }
+    const [month, day, year] = value.split('/');
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+function splitSymbol(symbol) {
+    return symbol.replace(/[\s-]+/g, '').toUpperCase();
+}
+
 export function getSplitAdjustment(splitHistory, symbol, transactionDate) {
     if (splitHistory !== cachedSplitHistory) {
         splitAdjustmentCache.clear();
@@ -14,22 +26,14 @@ export function getSplitAdjustment(splitHistory, symbol, transactionDate) {
         return splitAdjustmentCache.get(cacheKey);
     }
 
-    // Normalize transactionDate to YYYY-MM-DD without timezone shifts
-    let txYYYYMMDD;
-    if (transactionDate.includes('/')) {
-        // MM/DD/YYYY format
-        const parts = transactionDate.split('/');
-        txYYYYMMDD = `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
-    } else {
-        // Assume YYYY-MM-DD format
-        txYYYYMMDD = transactionDate;
-    }
+    const key = splitSymbol(symbol);
+    const txYYYYMMDD = tradeDay(transactionDate);
 
     let result = 1.0;
 
     for (let i = 0; i < splitHistory.length; i++) {
         const split = splitHistory[i];
-        if (split.symbol === symbol && split.splitDate > txYYYYMMDD) {
+        if (splitSymbol(split.symbol) === key && split.splitDate > txYYYYMMDD) {
             result *= split.splitMultiplier;
         }
     }
@@ -65,7 +69,10 @@ export function applyTransactionFIFO(lots, transaction, splitHistory) {
 
     if (isBuy) {
         const adjustedQuantity = quantity * adjustment;
-        const adjustedPrice = (price + (transaction.fee ?? 0) / quantity) / adjustment;
+        const cost = Number.isFinite(transaction.internalCash)
+            ? -transaction.internalCash
+            : quantity * price + (transaction.fee ?? 0);
+        const adjustedPrice = cost / adjustedQuantity;
         newLots.push({ qty: adjustedQuantity, price: adjustedPrice });
     } else {
         const adjustedSellQuantity = quantity * adjustment;
@@ -154,11 +161,49 @@ export function computeRunningTotals(transactions, splitHistory) {
     return Object.assign(runningTotalsById, { totalRealizedGain });
 }
 
+function tradePrincipal(values, columns, flow, quantity, price, row) {
+    const source = values[columns.source]?.trim();
+    const ex = values[columns.date]?.trim();
+    const debit = values[columns.amount]?.trim();
+    if (!source && !ex && !debit) {
+        return quantity * price;
+    }
+    const amount = Number(debit);
+    const validSource =
+        source === 'Broker'
+            ? Number.isFinite(amount) && amount > 0
+            : source === 'Inferred' && !debit;
+    if (
+        !validSource ||
+        flow !== 'internal' ||
+        values[1].trim().toLowerCase() !== 'buy' ||
+        !(price > 0 && quantity > 0 && Number.isFinite(price * quantity)) ||
+        !validExDate(ex, values[0])
+    ) {
+        throw new Error(`Invalid reinvestment on trade row ${row}`);
+    }
+    return debit ? amount : quantity * price;
+}
+
+function validExDate(ex, trade) {
+    return (
+        ex &&
+        Number.isFinite(Date.parse(ex)) &&
+        new Date(ex).toISOString().slice(0, 10) === ex &&
+        ex <= tradeDay(trade)
+    );
+}
+
 export function parseCSV(csvText) {
     const lines = csvText.trim().split('\n');
     const headers = parseCSVLine(lines[0]).map((name) => name.trim().toLowerCase());
     const feeIndex = headers.indexOf('fee');
     const flowIndex = headers.indexOf('cashflow type');
+    const columns = {
+        amount: headers.indexOf('reinvestment amount'),
+        source: headers.indexOf('reinvestment source'),
+        date: headers.indexOf('reinvestment ex date'),
+    };
     const transactions = [];
     for (let i = 1; i < lines.length; i += 1) {
         const values = parseCSVLine(lines[i]);
@@ -170,14 +215,16 @@ export function parseCSV(csvText) {
             if (!Number.isFinite(fee) || fee < 0 || !['internal', 'external'].includes(flow)) {
                 throw new Error(`Invalid fee or cashflow type on trade row ${i + 1}`);
             }
-            const settlement =
-                quantity * price * (values[1].trim().toLowerCase() === 'sell' ? 1 : -1) - fee;
+            const side = values[1].trim().toLowerCase();
+            const principal = tradePrincipal(values, columns, flow, quantity, price, i + 1);
+            const settlement = principal * (side === 'sell' ? 1 : -1) - fee;
             transactions.push({
                 tradeDate: values[0],
                 orderType: values[1],
                 security: values[2],
                 quantity: values[3],
                 price: values[4],
+                tradeValue: principal,
                 netAmount: (flow === 'internal' || price === 0 ? 0 : -settlement).toString(),
                 ...(fee ? { fee } : {}),
                 ...(flow === 'internal' ? { internalCash: settlement } : {}),

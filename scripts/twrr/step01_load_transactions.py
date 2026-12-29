@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,7 +13,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from utils import append_changelog_entry
+
+from scripts.portfolio.reconcile_holdings import parse_reinvestment
 
 # Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -30,6 +34,9 @@ OPTIONAL_COLUMN_RENAMES = {
     'Lot ID': 'lot_id',
     'Lot Allocations': 'lot_allocations',
     'Decision ID': 'decision_id',
+    'Reinvestment Ex Date': 'reinvestment_ex_date',
+    'Reinvestment Source': 'reinvestment_source',
+    'Reinvestment Amount': 'reinvestment_amount',
 }
 
 
@@ -109,6 +116,7 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
     df['funding_reported'] = _clean_optional_text(df, 'cashflow_type').ne('')
     df = _clean_fee(df)
     df = _clean_cashflow_type(df)
+    _apply_reinvestments(df)
     df['lot_id'] = _clean_optional_text(df, 'lot_id')
     df['lot_allocations'] = _clean_optional_text(df, 'lot_allocations')
 
@@ -124,6 +132,35 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _apply_reinvestments(df: pd.DataFrame) -> None:
+    fields = ['reinvestment_source', 'reinvestment_ex_date', 'reinvestment_amount']
+    if not any(field in df for field in fields):
+        return
+    for field in fields:
+        df[field] = _clean_optional_text(df, field)
+    links = [
+        parse_reinvestment(
+            row.reinvestment_source,
+            row.reinvestment_ex_date,
+            row.reinvestment_amount,
+            trade_date=row.trade_date.date(),
+            order_type=row.order_type,
+            cashflow_type=row.cashflow_type,
+            positive_fill=row.executed_price > 0
+            and row.quantity > 0
+            and math.isfinite(row.trade_value),
+        )
+        for row in df.itertuples()
+    ]
+    df['reinvestment_ex_date'] = pd.to_datetime([day for day, _ in links])
+    # Inferred financing is a disclosed assumption in the daily cash-flow audit.
+    df.loc[df['reinvestment_source'] == 'Inferred', 'funding_reported'] = False
+    df['reinvestment_amount'] = pd.Series(
+        [float(v) if v is not None else None for _, v in links], index=df.index, dtype='float64'
+    )
+    df['trade_value'] = df['reinvestment_amount'].fillna(df['trade_value'])
+
+
 def _clean_fee(df: pd.DataFrame) -> pd.DataFrame:
     if 'fee' not in df.columns:
         df['fee'] = 0.0
@@ -135,7 +172,8 @@ def _clean_fee(df: pd.DataFrame) -> pd.DataFrame:
         print('ERROR: The following rows have non-numeric Fee values:')
         print(df.loc[invalid])
         raise ValueError('Fee must be numeric or blank')
-    fee = parsed.fillna(0.0)
+    # Keep settlements and wealth in the same numeric dtype as market values.
+    fee = parsed.fillna(0.0).astype('float64')
     negative = (fee < 0) | ~np.isfinite(fee)
     if negative.any():
         print('ERROR: The following rows have negative Fee values:')

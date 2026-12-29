@@ -33,6 +33,29 @@ def _splits(path: Path) -> None:
     path.write_text("Symbol,Split Date,Split Ratio\n", encoding="utf-8")
 
 
+def test_extending_ledger_preserves_reinvestment_debit_and_lot_cost(tmp_path: Path) -> None:
+    path = tmp_path / "transactions.csv"
+    path.write_text(
+        ",".join(
+            FULL_HEADER + ["Reinvestment Ex Date", "Reinvestment Source", "Reinvestment Amount"]
+        )
+        + "\n01/03/2024,Buy,XYZ,0.25,10,0.02,Internal,lot_abc,,2024-01-02,Broker,2.47\n",
+        encoding="utf-8",
+    )
+    mh._extend_ledger(path)
+    header, row = _read_rows(path)
+    assert header[-4:] == [
+        "Decision ID",
+        "Reinvestment Ex Date",
+        "Reinvestment Source",
+        "Reinvestment Amount",
+    ]
+    assert row[-4:] == ["", "2024-01-02", "Broker", "2.47"]
+    position = reconcile.replay_lots(reconcile.load_transactions(path), {})["XYZ"]
+    assert position.shares == Decimal("0.25")
+    assert position.lots["lot_abc"].total_cost == Decimal("2.49")
+
+
 def _holdings(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 

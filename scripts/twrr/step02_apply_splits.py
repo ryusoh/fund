@@ -12,6 +12,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.portfolio.reconcile_holdings import load_splits
+from scripts.portfolio.reconcile_holdings import parse_split_ratio as split_decimal
+
 try:
     from utils import append_changelog_entry
 except ImportError:
@@ -44,56 +48,19 @@ def load_transactions() -> pd.DataFrame:
 def parse_split_ratio(value: str) -> float:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         raise ValueError('Split ratio value is missing.')
-    text = str(value).strip()
-    if ':' not in text:
-        raise ValueError(f'Invalid split ratio format: {value!r}')
-    numerator, denominator = text.split(':', 1)
-    try:
-        num = float(numerator)
-        den = float(denominator)
-    except ValueError as exc:
-        raise ValueError(f'Non-numeric split ratio: {value!r}') from exc
-    if not np.isfinite(num) or not np.isfinite(den):
-        raise ValueError(f'Split ratio components must be finite: {value!r}')
-    if den == 0:
-        raise ValueError(f'Split ratio denominator is zero: {value!r}')
-    factor = num / den
-    if not np.isfinite(factor):
-        raise ValueError(f'Split ratio factor must be finite: {value!r}')
-    if factor <= 0:
-        raise ValueError(f'Split ratio must be positive: {value!r}')
-    return factor
+    return float(split_decimal(str(value)))
 
 
 def load_split_history() -> pd.DataFrame:
     if not SPLIT_HISTORY_PATH.exists():
         raise FileNotFoundError(f'Missing split history CSV: {SPLIT_HISTORY_PATH}')
 
-    df = pd.read_csv(SPLIT_HISTORY_PATH, dtype={'Symbol': 'string', 'Split Ratio': 'string'})
-    rename_map = {
-        'Symbol': 'security',
-        'Split Date': 'split_date',
-        'Split Ratio': 'split_ratio',
-    }
-    missing_columns = set(rename_map) - set(df.columns)
-    if missing_columns:
-        missing = ', '.join(sorted(missing_columns))
-        raise ValueError(f'Split history missing required columns: {missing}')
-    df = df.rename(columns=rename_map)
-
-    df['split_date'] = pd.to_datetime(df['split_date'], errors='coerce')
-    bad_dates = df['split_date'].isna()
-    if bad_dates.any():
-        bad_rows = df.loc[bad_dates]
-        print('ERROR: Invalid split_date values detected:')
-        print(bad_rows)
-        raise ValueError('Split history contains invalid split_date entries.')
-
-    df['security'] = df['security'].fillna('').str.strip().str.upper()
-    df['security'] = df['security'].str.replace(r'[\s\-]+', '', regex=True)
-
-    df['split_factor'] = df['split_ratio'].apply(parse_split_ratio)
-    df = df[['security', 'split_date', 'split_ratio', 'split_factor']]
+    rows = [
+        (symbol, pd.Timestamp(action.split_date), action.ratio, float(action.factor))
+        for symbol, actions in load_splits(SPLIT_HISTORY_PATH).items()
+        for action in actions
+    ]
+    df = pd.DataFrame(rows, columns=['security', 'split_date', 'split_ratio', 'split_factor'])
     df = df.sort_values(['security', 'split_date']).reset_index(drop=True)
 
     return df

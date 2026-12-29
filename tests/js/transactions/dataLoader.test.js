@@ -909,9 +909,9 @@ describe('dataLoader basic history loaders', () => {
     describe('loadSplitHistory', () => {
         it('should correctly fetch and parse split history CSV', async () => {
             const csvData = `Symbol,SplitDate,Ratio,Multiplier
-AAPL,2020-08-31,4:1,0.25
-TSLA,2020-08-31,5:1,0.2
-INVALID_ROW`;
+AAPL,2020-08-31,1:4,0.25
+TSLA,2020-08-31,5:1,5
+TSLA,2020-08-31,5:1,5`;
             mockFetch.mockResolvedValueOnce(createMockResponse(csvData, true, true));
 
             await loadModule();
@@ -922,44 +922,68 @@ INVALID_ROW`;
             expect(result[0]).toEqual({
                 symbol: 'AAPL',
                 splitDate: '2020-08-31',
-                splitRatio: '4:1',
+                splitRatio: '1:4',
                 splitMultiplier: 0.25,
             });
             expect(result[1]).toEqual({
                 symbol: 'TSLA',
                 splitDate: '2020-08-31',
                 splitRatio: '5:1',
-                splitMultiplier: 0.2,
+                splitMultiplier: 5,
             });
         });
 
-        it('should return empty array and log warning on non-ok response', async () => {
+        it('rejects a missing split ledger instead of valuing unadjusted shares', async () => {
             mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
-            const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-
             await loadModule();
-            const result = await loadSplitHistory();
-
-            expect(result).toEqual([]);
-            expect(mockWarn).toHaveBeenCalledWith(
-                'Split history file not found, continuing without split adjustments'
-            );
-            mockWarn.mockRestore();
+            await expect(loadSplitHistory()).rejects.toThrow(/split history/);
         });
 
-        it('should return empty array and log error on fetch rejection', async () => {
+        it('propagates a split download failure', async () => {
             mockFetch.mockRejectedValueOnce(new Error('Network failure'));
-            const mockError = jest.spyOn(console, 'error').mockImplementation(() => {});
+            await loadModule();
+            await expect(loadSplitHistory()).rejects.toThrow('Network failure');
+        });
 
+        it('rejects a successful HTTP response without a split header', async () => {
+            mockFetch.mockResolvedValueOnce(createMockResponse('<html></html>', true, true));
+            await loadModule();
+            await expect(loadSplitHistory()).rejects.toThrow(/split history/);
+        });
+
+        it('keeps distinct splits older than the exchange calendar', async () => {
+            const csv = 'Symbol,Split Date,Split Ratio\nXYZ,2000-01-07,2:1\nXYZ,2005-02-22,2:1';
+            mockFetch.mockResolvedValueOnce(createMockResponse(csv, true, true));
+            await loadModule();
+            await expect(loadSplitHistory()).resolves.toHaveLength(2);
+        });
+
+        it('uses the ratio once when the optional multiplier is absent', async () => {
+            const csv = 'Symbol,Split Date,Split Ratio\nXYZ-A,2024-02-01,1:3\nxyza,2024-02-01,2:6';
+            mockFetch.mockResolvedValueOnce(createMockResponse(csv, true, true));
             await loadModule();
             const result = await loadSplitHistory();
+            expect(result).toHaveLength(1);
+            expect(result[0].splitMultiplier).toBeCloseTo(1 / 3);
+        });
 
-            expect(result).toEqual([]);
-            expect(mockError).toHaveBeenCalledWith(
-                'Error loading split history:',
-                expect.any(Error)
+        it.each([
+            'INVALID_ROW',
+            'XYZ,2024-02-30,1:2,0.5',
+            'XYZ,2024-01-02,1:2,2',
+            'XYZ,2000-01-06,2:1,2\nXYZ,2000-01-07,2:1,2',
+            'XYZ,2024-01-02,2:1,2\nXYZ,2024-01-03,2:1,2',
+            'XYZ,2025-01-02,2:1,2\nXYZ,2024-12-31,4:2,2',
+        ])('rejects unreliable split data %s', async (row) => {
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse(
+                    'Symbol,Split Date,Split Ratio,Split Multiplier\n' + row,
+                    true,
+                    true
+                )
             );
-            mockError.mockRestore();
+            await loadModule();
+            await expect(loadSplitHistory()).rejects.toThrow(/split/);
         });
     });
 
@@ -982,6 +1006,7 @@ INVALID_ROW`;
                     security: 'AAPL',
                     quantity: '10',
                     price: '150',
+                    tradeValue: 1500,
                     netAmount: '1500',
                     transactionId: 0,
                 },
@@ -991,6 +1016,7 @@ INVALID_ROW`;
                     security: 'GOOG',
                     quantity: '5',
                     price: '2800',
+                    tradeValue: 14000,
                     netAmount: '-14000',
                     transactionId: 1,
                 },
