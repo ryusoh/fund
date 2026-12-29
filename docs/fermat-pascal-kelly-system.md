@@ -662,7 +662,7 @@ rate in BUY, but requires a finite value for DEEP_VALUE.
 | `RICH`       | $P_0\le V(r_f,0)$                                                                                 |
 | `OVERVALUED` | Remaining valid prices                                                                            |
 
-Directional trigger readout tracks the Buy/Fair boundary ($V_{\text{buy}} = V(r_{\text{tgt}}, 0)$):
+Directional trigger readout tracks the Buy/Fair boundary $V_{\text{buy}} = V(r_{\text{tgt}}, 0)$:
 `Fair > V_buy` when $P_0 \le V_{\text{buy}}$, `Buy < V_buy` otherwise, with
 `triggerDistancePct = V_buy / P_0 - 1` and `nearBoundary = |triggerDistancePct| < 0.02`.
 
