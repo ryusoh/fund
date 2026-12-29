@@ -132,3 +132,64 @@ def test_missing_session_fails_even_when_index_quote_is_also_missing(closing):
         equity_ledger(holdings, quotes, holdings * 0)
     quotes.loc[days[-1], "ETF"] = 11
     assert equity_ledger(holdings, quotes, holdings * 0)[0].ETF.tolist() == [10, 10, 10, 10, 11]
+
+
+@pytest.mark.parametrize("factor", [0.1, 0.2, 0.25, 0.5, 1.5, 2, 3, 5, 8, 9, 10])
+def test_closed_security_with_unrecorded_rebase_fails(factor):
+    from scripts.portfolio.equity_ledger import validate_split_basis
+
+    dates = pd.date_range('2024-01-02', periods=3)
+    marks = pd.DataFrame({'XYZ': [20 / factor, 19 / factor, 18 / factor]}, index=dates)
+    trades = pd.DataFrame(
+        dict(
+            security=['XYZ', 'XYZ'],
+            trade_date=dates[[0, 2]],
+            executed_price=[20.04, 17.97],
+            split_adjustment_factor=[1.0, 1.0],
+            order_type=['Buy', 'Sell'],
+        )
+    )
+    with pytest.raises(ValueError, match='XYZ'):
+        validate_split_basis(trades, marks)
+    trades['split_adjustment_factor'] = factor
+    validate_split_basis(trades, marks)
+
+
+def test_basis_screen_ignores_single_day_and_zero_price_grants():
+    from scripts.portfolio.equity_ledger import validate_split_basis
+
+    dates = pd.date_range('2024-01-02', periods=3)
+    marks = pd.DataFrame({'XYZ': [20, 19, 18]}, index=dates)
+    trades = pd.DataFrame(
+        dict(
+            security=['XYZ'] * 3,
+            trade_date=dates[[0, 0, 2]],
+            executed_price=[10, 10, 0],
+            split_adjustment_factor=[1.0, 1.0, 1.0],
+        )
+    )
+    validate_split_basis(trades, marks)
+
+
+def test_only_linked_reinvestment_spends_prior_income_once():
+    from scripts.portfolio.equity_ledger import validate_reinvestments
+
+    dates = pd.date_range('2024-01-02', periods=4)
+    earned = pd.DataFrame({'XYZ': [0, 10, 0, 0]}, index=dates)
+    t = pd.DataFrame(
+        dict(
+            security=['XYZ'] * 3,
+            trade_date=dates[[1, 1, 3]],
+            order_type=['Buy'] * 3,
+            cashflow_type=['Internal', 'External', 'Internal'],
+            trade_value=[4, 1000, 6],
+            reinvestment_ex_date=[dates[1], pd.NaT, dates[1]],
+        )
+    )
+    validate_reinvestments(t, earned)
+    with pytest.raises(ValueError, match="XYZ"):
+        validate_reinvestments(pd.concat([t, t.tail(1)]), earned)
+    with pytest.raises(ValueError, match="XYZ"):
+        validate_reinvestments(t, earned * 0)
+    with pytest.raises(ValueError, match="XYZ"):
+        validate_reinvestments(t, earned.rename(columns={'XYZ': 'ELSE'}))

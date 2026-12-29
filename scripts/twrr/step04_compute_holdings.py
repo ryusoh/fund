@@ -18,6 +18,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from utils import append_changelog_entry
 
 from scripts.figures.generate_yield_data import build_ledger, write_yield_data
+from scripts.portfolio.equity_ledger import validate_reinvestments, validate_split_basis
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -196,6 +197,8 @@ def main() -> None:
         holdings, prices, offline=os.getenv("TWRR_OFFLINE") == "1"
     )
     portfolio_mv = compute_market_value(holdings, marks)
+    validate_split_basis(transactions, marks)
+    validate_reinvestments(transactions, income)
     closes = holding_closes(holdings, marks)
     write_holdings(holdings)
     HELD_CLOSES_PATH.write_text(

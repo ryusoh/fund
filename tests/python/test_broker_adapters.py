@@ -241,3 +241,20 @@ class TestAdapterRegistration:
     def test_unknown_adapter_raises(self) -> None:
         with pytest.raises(KeyError):
             broker_adapters.configured_adapter('nope', [], [])
+
+
+@pytest.mark.parametrize(
+    'details',
+    [
+        '<TICKER>ABC</TICKER>',
+        '<TICKER>ABC</TICKER><TOTAL>-4.97</TOTAL><COMMISSION>0.01</COMMISSION>',
+        '<SECID><UNIQUEID>123456</UNIQUEID></SECID><TOTAL>5.00</TOTAL>',
+        '<TICKER>ABC</TICKER><CURRENCY><CURSYM>EUR</CURSYM></CURRENCY>',
+    ],
+)
+def test_ofx_reinvestment_without_verified_ex_date_stops_mixed_statement(tmp_path, details):
+    reinvest = f"""<REINVEST><INVTRAN><FITID>re1</FITID><DTTRADE>20260701</DTTRADE></INVTRAN>
+        {details}<UNITS>0.2</UNITS><UNITPRICE>25</UNITPRICE></REINVEST>"""
+    body = OFX_STATEMENT.replace('</OFX>', reinvest + '</OFX>')
+    with pytest.raises(ImportFailure, match='REINVEST.*ex-date'):
+        Ofx2Adapter().parse(_write(tmp_path, 'mixed.ofx', body), ACCOUNT)

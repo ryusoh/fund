@@ -30,6 +30,17 @@ Drift between the two shows up as a jump at the seam.
 (`trade_date`, `order_type`, `security`, `quantity`, `adjusted_quantity`,
 `executed_price`).
 
+The broker split ledger uses the first trading date in the new units.
+Only trades strictly before that date change quantity. A repeated ratio
+for the same symbol and date applies once, including equivalent fractions.
+A conflicting multiplier or a repeated factor on consecutive sessions
+stops the run for review. Before 2018 the check uses consecutive calendar
+days. Different ratios on the same date require manual verification.
+Automatic imports reject these before writing any trades. Step 04 also
+checks paid executions against the
+final split-only closes. A persistent split-sized discrepancy across at
+least two trade dates triggers review. It never sets a conversion factor.
+
 ## Equity returns and the valuation clock
 
 `make twrr-refresh` rebuilds the pipeline. For a repeatable check on
@@ -134,6 +145,48 @@ An empty day with no flows links at one. Unfunded positive value or
 negative proceeds fail. A sale at 110 against 100 of opening equity links
 at 1.10 even after full liquidation. This daily convention can differ
 from an intraday, cash-account TWRR.
+
+**Reinvestment evidence.** A linked buy carries `Cashflow Type=Internal`
+and the distribution's `Reinvestment Ex Date` in YYYY-MM-DD format.
+`Reinvestment Source=Broker` requires a positive `Reinvestment Amount`
+in the trade currency before separately recorded fees. This principal
+overrides quantity times the recorded price for settlement and lot cost.
+`Inferred` uses quantity times price, leaves the amount blank and counts
+as assumed funding in the audit. The pipeline never infers a link from
+the size or timing of a new trade. A standalone cash distribution adds
+no shares. Filtered and full transaction totals include reinvested
+principal in gross purchases. Net contributions include only external
+funding, with fees.
+
+OFX `REINVEST` records lack a verified ex-date and principal mapping.
+The importer stops before writing the statement. Supply a mapped USD
+CSV with a verified symbol, `cashflow_type=Internal`, `reinvestment_ex_date`
+and `reinvestment_amount` (principal exclusive of any separate fee).
+Before writing, the importer replays the combined trades and splits.
+It checks the local dividend cache against opening split-adjusted shares
+and earlier purchases for the same claim. A late trade preceding an
+ex-date or a new split also triggers a check of affected earlier claims.
+Failed validation leaves trades, splits and receipts unchanged.
+Reconcile any closed-position unit conversion before reopening that symbol.
+
+On the ex-date only opening shares earn income. Each linked purchase
+deducts its cost on the trade date, including later purchases and partial
+reinvestments. Total linked principal per security and ex-date cannot
+exceed 101% of the entitlement. The 1% allowance covers rounding of
+per-share cash and quantities. The check applies across multiple fills
+and dates. Ordinary purchases on those dates retain their own funding.
+
+The historical reconciliation through 2026-12-28 linked 27 purchases to
+unique reinvestment descriptions and net debits in the ledger at
+`37f19da05`. Another 31 purchases matched the split-aligned entitlement
+within 1% over a 45-day search window, individually or as a same-day
+group. Fourteen were fund purchases at the ex-date NAV within 1%.
+Seventeen settled as purchases on the first market session after the
+published payment date. These 31 remain estimates. To replay a corrected
+CSV against the same frozen window, first run
+`python scripts/twrr/step01_load_transactions.py` and
+`python scripts/twrr/step02_apply_splits.py`, then the offline refresh
+and validation commands above.
 
 **Live prices and benchmarks.** A later price-only point can be appended
 only for the next scheduled US session. Each dated quote must give

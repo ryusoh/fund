@@ -447,3 +447,207 @@ def test_statement_funding_preserves_explicit_internal_and_unknown(tmp_path):
         )[0]
         == []
     )
+
+
+def test_duplicate_actions_in_one_statement_do_not_amplify_share_count():
+    from dataclasses import replace
+    from datetime import date
+
+    a = importer.CorporateActionEvent("acct", "id", date(2026, 7, 1), "AAA", "split", "1:4")
+    candidates, _ = importer.classify_actions(
+        [a, a, replace(a, source_id="other", ratio="2:8")], date(2026, 6, 1), {}, set()
+    )
+    assert candidates == [a]
+    with pytest.raises(importer.ImportFailure, match="duplicate"):
+        importer.classify_actions([a, replace(a, ratio="4:1")], date(2026, 6, 1), {}, set())
+    other = replace(a, source_id='other', ratio='1:5')
+    with pytest.raises(importer.ImportFailure, match="conflicting split"):
+        importer.classify_actions([a, other], date(2026, 6, 1), {}, set())
+    with pytest.raises(importer.ImportFailure, match="conflicting split"):
+        importer.classify_actions([other], date(2026, 6, 1), {}, {('AAA', a.ex_date, '1:4')})
+
+
+@pytest.mark.parametrize('prior', [False, True])
+def test_ambiguous_split_prevents_partial_trade_import(tmp_path, prior):
+    repo = _repo_with_splits(tmp_path)
+    if prior:
+        repo['splits'].write_text(SPLITS_HEADER + 'XYZ,2026-07-13,2:1,2,second date\n')
+        data = FLEX_WITH_ACTIONS
+    else:
+        data = FLEX_WITH_ACTIONS.replace(
+            '</CorporateActions>',
+            '<CorporateAction date="20260713" symbol="XY-Z" type="Split" description="4:2"/>'
+            '</CorporateActions>',
+        )
+    statement = _write(tmp_path, 'mixed.xml', data)
+    prior_bytes = {f: f.read_bytes() for f in tmp_path.rglob('*') if f.is_file()}
+    assert importer.main(_flex_args(repo, statement, '--apply')) == 2
+    assert prior_bytes == {f: f.read_bytes() for f in tmp_path.rglob('*') if f.is_file()}
+
+
+def test_verified_drip_uses_actual_debit_and_rejects_reusing_distribution(tmp_path):
+    repo = _repo(tmp_path)
+    repo['ledger'].write_text(
+        LEDGER.replace(
+            'Executed Price',
+            'Executed Price,Fee,Cashflow Type,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount',
+        ).replace('10,100', '10,100,,,,,')
+    )
+    (tmp_path / 'checkpoints').mkdir()
+    (tmp_path / 'checkpoints' / 'dividend_cache.json').write_text('{"XYZ":[["2026-06-30",0.5]]}')
+    statement = _write(
+        tmp_path,
+        'verified.csv',
+        'Date,Symbol,Side,Qty,Price,Fee,Id,Type,Ex,Principal\n'
+        '2026-07-01,XYZ,BUY,0.2,25,0.01,id1,Internal,2026-06-30,4.97\n',
+    )
+    spec = (
+        'date=Date,ticker=Symbol,side=Side,quantity=Qty,price=Price,fee=Fee,source_id=Id,'
+        'cashflow_type=Type,reinvestment_ex_date=Ex,reinvestment_amount=Principal'
+    )
+    args = _import_args(repo, statement, '--adapter', 'csv', '--field-map', spec, '--apply')
+    assert importer.main(args) == 0
+    saved = repo['ledger'].read_text()
+    assert 'XYZ,0.2,25,0.01,Internal,2026-06-30,Broker,4.97' in saved
+    assert importer.main(args) == 0
+    original = statement.read_text()
+    for bad in (
+        original.replace('id1', 'id2'),
+        original.replace('4.97', '4.96'),
+        original.replace('2026-06-30', '2026-06-29').replace('id1', 'id3'),
+        original.replace('2026-06-30', ''),
+        original.replace('Internal', 'External'),
+    ):
+        statement.write_text(bad)
+        assert importer.main(args) == 2
+        assert repo['ledger'].read_text() == saved
+
+
+def test_linked_import_requires_columns_and_unique_verified_entitlement(tmp_path):
+    repo = _repo(tmp_path)
+    statement = _statement(
+        tmp_path,
+        [
+            _buy(
+                'div',
+                '2026-07-01',
+                '0.2',
+                cashflow_type='Internal',
+                price='25',
+                reinvestment_ex_date='2026-06-30',
+                reinvestment_amount='5',
+            )
+        ],
+    )
+    args = _import_args(repo, statement, '--apply')
+    fields = ',Cashflow Type,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount'
+    partial = LEDGER.replace('Executed Price', 'Executed Price,Cashflow Type')
+    repo['ledger'].write_text(partial)
+    assert importer.main(args) == 2
+    assert repo['ledger'].read_text() == partial
+    ledger = LEDGER.replace('Executed Price', 'Executed Price' + fields)
+    repo['ledger'].write_text(ledger)
+    cache = tmp_path / 'checkpoints'
+    cache.mkdir()
+    assert importer.main(args) == 2
+    history = cache / 'dividend_cache.json'
+    history.write_text('{"XYZ":[["2026-06-30",0.5],["2026-06-30",0.5]]}')
+    assert importer.main(args) == 2
+    history.write_text('{"XYZ":[["2026-06-30",0.25]]}')
+    # Purchases on the ex-date are not entitled to the distribution.
+    same_day = ledger + '06/30/2026,Buy,XYZ,100,25,,,,\n'
+    repo['ledger'].write_text(same_day)
+    assert importer.main(args) == 2
+    assert repo['ledger'].read_text() == same_day
+    repo['splits'].write_text('Symbol,Split Date,Split Ratio\nXYZ,2026-06-30,2:1\n')
+    units = cache / 'archive_units.json'
+    units.write_text('{"XYZ":{}}')
+    assert importer.main(args) == 2
+    assert repo['ledger'].read_text() == same_day
+    units.write_text('{}')
+    assert importer.main(args) == 0
+    assert 'XYZ,0.2,25,Internal,2026-06-30,Broker,5' in repo['ledger'].read_text()
+
+
+def _repo_with_reinvested_dividend(tmp_path):
+    repo = _repo_with_splits(
+        tmp_path,
+        LEDGER.replace(
+            'Executed Price',
+            'Executed Price,Cashflow Type,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount',
+        ).replace('10,100', '10,100,,,,'),
+    )
+    cache = tmp_path / 'checkpoints'
+    cache.mkdir()
+    (cache / 'dividend_cache.json').write_text('{"XYZ":[["2026-06-30",0.5]]}')
+    drip = _buy(
+        'div',
+        '2026-07-01',
+        '0.2',
+        cashflow_type='Internal',
+        price='25',
+        reinvestment_ex_date='2026-06-30',
+        reinvestment_amount='4.97',
+    )
+    statement = _statement(tmp_path, [drip])
+    assert importer.main(_import_args(repo, statement, '--apply')) == 0
+    return repo
+
+
+def _import_files(repo):
+    return tuple(
+        p.read_bytes()
+        for p in (repo['ledger'], repo['splits'], repo['state'] / 'schwab' / 'receipts.jsonl')
+    )
+
+
+def test_backdated_sale_rechecks_settled_claim_before_ex_date_only(tmp_path):
+    repo = _repo_with_reinvested_dividend(tmp_path)
+    saved = _import_files(repo)
+    sale = _buy('sell', '2026-06-29', '5', side='SELL')
+    statement = _statement(tmp_path, [sale])
+    args = _import_args(repo, statement, '--apply')
+    assert importer.main(args) == 2
+    assert _import_files(repo) == saved
+    _statement(tmp_path, [dict(sale, trade_date='2026-06-30')])
+    assert importer.main(args) == 0
+    assert '06/30/2026,Sell,XYZ,5,150' in repo['ledger'].read_text()
+
+
+@pytest.mark.parametrize('mixed', [False, True])
+def test_new_split_rechecks_prior_claim_before_writing_statement(tmp_path, mixed):
+    repo = _repo_with_reinvested_dividend(tmp_path)
+    saved = _import_files(repo)
+    data = FLEX_WITH_ACTIONS.replace('2 for 1', '1 for 2')
+    if not mixed:
+        data = data.replace('20260701;093000', '20260501;093000')
+    statement = _write(tmp_path, 'reverse.xml', data)
+    args = _flex_args(repo, statement, '--apply')
+    assert importer.main(args) == 2
+    assert _import_files(repo) == saved
+    # After a reverse split the corresponding cash per share must also double.
+    (tmp_path / 'checkpoints' / 'dividend_cache.json').write_text('{"XYZ":[["2026-06-30",1.0]]}')
+    assert importer.main(args) == 0
+    assert 'XYZ,2026-07-10,1:2,0.5,' in repo['splits'].read_text()
+    assert (repo['ledger'].read_bytes() != saved[0]) is mixed
+    after = _import_files(repo)
+    assert importer.main(args) == 0
+    assert _import_files(repo) == after
+
+
+@pytest.mark.parametrize('fail_target', ['split_history.csv', 'receipts.jsonl'])
+def test_failed_mixed_statement_restores_all_files(tmp_path, monkeypatch, fail_target):
+    repo = _repo_with_reinvested_dividend(tmp_path)
+    saved = _import_files(repo)
+    statement = _write(tmp_path, 'mixed.xml', FLEX_WITH_ACTIONS)
+    replace = importer.os.replace
+
+    def fail(source, target):
+        if Path(target).name == fail_target:
+            raise OSError('disk full')
+        replace(source, target)
+
+    monkeypatch.setattr(importer.os, 'replace', fail)
+    assert importer.main(_flex_args(repo, statement, '--apply')) == 2
+    assert _import_files(repo) == saved
+    assert not list(tmp_path.rglob('*.import-tmp'))

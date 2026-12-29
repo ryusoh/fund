@@ -4,12 +4,12 @@
   "transactions": {
     "path": "/Users/lz/dev/fund/data/transactions.csv",
     "row_count": 2722,
-    "sha256": "faa801c4bad58ed900928aa7dba892c01bbb62cc364de6da4536b119f939b841"
+    "sha256": "c5ac6d504af4f9415c5ab92ba47194120636d98887204d460ab4676d6ce4deb2"
   },
   "splits": {
     "path": "/Users/lz/dev/fund/data/split_history.csv",
     "row_count": 5,
-    "sha256": "1f6419e732069d853a040e5688659326f5e84eaae005ee7eb1301e6ca4c46d9f"
+    "sha256": "4d016c5fd76348cff4609819714dbf7bf75a7fb22e2fb2feaf35a997ebfea84d"
   },
   "lots": {
     "ANET": {

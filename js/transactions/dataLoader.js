@@ -382,34 +382,70 @@ function normalizeSeriesKey(name, fallback) {
     return SERIES_SYMBOL_ALIASES[trimmed] || trimmed;
 }
 
-export async function loadSplitHistory() {
-    try {
-        const response = await fetch('../data/split_history.csv');
-        if (!response.ok) {
-            logger.warn('Split history file not found, continuing without split adjustments');
-            return [];
-        }
-        const csvText = await response.text();
-        const lines = csvText.trim().split('\n');
-        const splits = [];
-        for (let i = 1; i < lines.length; i += 1) {
-            const values = parseCSVLine(lines[i]);
-            if (values.length >= 4) {
-                splits.push({
-                    symbol: values[0],
-                    splitDate: values[1],
-                    splitRatio: values[2],
-                    splitMultiplier: parseFloat(values[3]) || 1.0,
-                });
-            }
-        }
-        // Clear cache when split history is reloaded
-        clearSplitAdjustmentCache();
-        return splits;
-    } catch (error) {
-        logger.error('Error loading split history:', error);
-        return [];
+function parseSplit(line, hasMultiplier) {
+    const [ticker, splitDate, splitRatio, raw] = parseCSVLine(line).map((value) => value.trim());
+    const symbol = normalizePriceSymbol(ticker);
+    const [numerator, denominator, extra] = (splitRatio || '').split(':').map(Number);
+    const splitMultiplier = numerator / denominator;
+    const time = Date.parse(splitDate);
+    const reported = hasMultiplier ? Number(raw) : splitMultiplier;
+    if (
+        !symbol ||
+        !Number.isFinite(time) ||
+        new Date(time).toISOString().slice(0, 10) !== splitDate ||
+        !(numerator > 0 && denominator > 0) ||
+        extra !== undefined ||
+        !Number.isFinite(splitMultiplier) ||
+        !(splitMultiplier > 0) ||
+        !Number.isFinite(reported) ||
+        Math.abs(reported / splitMultiplier - 1) > 1e-10
+    ) {
+        throw new Error(`Invalid split history for ${ticker}`);
     }
+    return { symbol, splitDate, splitRatio, splitMultiplier };
+}
+
+function adjacentSplitDates(a, b) {
+    const [earlier, later] = a < b ? [a, b] : [b, a];
+    if (earlier < '2018-01-01') {
+        return Date.parse(later) - Date.parse(earlier) <= 86400000;
+    }
+    return later <= nextSessionAfter(earlier);
+}
+
+export async function loadSplitHistory() {
+    const response = await fetch('../data/split_history.csv');
+    if (!response.ok) {
+        throw new Error('Failed to load split history');
+    }
+    const [header, ...lines] = (await response.text()).trim().split('\n');
+    const fields = parseCSVLine(header).map((name) => name.trim().replace(/ /g, '').toLowerCase());
+    if (
+        fields[0] !== 'symbol' ||
+        fields[1] !== 'splitdate' ||
+        !['splitratio', 'ratio'].includes(fields[2])
+    ) {
+        throw new Error('Invalid split history header');
+    }
+    const hasMultiplier = ['splitmultiplier', 'multiplier'].includes(fields[3]);
+    const splits = [];
+    const days = new Map();
+    for (const line of lines) {
+        const split = parseSplit(line, hasMultiplier);
+        const key = split.symbol + '|' + split.splitMultiplier;
+        const seen = days.get(key) ?? new Set();
+        if (seen.has(split.splitDate)) {
+            continue;
+        }
+        if ([...seen].some((day) => adjacentSplitDates(split.splitDate, day))) {
+            throw new Error(`Ambiguous split dates for ${split.symbol}`);
+        }
+        seen.add(split.splitDate);
+        days.set(key, seen);
+        splits.push(split);
+    }
+    clearSplitAdjustmentCache();
+    return splits;
 }
 
 export async function loadTransactionData() {
@@ -492,7 +528,7 @@ function normalizePriceSymbol(security) {
     if (typeof security !== 'string') {
         return null;
     }
-    const cleaned = security.trim().toUpperCase().replace(/-/g, '');
+    const cleaned = security.toUpperCase().replace(/[\s-]+/g, '');
     return cleaned || null;
 }
 

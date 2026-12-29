@@ -77,6 +77,8 @@ class MappedCsvAdapter:
         'lot_id',
         'decision_id',
         'cashflow_type',
+        'reinvestment_ex_date',
+        'reinvestment_amount',
     )
 
     def __init__(
@@ -115,6 +117,10 @@ class MappedCsvAdapter:
             raise ImportFailure(f'{path}: row {row_number}: empty {canonical}')
         return str(raw).strip()
 
+    def _optional(self, row: Dict[str, str], name: str) -> str:
+        column = self.field_map.get(name)
+        return (row.get(column) or '').strip() if column else ''
+
     def parse(self, path: Path, account: str) -> List[BrokerEvent]:
         try:
             handle = path.open(newline='', encoding='utf-8')
@@ -128,7 +134,7 @@ class MappedCsvAdapter:
                 for name in REQUIRED_CSV_FIELDS
                 if self.field_map[name] not in columns
             ]
-            for name in ("decision_id", "fee", "cashflow_type"):
+            for name in self.OPTIONAL:
                 if name in self.field_map and self.field_map[name] not in columns:
                     absent.append(self.field_map[name])
             if absent:
@@ -145,14 +151,8 @@ class MappedCsvAdapter:
                         side=self._value(row, 'side', row_number, path).upper(),
                         quantity=Decimal(self._value(row, 'quantity', row_number, path)),
                         price=Decimal(self._value(row, 'price', row_number, path)),
-                        currency=(
-                            row.get(self.field_map.get('currency', ''), 'USD').strip() or 'USD'
-                        ).upper(),
-                        fee=(
-                            Decimal(charge)
-                            if (charge := (row.get(self.field_map.get('fee', '')) or '').strip())
-                            else None
-                        ),
+                        currency=(self._optional(row, 'currency') or 'USD').upper(),
+                        fee=(Decimal(charge) if (charge := self._optional(row, 'fee')) else None),
                         settle_date=(
                             date.fromisoformat(row[self.field_map['settle_date']].strip())
                             if 'settle_date' in self.field_map
@@ -164,16 +164,10 @@ class MappedCsvAdapter:
                             if 'lot_allocations' in self.field_map
                             else None
                         ),
-                        cashflow_type=(
-                            (row.get(self.field_map["cashflow_type"]) or "").strip() or None
-                            if "cashflow_type" in self.field_map
-                            else None
-                        ),
-                        decision_id=(
-                            (row.get(self.field_map["decision_id"]) or "").strip() or None
-                            if "decision_id" in self.field_map
-                            else None
-                        ),
+                        cashflow_type=self._optional(row, 'cashflow_type') or None,
+                        reinvestment_ex_date=self._optional(row, 'reinvestment_ex_date'),
+                        reinvestment_amount=self._optional(row, 'reinvestment_amount'),
+                        decision_id=self._optional(row, 'decision_id') or None,
                         lot_id=(
                             row.get(self.field_map.get('lot_id', ''), '').strip() or None
                             if 'lot_id' in self.field_map
@@ -348,6 +342,12 @@ class Ofx2Adapter:
         events: List[BrokerEvent] = []
         for wrapper in root.iter():
             tag = _strip_namespace(wrapper.tag)
+            if tag == 'REINVEST':
+                # The OFX trade/settlement dates cannot establish an ex-date.
+                raise ImportFailure(
+                    f'{path}: REINVEST requires a verified ticker, ex-date and principal. '
+                    'Use mapped CSV with reinvestment_ex_date and reinvestment_amount.'
+                )
             if tag not in ('INVBUY', 'INVSELL'):
                 continue
             events.append(self._event(wrapper, account, path))
