@@ -18,7 +18,7 @@ import { getLookthroughSummaryText } from './lookthroughSummary.js';
 import { getRateSummary } from './rateSummary.js';
 import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
-import { measureTerminalChars, wrapTerminalText } from '../textWrap.js';
+import { formatDefinitionRows, measureTerminalChars, wrapTerminalText } from '../textWrap.js';
 
 const STATS_DISPATCH = {
     transactions: () => getStatsText(transactionState.selectedCurrency || 'USD'),
@@ -41,22 +41,27 @@ const STATS_DISPATCH = {
 export async function handleStatsCommand(args, { appendMessage }) {
     if (args.length === 0) {
         // Show stats help
+        const { lines } = formatDefinitionRows([
+            ['stats transactions', 'Show transaction statistics'],
+            ['stats holdings', 'Show current holdings'],
+            ['stats financial', 'Show market data for current holdings'],
+            ['stats technical', 'Show technical indicators (price, ranges, averages)'],
+            ['stats duration', 'Show value-weighted holding ages'],
+            ['stats lifespan', 'Show holding lifespans for open and closed tickers'],
+            ['stats concentration', 'Show Herfindahl concentration & effective holdings'],
+            ['stats cagr', 'Show CAGR based on TWRR series'],
+            ['stats return', 'Show annual returns for portfolio and benchmarks'],
+            ['stats ratio', 'Show Sharpe, Sortino, CAPM alpha, beta, and info ratio'],
+            ['stats geography', 'Show geographic allocation by continent/region'],
+            [
+                'stats rates [ticker]',
+                'Show Treasury yields and rate sensitivity (s rates [ticker])',
+            ],
+            ['stats screen', 'Show weekly public Munger quality & fat-pitch screen'],
+            ['stats lookthrough', 'Show look-through holding-company earnings & FCF'],
+        ]);
         const result =
-            'Stats commands:\n' +
-            '  stats transactions  - Show transaction statistics\n' +
-            '  stats holdings      - Show current holdings\n' +
-            '  stats financial     - Show market data for current holdings\n' +
-            '  stats technical     - Show technical indicators (price, ranges, averages)\n' +
-            '  stats duration      - Show value-weighted holding ages\n' +
-            '  stats lifespan      - Show holding lifespans for open and closed tickers\n' +
-            '  stats concentration - Show Herfindahl concentration & effective holdings\n' +
-            '  stats cagr          - Show CAGR based on TWRR series\n' +
-            '  stats return        - Show annual returns for portfolio and benchmarks\n' +
-            '  stats ratio         - Show Sharpe, Sortino, CAPM alpha, beta, and info ratio\n' +
-            '  stats geography     - Show geographic allocation by continent/region\n' +
-            '  stats rates [ticker] - Show Treasury yields and rate sensitivity (s rates [ticker])\n' +
-            '  stats screen        - Show weekly public Munger quality & fat-pitch screen\n' +
-            '  stats lookthrough   - Show look-through holding-company earnings & FCF\n' +
+            `Stats commands:\n${lines.join('\n')}\n` +
             '\nUsage: stats <subcommand> or s <subcommand>';
         appendMessage(wrapTerminalText(result));
         return;

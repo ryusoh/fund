@@ -34,7 +34,7 @@ import { toggleZoom, getZoomState } from '../../zoom.js';
 import { DECISION_COMMANDS, PLOT_SUBCOMMANDS, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
-import { wrapTerminalText } from '../textWrap.js';
+import { formatDefinitionRows, wrapTerminalText } from '../textWrap.js';
 const TWRR_MESSAGE =
     'Time-weighted return (TWRR) estimates growth in the equity portfolio from its first close. The daily calculation assumes contributions at the open and withdrawals at the close.\n\n' +
     'Daily growth = (closing value + withdrawals + gross distributions + internal cash) / (prior close + contributions). We chain these factors, credit distributions on ex-dates and deduct reinvestment costs once. Index lines show price returns. The latest live point can be provisional.';
@@ -68,43 +68,53 @@ function getBaseSubcommand(subcmd) {
 
 export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     if (args.length === 0) {
+        const { lines: commandLines } = formatDefinitionRows([
+            ['plot balance', 'Show contribution/balance chart'],
+            ['plot performance', 'Show TWRR performance chart'],
+            ['plot drawdown', 'Show underwater drawdown chart (percentage)'],
+            ['plot drawdown abs', 'Show drawdown chart with absolute values'],
+            ['plot rolling', 'Show 1-Year rolling returns chart'],
+            ['plot volatility', 'Show 90-session annualized rolling volatility chart'],
+            ['plot beta', 'Show 6-Month rolling portfolio Beta vs S&P 500'],
+            ['plot yield', 'Show portfolio forward yield (%) and TTM income ($)'],
+            ['plot composition', 'Show portfolio composition chart (percent view)'],
+            ['plot composition abs', 'Show composition chart with absolute values'],
+            ['plot sectors', 'Show sector allocation chart (percent view)'],
+            ['plot sectors abs', 'Show sector allocation chart with absolute values'],
+            ['plot geography', 'Show geography allocation chart (percent view)'],
+            ['plot geography abs', 'Show geography allocation chart with absolute values'],
+            ['plot marketcap', 'Show market cap composition chart (percent view)'],
+            ['plot marketcap abs', 'Show market cap composition chart with absolute values'],
+            ['plot concentration', 'Show portfolio concentration (HHI) chart'],
+            ['plot pe', 'Show weighted average P/E ratio chart'],
+            ['plot fx', 'Show FX rate chart for the selected base currency'],
+            ['plot decision (dec)', 'Show the decision board or a ticker chart'],
+        ]);
+        const { lines: usageLines } = formatDefinitionRows(
+            [
+                ['balance', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['performance', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['drawdown', '[abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['composition', '[abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['sectors', '[abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['geography', '[abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['marketcap', '[abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['concentration', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['pe', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['fx', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['rolling', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['beta', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                ['yield', '[year|quarter|qN] | [from <...>] | [<...> to <...>]'],
+                [
+                    'decision',
+                    `[<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: dec, e.g. p dec NVDA 2026q3)`,
+                ],
+            ],
+            { separator: ' ' }
+        );
         const result =
-            'Plot commands:\n' +
-            '  plot balance         - Show contribution/balance chart\n' +
-            '  plot performance     - Show TWRR performance chart\n' +
-            '  plot drawdown        - Show underwater drawdown chart (percentage)\n' +
-            '  plot drawdown abs    - Show drawdown chart with absolute values\n' +
-            '  plot rolling         - Show 1-Year rolling returns chart\n' +
-            '  plot volatility      - Show 90-session annualized rolling volatility chart\n' +
-            '  plot beta            - Show 6-Month rolling portfolio Beta vs S&P 500\n' +
-            '  plot yield           - Show portfolio forward yield (%) and TTM income ($)\n' +
-            '  plot composition     - Show portfolio composition chart (percent view)\n' +
-            '  plot composition abs - Show composition chart with absolute values\n' +
-            '  plot sectors         - Show sector allocation chart (percent view)\n' +
-            '  plot sectors abs     - Show sector allocation chart with absolute values\n' +
-            '  plot geography       - Show geography allocation chart (percent view)\n' +
-            '  plot geography abs   - Show geography allocation chart with absolute values\n' +
-            '  plot marketcap       - Show market cap composition chart (percent view)\n' +
-            '  plot marketcap abs   - Show market cap composition chart with absolute values\n' +
-            '  plot concentration   - Show portfolio concentration (HHI) chart\n' +
-            '  plot pe              - Show weighted average P/E ratio chart\n' +
-            '  plot fx              - Show FX rate chart for the selected base currency\n' +
-            '  plot decision (dec)  - Show the decision board or a ticker chart\n\n' +
-            'Usage: plot <subcommand> or p <subcommand>\n' +
-            '  balance       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  performance   [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  drawdown      [abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  composition   [abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  sectors       [abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  geography     [abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  marketcap     [abs] [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  concentration [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  pe            [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  fx            [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  rolling       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  beta          [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  yield         [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            `  decision      [<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}|date] (alias: dec, e.g. p dec NVDA 2026q3)`;
+            `Plot commands:\n${commandLines.join('\n')}\n\n` +
+            `Usage: plot <subcommand> or p <subcommand>\n${usageLines.join('\n')}`;
         appendMessage(wrapTerminalText(result));
         return;
     }
