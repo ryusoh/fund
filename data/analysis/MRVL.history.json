@@ -1,6 +1,6 @@
 {
     "symbol": "MRVL",
-    "asOf": "2026-12-28T22:45:22.550982+00:00",
+    "asOf": "2026-12-29T03:46:34.720096+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -4896,7 +4896,7 @@
             {
                 "d": "2026-12-28",
                 "o": 156.77,
-                "h": 162.94,
+                "h": 162.96,
                 "l": 155.76,
                 "c": 161.91
             }

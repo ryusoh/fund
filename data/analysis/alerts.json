@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-28T22:47:26.277268+00:00",
-  "asOf": "2026-12-28",
+  "generatedAt": "2026-12-29T03:48:38.323115+00:00",
+  "asOf": "2026-12-29",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "d3775405baef967c353bdf573afb20134ec0ad243b244546d20f9121d4195ca4",
-  "dependencyDigest": "967393db913dcc95bece63e55e70160c7b2e93974cc73427c396f6a23fd6823d",
+  "valuationDigest": "9f6cb325ec26d7c1dcead6027ed9ff7990f8a28c103f6003c3742164859b2b7e",
+  "dependencyDigest": "cbcb3ea0a6ade6eb20b079ffffe636b22df2d09d2c48ca200cc1a94714f4fff9",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.6027% (25.00% x -54.4109%) > 12.0000% by 160.27 bp; at current weight 17.9616%, bear NAV hit 9.7731%"
+      "detail": "bear NAV hit 13.5970% (25.00% x -54.3881%) > 12.0000% by 159.70 bp; at current weight 17.9616%, bear NAV hit 9.7690%"
     },
     {
       "id": "FILING:PLAB:2026-12-28:8-K",
@@ -276,7 +276,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
-      "detail": "buys90d=8, sells90d=0 (asOf 2026-12-28)"
+      "detail": "buys90d=8, sells90d=0 (asOf 2026-12-29)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
