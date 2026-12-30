@@ -196,7 +196,7 @@ def test_readonly_alias_has_only_known_source_readers():
 
 
 @pytest.mark.parametrize(
-    "failure", ["none", "fixer", "reader", "jest", "pytest", "schema", "thinking", "ci"]
+    "failure", ["none", "fixer", "reader", "jest", "pytest", "schema", "thinking", "ticker", "ci"]
 )
 def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypatch, failure):
     """Drive the real Make targets and pre-commit selector with offline fixture hooks."""
@@ -238,6 +238,7 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
         'hooks fmt-check reconcile-holdings docs-check bot-pr-check '
         'sync-check verify-calendar-build: ; @true\n'
         'schema-check: ; @sh probe schema\n'
+        'ticker-coverage: ; @sh probe ticker\n'
         'thinking-check: ; @sh probe thinking\n'
         '_js-all-tests: ; @sh probe jest\n'
         '_pytest: ; @sh probe pytest\n'
@@ -253,18 +254,19 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
         check=False,
     )
     calls = Path("calls").read_text().splitlines()
-    if failure in ("schema", "thinking"):
+    preflight = {"schema", "thinking", "ticker"}
+    if failure in preflight:
         assert result.returncode != 0 and failure in calls
-        assert set(calls) <= {"schema", "thinking"}
+        assert set(calls) <= preflight
         return
-    assert sorted(calls[:2]) == ["schema", "thinking"]
-    assert calls[2] == "fixer"
+    assert set(calls[:3]) == preflight
+    assert calls[3] == "fixer"
     if failure == "ci":
-        assert result.returncode == 0 and calls[2:] == ["fixer", "reader", "reader2"]
+        assert result.returncode == 0 and calls[3:] == ["fixer", "reader", "reader2"]
     elif failure == "none":
         assert result.returncode == 0, result
-        assert sorted(calls[2:]) == ["fixer", "jest", "pytest", "reader", "reader2"]
+        assert sorted(calls[3:]) == ["fixer", "jest", "pytest", "reader", "reader2"]
     else:
         assert failure in calls and result.returncode != 0
         if failure == "fixer":
-            assert calls[2:] == ["fixer"]
+            assert calls[3:] == ["fixer"]

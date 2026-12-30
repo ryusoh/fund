@@ -145,9 +145,12 @@ verify:
 HOOK_RUN = $(PY) -m pre_commit run --all-files --show-diff-on-failure --color never
 # The full gate already formats Markdown and runs the entire Jest suite.
 FULL_GATE_DUPLICATES := jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2
-.PHONY: _gate-preflight
-_locked-precommit: schema-check
-_gate-preflight: schema-check thinking-check bot-pr-check sync-check
+.PHONY: _gate-preflight ticker-coverage
+ticker-coverage:
+	$(PY) -m scripts.analysis.ticker_coverage
+
+_locked-precommit: schema-check ticker-coverage
+_gate-preflight: schema-check ticker-coverage thinking-check bot-pr-check sync-check
 _locked-precommit _gate-preflight: hooks fmt-check reconcile-holdings docs-check
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \

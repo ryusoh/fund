@@ -10,15 +10,20 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
+from scripts.analysis.replay_coverage import (
+    ROOT,
+    policy,
+    read_object,
+    universe,
+    validate,
+)
+from scripts.analysis.replay_coverage import positive as _positive
+
 Row = dict[str, Any]
 DAY = timedelta(days=1)
 WEEK = 7 * DAY
 START = date(2021, 5, 5)
 RATES = {"strongBuy": 0.17, "buy": 0.12, "fair": 0.065, "sell": 0.04}
-
-
-def _positive(value: Any) -> bool:
-    return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
 def _quote(panel: Row, day: date) -> Row | None:
@@ -49,13 +54,13 @@ def _fade(eps: float, growth: float, years: float) -> float:
     return float(eps * 1.03 ** (years - 3))
 
 
-def _earnings(panel: Row, day: date) -> Row | None:
+def _earnings(panel: Row, day: date, method: str) -> Row | None:
     quote = _quote(panel, day)
     history = [r for r in panel["eps"] if r["d"] < str(day)]
     if not quote or quote["analysts"] < 5:
         if history and _positive(history[-1]["v"]):
             latest = date.fromisoformat(history[-1]["d"])
-            limit = 400 if panel["symbol"] == "PDD" else 180
+            limit = 400 if method == "annual" else 180
             if (day - latest).days <= limit:
                 eps = history[-1]["v"]
                 growth = 0.03
@@ -88,19 +93,19 @@ def _multiple(samples: list[tuple[date, float]], day: date) -> float:
     return (20 + max(8, min(45, median(prior)))) / 2
 
 
-def _value(panel: Row, day: date, price: float, ratios: dict[str, list]) -> Row | None:
+def _value(panel: Row, day: date, price: float, ratios: dict[str, list], method: str) -> Row | None:
     payouts = [
         v for d, v in panel["dividends"].items() if day - 365 * DAY <= date.fromisoformat(d) < day
     ]
     row: Row | None
-    if panel["symbol"] == "VT":
+    if method == "fund":
         if not _positive(sum(payouts)):
             return None
         row = dict(
             source="fund", vintage=str(day), base=sum(payouts), terminal=sum(payouts) * 1.04**5
         )
     else:
-        row = _earnings(panel, day)
+        row = _earnings(panel, day, method)
         if not row:
             return None
     samples = ratios.setdefault(row["source"], [])
@@ -117,8 +122,11 @@ def _value(panel: Row, day: date, price: float, ratios: dict[str, list]) -> Row 
     return dict(row, multiple=multiple, **bands)
 
 
-def reconstruct(panel: Row) -> tuple[Row, list[Row]]:
+def reconstruct(panel: Row, *, method: str | None = None) -> tuple[Row, list[Row]]:
     """Publish chart levels only. Keep model inputs and attribution in the private study."""
+    if method is None:
+        rules = read_object(ROOT / "valuation/replay_policy.json")
+        method = rules.get(panel["symbol"], {}).get("method", "equity")
     prices = {date.fromisoformat(d): p for d, p in panel["prices"].items()}
     if not prices or not all(map(_positive, prices.values())):
         raise ValueError("invalid raw closes")
@@ -131,7 +139,7 @@ def reconstruct(panel: Row) -> tuple[Row, list[Row]]:
     signal = START
     while signal <= stop:
         close = next((signal - i * DAY for i in range(4) if signal - i * DAY in prices), None)
-        if close and (row := _value(panel, signal, prices[close], ratios)):
+        if close and (row := _value(panel, signal, prices[close], ratios, method)):
             plan.append(dict(row, d=str(signal), close=str(close), price=prices[close]))
         signal += WEEK
     rows = [{k: row[k] for k in ("d", "source", *RATES)} for row in plan]
@@ -149,26 +157,28 @@ def reconstruct(panel: Row) -> tuple[Row, list[Row]]:
     return series, plan
 
 
-def publish(archive: Path, folder: Path) -> None:
-    """Match the frozen archive to the dashboard's verified close before writing."""
-    from scripts.utils import strict_json
-
+def publish(archive: Path, folder: Path, ticker: str | None = None) -> None:
+    """Validate the entire selected batch before replacing any published series."""
+    symbols = set(universe(folder))
+    rules = policy(folder, symbols)
+    if ticker is not None and ticker not in symbols:
+        raise ValueError(f"unregistered ticker {ticker}")
     output = folder / "replay"
     pending = {}
-    for path in sorted(folder.glob("*.history.json")):
-        history = strict_json.loads(path.read_text())
-        symbol = path.name.split(".")[0]
-        panel = strict_json.loads((archive / f"{symbol}.json").read_text())
-        series, _ = reconstruct(panel)
-        closes = {r["d"]: r["c"] for r in history["daily"]["bars"]}
-        if (
-            history["symbol"] != symbol
-            or panel["symbol"] != symbol
-            or history["priceBasis"] != "rawClose"
-            or history["priceBasisVerified"] is not True
-            or not math.isclose(closes.get(series["asOf"], 0), series["anchor"], rel_tol=1e-5)
-        ):
-            raise ValueError(f"unmatched share basis for {symbol}")
+    for symbol in sorted(symbols if ticker is None else {ticker}):
+        rule = rules.get(symbol, {})
+        if "unavailable" in rule:
+            if ticker is not None:
+                raise ValueError(f"remove unavailable reason for {symbol} before publishing")
+            continue
+        method = rule.get("method", "equity")
+        history = read_object(folder / f"{symbol}.history.json")
+        panel = read_object(archive / f"{symbol}.json")
+        try:
+            series, _ = reconstruct(panel, method=method)
+            validate(symbol, history, series, method)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"{symbol}: {exc}") from exc
         pending[output / f"{symbol}.json"] = json.dumps(
             series, allow_nan=False, separators=(",", ":")
         )
@@ -181,5 +191,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--folder", type=Path, default=Path("data/analysis"))
+    parser.add_argument("--ticker", type=str.upper, help="Publish one registered symbol")
     args = parser.parse_args()
-    publish(args.archive, args.folder)
+    publish(args.archive, args.folder, args.ticker)
