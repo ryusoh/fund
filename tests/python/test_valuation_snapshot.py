@@ -12,6 +12,7 @@ from scripts.analysis import (
     event_scanner,
     parameter_posteriors,
     parameter_proposals,
+    parameter_store,
     risk_alerts,
     scenario_checkpoints,
     valuation_inference,
@@ -359,17 +360,38 @@ def test_authoring_tools_target_sources(universe, monkeypatch):
     run(monkeypatch)
     path = folder / "ABC.json"
     before = path.read_bytes()
-    assert parameter_proposals.apply_proposal_to_config(
-        dict(symbol="ABC", horizon={"proposed": 6}), folder
+    proposal = dict(
+        symbol="ABC",
+        horizon={"proposed": 6},
+        pins=parameter_proposals._inputs(folder, "ABC"),
+        inputCases=parameter_proposals.digest(
+            [read(sources.source_path(path))[k] for k in ("model", "scenarios")]
+        ),
+        probabilities=dict(signals=dict(evidenceIds=[])),
+        posteriorEvidence=[],
+        scenarios=[],
+        asOf="2026-12-26",
+        driftReasons=[],
     )
+    proposal["proposalId"] = parameter_proposals.digest(proposal)
+    assert parameter_proposals.apply_proposal_to_config(proposal, folder)
     assert scenario_checkpoints.load_config("ABC", folder)["model"]["preferences"]["horizon"] == 6
     assert scenario_checkpoints.apply_checkpoints("ABC", [dict(id="test")], folder) == 1
     monkeypatch.setattr(
         parameter_posteriors,
         "_collect_accepted_updates",
-        lambda r: ({("base", "epsCagr"): (0.1, 0.03)}, set()),
+        lambda r: ({("base", "epsCagr"): (0.1, 0.03)}, {}),
     )
-    parameter_posteriors.apply_report_to_files({}, path, sources.evidence_dir(folder) / "ABC.jsonl")
+    evidence = sources.evidence_dir(folder) / "ABC.jsonl"
+    source = sources.source_path(path)
+    report = parameter_posteriors.build_report(
+        read(source),
+        [],
+        sigma_floors={},
+        config_sha256=parameter_store.fingerprint(source),
+        evidence_sha256=parameter_store.fingerprint(evidence),
+    )
+    parameter_posteriors.apply_report_to_files(report, path, evidence)
     src = read(sources.source_path(path))
     assert src["predictions"][0]["id"] == "test"
     assert next(s for s in src["scenarios"] if s["id"] == "base")["growth"]["epsCagr"] == 0.1

@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from scripts.analysis import parameter_history
 from scripts.analysis.valuation_cycle import _read, _save
 from scripts.analysis.valuation_learning import Row
 from scripts.analysis.valuation_outcomes import _session
@@ -219,6 +220,7 @@ def run(root: Path) -> Row:
         started = _now()
         steps: Row = {}
         with _snapshot(root, revision) as tree:
+            has_assumptions = (tree / "valuation/assumptions").is_dir()
             for name in STEPS:
                 try:
                     steps[name] = _step(tree, state, name, steps, started)
@@ -226,13 +228,23 @@ def run(root: Path) -> Row:
                     # Provider exceptions can include private URLs and request headers.
                     steps[name] = {"status": "failed", "reason": type(exc).__name__}
                 steps[name]["revision"] = revision
-        report = {
+        report: Row = {
             "started": started.isoformat(),
-            "finished": _now().isoformat(),
             "revision": revision,
             "researchOnly": True,
             "steps": steps,
         }
+        # The sealed manifest includes index metadata. Each child step still
+        # corresponds to one research command with its own report digest.
+        if has_assumptions:
+            try:
+                index = parameter_history.rebuild(root, revision)
+                report["parameterIndex"] = {"status": "ok", **index}
+            except Exception as exc:
+                report["parameterIndex"] = dict(
+                    status="failed", reason=type(exc).__name__, revision=revision
+                )
+        report["finished"] = _now().isoformat()
         _save(folder / "runs" / (started.strftime(STAMP) + ".json"), report)
         _save(folder / "latest.json", report, replace=True)
         return report
@@ -241,5 +253,7 @@ def run(root: Path) -> Row:
 if __name__ == "__main__":
     result = run(Path(__file__).resolve().parents[2])
     print(json.dumps(result, indent=2))
-    if any(step["status"] == "failed" for step in result["steps"].values()):
+    if result.get("parameterIndex", {}).get("status") == "failed" or any(
+        step["status"] == "failed" for step in result["steps"].values()
+    ):
         raise SystemExit(1)

@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from scripts.analysis import eps_shadow
+from scripts.analysis import eps_shadow, parameter_scores
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import valuation_international as international
@@ -36,6 +36,7 @@ CONCEPTS = {
     "sbc": sec.SBC_CONCEPTS,
     "shares": sec.SHARES_CONCEPTS,
     "eps": ("EarningsPerShareDiluted",),
+    "operatingIncome": ("OperatingIncomeLoss",),
 }
 SHADOW_ERRORS = (
     OSError,
@@ -105,6 +106,8 @@ def statements(
                 ):
                     continue
                 identity = (fact["end"], fact["filed"], fact["accn"], fact["start"])
+                if key == "operatingIncome" and identity not in groups:
+                    continue
                 cells = groups.setdefault(identity, {})
                 chosen = cells.setdefault(key, {"concept": concept, "value": val})
                 if chosen["concept"] == concept and chosen["value"] != val:
@@ -153,6 +156,11 @@ def statements(
                 shares=v["shares"] * factor,
                 eps=v["eps"] / factor,
                 margin=v["income"] / v["revenue"],
+                operatingMargin=(
+                    v["operatingIncome"] / v["revenue"]
+                    if v.get("operatingIncome") is not None
+                    else None
+                ),
                 cashMargin=cash_margin,
                 sbcMargin=v["sbc"] / v["revenue"] if v.get("sbc") is not None else None,
             )
@@ -525,6 +533,7 @@ async def collect(root: Path, today: date) -> Row:
     failures: Row = {}
     try:
         waiting |= eps_shadow.outstanding(root / ".agents/state/valuation_anchors")
+        waiting |= parameter_scores.outstanding(root / ".agents/state/valuation_anchors")
     except SHADOW_ERRORS as error:
         failures["gap"] = f"EPS archive unavailable: {type(error).__name__}"
     followup = sorted(waiting - set(symbols))
@@ -563,6 +572,9 @@ def main() -> None:
         try:
             report["epsShadow"] = eps_shadow.advance(
                 ROOT / ".agents/state/valuation_anchors", report["issuers"], today
+            )
+            report["parameterScores"] = parameter_scores.advance(
+                ROOT, ROOT / ".agents/state/valuation_anchors", report["issuers"], today
             )
         except SHADOW_ERRORS as error:
             report["gap"] = f"EPS settlement unavailable: {type(error).__name__}"
