@@ -15,7 +15,8 @@ bin/agent status
 git worktree list
 git branch -vv
 git branch -r
-gh pr list --state all --limit 100 --json number,title,headRefName,state,mergedAt
+gh api --paginate 'repos/{owner}/{repo}/pulls?state=all&per_page=100' \
+  --jq '.[] | [.number,.state,.closed_at,.merged_at,.head.repo.full_name,.head.ref,.head.sha,.base.ref] | @tsv'
 ```
 
 Protect registered worktrees and worker branches first, including expired
@@ -105,13 +106,47 @@ Preserve mismatches for inspection, including changes made during PR review.
 
 ### Classify branches
 
-Classify every non-`main` branch (local or remote) into one bucket:
+Compare local and origin tips separately. Match PRs by source repository
+and exact branch name. If the survey fails or ownership is unclear, stop.
+Apply the first matching rule:
 
-- **PR merged** (`mergedAt` set) — content is on `main`; safe to delete.
-- **No PR, fully merged** (`git branch --merged main` or
-  `git merge-base --is-ancestor <branch> origin/main`) — safe to delete.
-- **PR open** — live work; keep untouched and report as kept.
-- **PR closed unmerged** or **No PR, unmerged** — audit the diff in step 3.
+- **Keep** `main`, protected, held, registered, checked-out or active branches and
+  any branch used as the head or base of an open PR, including drafts.
+- **PR merged** into `main` at the exact tip — delete as in step 2.
+- **PR closed without merging** — use the procedure below only when the
+  most recently closed PR matches the tip exactly.
+- **Other PR history** — preserve changed or reused branches for review.
+- **No PR** — delete ancestors of `origin/main` as in step 2 and audit
+  other branches in step 3.
+
+### Archive and clear closed PR branches
+
+Only during user-requested branch cleanup, inspect the closed PR and its
+diff. Preserve uncertain work. Confirm the PR is still closed and unmerged,
+its head belongs to origin and the full head SHA matches every existing
+tip of this branch. Skip divergent tips. Recheck the keep rules and PR
+state immediately before each deletion. Never run this during automatic
+post-merge or lease cleanup.
+
+Set `BRANCH`, `PR` and `HEAD_SHA` from the verified PR. Archive the commit
+locally before clearing either branch. Stop on any failure or mismatch.
+
+```bash
+set -eu
+ref="refs/heads/$BRANCH"
+archive="refs/fund/archive/closed-pr/$PR/$HEAD_SHA"
+git update-ref "$archive" "$HEAD_SHA" ""
+# Only if the remote branch exists
+git push --force-with-lease="$ref:$HEAD_SHA" origin ":$ref"
+# Only if the local branch exists and remains idle and unchecked out
+printf 'verify %s %s\ndelete %s %s\n' "$archive" "$HEAD_SHA" "$ref" "$HEAD_SHA" |
+  git update-ref --stdin
+```
+
+On retry, reuse an existing archive only after verifying its exact SHA.
+Report the PR number, archive ref and expanded recovery command
+`git branch -- "$BRANCH" "$archive"`. Keep the archive. Discarding unique
+work without recovery still requires confirmation under step 3.
 
 ## 2. Delete safe buckets
 
@@ -161,7 +196,7 @@ Inspect `git log --oneline origin/main..<ref>` and
 
 Remove worktrees whose branch was deleted (`git worktree remove <path>`;
 warn instead of forcing if uncommitted changes exist). End with `git branch -a`
-showing only `main` plus deliberately kept open-PR branches, and report a
+showing `main` and all retained branches, and report a
 table of branch, bucket, action (deleted/merged/kept), and one-line evidence.
 
 ## Invariants
