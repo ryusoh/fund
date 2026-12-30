@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 
+from scripts.analysis import eps_shadow
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import valuation_international as international
@@ -36,6 +37,15 @@ CONCEPTS = {
     "shares": sec.SHARES_CONCEPTS,
     "eps": ("EarningsPerShareDiluted",),
 }
+SHADOW_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    IndexError,
+    AttributeError,
+    ArithmeticError,
+)
 SCALES = {"growth": 0.1, "margin": 0.05, "dilution": 0.05, "cashMargin": 0.05, "sbcMargin": 0.02}
 
 
@@ -512,6 +522,11 @@ async def collect(root: Path, today: date) -> Row:
     waiting = forward.outstanding(root / ".agents/state/valuation_forward")
     foreign: Row = {}
     waiting |= forward.outstanding(root / ".agents/state/valuation_international")
+    failures: Row = {}
+    try:
+        waiting |= eps_shadow.outstanding(root / ".agents/state/valuation_anchors")
+    except SHADOW_ERRORS as error:
+        failures["gap"] = f"EPS archive unavailable: {type(error).__name__}"
     followup = sorted(waiting - set(symbols))
     symbols.extend(followup)
     for symbol in symbols:
@@ -529,6 +544,7 @@ async def collect(root: Path, today: date) -> Row:
     primary = {k: v for k, v in results.items() if k not in followup}
     return {
         "asOf": today.isoformat(),
+        **failures,
         "planDigest": digest,
         "followupOnly": followup,
         "researchOnly": True,
@@ -543,6 +559,13 @@ def main() -> None:
     today = datetime.now(timezone.utc).date()
     report = asyncio.run(collect(ROOT, today))
     now = datetime.now(timezone.utc)
+    if "gap" not in report:
+        try:
+            report["epsShadow"] = eps_shadow.advance(
+                ROOT / ".agents/state/valuation_anchors", report["issuers"], today
+            )
+        except SHADOW_ERRORS as error:
+            report["gap"] = f"EPS settlement unavailable: {type(error).__name__}"
     report["prospective"] = forward.advance(ROOT / ".agents/state/valuation_forward", report, now)
     report["internationalResults"] = international.advance(
         ROOT / ".agents/state/valuation_international",
@@ -558,8 +581,10 @@ def main() -> None:
     print(path)
     for sym, item in report["issuers"].items():
         print(sym, item["status"], len(item.get("resolved", [])))
-    if report["internationalResults"]["gaps"] or any(
-        r["status"] == "unavailable" for r in report["issuers"].values()
+    if (
+        report.get("gap")
+        or report["internationalResults"]["gaps"]
+        or any(r["status"] == "unavailable" for r in report["issuers"].values())
     ):
         raise SystemExit(1)
 

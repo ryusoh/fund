@@ -1282,6 +1282,73 @@ reports missing coverage, source indices and claim IDs alongside other
 evidence gaps. Resolve them before freezing the review. Keep the original
 registration unchanged for scoring.
 
+### Two-year EPS procedure
+
+Every new anchor registration freezes two fiscal EPS comparisons. Run
+`prepare` with the validated annual export when available. Keep the
+operating analyst blind through `register`. Inspect `epsComparison` on
+registration and again in `parameters` and `review`. Use diluted GAAP
+earnings per listed share from sales times net margin divided by diluted
+shares, before any valuation-specific `epsBridge`. Compare levels even
+when earnings are negative. The signed difference is analyst minus
+benchmark in USD per share. Divide by the absolute benchmark for the
+relative gap, leaving it undefined at zero.
+
+Match each of the first two fiscal ends exactly. Give the validated
+GAAP export priority under its 45-day rule. Otherwise use the unique
+matching Yahoo annual estimate observed within seven UTC calendar days.
+Require five analysts. A split from the quote date through registration
+blocks comparison until a fresh quote is available. Never relabel a closed year, infer a year from a
+rolling horizon or project EPS from a growth rate. For normalized Yahoo
+EPS the coordinator may pre-register `settings.epsToGaap` keyed by exact
+end, before opening the analyst path. Record a signed `adjustment` to add
+to normalized EPS with the same source, reason and driver arithmetic
+below. Verify the provider exclusions, taxes, diluted shares and split
+basis. Keep converted comparisons in a separate cohort. Leave unsupported
+conversions out.
+
+Supply one entry per flagged year in the existing review evidence. For
+example, if the reviewed first-year forecast exceeds consensus by $0.20
+per share, provide the following structure with real dated evidence.
+
+```json
+{
+    "epsBenchmark.1": {
+        "source": "https://example.org/filing",
+        "date": "2026-02-01",
+        "locator": "page 17",
+        "reason": "Firm orders add shipments above the expected run rate",
+        "drivers": [{ "name": "volume", "unit": "million units", "change": 2, "epsPerUnit": 0.1 }],
+        "falsifier": "Shipments miss the contracted minimum next quarter"
+    }
+}
+```
+
+Use `epsBenchmark.2` independently. The sum of signed changes times EPS
+sensitivity must reconcile to each deviation within the smaller of $0.0001
+or 1% of the gap. Only floating-point noise up to $0.00000001 is ignored.
+No directional uplift is applied. If a year cannot be compared, retain the
+source, date, locator and reason, and set `unavailable` to that year's
+exact `gap` instead of supplying drivers. Disclose the missing comparison.
+It never counts as a match or a win.
+
+The daily `drivers` step and manual `valuation_anchors score` both return
+`epsShadow`. Keep the default private archive on the persistent runner.
+The first eligible registration per symbol, fiscal end and horizon counts
+once. Following an issuer continues outside the current screen. Compare
+the frozen blind forecast and, separately, the same-day reviewed path
+against the same benchmark on matched pairs. Require consecutive original
+filings and unchanged base share units. Hold splits, missing filings and
+basis conflicts for verification. Settlement writes `eps-YYYY-MM-DD.json`
+once beside the forecast. Old forecasts without frozen comparisons stay
+outside the experiment. Prepare a fresh registration for live review of a
+legacy archive. Inspect pending, overdue, repeat and coverage rows. An
+archive error marks the daily report partial. Inspect its `gap` and use
+the manual score command for detailed diagnostics.
+Report pairs, MAE, signed forecast-minus-actual bias, wins and ties by
+horizon and basis. Positive `maeSavedByConsensus` favors consensus.
+This study cannot change published estimates, sizing or positions.
+
 ### Account-free sources
 
 The normal ticker sync already fetches Yahoo revenue estimates. When FY0

@@ -1,0 +1,247 @@
+"""Prospective fiscal EPS comparisons in the private anchor archive."""
+
+import json
+import math
+from collections.abc import Iterator
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from statistics import mean
+
+from scripts.analysis import xbrl_fundamentals as sec
+from scripts.analysis.valuation_consensus import Row, eps_issue, number
+from scripts.analysis.valuation_scorecard import freeze
+
+
+def _yahoo(feed: Row, end: str, today: date) -> Row:
+    matches = [
+        row
+        for key in ("fy0", "fy1")
+        if isinstance(row := feed.get(key), dict) and row.get("fiscalEnd") == end
+    ]
+    if len(matches) != 1:
+        return {"gap": "missing or ambiguous fiscal end"}
+    row = matches[0]
+    stamp = feed.get("asOf")
+    try:
+        clock = datetime.fromisoformat(str(stamp))
+        if clock.tzinfo is None or clock > datetime.now(timezone.utc):
+            raise ValueError
+        age = (today - clock.astimezone(timezone.utc).date()).days
+    except ValueError:
+        return {"gap": "invalid consensus clock"}
+    if not 0 <= age <= 7:
+        return {"gap": "stale or future consensus"}
+    if issue := eps_issue(row):
+        return {"gap": issue}
+    return dict(
+        provider="Yahoo Finance",
+        asOf=clock.astimezone(timezone.utc).isoformat(),
+        basis=row.get("vendorMethodology"),
+        mean=row["epsAvg"],
+        analysts=row.get("analysts"),
+    )
+
+
+def benchmarks(
+    symbol: str, market: Row, export: Row | None, settings: Row, today: date
+) -> list[Row]:
+    """Prefer the validated diluted GAAP export. Never infer basis from growth."""
+    result = []
+    splits = sec._split_events(symbol)
+    for horizon, end in enumerate(settings["ends"][:2], 1):
+        quote = _yahoo(market.get("consensus") or {}, end, today)
+        cell = export and export["periods"][end].get("eps")
+        if export and cell and cell["analysts"] >= 5:
+            quote = dict(provider=export["provider"], asOf=export["asOf"], basis="gaap", **cell)
+        if "gap" not in quote:
+            if any(date.fromisoformat(quote["asOf"][:10]) <= day <= today for day, _ in splits):
+                quote["gap"] = "split since consensus observation"
+            elif (quote["analysts"] or 0) < 5:
+                quote["gap"] = "thin EPS coverage"
+            elif quote["basis"] == "gaap":
+                quote["benchmark"] = quote["mean"]
+            elif quote["basis"] == "normalized" and end in settings.get("epsToGaap", {}):
+                bridge = settings["epsToGaap"][end]
+                quote["benchmark"] = quote["mean"] + bridge["adjustment"]
+                quote["conversion"] = bridge
+            else:
+                quote["gap"] = "no verified GAAP reconciliation"
+        result.append(dict(quote, end=end, horizon=horizon))
+    return result
+
+
+def compare(reference: Row, path: list[Row], gaps: Row) -> list[Row]:
+    if "epsBenchmarks" not in reference:
+        raise ValueError("legacy reference lacks EPS benchmarks, prepare a new blind registration")
+    results = []
+    for t, end in enumerate(reference["ends"][:2], 1):
+        quote = reference["epsBenchmarks"][t - 1]
+        if quote["end"] != end or quote["horizon"] != t:
+            raise ValueError("unmatched EPS horizon")
+        eps = path[t - 1]["eps"]
+        row = dict(quote, analyst=eps)
+        key = f"epsBenchmark.{t}"
+        if "gap" in quote:
+            gaps[key] = quote["gap"]
+        else:
+            delta = eps - quote["benchmark"]
+            row["delta"] = delta
+            row["deltaPct"] = delta / abs(quote["benchmark"]) if quote["benchmark"] else None
+            if abs(delta) > 1e-8:
+                gaps[key] = delta
+        results.append(row)
+    return results
+
+
+def reconciles(item: Row, delta: float) -> bool:
+    """Each driver is a signed operational change times USD EPS per unit."""
+    drivers = item.get("drivers")
+    if not isinstance(drivers, list) or not drivers:
+        return False
+    effects = []
+    for driver in drivers:
+        if not isinstance(driver, dict):
+            return False
+        if not all(isinstance(driver.get(k), str) and driver[k].strip() for k in ("name", "unit")):
+            return False
+        if not all(number(driver.get(k)) and driver[k] != 0 for k in ("change", "epsPerUnit")):
+            return False
+        effects.append(driver["change"] * driver["epsPerUnit"])
+    return math.isclose(sum(effects), delta, abs_tol=min(0.0001, abs(delta) * 0.01), rel_tol=0)
+
+
+def justified(item: Row, requirement: str | float) -> bool:
+    if isinstance(requirement, str):
+        return item.get("unavailable") == requirement
+    falsifier = item.get("falsifier")
+    return (
+        isinstance(falsifier, str) and len(falsifier.split()) >= 4 and reconciles(item, requirement)
+    )
+
+
+def _forecasts(root: Path) -> Iterator[tuple[Path, Row, Row]]:
+    seen = set()
+    for path in sorted(root.glob("*/*/forecast.json")):
+        forecast = json.loads(path.read_text())
+        for row in forecast.get("epsComparison", []):
+            key = (forecast["symbol"], row["end"], row["horizon"])
+            if "benchmark" in row:
+                if key in seen:
+                    row = dict(row, gap="repeat")
+                seen.add(key)
+            yield path.parent, forecast, row
+
+
+def _output(run: Path, row: Row) -> Path:
+    return run / f"eps-{date.fromisoformat(row['end'])}.json"
+
+
+def outstanding(root: Path) -> set[str]:
+    return {
+        f["symbol"]
+        for run, f, r in _forecasts(root)
+        if "gap" not in r and not _output(run, r).exists()
+    }
+
+
+def _actual(f: Row, row: Row, statements: list[Row], today: date) -> Row | str:
+    base = f["history"]["base"]
+    panel: dict[str, Row] = {}
+    for statement in sorted(statements, key=lambda s: s["filed"]):
+        if statement["filed"] <= today.isoformat():
+            panel.setdefault(statement["end"], statement)
+    prior = panel.get(base["end"])
+    if (
+        not prior
+        or not base.get("accession")
+        or not number(base.get("eps"))
+        or any(prior.get(k) != base.get(k) for k in ("accession", "shares", "eps"))
+    ):
+        return "missing or changed base filing or share units"
+    for end in f["ends"][: row["horizon"]]:
+        target = panel.get(end)
+        if not target:
+            return (
+                "pending" if today <= date.fromisoformat(end) + timedelta(days=120) else "overdue"
+            )
+        if (
+            target["start"] != str(date.fromisoformat(prior["end"]) + timedelta(days=1))
+            or not f["observed"] < end < target["filed"]
+            or not number(target.get("eps"))
+            or not target.get("accession")
+            or target.get("comparativeMismatch")
+            or not 2 / 3 <= target["shares"] / prior["shares"] <= 1.5
+        ):
+            return "fiscal period or share basis mismatch"
+        prior = target
+    return prior
+
+
+def _score(run: Path, f: Row, row: Row, statements: list[Row], today: date) -> Row | str:
+    output = _output(run, row)
+    if output.exists():
+        saved = json.loads(output.read_text())
+        return saved if saved["scored"] <= str(today) else "pending"
+    target = _actual(f, row, statements, today)
+    if isinstance(target, str):
+        return target
+    actual = target["eps"]
+    predictions = dict(blind=row["analyst"], consensus=row["benchmark"])
+    review = run / "review.json"
+    if review.exists():
+        reviewed = json.loads(review.read_text())["reviewed"]
+        if reviewed["observed"] != f["observed"] or reviewed["epsBenchmarks"] != f["epsBenchmarks"]:
+            raise ValueError("unmatched EPS review")
+        predictions["reviewed"] = reviewed["paths"]["agent"][row["horizon"] - 1]["eps"]
+    saved = dict(
+        actual=actual,
+        accession=target["accession"],
+        filed=target["filed"],
+        scored=str(today),
+        errors={k: v - actual for k, v in predictions.items()},
+    )
+    freeze(output, saved)
+    return saved
+
+
+def _summary(records: list[Row], method: str) -> Row:
+    paired = [r["errors"] for r in records if method in r["errors"]]
+    result: Row = {"pairs": len(paired)}
+    if paired:
+        for name in ("consensus", method):
+            errors = [p[name] for p in paired]
+            result[name] = dict(mae=mean(map(abs, errors)), bias=mean(errors))
+        differences = [abs(p[method]) - abs(p["consensus"]) for p in paired]
+        result["consensusWins"] = sum(d > 1e-8 for d in differences)
+        result["ties"] = sum(abs(d) <= 1e-8 for d in differences)
+        result["maeSavedByConsensus"] = mean(differences)
+    return result
+
+
+def advance(root: Path, issuers: Row, today: date) -> Row:
+    """Keep the first eligible registration per symbol, fiscal end and horizon."""
+    rows = []
+    for run, f, row in _forecasts(root):
+        if f["observed"] > str(today):
+            continue
+        symbol = f["symbol"]
+        entry = dict(row, symbol=symbol, observed=f["observed"])
+        rows.append(entry)
+        if "gap" in row:
+            entry["status"] = row["gap"]
+            continue
+        result = _score(run, f, row, issuers.get(symbol, {}).get("statements", []), today)
+        if isinstance(result, str):
+            entry["status"] = result
+        else:
+            entry.update(result, status="scored")
+    groups = {}
+    for horizon in (1, 2):
+        for basis in ("gaap", "normalized"):
+            cohort = [
+                r
+                for r in rows
+                if r["status"] == "scored" and r["horizon"] == horizon and r["basis"] == basis
+            ]
+            groups[f"Y{horizon}.{basis}"] = {m: _summary(cohort, m) for m in ("blind", "reviewed")}
+    return dict(asOf=str(today), researchOnly=True, rows=rows, results=groups)

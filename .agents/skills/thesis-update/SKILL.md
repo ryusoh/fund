@@ -328,6 +328,18 @@ multiples. Report the prior, independent, reviewed and proposed live values,
 the drivers of disagreement and any unmatched horizons. Report the result
 even when the best-supported decision is to leave the model unchanged.
 
+**Required EPS comparison for fiscal years 1 and 2 in every review.**
+Keep the analyst blind through registration. Then use `epsComparison` from
+`valuation_anchors` and follow the two-year EPS procedure in the research
+guide. Report each exact fiscal end, provider, timestamp, count, basis,
+consensus, blind and reviewed diluted EPS, signed dollars per share and
+relative gap. Use consensus as the benchmark for both years. Explain every
+reviewed deviation with sourced driver changes times EPS per unit and a
+falsifier in `epsBenchmark.1` and `epsBenchmark.2`. Document unavailable
+comparisons individually. Never substitute growth or compare normalized
+EPS directly with GAAP. Keep guidance diagnostic and years 3–5 independent.
+Preserve the private archive for automatic first-filing scoring.
+
 **Required exit P/E table in every final answer, including gap and offline
 reviews.** After freezing, run the targeted verifier below. Repeat after sync
 on the selected model. Read `tickers[0].exitPeAudit` even on PASS. Show:

@@ -179,6 +179,8 @@ def test_replay_approved_history(tmp_path, monkeypatch):
     ref = a.prepare(cfg, settings, rows(), day)
     current = a.audit(ref, cfg, proposal)
     evidence = dict.fromkeys(current["requiresEvidence"], plan["evidence"]["rates"])
+    for key in ("epsBenchmark.1", "epsBenchmark.2"):
+        evidence[key] = dict(evidence[key], unavailable=current["requiresEvidence"][key])
     evidence["outlook"] = outlook()
     for k, row in a.parameter_bridge(current).items():
         evidence[f"parameters.{k}"] = dict(plan["evidence"]["service"], residual=row["residual"])

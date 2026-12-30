@@ -299,7 +299,13 @@ def test_private_workflow(tmp_path, monkeypatch, capsys):
     args.action = "register"
     file.write_text(json.dumps(proposal))
     report = a._run(args, tmp_path, today)
-    assert set(report["requiresEvidence"]) == {"rates", "probabilities", "coverage"}
+    assert set(report["requiresEvidence"]) == {
+        "rates",
+        "probabilities",
+        "coverage",
+        "epsBenchmark.1",
+        "epsBenchmark.2",
+    }
     with pytest.raises(FileExistsError):
         a._run(args, tmp_path, today)
     run = tmp_path / "ABC" / today.isoformat()
@@ -319,6 +325,8 @@ def test_private_workflow(tmp_path, monkeypatch, capsys):
         for key in missing
         if key != "outlook"
     }
+    for key in ("epsBenchmark.1", "epsBenchmark.2"):
+        reasons[key]["unavailable"] = report["requiresEvidence"][key]
     monkeypatch.setattr(
         "sys.argv",
         [
