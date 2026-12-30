@@ -10,6 +10,141 @@ For current prices, scenario math, position sizing and verdicts, start with
 the private experiments in [scripts/analysis](../../scripts/analysis/).
 The module names below omit the common `valuation_` prefix and `.py` suffix.
 
+## EPS growth ratchet
+
+Run `python3 -m scripts.analysis.eps_ratchet` before designing a Year 3–5
+EPS study. Version 3 compares every forecast with **bounded consensus**
+and the **30% expansion** challenger on identical fiscal targets. Review
+can follow an accuracy win or a verified simplification. Raw mean absolute errors from different
+cohorts cannot establish improvement.
+
+Use the single private benchmark bank from the latest EPS research
+handoff (the private `structural/bank` directory from v2), including its
+accumulated receipts and scores. Preserve it
+across sessions. Keep all data and submissions outside the checkout.
+If the bank is missing, recover it before claiming independent validation.
+A blank receipts directory loses historical exclusions. Keep earlier
+validation samples for development only.
+
+1. Freeze the rule, thresholds, coverage and data clocks. Reserve companies
+   absent by both symbol and SEC CIK from the bank and other known studies.
+   Audit fiscal periods, splits and availability. Keep the same EPS basis.
+2. Prepare a private study directory with `independent.csv` following
+   `core.csv` in the bank. Use panel `independent`, three rows per decision
+   and positive Year 1 and 2 estimates strictly before each signal.
+   Index Year 2 EPS to 100. Compound Year 2 over Year 1 growth clipped to
+   −15% through 30% for `bounded`. For `cap30`, apply the frozen expansion
+   rule below. Independently verify both paths before registration.
+3. Prepare `predictions.csv` with `panel,symbol,signal,h,target,quote,fy2,prediction`
+   for every core and independent row, including open cases. Use ISO dates
+   and fiscal horizons 3, 4 and 5. Prepare the operational review files
+   described below. Register once before opening outcomes.
+   This consumes the new issuers in the shared bank.
+4. Supply `outcomes.csv` for the independent rows only, keyed by
+   `panel,symbol,signal,h,target`. Use `provider` for the indexed actual
+   and `label_date` for the first matching annual prior-year observation
+   90–180 days after the target through 2026-12-29. Keep zeros and losses.
+   Leave both fields empty for unavailable labels and document omissions.
+   Score once. Replays must reproduce the same settlement.
+
+```sh
+venv/bin/python -m scripts.analysis.eps_ratchet register --bank "$BANK" --study "$STUDY"
+venv/bin/python -m scripts.analysis.eps_ratchet score --bank "$BANK" --study "$STUDY"
+```
+
+Expansion requires positive operating margin, two-year sales CAGR of at
+least 15% and five points above bounded growth, latest and median annual
+sales growth of at least 10%, and either a three-year incremental operating
+return of at least 15% or remaining obligations of at least half of sales.
+Close half the gap toward sales CAGR, adding up to five points and capping
+at 30%. Otherwise keep bounded growth. Use the first timely filings
+available before the signal and the bank's original control implementation.
+
+The original seven checks require positive watchlist savings overall,
+at equal issuer weights and after any one issuer is removed, no worse
+horizon, a positive lower endpoint of the 95% paired issuer bootstrap,
+and positive savings in both historical technology and diversified panels.
+All three additional requirements must also pass.
+
+- Beat bounded on unused issuers, pooled and equally weighted by issuer.
+- Against each comparator separately, change at least one scored EPS level
+  by 2% or more in 10 watchlist decisions across five issuers and in 20
+  independent decisions across ten issuers. Count a decision only once.
+- Beat 30% expansion on both watchlist and independent samples, pooled and
+  equally weighted by issuer.
+
+Read the JSON decision. Command success means the comparison ran.
+A pass permits independent review only. The tool cannot certify the
+provenance of supplied observations or detect prior exposure outside the
+bank. Retain all original files when versioning the benchmark.
+
+### Operational review
+
+For every new registration supply a private `operations.json` comparing
+the candidate to the actual bounded implementation on the same frozen
+inputs. Count dependencies across the entire forecast path, including
+input preparation. Record calls and interventions per refresh, distinct
+required data feeds, adjustable model parameters and edits needed to add
+one standard ticker. Use nonnegative integers. This example illustrates
+a hypothetical implementation. Replace all values with observed evidence.
+
+```json
+{
+    "bounded": {
+        "llm_calls": 0,
+        "manual_steps": 0,
+        "feeds": 1,
+        "tuned_parameters": 2,
+        "ticker_edits": 0
+    },
+    "candidate": {
+        "llm_calls": 0,
+        "manual_steps": 0,
+        "feeds": 1,
+        "tuned_parameters": 1,
+        "ticker_edits": 0
+    },
+    "evidence": "Identify the two code revisions, run logs and measured resource costs.",
+    "maintenance": "Describe dependencies, ownership and refresh work.",
+    "onboarding": "Record a dry run adding a ticker and any exceptions.",
+    "failure_modes": "Document missing data, stale inputs, monitoring and rollback."
+}
+```
+
+Repeat the forecast in a clean process and save the same CSV format as
+`rerun.csv` before registration. The receipt binds the scorecard and
+whether the repeat was byte-identical. A missing or different repeat
+disables the simplification route. Reviewers must audit the measurements
+and rerun the model independently. A matching file alone cannot prove
+determinism. Do not attribute LLM savings to replacing bounded consensus
+if it already uses zero calls.
+
+Version 3 leaves the ten accuracy tests above intact. The alternative
+**simplification** route can qualify a near tie for review as follows.
+
+- Require identical forecasts across repeat runs, zero LLM calls and
+  manual steps, no increases in the five counts, and at least a 25%
+  reduction in one. Use the same minimum numbers of scored decisions
+  and issuers as above. Equivalent implementations may produce no
+  material changes.
+- For watchlist and independent issuers separately, require pooled and
+  equal-issuer MAE within 1% of bounded consensus. For each paired row
+  compute 1.01 times bounded absolute error minus candidate absolute
+  error. Require the fifth percentile of the mean over 10,000 resamples
+  of whole issuers to be nonnegative. This is a one-sided 95% check.
+- Limit relative MAE deterioration to 2% versus bounded at each horizon
+  in each primary sample and overall in technology and diversified
+  samples. Apply the same 2% guard versus 30% expansion pooled in each
+  primary sample. A missing horizon fails.
+
+These are provisional research budgets. Freeze any changes before the
+next study. Older v2 receipts replay with their original decision.
+Inspect both `routes` on new scores. For either route weigh maintenance,
+determinism, extension effort, costs, operational risks and prediction
+quality before recommending promotion. Prefer the simpler qualifying
+method when the accuracy difference is negligible. Keep the accuracy
+benchmark frozen even if a simpler operating model is chosen.
+
 ## Study map
 
 ```mermaid

@@ -90,13 +90,14 @@ Python pipeline (`data/`). Edit configs/deps as needed.
 
 ## Routing
 
-For financial work run `bin/agent context --files <paths>`.
+For finance run `bin/agent context --files <paths>`.
+For FY3–5 EPS first run `python3 -m scripts.analysis.eps_ratchet`.
 
-See `docs/agents/feedback.md` for scoped commands, architecture, outcomes,
-review queues and adaptive dispatch. Name a task for full status. Skips never
-satisfy prerequisites. Check `docs/README.md` for subsystem guides.
+`docs/agents/feedback.md` covers checks, architecture, outcomes,
+reviews and dispatch. Name a task for full status. Skips never satisfy
+prerequisites. Guides in `docs/README.md`.
 
-**Read the matching rule file before deep work in a subsystem:**
+Read rules before deep work:
 
 - **Frontend JS / TS / Jest:** `.agents/rules/frontend-js.md`
 - **Python / Pipelines / Schemas:** `.agents/rules/python-backend.md`

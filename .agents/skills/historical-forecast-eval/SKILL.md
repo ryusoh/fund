@@ -5,6 +5,14 @@ description: Run or compare private, blinded historical operating forecast trial
 
 # Historical operating forecast evaluation
 
+For Year 3–5 EPS growth experiments start with
+`python3 -m scripts.analysis.eps_ratchet` and the EPS growth ratchet in
+`docs/operations/valuation-research.md`. Reserve fresh issuers and register
+all predictions against both controls before accessing outcomes. Include
+operations.json and a clean rerun.csv for the simplification route.
+Review accuracy and operational tradeoffs before any promotion. The
+remaining instructions cover the separate operating forecast trials.
+
 Use the historical panel procedure in
 `docs/operations/valuation-research.md`. Work in a new private directory
 outside the checkout. Never send a worker the repository, this skill,
