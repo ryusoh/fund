@@ -75,6 +75,7 @@ def test_queue_never_reads_journal_or_emits_raw_details(
     assert "private" not in out
     queue = json.loads(out)
     assert queue["publication"] == "rev"
+    assert set(queue["fingerprints"]) == {a["id"] for a in alerts[:-1]}
     assert len(queue["warnings"]) == 6
     assert queue["warnings"][0]["route"] == "OWNER_DECISION"
     routes = {aid: r["route"] for r in queue["warnings"] for aid in r["alertIds"]}

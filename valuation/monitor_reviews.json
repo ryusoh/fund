@@ -1,0 +1,268 @@
+{
+    "CAP_BREACH:ANET": {
+        "status": "HUMAN_DECISION",
+        "checked": "2026-12-30",
+        "blocker": "POLICY",
+        "next": "2026-12-31",
+        "fingerprint": "097d7756a1b8116c57f68d04399122264ca5b595ffc2e9a59a1d9d31cd97a832"
+    },
+    "CAP_BREACH:PDD": {
+        "status": "HUMAN_DECISION",
+        "checked": "2026-12-30",
+        "blocker": "POLICY",
+        "next": "2026-12-31",
+        "fingerprint": "804bdd97d5d4468e78686cfdf9151dec06ac41c40c4046f185cb774142e1871b"
+    },
+    "CAP_POLICY_DRIFT:GOOG": {
+        "status": "HUMAN_DECISION",
+        "checked": "2026-12-30",
+        "blocker": "POLICY",
+        "next": "2026-12-31",
+        "fingerprint": "8f790c6eb55bb430db8b930a9858fbe6dae2d05da26f1c6c9ed4e4c475dacc45"
+    },
+    "FILING:GOOG:2026-12-29:8-K": {
+        "status": "INVESTIGATING",
+        "checked": "2026-12-30",
+        "blocker": "FILING_REVIEW",
+        "next": "2026-12-31",
+        "fingerprint": "456b197058fe78c6bc57343b30899cfc4ea1e4a713fc137fcf26e603f97e975b"
+    },
+    "FILING:PLAB:2026-12-28:8-K": {
+        "status": "INVESTIGATING",
+        "checked": "2026-12-30",
+        "blocker": "FILING_REVIEW",
+        "next": "2026-12-31",
+        "fingerprint": "1aa86129dbd29fa5da116f288e0be1db6cc5785bd6b725700da8268412e61de1"
+    },
+    "INPUT_REVIEW:AEHR": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "7e71ef48a5e0152799105b5f4228a5d17c3eb17423f0977a2fa51af6902e47a8"
+    },
+    "INPUT_REVIEW:ANET": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "d56b55c8ac7b01e476ec6a5d525b9beb3d2771fd02acfce400e5d18bac09c3b0"
+    },
+    "INPUT_REVIEW:AVGO": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "2c36db0d7e22ff9cbea2daa4b3701daee5c3153501da15c23fdd0f4fade9fddd"
+    },
+    "INPUT_REVIEW:CBRS": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "a393c1cf46d989fd174f61880eced450c03c0df6e376ac6543b9ddb7cd80bd6f"
+    },
+    "INPUT_REVIEW:CLS": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "59dd1903dcda5476900893331ea1ecdf67e60aafc1513af48b6bc55baf3d52dc"
+    },
+    "INPUT_REVIEW:GOOG": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "24756d10724cde3785369d01629926755ea0b791d3617e54cd246cabccbc0754"
+    },
+    "INPUT_REVIEW:MRVL": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "753893dd8fef9c678b27eb76410ec5b8af6fe250d18d88da878b12f5f0aa492c"
+    },
+    "INPUT_REVIEW:NVDA": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "2a4221c5c3195a3468519345b78cd96566394d93d94e9268f055c3f2f3a68c64"
+    },
+    "INPUT_REVIEW:PDD": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "6e157f50dd58713e418956188e08310e2570fd850787ac9866f2933f4cf76399"
+    },
+    "INPUT_REVIEW:PLAB": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "182252572a79952016d6289fef491cb69bb655bd86c7b3197c508f2b3f81d747"
+    },
+    "INPUT_REVIEW:TSM": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "2a2018fd97f9229c83513d3de97f1c2f88d7a03a88895e677d4e7bc1f1efda56"
+    },
+    "INPUT_REVIEW:VT": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "FORECAST_ORIGIN",
+        "next": "2026-12-31",
+        "fingerprint": "2ba73717515bf914a7b9cf5221eaa93cceda1d506d3c85def1d499b7b59a7ece"
+    },
+    "MACRO_STATE_PROB_DRIFT:ai_capex_boom": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "7999aa8441fce671eea9f4b8c1eb1ba2a9be5c4576f5d8f1f1074ba762502eee"
+    },
+    "MACRO_STATE_PROB_DRIFT:ai_capex_bust": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "db338d6177df9a05f34e3747730cce2ac083e478986bc6a57ec63a0e7c2fe823"
+    },
+    "MACRO_STATE_PROB_DRIFT:ai_capex_normal": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "07d8870eec790d53f20faf1584e860cdf47987bccf7cd7f5fbd9c9b1f2bb33b2"
+    },
+    "MACRO_STATE_PROB_DRIFT:global_expansion": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "4bdf1e2950f91de6cd69626c8f8befec1cb623b30ddfef8732898d627aa91695"
+    },
+    "MACRO_STATE_PROB_DRIFT:global_normal": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "726ad6a9a0df9cf25237a6578c4643f2b6324d6a8af52456e7bf8f0d636d1cf3"
+    },
+    "REFERENCE:AEHR:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "11c6f44926876c7240d8477e755955b03060c5667fdff3162b84300690fc9091"
+    },
+    "REFERENCE:ANET:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "5cdaf15594e4c59ac823cb35a9f07025e4fae3cb500406dbed547989b7c01756"
+    },
+    "REFERENCE:AVGO:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "ff7cdf0e677ea070335a5709d739c820218012c9e6ebffc7d5ca907b8b7ccaf4"
+    },
+    "REFERENCE:AVGO:odds": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "5f32f4fedb67777717e5abd246be676ffd65c1b50e30ca1922e3cef019eb2937"
+    },
+    "REFERENCE:CLS:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "2142d2e349d3e54e5598fefd220de800fc7cc1cc8006b5b3dc42444ab4b1c9eb"
+    },
+    "REFERENCE:CLS:odds": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "12b2f6aabe59738a049c235ec114c0cf6526c1da2e243f722ffe31ac5806c957"
+    },
+    "REFERENCE:GOOG:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "1056f64876d1dc46e2af99b869e6355b0226825564797f482465b49f3dc68cb7"
+    },
+    "REFERENCE:NVDA:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "a72153d8b512fdb209fca4b1ebd7adc168df55ce079d28c8caae91beb312bbdf"
+    },
+    "REFERENCE:PDD:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "cd37c34af847f584f491c44f6e50dd21a54f5813b7b2a6964c9824fe67e071be"
+    },
+    "REFERENCE:PLAB:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "08b807a44e8849870d1a6ad3c800443e7f809acdfc86e5c3eeb36d4d5d8ac25d"
+    },
+    "REFERENCE:TSM:basis": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "EPS_BASIS",
+        "next": "2026-12-31",
+        "fingerprint": "21854c6689946d04a1b9ef6ba3e429d0c35c33cd1003cac3110ebfafd6bac50d"
+    },
+    "REFERENCE:TSM:odds": {
+        "status": "RESEARCHED_NO_CHANGE",
+        "checked": "2026-12-30",
+        "blocker": "MODEL",
+        "next": "2026-12-31",
+        "fingerprint": "5c55d05fd3b22351cd4892c9eb7c7b01c9555d17928fb1900c1b7b26ee206046"
+    },
+    "RESEARCH:AEHR": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "UNDERWRITING",
+        "next": "2026-12-31",
+        "fingerprint": "4cc7b7c993a75649ab6d7aca4c47d0086bcd7cfa61e004c55f2cd00fa0b570ba"
+    },
+    "RESEARCH:CBRS": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "UNDERWRITING",
+        "next": "2026-12-31",
+        "fingerprint": "8162b6e26a91d8d02a728a8fe0174748157b241770cb3614ff8272458ee36946"
+    },
+    "RESEARCH:MRVL": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "UNDERWRITING",
+        "next": "2026-12-31",
+        "fingerprint": "bdc8bc84a8474bbba41075fb72124263e8356d32c431d55f0b689e4568b0bfc1"
+    },
+    "RESEARCH:PLAB": {
+        "status": "WAITING_FOR_EVIDENCE",
+        "checked": "2026-12-30",
+        "blocker": "UNDERWRITING",
+        "next": "2026-12-31",
+        "fingerprint": "f50b67d5689aa1997d31ec3568715c06e5a659b30473dc588734d53dbac7029d"
+    }
+}

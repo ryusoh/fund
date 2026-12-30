@@ -19,6 +19,7 @@ from scripts.analysis import monitor_warnings, research_followup, research_run, 
 from scripts.analysis import triage_brief as triage
 from scripts.analysis.price_shocks import compute_latest_move, parse_price_series
 from scripts.analysis.risk_alerts import reference_status, valuation_digest
+from scripts.analysis.valuation_snapshot import digest
 
 Row = dict[str, Any]
 PENDING = ("WAITING_FOR_EVIDENCE", "PR_OPEN", "HUMAN_DECISION")
@@ -281,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
                         publication=rev,
                         asOf=report["asOf"],
                         warnings=monitor_warnings.queue(report["alerts"]),
+                        fingerprints={
+                            a["id"]: digest(a) for a in report["alerts"] if a["severity"] == "WARN"
+                        },
                         followupCandidates=research_watch.candidates(configs),
                     ),
                     indent=2,
