@@ -228,6 +228,51 @@ For period studies also count non-overlapping windows. With no outcomes,
 a zero difference between identical predictions says nothing about accuracy.
 A missing metric can coexist with a valid score for another metric.
 
+## Exit P/E shadow comparison
+
+Run `venv/bin/python -m scripts.analysis.exit_pe_shadow panel.json --agents agents.json`
+with private JSON arrays. Omit the agent file to issue mechanical forecasts.
+The module prints forecasts, settlement status, training counts and fallbacks
+to stdout. It never updates published scenarios or the EPS research bank.
+
+Prepare one record per symbol and year at December 15, including loss years
+and unseasoned observations for settlement. Supply `symbol`, `sector`, `panel`
+(cohort for fitting, tracked for watchlist, reserve for transfer), `year`,
+`close` (prior trading date), `price`, `end`, `filed`, `accession`, trailing
+diluted `eps` and `pe` (null for losses). Use the same share basis and
+currency for price and EPS. Supply `lastBreak` as the last discontinuity
+through the close or an empty string. Exclude stale quarters upstream,
+including annual-only issuers once the next annual report is overdue.
+
+Compute `short`, `weekly`, `normal` as 2, 5 and 10 year medians on completed
+weekly closes with prior published positive earnings, 3–200× observations,
+26 samples minimum, null for thin windows. Supply five-year `count`.
+Use annual sales CAGR and trailing EPS CAGR over up to three years
+(`sales`, `epsGrowth`), latest and median operating return on capital over
+up to four years (`quality`, `persistence`), all in fractional units or null.
+Supply the latest relevant filing date `account` or null, 10-year yield
+`rate` and breakeven `inflation` in percentage points and their latest
+observation date `macro`. Check both series, accounting definitions,
+filing vintages and action history before running. The module cannot
+verify the provenance of supplied summaries.
+
+A combines the issuer medians. B fits log mean reversion. C and D model
+log deviations from the weekly anchor with projected growth or persistent
+returns plus log anchor. E uses market median and rates. F weights A–E by
+inverse prior mean absolute log error. Fitting uses only cohort settlements
+before the forecast year. Report results including fallback and separately
+where models were active. When no eligible market peers exist or either
+rate is null, E falls back to weekly without dropping other forecasts.
+Score the same positive exits, including extremes.
+
+For G mask issuers, dates and outcomes. Freeze discretionary bear, base and
+bull before revealing the weekly median. Supply `symbol`, `year`, `h` (1, 3,
+5 or 7), `bear`, `reconstruction` (base), `bull`, `reason`, `reference`
+(weekly median), `G` (adopted or revised multiple) and `challenge` (rationale).
+Keep original submissions and omissions. Compare paired forecasts to
+weekly and reconstruction separately. Archived decisions remain distinct.
+Do not promote from a historical reconstruction alone.
+
 ## Exit P/E since IPO
 
 After freezing the forecast, run `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`.
