@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-30T11:18:17.491576+00:00",
+        "asOf": "2026-12-30T15:39:10.312356+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -40,20 +40,20 @@
         }
     },
     "market": {
-        "price": 118.96,
+        "price": 115.21,
         "eps": -5.17,
         "forwardEps": 1.8745,
-        "forwardPe": 63.4633,
-        "marketCap": 28907679744.0,
+        "forwardPe": 61.4627,
+        "marketCap": 27996416000.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-30T11:17:56.783086+00:00",
+        "marketDataUpdatedAt": "2026-12-30T15:38:49.720918+00:00",
         "enterpriseValue": 22997123072.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 108.4096,
-        "twoHundredDayAverage": 175.8029,
-        "averageVolume": 11515159.0,
-        "averageDailyVolume10Day": 9010890.0,
+        "fiftyDayAverage": 108.2446,
+        "twoHundredDayAverage": 175.4431,
+        "averageVolume": 11364448.0,
+        "averageDailyVolume10Day": 8936130.0,
         "fiftyTwoWeekHigh": 386.34,
         "fiftyTwoWeekLow": 77.84,
         "evToEbitda": -34.7753,
@@ -103,7 +103,7 @@
                 "median": 197.5,
                 "high": 280.0
             },
-            "asOf": "2026-12-30T11:17:56.901252+00:00"
+            "asOf": "2026-12-30T15:38:49.890211+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-30",
@@ -125,7 +125,7 @@
         }
     },
     "risk": {
-        "volatility": 1.1872,
+        "volatility": 1.184,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -498,27 +498,27 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-30T11:17:56.901252+00:00",
+        "observedAt": "2026-12-30T15:38:49.890211+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-30T11:17:56.901252+00:00",
-            "averageVolume": "2026-12-30T11:17:56.901252+00:00",
-            "consensus": "2026-12-30T11:17:56.901252+00:00",
-            "currency": "2026-12-30T11:17:56.901252+00:00",
-            "dividendYield": "2026-12-30T11:17:56.901252+00:00",
-            "ebitda": "2026-12-30T11:17:56.901252+00:00",
-            "enterpriseValue": "2026-12-30T11:17:56.901252+00:00",
-            "eps": "2026-12-30T11:17:56.901252+00:00",
-            "fiftyDayAverage": "2026-12-30T11:17:56.901252+00:00",
-            "fiftyTwoWeekHigh": "2026-12-30T11:17:56.901252+00:00",
-            "fiftyTwoWeekLow": "2026-12-30T11:17:56.901252+00:00",
-            "forwardEps": "2026-12-30T11:17:56.901252+00:00",
-            "forwardPe": "2026-12-30T11:17:56.901252+00:00",
-            "marketCap": "2026-12-30T11:17:56.901252+00:00",
-            "price": "2026-12-30T11:17:56.901252+00:00",
-            "twoHundredDayAverage": "2026-12-30T11:17:56.901252+00:00",
-            "quote": "2026-12-29T21:00:01+00:00",
-            "volatility": "2026-12-29",
-            "insiderActivity": "2026-12-30T11:17:56.901252+00:00"
+            "averageDailyVolume10Day": "2026-12-30T15:38:49.890211+00:00",
+            "averageVolume": "2026-12-30T15:38:49.890211+00:00",
+            "consensus": "2026-12-30T15:38:49.890211+00:00",
+            "currency": "2026-12-30T15:38:49.890211+00:00",
+            "dividendYield": "2026-12-30T15:38:49.890211+00:00",
+            "ebitda": "2026-12-30T15:38:49.890211+00:00",
+            "enterpriseValue": "2026-12-30T15:38:49.890211+00:00",
+            "eps": "2026-12-30T15:38:49.890211+00:00",
+            "fiftyDayAverage": "2026-12-30T15:38:49.890211+00:00",
+            "fiftyTwoWeekHigh": "2026-12-30T15:38:49.890211+00:00",
+            "fiftyTwoWeekLow": "2026-12-30T15:38:49.890211+00:00",
+            "forwardEps": "2026-12-30T15:38:49.890211+00:00",
+            "forwardPe": "2026-12-30T15:38:49.890211+00:00",
+            "marketCap": "2026-12-30T15:38:49.890211+00:00",
+            "price": "2026-12-30T15:38:49.890211+00:00",
+            "twoHundredDayAverage": "2026-12-30T15:38:49.890211+00:00",
+            "quote": "2026-12-30T15:38:44+00:00",
+            "volatility": "2026-12-30",
+            "insiderActivity": "2026-12-30T15:38:49.890211+00:00"
         },
         "issues": [
             "forecasts need review (2 unscorable, 8 unsigned)",

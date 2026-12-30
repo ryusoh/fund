@@ -1,6 +1,6 @@
 {
     "symbol": "PLAB",
-    "asOf": "2026-12-30T02:48:52.456943+00:00",
+    "asOf": "2026-12-30T15:41:33.649886+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 19.72
+            "c": 19.49
         }
     ],
     "eps": [
