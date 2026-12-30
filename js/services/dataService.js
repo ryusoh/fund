@@ -1,4 +1,5 @@
 import { getEffectiveTradingDate, getNyDate, isTradingDay, toLocalIsoDate } from '@utils/date.js';
+import { nextSessionAfter } from '../transactions/sessionReturns.js';
 import { formatCurrency } from '@utils/formatting.js';
 import { getBlueColorForSlice, hexToRgba } from '@utils/colors.js';
 import { updatePieChart } from '@charts/allocationChartManager.js';
@@ -19,6 +20,7 @@ import { logger } from '@utils/logger.js';
 const FORWARD_PE_URL = '../data/output/figures/forward_pe.json';
 const ANALYSIS_INDEX_URL = '../data/analysis/index.json';
 const TICKER_METADATA_URL = '../data/ticker_metadata.json';
+const DIVIDEND_CACHE_URL = '../data/checkpoints/dividend_cache.json';
 let analysisTickerPathCache = null;
 let tickerMetadataCache = null;
 let peRatioDataCache = null;
@@ -770,14 +772,114 @@ function updateTableAndPrepareChartData(
     return chartData;
 }
 
-async function fetchData(paths) {
-    if (paths.closedLedger) {
-        const historical = await d3.csv(paths.historical, { cache: 'no-cache' });
-        if (historical[0]?.return_usd === undefined) {
-            throw new Error('Calendar requires the closed equity ledger.');
+// A position change between publications must not look like a trading gain.
+// Allow the same fractional-share rounding as the terminal's live estimate.
+function matchesCalendarClose(holdings, closes, total) {
+    let opening = 0;
+    for (const [ticker, position] of Object.entries(holdings)) {
+        const shares = Number(position?.shares);
+        const price = closes?.[ticker];
+        if (![shares, price].every((n) => Number.isFinite(n) && n > 0)) {
+            return false;
         }
-        return { historical, fx: { rates: {} }, holdings: null, fund: null };
+        opening += shares * price;
     }
+    return total > 0 && Math.abs(opening / total - 1) <= 1e-6;
+}
+
+// The ledger credits gross distributions to opening shares on the ex-date.
+function calendarIncome(holdings, dividends, liveDate) {
+    let income = 0;
+    for (const [ticker, position] of Object.entries(holdings)) {
+        const events = dividends?.[ticker];
+        if (!Array.isArray(events)) {
+            return null;
+        }
+        const seen = new Set();
+        for (const event of events) {
+            if (!Array.isArray(event) || event.length !== 2) {
+                return null;
+            }
+            const [day, amount] = event;
+            if (
+                !Number.isFinite(Date.parse(day)) ||
+                new Date(day).toISOString().slice(0, 10) !== day ||
+                seen.has(day) ||
+                !Number.isFinite(amount) ||
+                amount < 0
+            ) {
+                return null;
+            }
+            seen.add(day);
+            if (day === liveDate) {
+                income += Number(position.shares) * amount;
+            }
+        }
+    }
+    return income;
+}
+
+async function fetchProvisionalCell(paths, baseline, liveDate) {
+    try {
+        const [fx, closes, dividends, { holdingsDetails, prices }] = await Promise.all([
+            d3.json(paths.fx, { cache: 'no-cache' }),
+            d3.json(paths.fund, { cache: 'no-cache' }),
+            d3.json(DIVIDEND_CACHE_URL, { cache: 'no-cache' }),
+            fetchPortfolioData(liveDate),
+        ]);
+        const rates = fx?.rates;
+        if (
+            !prices ||
+            !matchesCalendarClose(holdingsDetails, closes, baseline.total) ||
+            !['CNY', 'JPY', 'KRW'].every(
+                (code) => Number.isFinite(rates?.[code]) && rates[code] > 0
+            )
+        ) {
+            return null;
+        }
+        const income = calendarIncome(holdingsDetails, dividends, liveDate);
+        if (!Number.isFinite(income)) {
+            return null;
+        }
+        const entry = calculateRealtimePnl(holdingsDetails, prices, baseline, rates, income);
+        // Discard a request that crossed the 21:00 ET session boundary.
+        return entry?.date === liveDate
+            ? { entry: { ...entry, income, provisional: true }, rates }
+            : null;
+    } catch (error) {
+        logger.warn('Live calendar P&L unavailable:', error);
+        return null;
+    }
+}
+
+async function getLedgerCalendar(paths) {
+    const historical = await d3.csv(paths.historical, { cache: 'no-cache' });
+    if (historical[0]?.return_usd === undefined) {
+        throw new Error('Calendar requires the closed equity ledger.');
+    }
+    const processedData = processHistoricalData(historical);
+    const byDate = new Map(processedData.map((entry) => [entry.date, entry]));
+    const monthlyPnl = computeMonthlyPnl(processedData);
+    const baseline = processedData.at(-1);
+    const today = getEffectiveTradingDate(getNyDate());
+    const liveDate = toLocalIsoDate(today);
+    let rates = {};
+    if (
+        !byDate.has(liveDate) &&
+        isTradingDay(today) &&
+        nextSessionAfter(baseline.date) === liveDate
+    ) {
+        const live = await fetchProvisionalCell(paths, baseline, liveDate);
+        if (live) {
+            processedData.push(live.entry);
+            byDate.set(liveDate, live.entry);
+            rates = live.rates;
+        }
+    }
+    return { processedData, byDate, rates, monthlyPnl };
+}
+
+async function fetchData(paths) {
     const [historical, fx, { holdingsDetails, prices }] = await Promise.all([
         d3.csv(paths.historical, { cache: 'no-cache' }),
         d3.json(paths.fx, { cache: 'no-cache' }),
@@ -933,7 +1035,7 @@ function _extractBaselineTotals(baselineEntry) {
     };
 }
 
-function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {}) {
+function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {}, income = 0) {
     if (!holdingsData || !fundData) {
         return null;
     }
@@ -944,32 +1046,31 @@ function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {})
         return null;
     }
 
-    const currentTotalValueUSD = _calculateCurrentTotalUSD(holdingsData, fundData);
+    const quotedUSD = _calculateCurrentTotalUSD(holdingsData, fundData);
     const baselineTotals = _extractBaselineTotals(baselineEntry);
 
-    // Convert to other currencies using current exchange rates for real-time data
+    // Remove sub-cent quote residue before conversion so a flat USD day
+    // still reflects changes in FX against the published currency totals.
+    const isFlat = Math.abs(quotedUSD + income - baselineTotals.totalUSD) < 0.01;
+    // Income contributes to return but is not part of the quoted equity value.
+    const endingUSD = isFlat ? baselineTotals.totalUSD : quotedUSD + income;
+    const currentTotalValueUSD = isFlat ? endingUSD - income : quotedUSD;
     const currentTotalValueCNY = currentTotalValueUSD * (rates.CNY || 1);
     const currentTotalValueJPY = currentTotalValueUSD * (rates.JPY || 1);
     const currentTotalValueKRW = currentTotalValueUSD * (rates.KRW || 1);
 
-    // Calculate daily changes (using USD as baseline for percentage)
-    let dailyChangeUSD = currentTotalValueUSD - baselineTotals.totalUSD;
-    let dailyChangeCNY = currentTotalValueCNY - baselineTotals.totalCNY;
-    let dailyChangeJPY = currentTotalValueJPY - baselineTotals.totalJPY;
-    let dailyChangeKRW = currentTotalValueKRW - baselineTotals.totalKRW;
-
-    // Sub-cent realtime deltas are price-precision residue (2-decimal live
-    // quotes vs the pipeline's full-precision closes), not real PnL — snap to
-    // flat. Threshold is on USD; the other currencies are the same noise
-    // scaled by FX rates. isFlat lets the calendar distinguish a flat day
-    // (render a zero label) from missing data (render nothing).
-    const isFlat = Math.abs(dailyChangeUSD) < 0.01;
-    if (isFlat) {
-        dailyChangeUSD = 0;
-        dailyChangeCNY = 0;
-        dailyChangeJPY = 0;
-        dailyChangeKRW = 0;
-    }
+    // Legacy rows may lack foreign totals. Keep their flat-day behavior.
+    const flatLegacyDay = isFlat && !baselineEntry?.closed;
+    const dailyChangeUSD = endingUSD - baselineTotals.totalUSD;
+    const dailyChangeCNY = flatLegacyDay
+        ? 0
+        : endingUSD * (rates.CNY || 1) - baselineTotals.totalCNY;
+    const dailyChangeJPY = flatLegacyDay
+        ? 0
+        : endingUSD * (rates.JPY || 1) - baselineTotals.totalJPY;
+    const dailyChangeKRW = flatLegacyDay
+        ? 0
+        : endingUSD * (rates.KRW || 1) - baselineTotals.totalKRW;
 
     const calculatePnlPercentage = (change, previous) => {
         if (!Number.isFinite(change) || !Number.isFinite(previous) || previous === 0) {
@@ -1458,6 +1559,9 @@ export async function loadAndDisplayPortfolioData(currentCurrency, exchangeRates
 }
 
 export async function getCalendarData(dataPaths) {
+    if (dataPaths.closedLedger) {
+        return getLedgerCalendar(dataPaths);
+    }
     const allData = await fetchData(dataPaths);
     const rates = allData.fx.rates;
 
