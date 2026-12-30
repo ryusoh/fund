@@ -679,22 +679,30 @@ def fetch_market_metadata(
     if hasattr(ticker, "history"):
         try:
             history = ticker.history(period='1y', interval='1d', auto_adjust=True)
-            closes = session_returns(history['Close'], latest_run=True)
-            if len(closes) > 1:
-                result_metadata["volatilityThrough"] = str(closes.index[-1].date())
+            returns = session_returns(history['Close'], latest_run=True)
+            if not history.empty and history['Close'].isna().iloc[-1]:
+                logging.warning(
+                    "%s volatility: %d consecutive returns through %s (missing adjusted close on %s)",
+                    symbol,
+                    len(returns),
+                    returns.index[-1].date() if len(returns) else "none",
+                    history.index[-1].date(),
+                )
+            if len(returns) > 1:
+                result_metadata["volatilityThrough"] = str(returns.index[-1].date())
                 if (
                     "dividendYield" not in result_metadata
                     and freshness.recent(
                         result_metadata["volatilityThrough"], datetime.now(timezone.utc).date(), 7
                     )
-                    and len(closes) >= 245
+                    and len(returns) >= 245
                     and "Dividends" in history
                     and (history["Dividends"] == 0).all()
                 ):
                     result_metadata["dividendYield"] = 0.0
-                result_metadata["volatilitySamples"] = len(closes)
+                result_metadata["volatilitySamples"] = len(returns)
                 result_metadata["volatility"], result_metadata["volatilityMethod"] = (
-                    freshness.volatility(closes.tolist())
+                    freshness.volatility(returns.tolist())
                 )
         except Exception as e:
             logging.warning(f"Failed to calculate volatility for {ticker}: {e}")
