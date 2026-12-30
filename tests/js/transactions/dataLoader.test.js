@@ -1120,6 +1120,9 @@ describe('dataLoader real-time integration', () => {
     let mockFetch;
 
     beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['setTimeout', 'queueMicrotask'] }).setSystemTime(
+            new Date('2026-12-09T15:00:00Z')
+        );
         jest.resetModules();
 
         mockFetch = jest.fn();
@@ -1127,10 +1130,20 @@ describe('dataLoader real-time integration', () => {
     });
 
     afterEach(() => {
+        jest.useRealTimers();
         jest.restoreAllMocks();
     });
 
+    function liveQuote(price) {
+        return {
+            price,
+            date: toLocalIsoDate(getNyDate()),
+            marketTime: Math.floor(Date.now() / 1000),
+        };
+    }
+
     async function loadModule() {
+        jest.spyOn(await import('@utils/host.js'), 'isLocalhost').mockReturnValue(false);
         const mod = await import('../../../js/transactions/dataLoader.js');
         loadPortfolioSeries = mod.loadPortfolioSeries;
         loadPerformanceSeries = mod.loadPerformanceSeries;
@@ -1211,7 +1224,7 @@ describe('dataLoader real-time integration', () => {
                 .mockResolvedValueOnce(
                     createMockResponse({ rates: { USD: 1.0, CNY: 7.2, JPY: 0.0067 } })
                 )
-                .mockResolvedValueOnce(createMockResponse({ VT: 110 }));
+                .mockResolvedValueOnce(createMockResponse({ VT: liveQuote(110) }));
 
             const result = await loadPortfolioSeries('CNY');
 
@@ -1250,7 +1263,7 @@ describe('dataLoader real-time integration', () => {
             // 1. balance_series.json  (loadPortfolioSeries, sync)
             // 2. holdings_details.json (fetchPortfolioData, sync)
             // 3. fx_data.json          (fetchRealTimeData, parallel/sync with holdings)
-            // 4. fund_data.json        (fetchPortfolioData, async after holdings resolves)
+            // 4. /quotes               (fetchPortfolioData, async after holdings resolves)
             mockFetch
                 .mockResolvedValueOnce(
                     createMockResponse({
@@ -1272,7 +1285,7 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        VT: 110, // Current price
+                        VT: liveQuote(110), // Current price
                     })
                 );
 
@@ -1311,7 +1324,7 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        VT: 110,
+                        VT: liveQuote(110),
                     })
                 );
 
@@ -1391,8 +1404,8 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        VT: 100, // 100 * 100 = 10000
-                        GOOG: 100, // 10 * 100 = 1000
+                        VT: liveQuote(100), // 100 * 100 = 10000
+                        GOOG: liveQuote(100), // 10 * 100 = 1000
                     })
                 );
 
@@ -1469,8 +1482,8 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        VT: 100, // 100 * 100 = 10000
-                        GOOG: 100, // 10 * 100 = 1000
+                        VT: liveQuote(100), // 100 * 100 = 10000
+                        GOOG: liveQuote(100), // 10 * 100 = 1000
                     })
                 );
 
@@ -1512,8 +1525,8 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        'BRK-B': 200, // 10 * 200 = 2000
-                        VT: 80, // 100 * 80 = 8000
+                        'BRK-B': liveQuote(200), // 10 * 200 = 2000
+                        VT: liveQuote(80), // 100 * 80 = 8000
                     })
                 );
 
@@ -1562,8 +1575,8 @@ describe('dataLoader real-time integration', () => {
                 )
                 .mockResolvedValueOnce(
                     createMockResponse({
-                        VT: 120, // 100 * 120 = 12000
-                        GOOG: 100, // 10 * 100 = 1000
+                        VT: liveQuote(120), // 100 * 120 = 12000
+                        GOOG: liveQuote(100), // 10 * 100 = 1000
                         // Total = 13000. VT% = 12/13 ~ 92.3%. GOOG% = 1/13 ~ 7.7%
                     })
                 );
@@ -1610,8 +1623,8 @@ describe('dataLoader real-time integration', () => {
                     )
                     .mockResolvedValueOnce(
                         createMockResponse({
-                            VT: 120,
-                            GOOG: 100,
+                            VT: liveQuote(120),
+                            GOOG: liveQuote(100),
                         })
                     );
 
@@ -1662,8 +1675,8 @@ describe('dataLoader real-time integration', () => {
                     if (url.includes('holdings_details.json')) {
                         return Promise.resolve(createMockResponse({ AAPL: { shares: 10 } }));
                     }
-                    if (url.includes('fund_data.json')) {
-                        return Promise.resolve(createMockResponse({ AAPL: 120 }));
+                    if (url.includes('/quotes?')) {
+                        return Promise.resolve(createMockResponse({ AAPL: liveQuote(120) }));
                     }
                     if (url.includes('fx_data.json')) {
                         return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));
@@ -1835,8 +1848,10 @@ describe('dataLoader real-time integration', () => {
                         createMockResponse({ VT: { shares: 5 }, AAPL: { shares: 5 } })
                     );
                 }
-                if (url.includes('fund_data.json')) {
-                    return Promise.resolve(createMockResponse({ VT: 100, AAPL: 100 }));
+                if (url.includes('/quotes?')) {
+                    return Promise.resolve(
+                        createMockResponse({ VT: liveQuote(100), AAPL: liveQuote(100) })
+                    );
                 }
                 if (url.includes('fx_data.json')) {
                     return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));

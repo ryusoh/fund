@@ -10,11 +10,11 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / 'data'
 MARKET_VALUE_PATH = DATA_DIR / 'daily_market_value.parquet'
 FX_HISTORY_PATH = DATA_DIR / 'fx_daily_rates.csv'
-OUTPUT_PATH = DATA_DIR / 'historical_portfolio_values.csv'
+OUTPUT_PATH = PROJECT_ROOT / 'scratch' / 'backfilled_balances.csv'
 REQUIRED_COLUMNS: Sequence[str] = ('USD', 'CNY', 'JPY', 'KRW')
 
 
@@ -105,6 +105,7 @@ def main() -> None:
     fx_history = load_fx_history()
     df = compute_portfolio_values(portfolio_mv, fx_history)
 
+    OUTPUT_PATH.parent.mkdir(exist_ok=True)
     if args.dry_run:
         preview_path = OUTPUT_PATH.with_suffix('.preview.csv')
         df.to_csv(preview_path, float_format='%.10f')

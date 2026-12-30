@@ -122,55 +122,19 @@ class TestCalculateRatios(unittest.TestCase):
 
     def test_get_latest_rates(self):
         get_latest_rates = self.cr.get_latest_rates
-        SUPPORTED_CURRENCIES = self.cr.SUPPORTED_CURRENCIES
+        import pandas as pd
 
-        if not self.has_pandas:
-            # Empty DataFrame mock
-            mock_empty_df = MagicMock()
-            mock_empty_df.empty = True
-
-            expected_empty = {currency: 1.0 for currency in SUPPORTED_CURRENCIES}
-            self.assertEqual(get_latest_rates(mock_empty_df), expected_empty)
-
-            # Populated DataFrame mock
-            mock_populated_df = MagicMock()
-            mock_populated_df.empty = False
-
-            mock_latest_row = MagicMock()
-
-            def mock_get(currency, default=1.0):
-                rates = {"USD": 1.0, "CNY": 7.1, "JPY": 105.0}
-                return rates.get(currency, default)
-
-            mock_latest_row.get.side_effect = mock_get
-
-            # iloc is an object that supports slicing/indexing
-            mock_iloc = MagicMock()
-            # when iloc[-1] is accessed, return mock_latest_row
-            mock_iloc.__getitem__.return_value = mock_latest_row
-            mock_populated_df.iloc = mock_iloc
-
-            expected_populated = {"USD": 1.0, "CNY": 7.1, "JPY": 105.0, "KRW": 1.0}
-            self.assertEqual(get_latest_rates(mock_populated_df), expected_populated)
-        else:
-            import pandas as pd
-
-            fx_df = pd.DataFrame(
-                {
-                    'date': pd.to_datetime(['2023-01-01', '2023-01-02']),
-                    'USD': [1.0, 1.0],
-                    'CNY': [6.9, 7.0],
-                    'JPY': [130.0, 131.0],
-                    'KRW': [1200.0, 1210.0],
-                }
-            ).set_index('date')
-
-            res = get_latest_rates(fx_df)
-            self.assertEqual(res, {'USD': 1.0, 'CNY': 7.0, 'JPY': 131.0, 'KRW': 1210.0})
-
-            empty_df = pd.DataFrame()
-            res_empty = get_latest_rates(empty_df)
-            self.assertEqual(res_empty, {currency: 1.0 for currency in SUPPORTED_CURRENCIES})
+        rates = {"USD": 1.0, "JPY": 105.0, "CNY": 7.1, "KRW": 1200.0}
+        frame = pd.DataFrame([rates])
+        self.assertEqual(get_latest_rates(frame), rates)
+        for bad in (
+            pd.DataFrame(),
+            frame.drop(columns="JPY"),
+            frame.assign(JPY=0),
+            frame.assign(USD=2),
+        ):
+            with self.assertRaisesRegex(ValueError, "FX"):
+                get_latest_rates(bad)
 
     def test_order_series_names(self):
         order_series_names = self.cr.order_series_names
@@ -572,6 +536,14 @@ class TestCalculateRatios(unittest.TestCase):
                 self.assertEqual(res_json['counts']['sell_orders'], 1)
                 self.assertEqual(res_json['currency_values']['USD']['realized_gain'], 100.0)
                 self.assertEqual(res_json['currency_values']['USD']['net_contributions'], -100.0)
+
+                mock_transactions.loc[1, "adjusted_quantity"] = 10.001
+                _, dust = self.cr.calculate_stats({"USD": 1.0, "JPY": 100}, {"JPY": -8000.0})
+                self.assertEqual(dust["accounting"]["unmatchedDustSales"], 1)
+                self.assertEqual(dust["currency_values"]["JPY"]["net_contributions"], -8000.0)
+                mock_transactions.loc[1, "adjusted_quantity"] = 11
+                with self.assertRaisesRegex(ValueError, "FIFO"):
+                    self.cr.calculate_stats({"USD": 1.0})
 
     def test_calculate_holdings(self):
         if not self.has_pandas:

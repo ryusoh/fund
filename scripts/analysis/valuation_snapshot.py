@@ -138,6 +138,11 @@ def _dashboard_inputs(values: Row) -> Row:
         if k.startswith(("valuation/assumptions/", "valuation/events/", "valuation/evidence/"))
         or k
         in (
+            "engine",
+            "data/fund_data.json",
+            "data/historical_prices.json",
+            "data/output/performance_series.json",
+            "data/checkpoints/fetched_eps_cache.json",
             "data/holdings_details.json",
             "data/analysis/event_flags.json",
             "data/analysis/risk_policy.json",

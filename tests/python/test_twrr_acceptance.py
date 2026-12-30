@@ -451,7 +451,8 @@ def test_settled_files_reconcile_across_returns_charts_and_stats(tmp_path, monke
         json.loads((out / "transaction_stats.json").read_text())["currency_values"]["CNY"][
             "net_contributions"
         ]
-        == 500
+        == json.loads((out / "series/contribution_series-CNY.json").read_text())[-1]["amount"]
+        == 100 * 8 + 100 * 9 - 190 * 50
     )
     assert "2026-01-08" not in json.loads((out / "fx_daily_rates.json").read_text())["rates"]
     rates.iloc[0, 0] = 0

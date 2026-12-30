@@ -1,11 +1,11 @@
 /**
- * Gets the current date in the America/New_York timezone.
- * @returns {Date} The current date in New York.
+ * Converts an instant to a New York wall-clock date.
+ * @returns {Date} The date and time in New York.
  */
 export const getNyDate = (() => {
     /** @type {Intl.DateTimeFormat | null} */
     let formatter = null;
-    return () => {
+    return (instant = new Date()) => {
         if (!formatter) {
             formatter = new Intl.DateTimeFormat('en-US', {
                 timeZone: 'America/New_York',
@@ -18,7 +18,7 @@ export const getNyDate = (() => {
                 hour12: false,
             });
         }
-        const parts = formatter.formatToParts(new Date());
+        const parts = formatter.formatToParts(instant);
         let year, month, day, hour, minute, second;
         for (const p of parts) {
             if (p.type === 'year') {

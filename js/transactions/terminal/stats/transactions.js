@@ -15,6 +15,26 @@ function statsCurrency(requested) {
         : { currency: 'USD', rate: 1 };
 }
 
+function fundingRate(day, currency) {
+    if (currency === 'USD') {
+        return 1;
+    }
+    const date = String(day ?? '').replace(
+        /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
+        (_, m, d, y) => `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+    );
+    const fx = transactionState.fxRatesByCurrency[currency];
+    const time = Date.parse(date);
+    for (let n = 0; n <= 4 && Number.isFinite(time); n++) {
+        const iso = new Date(time - n * 86400000).toISOString().slice(0, 10);
+        const rate = fx.map.get(iso);
+        if (Number.isFinite(rate) && rate > 0) {
+            return rate;
+        }
+    }
+    return NaN;
+}
+
 export async function getDynamicStatsText(currency = 'USD') {
     const transactions = transactionState.filteredTransactions || [];
     if (transactions.length === 0) {
@@ -40,7 +60,10 @@ export async function getDynamicStatsText(currency = 'USD') {
         // Legacy inputs carry only a magnitude and a side. New fills distinguish
         // gross turnover from signed external funding, including fees.
         const gross = Number.isFinite(t.tradeValue) ? t.tradeValue : Math.abs(rawAmt);
-        netInvested += Number.isFinite(t.tradeValue) ? rawAmt : sell ? -gross : gross;
+        const external = Number.isFinite(t.tradeValue) ? rawAmt : sell ? -gross : gross;
+        if (external) {
+            netInvested += external * fundingRate(t.tradeDate, display);
+        }
         if (sell) {
             totalSell += gross;
         } else {
@@ -52,7 +75,12 @@ export async function getDynamicStatsText(currency = 'USD') {
         ['Transactions', getNumberFormatter(undefined, 0, 0).format(transactions.length)],
         ['Total Buy', money(totalBuy)],
         ['Total Sell', money(totalSell)],
-        ['Net Invested', money(netInvested)],
+        [
+            'Net Invested',
+            Number.isFinite(netInvested)
+                ? formatCurrency(netInvested, { currency: display })
+                : 'N/A',
+        ],
     ];
 
     const table = renderAsciiTable({
@@ -62,9 +90,7 @@ export async function getDynamicStatsText(currency = 'USD') {
         alignments: ['left', 'right'],
     });
 
-    return `
-${table}
-`;
+    return `\n${table}\n`;
 }
 
 function _buildStatsRows(counts, values, selectedCurrency) {
@@ -119,8 +145,11 @@ function _renderStatsTable(data, normalizedCurrency) {
         rows,
         alignments: ['left', 'right'],
     });
+    const note = data.accounting
+        ? '\nNet contributions at trade-date FX. Other amounts at closing FX.\nRealized gain is a FIFO estimate. Unknown fees treated as zero.'
+        : '';
     return `
-${table}
+${table}${note}
 `;
 }
 

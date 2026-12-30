@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -53,34 +52,40 @@ def resolve_schema_targets(
             data_dir / "output" / "figures" / "geography_aggregated.json",
         ),
     )
+    deploy_only = {"composition.json", "sectors.json", "marketcap.json"}
+    deployed = any(path.is_file() for _, path in fixed_mappings if path.name in deploy_only)
     for schema_name, data_path in fixed_mappings:
-        schema_path = schemas_dir / schema_name
-        if schema_path.is_file() and data_path.is_file():
-            pairs.append((schema_path, data_path))
+        if deployed or data_path.name not in deploy_only:
+            pairs.append((schemas_dir / schema_name, data_path))
 
-    ticker_schema = schemas_dir / "analysis_ticker.schema.json"
-    history_schema = schemas_dir / "analysis_history.schema.json"
-    if analysis_dir.is_dir():
-        for data_path in sorted(analysis_dir.glob("*.json")):
-            if data_path.name in NON_TICKER_ANALYSIS_FILES:
-                continue
-            if data_path.name.endswith(".history.json"):
-                if history_schema.is_file():
-                    pairs.append((history_schema, data_path))
-                continue
-            if ticker_schema.is_file():
-                pairs.append((ticker_schema, data_path))
+    paths = set(analysis_dir.glob("*.json"))
+    index = analysis_dir / "index.json"
+    if index.is_file():
+        try:
+            for entry in strict_json.loads(index.read_text())["tickers"]:
+                symbol = entry["symbol"]
+                if isinstance(symbol, str) and Path(symbol).name == symbol:
+                    paths.update(
+                        (analysis_dir / f"{symbol}.json", analysis_dir / f"{symbol}.history.json")
+                    )
+        except (OSError, ValueError, TypeError, KeyError):
+            # The fixed mapping reports malformed indexes.
+            pass
+    for path in sorted(paths):
+        if path.name not in NON_TICKER_ANALYSIS_FILES:
+            schema = (
+                "analysis_history" if path.name.endswith(".history.json") else "analysis_ticker"
+            )
+            pairs.append((schemas_dir / f"{schema}.schema.json", path))
 
     series_dir = data_dir / "output" / "series"
-    bal_shard_schema = schemas_dir / "balance_series_shard.schema.json"
-    contrib_shard_schema = schemas_dir / "contribution_series_shard.schema.json"
-    if series_dir.is_dir():
-        if bal_shard_schema.is_file():
-            for data_path in sorted(series_dir.glob("balance_series-*.json")):
-                pairs.append((bal_shard_schema, data_path))
-        if contrib_shard_schema.is_file():
-            for data_path in sorted(series_dir.glob("contribution_series-*.json")):
-                pairs.append((contrib_shard_schema, data_path))
+    for kind in ("balance", "contribution"):
+        shards = set(series_dir.glob(f"{kind}_series-*.json"))
+        shards.update(
+            series_dir / f"{kind}_series-{code}.json" for code in ("USD", "CNY", "JPY", "KRW")
+        )
+        for path in sorted(shards):
+            pairs.append((schemas_dir / f"{kind}_series_shard.schema.json", path))
 
     return pairs
 
@@ -108,7 +113,7 @@ def validate_all(
     for schema_path, data_path in targets:
         try:
             all_errors.extend(validate_file(schema_path, data_path))
-        except (OSError, json.JSONDecodeError, jsonschema.SchemaError) as exc:
+        except (OSError, ValueError, jsonschema.SchemaError) as exc:
             all_errors.append(f"{data_path.name} ({schema_path.name}): {exc}")
     return len(targets), all_errors
 

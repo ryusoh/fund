@@ -1,4 +1,4 @@
-import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
+import { getEffectiveTradingDate, getNyDate, isTradingDay, toLocalIsoDate } from '@utils/date.js';
 import { formatCurrency } from '@utils/formatting.js';
 import { getBlueColorForSlice, hexToRgba } from '@utils/colors.js';
 import { updatePieChart } from '@charts/allocationChartManager.js';
@@ -88,17 +88,50 @@ export async function fetchBenchmarkQuotes(symbols = BENCHMARK_SYMBOLS) {
     }
 }
 
-export async function fetchPortfolioData() {
+// Worker dates are exchange-local calendar dates. The US overnight session
+// starts at 21:00 ET on the preceding calendar day.
+function matchesLiveSession(quote, liveDate) {
+    const seconds = quote?.marketTime;
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > Date.now()) {
+        return false;
+    }
+    const wallTime = getNyDate(new Date(seconds * 1000));
+    return (
+        quote.date === toLocalIsoDate(wallTime) &&
+        toLocalIsoDate(getEffectiveTradingDate(wallTime)) === liveDate
+    );
+}
+
+export async function fetchPortfolioData(liveDate = null) {
     /** @type {import('@js/types/data-contracts').HoldingsDetailsPayload} */
     const holdingsDetails = await fetchJSON(HOLDINGS_DETAILS_URL);
     const symbols = holdingsDetails ? Object.keys(holdingsDetails).join(',') : '';
 
     // Static snapshot: latest official close per ticker, written nightly by the
     // pipeline. Doubles as the fallback price source and the intraday
-    // day-change baseline, so it is always fetched.
-    const baselinePrices = await fetchJSON(FUND_DATA_URL);
+    // day-change baseline for the positions table.
+    const baselinePrices = liveDate ? null : await fetchJSON(FUND_DATA_URL);
     const isLocal = typeof window === 'undefined' || isLocalhost(window.location.hostname);
     let prices;
+    if (liveDate) {
+        const held = Object.keys(holdingsDetails || {});
+        const quotes = await fetchBenchmarkQuotes(held);
+        if (
+            !held.length ||
+            !held.every((ticker) => {
+                const quote = quotes?.[ticker];
+                return (
+                    matchesLiveSession(quote, liveDate) &&
+                    Number.isFinite(quote.price) &&
+                    quote.price > 0
+                );
+            })
+        ) {
+            return { holdingsDetails, prices: null, baselinePrices };
+        }
+        prices = Object.fromEntries(held.map((ticker) => [ticker, quotes[ticker].price]));
+        return { holdingsDetails, prices, baselinePrices, quotes };
+    }
     if (!isLocal) {
         // Production: try Cloudflare Worker first, fall back to static file
         try {
@@ -106,14 +139,13 @@ export async function fetchPortfolioData() {
                 `${CF_WORKER_URL}/prices?symbols=${encodeURIComponent(symbols)}`,
                 { cacheBust: true }
             );
-            // The Worker can answer HTTP 200 with a partial price map (an
-            // upstream source failed for some symbols only). Backfill gaps
-            // from the static snapshot so a held ticker never renders as 0.
-            const gaps = Object.keys(holdingsDetails || {}).filter((t) => !(prices[t] > 0));
-            for (const t of gaps) {
-                if (baselinePrices[t] > 0) {
-                    prices[t] = baselinePrices[t];
-                }
+            // Keep the last complete basket when the intraday feed is partial.
+            if (
+                Object.keys(holdingsDetails || {}).some(
+                    (t) => !Number.isFinite(Number(prices[t])) || !(prices[t] > 0)
+                )
+            ) {
+                prices = baselinePrices;
             }
         } catch (err) {
             logger.warn(
@@ -739,6 +771,13 @@ function updateTableAndPrepareChartData(
 }
 
 async function fetchData(paths) {
+    if (paths.closedLedger) {
+        const historical = await d3.csv(paths.historical, { cache: 'no-cache' });
+        if (historical[0]?.return_usd === undefined) {
+            throw new Error('Calendar requires the closed equity ledger.');
+        }
+        return { historical, fx: { rates: {} }, holdings: null, fund: null };
+    }
     const [historical, fx, { holdingsDetails, prices }] = await Promise.all([
         d3.csv(paths.historical, { cache: 'no-cache' }),
         d3.json(paths.fx, { cache: 'no-cache' }),
@@ -750,6 +789,40 @@ async function fetchData(paths) {
 function processHistoricalData(rawData) {
     if (!rawData || rawData.length === 0) {
         return [];
+    }
+
+    if (rawData[0].return_usd !== undefined) {
+        return rawData.map((row, i) => {
+            const amount = (key) => {
+                const value = Number(row[key]);
+                if (!String(row[key] ?? '').trim() || !Number.isFinite(value)) {
+                    throw new Error(`Invalid ledger amount for ${row.date} ${key}`);
+                }
+                return value;
+            };
+            const entry = {
+                date: row.date,
+                closed: true,
+                isInitialDataPoint: i === 0,
+                isFlat: row.is_session === '1' && amount('pnl_usd') === 0,
+                total: amount('value_usd'),
+                value: amount('return_usd'),
+                dailyChange: amount('pnl_usd'),
+                balanceChange: i ? amount('value_usd') - Number(rawData[i - 1].value_usd) : 0,
+                netFunding: amount('net_funding_usd'),
+                income: amount('income_usd'),
+            };
+            for (const code of ['USD', 'CNY', 'JPY', 'KRW']) {
+                const suffix = code.toLowerCase();
+                entry['total' + code] = amount('value_' + suffix);
+                entry['balanceChange' + code] = i
+                    ? entry['total' + code] - Number(rawData[i - 1]['value_' + suffix])
+                    : 0;
+                entry['value' + code] = amount('return_' + suffix);
+                entry['dailyChange' + code] = amount('pnl_' + suffix);
+            }
+            return entry;
+        });
     }
 
     const toNumber = (value) => {
@@ -1089,6 +1162,24 @@ function _findPrevMonthLastEntry(buckets, sortedMonthKeys, idx, monthKey) {
     return prevMonthLastEntry;
 }
 
+function linkedMonth(entries) {
+    const changes = { percentChange: 0 };
+    for (const code of ['USD', 'CNY', 'JPY', 'KRW']) {
+        let pnl = 0;
+        let wealth = 1;
+        for (const row of entries) {
+            pnl += row['dailyChange' + code];
+            wealth *= 1 + row['value' + code];
+        }
+        changes['absoluteChange' + code] = pnl;
+        changes['percentChange' + code] = wealth - 1;
+        if (code === 'USD') {
+            changes.percentChange = wealth - 1;
+        }
+    }
+    return changes;
+}
+
 function computeMonthlyPnl(processedData) {
     /* istanbul ignore next: defensive programming for empty data */
     if (!Array.isArray(processedData) || processedData.length === 0) {
@@ -1121,7 +1212,9 @@ function computeMonthlyPnl(processedData) {
             baseEntry = earliestValidEntry;
         }
 
-        const changes = _calculateCurrencyChanges(baseEntry, lastEntry);
+        const changes = firstEntry.closed
+            ? linkedMonth(entries)
+            : _calculateCurrencyChanges(baseEntry, lastEntry);
         if (changes) {
             monthlyPnl.set(monthKey, changes);
         }
@@ -1136,6 +1229,7 @@ function computeMonthlyPnl(processedData) {
 }
 
 export const __testables = {
+    processHistoricalData,
     _calculateCurrencyChanges,
     computeMonthlyPnl,
     fetchJSON,
@@ -1289,7 +1383,16 @@ export async function loadAndDisplayPortfolioData(currentCurrency, exchangeRates
     try {
         const { holdingsDetails, prices, baselinePrices } = await fetchPortfolioData();
 
-        if (!holdingsDetails || !prices) {
+        if (
+            !holdingsDetails ||
+            !prices ||
+            Object.entries(holdingsDetails).some(
+                ([ticker, details]) =>
+                    !Number.isFinite(Number(details.shares)) ||
+                    (Number(details.shares) > 0 &&
+                        (!Number.isFinite(Number(prices[ticker])) || !(prices[ticker] > 0)))
+            )
+        ) {
             logger.error(
                 'Essential holding or price data missing, cannot update portfolio display.'
             );

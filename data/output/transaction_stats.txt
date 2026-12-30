@@ -1,14 +1,14 @@
 
-+--------------------+---------------+
-|         TRANSACTION STATS          |
-+--------------------+---------------+
-| Metric             |         Value |
-+====================+===============+
-| Total Transactions |         2,722 |
-| Buy Orders         |         2,052 |
-| Sell Orders        |           670 |
-| Total Buy Amount   | $2,044,391.18 |
-| Total Sell Amount  | $1,184,207.90 |
-| Net Contributions  |   $849,462.16 |
-| Realized Gain      |   $164,092.73 |
-+--------------------+---------------+
++----------------------+---------------+
+|          TRANSACTION STATS           |
++----------------------+---------------+
+| Metric               |         Value |
++======================+===============+
+| Total Transactions   |         2,722 |
+| Buy Orders           |         2,052 |
+| Sell Orders          |           670 |
+| Total Buy Amount     | $2,044,391.18 |
+| Total Sell Amount    | $1,184,207.90 |
+| Net Contributions    |   $849,462.16 |
+| FIFO Gain (estimate) |   $164,091.59 |
++----------------------+---------------+

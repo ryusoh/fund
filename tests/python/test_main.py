@@ -3,11 +3,11 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Dict
-from unittest.mock import mock_open, patch
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -51,7 +51,7 @@ class TestFundScripts(unittest.TestCase):
         self.assertEqual(mock_to_csv.call_count, 1)
         # The first argument of to_csv is the path
         path_arg = mock_to_csv.call_args[0][0]
-        self.assertEqual(path_arg.name, "historical_portfolio_values.csv")
+        self.assertEqual(path_arg.name, "as_published_estimates.csv")
 
     # Test for fetch_forex.py
     @patch("scripts.data.fetch_forex.yf.download")
@@ -63,28 +63,19 @@ class TestFundScripts(unittest.TestCase):
             [("Close", "USDCNY=X"), ("Close", "USDJPY=X"), ("Close", "USDKRW=X")]
         )
         mock_yf_download.return_value = pd.DataFrame(
-            [[7.2, 145.0, 1300.0]], columns=columns, index=pd.to_datetime(["2023-01-01"])
+            [[7.2, 145.0, 1300.0]],
+            columns=columns,
+            index=pd.to_datetime([pd.Timestamp.now(tz="UTC").date()]),
         )
 
-        # Mock file operations to handle multiple files with different formats
-        # First read is often fx_data.json, second is fx_daily_rates.csv
-        initial_json = json.dumps({"base": "USD", "currencies": ["CNY", "JPY", "KRW"], "rates": {}})
-        initial_csv = "date,USD,CNY,JPY,KRW\n2023-01-01,1.0,7.0,140.0,1200.0"
-
-        json_mock = mock_open(read_data=initial_json).return_value
-        csv_mock = mock_open(read_data=initial_csv).return_value
-
-        def open_side_effect(path, *args, **kwargs):
-            if str(path).endswith('.json'):
-                return json_mock
-            return csv_mock
-
-        with patch("builtins.open", side_effect=open_side_effect):
-            fetch_forex_data()
-
-        # Assert that the JSON file was updated
-        all_json_writes = "".join(call[0][0] for call in json_mock.write.call_args_list)
-        written_data = json.loads(all_json_writes)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / "fx.json"
+            with (
+                patch("scripts.data.fetch_forex.FX_DATA_FILE", str(output)),
+                patch("scripts.data.fetch_forex.FX_DAILY_RATES_FILE", str(Path(tmpdir) / "fx.csv")),
+            ):
+                assert fetch_forex_data()
+            written_data = json.loads(output.read_text())
 
         self.assertEqual(written_data["rates"]["CNY"], 7.2)
         self.assertEqual(written_data["rates"]["JPY"], 145.0)
@@ -112,81 +103,42 @@ class TestFundScripts(unittest.TestCase):
         self.assertEqual(called_args[1], expected_holdings)
         mock_record_transaction.assert_called_once()
 
-    # Test for update_daily_pnl.py
-    @patch("scripts.pnl.update_daily_pnl.datetime")
-    @patch("scripts.pnl.update_daily_pnl.ZoneInfo")
-    @patch("scripts.pnl.update_daily_pnl.calculate_daily_values_by_date")
-    @patch("scripts.pnl.update_daily_pnl.calculate_daily_values_with_date")
-    @patch("scripts.pnl.update_daily_pnl.load_json_data")
-    @patch(
-        "pathlib.Path.open",
-        new_callable=mock_open,
-        read_data="date,value_usd\n2023-01-01,15000.0",
-    )
-    def test_update_daily_pnl(
-        self,
-        mock_open_file,
-        mock_load_json,
-        mock_calc_values,
-        mock_calc_by_date,
-        mock_zoneinfo,
-        mock_datetime,
-    ) -> None:
-        # Arrange
-        mock_datetime.now.return_value = datetime(2023, 1, 2, 17, 15)  # post-close ET
-        mock_datetime.fromisoformat = datetime.fromisoformat
-        mock_load_json.return_value = {"some_data": "value"}
-        mock_calc_values.return_value = ({"value_usd": 16000.0}, "2023-01-02")
-        mock_calc_by_date.return_value = {}
-
-        # Act
-        update_daily_pnl()
-
-        # Assert
-        handle = mock_open_file()
-        all_writes = "".join(call[0][0] for call in handle.write.call_args_list)
-        self.assertIn("16000.0", all_writes)
-
-    @patch("scripts.pnl.update_daily_pnl.calculate_daily_values_with_date")
-    @patch(
-        "scripts.pnl.update_daily_pnl.load_json_data", side_effect=[{"some_data": "value"}, None]
-    )
-    def test_update_daily_pnl_aborts_without_essential_data(
-        self, mock_load_json, mock_calc_values
-    ) -> None:
-        with self.assertRaises(SystemExit) as raised:
+    @patch("scripts.pnl.update_daily_pnl.from_ledger", side_effect=ValueError("missing ledger"))
+    def test_update_daily_pnl_aborts_without_essential_data(self, load) -> None:
+        with self.assertRaisesRegex(ValueError, "missing ledger"):
             update_daily_pnl()
+        load.assert_called_once()
 
-        self.assertEqual(raised.exception.code, 1)
-        self.assertEqual(mock_load_json.call_count, 2)
-        mock_calc_values.assert_not_called()
+    def test_daily_pnl_initializes_history_from_the_ledger_without_fetching(self):
+        history = pd.DataFrame(
+            {"value_usd": [16000.0], "pnl_usd": [0.0], "return_usd": [0.0]},
+            index=pd.DatetimeIndex(["2026-01-02"], name="date"),
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch("scripts.pnl.update_daily_pnl.DATA", Path(tmpdir)),
+            patch("scripts.pnl.update_daily_pnl.from_ledger", return_value=history) as source,
+        ):
+            update_daily_pnl()
+            source.assert_called_once_with(Path(tmpdir))
+            path = Path(tmpdir) / "historical_portfolio_values.csv"
+            with path.open(newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["date"], "2026-01-02")
+            self.assertEqual(float(rows[0]["value_usd"]), 16000.0)
+            self.assertEqual(float(rows[0]["pnl_usd"]), 0.0)
 
-    @patch("scripts.pnl.update_daily_pnl.datetime")
-    @patch("scripts.pnl.update_daily_pnl.ZoneInfo")
-    @patch("scripts.pnl.update_daily_pnl.calculate_daily_values_by_date")
-    @patch("scripts.pnl.update_daily_pnl.calculate_daily_values_with_date")
-    @patch("scripts.pnl.update_daily_pnl.load_json_data")
-    @patch("pathlib.Path.open", new_callable=mock_open, read_data="")
-    def test_update_daily_pnl_initializes_empty_history(
-        self,
-        mock_open_file,
-        mock_load_json,
-        mock_calc_values,
-        mock_calc_by_date,
-        mock_zoneinfo,
-        mock_datetime,
-    ) -> None:
-        mock_datetime.now.return_value = datetime(2023, 1, 2, 17, 15)
-        mock_load_json.return_value = {"some_data": "value"}
-        mock_calc_values.return_value = ({"value_usd": 16000.0}, "2023-01-02")
-
-        update_daily_pnl()
-
-        handle = mock_open_file()
-        all_writes = "".join(call[0][0] for call in handle.write.call_args_list)
-        self.assertIn("date,value_usd", all_writes)
-        self.assertIn("2023-01-02,16000.0", all_writes)
-        mock_calc_by_date.assert_not_called()
+    def test_incomplete_holdings_input_preserves_last_quote_and_evidence(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            quotes = Path(tmpdir) / "fund_data.json"
+            sources = quotes.with_suffix(".sources.json")
+            quotes.write_text('{"TEST":100}')
+            sources.write_text('{"TEST":{"provider":"Yahoo"}}')
+            with self.assertRaisesRegex(ValueError, "No holdings"):
+                update_fund_data(Path(tmpdir) / "missing.json", quotes)
+            self.assertEqual(json.loads(quotes.read_text()), {"TEST": 100})
+            self.assertEqual(json.loads(sources.read_text())["TEST"]["provider"], "Yahoo")
 
     # Test for update_fund_data.py
     @patch("scripts.data.update_fund_data.get_prices")
@@ -201,7 +153,12 @@ class TestFundScripts(unittest.TestCase):
                 json.dump({"AAPL": {}, "GOOG": {}}, f)
 
             mock_get_tickers.return_value = ["AAPL", "GOOG"]
-            mock_get_prices.return_value = {"AAPL": 150.0, "GOOG": 2800.0}
+
+            def prices(tickers, *, sources):
+                sources.update(dict.fromkeys(tickers, "Yahoo"))
+                return {"AAPL": 150.0, "GOOG": 2800.0}
+
+            mock_get_prices.side_effect = prices
 
             # Act
             update_fund_data(mock_holdings_path, mock_output_path)

@@ -94,7 +94,9 @@ describe('transactions.js test without mocks', () => {
             };
             const converted = await getDynamicStatsText('CNY');
             expect(converted).toMatch(/Total Buy.*223\.79/);
-            expect(converted).toMatch(/Net Invested.*147\.00/);
+            expect(converted).toMatch(/Net Invested.*116\.00/);
+            transactionState.fxRatesByCurrency.CNY.map.delete('2024-01-03');
+            expect(await getDynamicStatsText('CNY')).toMatch(/Net Invested.*N\/A/);
         });
     });
 

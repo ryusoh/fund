@@ -65,14 +65,14 @@ def load_fx_rates():
     missing = [currency for currency in SUPPORTED_CURRENCIES if currency not in fx_df.columns]
     if missing:
         raise ValueError(f'Missing FX columns: {missing}')
-    fx_df = fx_df[SUPPORTED_CURRENCIES].ffill()
+    fx_df = fx_df[SUPPORTED_CURRENCIES]
     if not np.isfinite(fx_df.to_numpy()).all() or (fx_df <= 0).any().any():
         raise ValueError("Expected positive FX rates without future backfills.")
     return fx_df
 
 
 def _prior_fx(rates: pd.Series, dates: pd.Index) -> pd.Series:
-    aligned = rates.reindex(dates, method="ffill")
+    aligned = rates.reindex(dates, method="ffill", tolerance=pd.Timedelta(days=4))
     if aligned.isna().any():
         raise ValueError("Missing contemporaneous FX rate")
     return aligned
@@ -94,10 +94,12 @@ def build_fx_json(fx_df: pd.DataFrame) -> dict[str, Any]:
 
 
 def get_latest_rates(fx_df: pd.DataFrame) -> dict:
-    if fx_df.empty:
-        return {currency: 1.0 for currency in SUPPORTED_CURRENCIES}
-    latest_row = fx_df.iloc[-1]
-    return {currency: float(latest_row.get(currency, 1.0)) for currency in SUPPORTED_CURRENCIES}
+    if fx_df.empty or not set(SUPPORTED_CURRENCIES).issubset(fx_df.columns):
+        raise ValueError("Missing FX rates")
+    row = fx_df.iloc[-1][SUPPORTED_CURRENCIES]
+    if not np.isfinite(row.to_numpy(dtype=float)).all() or (row <= 0).any() or row["USD"] != 1:
+        raise ValueError("Invalid FX rates")
+    return {currency: float(row[currency]) for currency in SUPPORTED_CURRENCIES}
 
 
 def format_currency(value):
@@ -197,7 +199,9 @@ def render_box_table(
     return '\n'.join(lines), total_width
 
 
-def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, Any]]:
+def calculate_stats(
+    latest_fx_rates: Dict[str, float], dated_funding: dict[str, float] | None = None
+) -> Tuple[str, Dict[str, Any]]:
     """Calculate transaction statistics using split-adjusted data."""
     transactions_df = pd.read_parquet(DATA_DIR / 'checkpoints' / 'transactions_with_splits.parquet')
     transactions_df = transactions_df.sort_values(
@@ -216,6 +220,7 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
     from collections import deque
 
     realized_gain_total = 0.0
+    unmatched = 0
     lots_by_security: dict[str, deque[list[float]]] = {}
 
     securities = transactions_df['security'].to_numpy()
@@ -252,9 +257,10 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
                 remaining -= used
                 if lot[0] <= 1e-9:
                     lots.popleft()
-            # If sells exceed recorded lots, treat excess as zero cost basis
+            if remaining > 0.01:
+                raise ValueError(f"{security} sale exceeds recorded FIFO lots")
             if remaining > 1e-9:
-                realized_gain_total += price * remaining
+                unmatched += 1
         else:
             continue
 
@@ -267,12 +273,12 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
     }
 
     currency_values = {}
-    for currency in SUPPORTED_CURRENCIES:
-        rate = float(latest_fx_rates.get(currency, 1.0))
+    for currency, rate in latest_fx_rates.items():
+        funding = net_contributions if currency == "USD" else (dated_funding or {})[currency]
         currency_values[currency] = {
             'total_buy_amount': float(total_buy_amount * rate),
             'total_sell_amount': float(total_sell_amount * rate),
-            'net_contributions': float(net_contributions * rate),
+            'net_contributions': float(funding),
             'realized_gain': float(realized_gain_total * rate),
         }
 
@@ -283,7 +289,7 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
         ['Total Buy Amount', format_currency(total_buy_amount)],
         ['Total Sell Amount', format_currency(total_sell_amount)],
         ['Net Contributions', format_currency(net_contributions)],
-        ['Realized Gain', format_currency(realized_gain_total)],
+        ['FIFO Gain (estimate)', format_currency(realized_gain_total)],
     ]
 
     table, _ = render_box_table(
@@ -295,6 +301,17 @@ def calculate_stats(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, A
 
     stats_json = {
         'counts': counts_data,
+        'accounting': {
+            'netContributions': 'trade-date FX',
+            'otherAmounts': 'closing FX',
+            'realizedGain': 'FIFO estimate',
+            'unmatchedDustSales': unmatched,
+            'missingFees': (
+                int((~transactions_df['fee_reported']).sum())
+                if 'fee_reported' in transactions_df
+                else None
+            ),
+        },
         'currency_values': currency_values,
     }
 
@@ -419,8 +436,7 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
         alignments=['left', 'right', 'right', 'right'],
     )
     holdings_json = {}
-    for currency in SUPPORTED_CURRENCIES:
-        rate = float(latest_fx_rates.get(currency, 1.0))
+    for currency, rate in latest_fx_rates.items():
         converted_rows = []
         for item in holdings_data:
             avg_price_conv: Optional[float] = (
@@ -437,11 +453,13 @@ def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str
                     'shares': item['shares'],
                     'average_price': avg_price_conv,
                     'total_cost': total_cost_value,
+                    'cost_basis': 'holdings_details',
+                    'cost_quality': 'UNVERIFIED' if total_cost_value is not None else 'UNKNOWN',
                 }
             )
         holdings_json[currency] = converted_rows
 
-    return '\n' + table + '\n', holdings_json
+    return '\n' + table + '\nCosts from holdings details, unverified lots.\n', holdings_json
 
 
 def get_performance_series():
@@ -1130,7 +1148,12 @@ def main() -> None:
     print("Successfully created performance_series.json")
 
     # --- Generate text files for terminal stats ---
-    stats_text, stats_json = calculate_stats(latest_rates)
+    totals = {
+        code: points[-1]['amount']
+        for code, points in contribution_series_by_currency.items()
+        if points
+    }
+    stats_text, stats_json = calculate_stats(latest_rates, totals)
     (OUTPUT_DIR / 'transaction_stats.txt').write_text(stats_text)
     with open(OUTPUT_DIR / 'transaction_stats.json', 'w') as f:
         json.dump(stats_json, f)

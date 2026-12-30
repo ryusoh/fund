@@ -2,6 +2,7 @@ import argparse
 import atexit
 import json
 import logging
+import math
 import os
 import shutil
 import sys
@@ -18,6 +19,7 @@ import requests
 import yfinance as yf
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.utils.market_sessions import session_on_or_before
 from scripts.utils.security_utils import scrub_secrets
 
 # Configure yfinance to use a temporary directory for timezone cache to avoid [Errno 17] in CI
@@ -172,7 +174,23 @@ def get_tickers_from_holdings(holdings_file_path: Path) -> List[str]:
         return []
 
 
-def get_alpaca_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
+def completed_session(now: datetime) -> str:
+    day = now.date()
+    if now.time() < _POST_CLOSE_START:
+        day -= timedelta(days=1)
+    return session_on_or_before(day).isoformat()
+
+
+def _matched_bar(bars: list[dict[str, Any]], session: str) -> float | None:
+    for bar in bars:
+        if _alpaca_bar_session_date(bar) == session:
+            return bar.get("c")
+    return None
+
+
+def get_alpaca_prices(
+    ticker_list: List[str], *, session: str | None = None
+) -> Dict[str, Optional[float]]:
     """
     Fetches latest prices using Alpaca Market Data API.
     """
@@ -221,7 +239,13 @@ def get_alpaca_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
                 continue
             # The baseline must be the last completed regular-session close;
             # which snapshot field holds it depends on when the run lands.
-            price = _select_alpaca_close(snapshot, et_now)
+            price = (
+                _matched_bar(
+                    [snapshot.get("dailyBar") or {}, snapshot.get("prevDailyBar") or {}], session
+                )
+                if session
+                else _select_alpaca_close(snapshot, et_now)
+            )
             if price:
                 data[ticker] = float(price)
                 logging.info(f"Fetched price for {ticker} from Alpaca: {price}")
@@ -234,7 +258,9 @@ def get_alpaca_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
     return data
 
 
-def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
+def get_prices(
+    ticker_list: List[str], *, sources: dict[str, str] | None = None
+) -> Dict[str, Optional[float]]:
     """
     Fetches the latest prices for a list of tickers.
     Prioritizes Alpaca during overnight and pre-market hours (8 PM - 9:30 AM ET),
@@ -249,14 +275,19 @@ def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
 
     # Determine priority based on US/Eastern time
     et_now = datetime.now(ET_TZ)
+    session = completed_session(et_now) if sources is not None else None
     is_overnight = et_now.hour >= 20 or et_now.hour < 9 or (et_now.hour == 9 and et_now.minute < 30)
 
     def fetch_from_alpaca(tickers: List[str]):
         logging.info(f"Trying to fetch prices from Alpaca for: {', '.join(tickers)}")
-        alpaca_prices = get_alpaca_prices(tickers)
+        alpaca_prices = (
+            get_alpaca_prices(tickers, session=session) if session else get_alpaca_prices(tickers)
+        )
         for t, p in alpaca_prices.items():
             if p is not None:
                 data[t] = p
+                if sources is not None:
+                    sources[t] = "Alpaca"
 
     def fetch_from_yfinance(tickers: List[str]):
         logging.info(f"Trying to fetch prices from yfinance for: {', '.join(tickers)}")
@@ -270,18 +301,24 @@ def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
             )
             if "Close" in hist:
                 close_data = hist["Close"]
+                if session:
+                    close_data = close_data.loc[close_data.index.strftime("%Y-%m-%d") == session]
                 if isinstance(close_data, pd.DataFrame):
                     for t in tickers:
                         if t in close_data.columns:
                             price = _last_completed_close(close_data[t], et_now)
                             if price is not None:
                                 data[t] = price
+                                if sources is not None:
+                                    sources[t] = "Yahoo"
                                 logging.info(f"Fetched price for {t} from yfinance: {price}")
                 else:
                     price = _last_completed_close(close_data, et_now)
                     if price is not None:
                         t = tickers[0]
                         data[t] = price
+                        if sources is not None:
+                            sources[t] = "Yahoo"
                         logging.info(f"Fetched price for {t} from yfinance: {price}")
         except Exception as e:
             logging.warning(f"yfinance download failed: {e}")
@@ -337,9 +374,21 @@ def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
                 )
                 # The baseline must be the last completed regular-session
                 # close, not a forming bar.
-                p = _select_polygon_close(snapshot, et_now)
+                if session:
+                    p = next(
+                        (
+                            _agg_close(bar)
+                            for bar in (snapshot.day, snapshot.prev_day)
+                            if _polygon_agg_session_date(bar) == session
+                        ),
+                        None,
+                    )
+                else:
+                    p = _select_polygon_close(snapshot, et_now)
                 if p:
                     data[t] = float(p)
+                    if sources is not None:
+                        sources[t] = "Polygon"
                     logging.info(f"Fetched price for {t} from Polygon.io: {p}")
         except KeyError:
             logging.error(
@@ -361,60 +410,43 @@ def main(holdings_path: Optional[Path] = None, output_path: Optional[Path] = Non
 
     tickers_to_fetch = get_tickers_from_holdings(holdings_path)
     if not tickers_to_fetch:
-        logging.warning("No tickers to fetch. Output file will not be updated/created.")
-        return
+        raise ValueError("No holdings to price")
 
     logging.info(f"Found {len(tickers_to_fetch)} tickers: {', '.join(tickers_to_fetch)}")
 
-    existing_prices_data: Dict[str, Optional[float]] = {}
-    if output_path.exists():
-        try:
-            with output_path.open("r", encoding="utf-8") as f:
-                existing_prices_data = json.load(f)
-            if not isinstance(existing_prices_data, dict):
-                logging.warning(
-                    f"Existing data in {output_path} is not a dictionary. Will overwrite with new fetch."
-                )
-                existing_prices_data = {}
-        except json.JSONDecodeError:
-            logging.warning(
-                f"Could not decode JSON from {output_path}. Will overwrite with new fetch."
-            )
-            existing_prices_data = {}
-        except Exception as e:
-            logging.error(
-                f"Error reading existing data from {output_path}: {e}. Will attempt to overwrite with new fetch."
-            )
-            existing_prices_data = {}
+    sources: dict[str, str] = {}
+    session = completed_session(datetime.now(ET_TZ))
+    prices = get_prices(tickers_to_fetch, sources=sources)
+    missing = [symbol for symbol in tickers_to_fetch if not _valid_price(prices.get(symbol))]
+    if missing or session != completed_session(datetime.now(ET_TZ)):
+        raise ValueError(f"Missing or invalid completed session prices: {missing}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    observed = datetime.now(ET_TZ).isoformat()
+    metadata = {
+        t: {
+            "provider": sources[t],
+            "session": session,
+            "retrievedAt": observed,
+            "price": prices[t],
+            "currency": "USD",
+            "basis": "regular close",
+            "carried": False,
+        }
+        for t in tickers_to_fetch
+    }
+    _store(output_path.with_suffix(".sources.json"), metadata)
+    _store(output_path, prices)
 
-    newly_fetched_prices = get_prices(tickers_to_fetch)
 
-    final_prices_data: Dict[str, Optional[float]] = {}
-    for ticker in tickers_to_fetch:
-        new_price = newly_fetched_prices.get(ticker)
+def _valid_price(value: float | None) -> bool:
+    return value is not None and math.isfinite(value) and value > 0
 
-        if new_price is not None:
-            final_prices_data[ticker] = new_price
-        else:
-            existing_price = existing_prices_data.get(ticker)
-            if existing_price is not None:
-                final_prices_data[ticker] = existing_price
-                logging.info(
-                    f"Fetched price for {ticker} is None. Retaining existing price: {existing_price}"
-                )
-            else:
-                final_prices_data[ticker] = None
 
-    try:
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with output_path.open("w", encoding="utf-8") as f:
-            json.dump(final_prices_data, f, indent=4, ensure_ascii=False)
-            f.write("\n")
-        logging.info(f"Data successfully written to {output_path}")
-    except IOError as e:
-        logging.error(f"Could not write data to {output_path}: {e}")
-    except Exception as e:
-        logging.error(f"An unexpected error occurred while writing to {output_path}: {e}")
+def _store(target: Path, payload: dict[str, Any]) -> None:
+    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as stream:
+        json.dump(payload, stream, indent=4, allow_nan=False)
+        stream.write("\n")
+    os.replace(stream.name, target)
 
 
 if __name__ == "__main__":

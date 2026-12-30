@@ -333,6 +333,13 @@ def backfill_portfolio_history(
     price_fetcher: PriceFetcher | None = None,
     fx_fetcher: FxFetcher | None = None,
 ) -> BackfillResult:
+    if (
+        csv_path.resolve()
+        == Path(__file__).resolve().parents[2] / "data" / "historical_portfolio_values.csv"
+    ):
+        raise ValueError(
+            "Use make twrr-refresh to rebuild the closed calendar. Use --csv for a separate estimate."
+        )
     history = _read_history(csv_path)
     existing_dates = {
         datetime.strptime(row["date"], "%Y-%m-%d").date() for row in history.rows if row.get("date")

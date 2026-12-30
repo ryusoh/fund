@@ -6,6 +6,7 @@ import {
     _calculateDynamicPeValues,
     __testables,
 } from '@services/dataService.js';
+import { fetchRealTimeData } from '../../../js/transactions/realtimeData.js';
 import * as chartManager from '@charts/allocationChartManager.js';
 import { isLocalhost } from '@utils/host.js';
 global.d3 = /** @type {any} */ ({
@@ -16,6 +17,10 @@ import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js
 
 // Mock dependencies
 global.fetch = jest.fn();
+// The service tests use string URLs and only the response fields read by each case.
+const fetch = /** @type {jest.MockedFunction<(url:string)=>Promise<Partial<Response>>>} */ (
+    global.fetch
+);
 global.console = { ...console, log: jest.fn(), error: jest.fn() };
 
 // Mock d3
@@ -573,7 +578,7 @@ describe('dataService', () => {
 
             // Assert
             const totalValueElement = document.getElementById('total-portfolio-value-in-table');
-            expect(totalValueElement.textContent).toBe('$0.00');
+            expect(totalValueElement.textContent).toBe('');
         });
 
         it('should handle zero cost holdings', async () => {
@@ -624,7 +629,7 @@ describe('dataService', () => {
 
             // Assert
             const pnlElement = document.querySelector('.total-pnl');
-            const pnlAmount = document.querySelector('.pnl-amount');
+            const pnlAmount = /** @type {HTMLElement} */ (document.querySelector('.pnl-amount'));
             expect(pnlElement).toBeTruthy();
             expect(pnlAmount).toBeTruthy();
             expect(pnlAmount.textContent).toBe('+$100.00');
@@ -653,7 +658,7 @@ describe('dataService', () => {
 
             // Assert
             const pnlElement = document.querySelector('.total-pnl');
-            const pnlAmount = document.querySelector('.pnl-amount');
+            const pnlAmount = /** @type {HTMLElement} */ (document.querySelector('.pnl-amount'));
             expect(pnlElement).toBeTruthy();
             expect(pnlAmount).toBeTruthy();
             expect(pnlAmount.textContent).toBe('-$100.00');
@@ -706,8 +711,12 @@ describe('dataService', () => {
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
             // Assert
-            const pnlCells = document.querySelectorAll('.pnl');
-            const pnlPercentageCells = document.querySelectorAll('.pnl-percentage');
+            const pnlCells = /** @type {NodeListOf<HTMLElement>} */ (
+                document.querySelectorAll('.pnl')
+            );
+            const pnlPercentageCells = /** @type {NodeListOf<HTMLElement>} */ (
+                document.querySelectorAll('.pnl-percentage')
+            );
             // Should have default color (empty string) for zero PnL
             expect(pnlCells[0].style.color).toBe('');
             expect(pnlPercentageCells[0].style.color).toBe('');
@@ -734,7 +743,9 @@ describe('dataService', () => {
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
             // Assert
-            const pnlCells = document.querySelectorAll('.pnl');
+            const pnlCells = /** @type {NodeListOf<HTMLElement>} */ (
+                document.querySelectorAll('.pnl')
+            );
             // Should display with minus sign prefix for negative values
             expect(pnlCells[0].textContent).toContain('-$100.00');
         });
@@ -969,9 +980,9 @@ describe('dataService', () => {
             expect(priceStack).not.toBeNull();
             expect(priceStack.querySelector('.day-change-pct').textContent).toBe('+3.23%');
             expect(priceStack.querySelector('.day-change-abs').textContent).toBe('+$5.00');
-            expect(priceStack.querySelector('.day-change-pct').style.color).toBe(
-                'rgb(52, 168, 83)'
-            );
+            expect(
+                /** @type {HTMLElement} */ (priceStack.querySelector('.day-change-pct')).style.color
+            ).toBe('rgb(52, 168, 83)');
 
             // Position total day change: (160 - 155) * 10 = +$50
             const valueStack = document.querySelector('td.value .day-change-stack');
@@ -1025,7 +1036,9 @@ describe('dataService', () => {
             const priceStack = document.querySelector('td.price .day-change-stack');
             expect(priceStack).not.toBeNull();
             expect(priceStack.querySelector('.day-change-pct').textContent).toBe('0.00%');
-            expect(priceStack.querySelector('.day-change-pct').style.color).toBe('');
+            expect(
+                /** @type {HTMLElement} */ (priceStack.querySelector('.day-change-pct')).style.color
+            ).toBe('');
         });
 
         it('snaps sub-cent day changes to flat without color', async () => {
@@ -1036,7 +1049,9 @@ describe('dataService', () => {
             const priceStack = document.querySelector('td.price .day-change-stack');
             expect(priceStack).not.toBeNull();
             expect(priceStack.querySelector('.day-change-pct').textContent).toBe('0.00%');
-            expect(priceStack.querySelector('.day-change-pct').style.color).toBe('');
+            expect(
+                /** @type {HTMLElement} */ (priceStack.querySelector('.day-change-pct')).style.color
+            ).toBe('');
         });
 
         it('colors negative day-change red', async () => {
@@ -1048,9 +1063,9 @@ describe('dataService', () => {
             const priceStack = document.querySelector('td.price .day-change-stack');
             expect(priceStack.querySelector('.day-change-pct').textContent).toBe('-5.88%');
             expect(priceStack.querySelector('.day-change-abs').textContent).toBe('-$10.00');
-            expect(priceStack.querySelector('.day-change-pct').style.color).toBe(
-                'rgb(234, 67, 53)'
-            ); // COLORS.NEGATIVE_PNL
+            expect(
+                /** @type {HTMLElement} */ (priceStack.querySelector('.day-change-pct')).style.color
+            ).toBe('rgb(234, 67, 53)'); // COLORS.NEGATIVE_PNL
 
             const valueStack = document.querySelector('td.value .day-change-stack');
             expect(valueStack.querySelector('.day-change-abs').textContent).toBe('-$100.00');
@@ -2033,8 +2048,8 @@ describe('dataService', () => {
             expect(row).toBeTruthy();
             expect(row.querySelector('.pnl').textContent).toBe('-$250.00');
             // Also verify the per-row negative color styling for both value and percentage cells
-            const pnlCell = row.querySelector('.pnl');
-            const pctCell = row.querySelector('.pnl-percentage');
+            const pnlCell = /** @type {HTMLElement} */ (row.querySelector('.pnl'));
+            const pctCell = /** @type {HTMLElement} */ (row.querySelector('.pnl-percentage'));
             expect(pnlCell.style.color).toBe('rgb(234, 67, 53)'); // NEGATIVE_PNL
             expect(pctCell.style.color).toBe('rgb(234, 67, 53)'); // NEGATIVE_PNL
             const pctText = row.querySelector('.pnl-percentage').textContent;
@@ -2488,11 +2503,16 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
     const mockPrices = { VT: 139.49, ANET: 136.99 };
 
     beforeEach(() => {
+        const dates = jest.requireActual('@utils/date.js');
+        jest.mocked(getNyDate).mockImplementation(dates.getNyDate);
+        jest.mocked(isTradingDay).mockImplementation(dates.isTradingDay);
+        jest.mocked(getEffectiveTradingDate).mockImplementation(dates.getEffectiveTradingDate);
         jest.mocked(fetch).mockClear();
         jest.mocked(isLocalhost).mockReturnValue(false); // simulate production
     });
 
     afterEach(() => {
+        jest.useRealTimers();
         jest.mocked(isLocalhost).mockReturnValue(true); // restore default for other tests
     });
 
@@ -2546,11 +2566,51 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
         expect(fallbackCall).toBeDefined();
     });
 
-    it('backfills missing tickers from fund_data.json when the Worker omits them', async () => {
-        // The Worker can return HTTP 200 with a partial price map (e.g. one
-        // upstream source failed for a single symbol). A held ticker missing
-        // from the response must not render as price 0 — the static snapshot
-        // fills the gap.
+    it('accepts Sunday 21:30 ET quotes for Monday but rejects a pre-open or future leg', async () => {
+        const now = Date.parse('2026-01-05T02:30:00Z');
+        jest.useFakeTimers().setSystemTime(now);
+        const quotes = {
+            VT: { date: '2026-01-04', marketTime: now / 1000, price: 100 },
+            ANET: { date: '2026-01-04', marketTime: now / 1000, price: 99 },
+        };
+        jest.mocked(fetch).mockImplementation(async (url) => ({
+            ok: true,
+            json: async () => {
+                if (url.includes('holdings_details')) {
+                    return mockHoldings;
+                }
+                return url.includes('/quotes?') ? quotes : {};
+            },
+        }));
+        expect(await fetchRealTimeData()).toMatchObject({ date: '2026-01-05', balance: 1495 });
+        quotes.ANET.marketTime = Date.parse('2026-01-05T01:59:59Z') / 1000;
+        expect(await fetchRealTimeData()).toBeNull();
+        quotes.ANET.marketTime = now / 1000 + 60;
+        expect(await fetchRealTimeData()).toBeNull();
+    });
+
+    it('withholds a live chart point unless all holdings have quotes on that date', async () => {
+        const now = Date.parse('2026-01-05T16:30:00Z');
+        jest.useFakeTimers().setSystemTime(now);
+        const quotes = {
+            VT: { date: '2026-01-05', marketTime: now / 1000, price: 100 },
+            ANET: { date: '2026-01-02', marketTime: now / 1000, price: 99 },
+        };
+        jest.mocked(fetch).mockImplementation(async (url) => ({
+            ok: true,
+            json: async () =>
+                url.includes('holdings_details')
+                    ? mockHoldings
+                    : url.includes('fund_data')
+                      ? mockPrices
+                      : quotes,
+        }));
+        expect((await fetchPortfolioData('2026-01-05')).prices).toBeNull();
+        quotes.ANET.date = '2026-01-05';
+        expect((await fetchPortfolioData('2026-01-05')).prices).toEqual({ VT: 100, ANET: 99 });
+    });
+
+    it('keeps the entire closing basket when a Worker quote is missing', async () => {
         jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('holdings_details.json')) {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
@@ -2559,7 +2619,7 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
                 // 200 OK but VT silently missing
                 return Promise.resolve({
                     ok: true,
-                    json: () => Promise.resolve({ ANET: 136.99 }),
+                    json: () => Promise.resolve({ ANET: 157.99 }),
                 });
             }
             if (url.includes('fund_data.json')) {
@@ -2571,7 +2631,7 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
         const { prices } = await fetchPortfolioData();
 
         expect(prices.VT).toBe(mockPrices.VT);
-        expect(prices.ANET).toBe(136.99); // live Worker value still wins
+        expect(prices.ANET).toBe(mockPrices.ANET);
     });
 
     it('uses fund_data.json directly when on localhost', async () => {
@@ -2595,5 +2655,52 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
                 ([url]) => url.includes('workers.dev') || url.includes('lyeutsaon.com')
             );
         expect(workerCall).toBeUndefined();
+    });
+});
+
+describe('closed ledger calendar', () => {
+    function ledgerRow(date, value, pnl, result, funding) {
+        const row = { date, is_session: '1', net_funding_usd: funding, income_usd: 0 };
+        for (const currency of ['usd', 'cny', 'jpy', 'krw']) {
+            row['value_' + currency] = value;
+            row['pnl_' + currency] = pnl;
+            row['return_' + currency] = result;
+        }
+        return row;
+    }
+    test('deposits leave P/L flat and monthly returns chain through a withdrawal', () => {
+        const entries = __testables.processHistoricalData([
+            ledgerRow('2026-01-02', 100, 0, 0, 100),
+            ledgerRow('2026-01-05', 200, 0, 0, 100),
+            ledgerRow('2026-01-06', 120, 20, 0.1, -100),
+            ledgerRow('2026-01-07', 108, -12, -0.1, 0),
+        ]);
+        expect(entries[1]).toMatchObject({ isFlat: true, dailyChange: 0, balanceChange: 100 });
+        const month = __testables.computeMonthlyPnl(entries).get('2026-01');
+        expect(month.absoluteChangeUSD).toBe(8);
+        expect(month.percentChange).toBeCloseTo(-0.01, 12);
+        expect(month.percentChangeJPY).toBeCloseTo(-0.01, 12);
+    });
+    test('missing foreign amounts stop the report', () => {
+        expect(() =>
+            __testables.processHistoricalData([
+                { ...ledgerRow('2026-01-02', 100, 0, 0, 100), pnl_cny: '' },
+            ])
+        ).toThrow('Invalid ledger');
+    });
+
+    test('closed data never mixes live holdings or legacy snapshots', async () => {
+        jest.mocked(getEffectiveTradingDate).mockReturnValue(new Date(2026, 0, 2));
+        jest.mocked(d3.json).mockClear();
+        jest.mocked(fetch).mockClear();
+        jest.mocked(d3.csv).mockResolvedValueOnce([ledgerRow('2026-01-02', 100, 0, 0, 100)]);
+        const paths = { closedLedger: true, historical: 'ledger.csv' };
+        const result = await getCalendarData(paths);
+        expect(result.processedData).toHaveLength(1);
+        expect(result.byDate.get('2026-01-02').totalUSD).toBe(100);
+        expect(d3.json).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+        jest.mocked(d3.csv).mockResolvedValueOnce([{ date: '2026-01-02', value_usd: 11 }]);
+        await expect(getCalendarData(paths)).rejects.toThrow('closed equity ledger');
     });
 });

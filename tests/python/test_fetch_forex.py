@@ -1,6 +1,7 @@
 """Tests for scripts/data/fetch_forex.py — focusing on the retry / fallback logic."""
 
 import json
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, PropertyMock, patch
 
 import pandas as pd
@@ -16,6 +17,10 @@ from scripts.data.fetch_forex import (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def today():
+    return datetime.now(timezone.utc).date()
 
 
 def _make_close_df(tickers: list[str], values: list[float]) -> pd.DataFrame:
@@ -87,9 +92,10 @@ class TestLoadPreviousRates:
 class TestFetchSingle:
     def test_returns_rate_on_success(self):
         mock_data = pd.DataFrame({"Close": [149.5, 150.2]})
+        mock_data.index = pd.date_range(end=today(), periods=len(mock_data))
         with patch("scripts.data.fetch_forex.yf.download", return_value=mock_data):
             result = _fetch_single("JPY")
-        assert result == pytest.approx(150.2)
+        assert result == (150.2, today())
 
     def test_returns_none_when_empty(self):
         with patch("scripts.data.fetch_forex.yf.download", return_value=pd.DataFrame()):
@@ -107,17 +113,19 @@ class TestFetchSingle:
     def test_handles_series_close_column(self):
         """When Close is a plain Series (single-ticker download)."""
         mock_data = pd.DataFrame({"Close": [148.0, 149.5]})
+        mock_data.index = pd.date_range(end=today(), periods=len(mock_data))
         with patch("scripts.data.fetch_forex.yf.download", return_value=mock_data):
             result = _fetch_single("JPY")
-        assert result == pytest.approx(149.5)
+        assert result == (149.5, today())
 
     def test_handles_dataframe_close_column(self):
         """When Close is a DataFrame (multi-ticker download but unexpected shape)."""
         # Create a DataFrame where the first column contains the close prices.
         mock_data = pd.DataFrame({"USDJPY=X": [148.0, 149.5], "SomethingElse": [1, 2]})
+        mock_data.index = pd.date_range(end=today(), periods=len(mock_data))
         with patch("scripts.data.fetch_forex.yf.download", return_value=mock_data):
             result = _fetch_single("JPY")
-        assert result == pytest.approx(149.5)
+        assert result == (149.5, today())
 
 
 # ---------------------------------------------------------------------------
@@ -243,10 +251,10 @@ def test_backfill_recovers_latest_interior_gap(tmp_path, monkeypatch):
 
     df = pd.read_csv(csv_path)
     recovered = df[(df["date"] >= "2026-10-27") & (df["date"] <= "2026-11-06")]
-    assert (
-        recovered["date"].tolist()
-        == pd.date_range("2026-10-27", "2026-11-06").strftime("%Y-%m-%d").tolist()
-    )
+    assert recovered["date"].tolist() == [
+        *pd.date_range("2026-10-27", "2026-10-31").strftime("%Y-%m-%d"),
+        "2026-11-06",
+    ]
     assert recovered["JPY"].iloc[-1] == pytest.approx(151.25)
     assert df["JPY"].iloc[-1] == pytest.approx(152.0)
 
@@ -417,6 +425,7 @@ class TestFetchForexDataFallback:
                 "USDKRW=X": [1330.0],
             }
         )
+        close_df.index = pd.to_datetime([today()])
         return pd.concat({"Close": close_df}, axis=1)
 
     def test_retries_failed_currency_individually(self, tmp_path, monkeypatch):
@@ -432,7 +441,7 @@ class TestFetchForexDataFallback:
             ),
             patch(
                 "scripts.data.fetch_forex._fetch_single",
-                return_value=150.5,  # retry succeeds
+                return_value=(150.5, today()),  # retry succeeds
             ) as mock_retry,
         ):
             fetch_forex_data()
@@ -442,7 +451,7 @@ class TestFetchForexDataFallback:
         fx = json.loads((tmp_path / "fx.json").read_text())
         assert fx["rates"]["JPY"] == pytest.approx(150.5, abs=0.01)
 
-    def test_falls_back_to_yesterday_when_retry_also_fails(self, tmp_path, monkeypatch):
+    def test_preserves_prior_snapshot_when_retry_also_fails(self, tmp_path, monkeypatch):
         csv_path = tmp_path / "fx_rates.csv"
         csv_path.write_text(
             "date,USD,CNY,JPY,KRW\n" "2026-03-20,1.000000,7.100000,149.500000,1320.000000\n"
@@ -462,9 +471,8 @@ class TestFetchForexDataFallback:
         ):
             fetch_forex_data()
 
-        fx = json.loads((tmp_path / "fx.json").read_text())
-        # Should use yesterday's 149.5
-        assert fx["rates"]["JPY"] == pytest.approx(149.5, abs=0.01)
+        assert not (tmp_path / "fx.json").exists()
+        assert len(pd.read_csv(csv_path)) == 1
 
     def test_no_gap_in_csv_when_one_currency_fails_then_retries(self, tmp_path, monkeypatch):
         """The CSV row for today must not have NaN for a currency recovered via retry."""
@@ -477,7 +485,7 @@ class TestFetchForexDataFallback:
                 "scripts.data.fetch_forex.yf.download",
                 return_value=self._make_batch_missing_jpy(),
             ),
-            patch("scripts.data.fetch_forex._fetch_single", return_value=150.0),
+            patch("scripts.data.fetch_forex._fetch_single", return_value=(150.0, today())),
         ):
             fetch_forex_data()
 
@@ -486,7 +494,7 @@ class TestFetchForexDataFallback:
         assert df["JPY"].iloc[-1] == pytest.approx(150.0)
 
     def test_no_gap_in_csv_when_fallback_used(self, tmp_path, monkeypatch):
-        """The CSV row for today must carry forward yesterday's value, not NaN."""
+        """A partial failure must leave the last complete CSV row untouched."""
         csv_path = tmp_path / "fx_rates.csv"
         csv_path.write_text(
             "date,USD,CNY,JPY,KRW\n" "2026-03-20,1.000000,7.100000,149.500000,1320.000000\n"
@@ -526,6 +534,7 @@ class TestFetchForexDataFallback:
                     "USDGBP=X": [0.81],
                 }
             )
+            close_df.index = pd.to_datetime([today()])
             mock_download.return_value = pd.concat({"Close": close_df}, axis=1)
 
             fetch_forex_data()
@@ -550,6 +559,7 @@ class TestFetchForexDataFallback:
                     "USDKRW=X": [1330.0],
                 }
             )
+            close_df.index = pd.to_datetime([today()])
             mock_download.return_value = pd.concat({"Close": close_df}, axis=1)
 
             fetch_forex_data()
@@ -566,7 +576,7 @@ class TestFetchForexDataFallback:
 
         with (
             patch("scripts.data.fetch_forex.yf.download", side_effect=Exception("batch err")),
-            patch("scripts.data.fetch_forex._fetch_single", return_value=7.2),
+            patch("scripts.data.fetch_forex._fetch_single", return_value=(7.2, today())),
         ):
             fetch_forex_data()
 
@@ -580,7 +590,7 @@ class TestFetchForexDataFallback:
         monkeypatch.setattr("scripts.data.fetch_forex.FX_DAILY_RATES_FILE", str(csv_path))
 
         # Make the batch download return a Series (can happen when downloading single ticker)
-        s = pd.Series([150.0], name="USDJPY=X")
+        s = pd.Series([150.0], name="USDJPY=X", index=pd.to_datetime([today()]))
         mock_data = pd.DataFrame({"Close": s})
 
         # Setup so we only fetch one currency to test the len(tickers) == 1 path
@@ -610,7 +620,7 @@ class TestFetchForexDataFallback:
 
         with (
             patch("scripts.data.fetch_forex.yf.download", return_value=mock_data),
-            patch("scripts.data.fetch_forex._fetch_single", return_value=7.2),
+            patch("scripts.data.fetch_forex._fetch_single", return_value=(7.2, today())),
         ):
             fetch_forex_data()
 
@@ -667,3 +677,29 @@ def test_forex_workflow_pins_supported_python_runtime():
 
     workflow = Path(".github/workflows/daily-forex-update.yml").read_text()
     assert "python-version: '3.12'" in workflow
+
+
+def test_observation_date_survives_carry_and_outage(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from scripts.data import fetch_forex as fx
+
+    path = tmp_path / "fx.json"
+    csv_path = tmp_path / "fx.csv"
+    monkeypatch.setattr(fx, "FX_DATA_FILE", str(path))
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(csv_path))
+    prices = _make_close_df(["USDCNY=X", "USDJPY=X", "USDKRW=X"], [7, 150, 1300])
+    yesterday = today() - timedelta(days=1)
+    prices.index = pd.DatetimeIndex([yesterday])
+    monkeypatch.setattr(
+        fx.yf, "download", lambda *args, **kwargs: pd.concat({"Close": prices}, axis=1)
+    )
+    assert fx.fetch_forex_data()
+    original = (path.read_bytes(), csv_path.read_bytes())
+    snapshot = json.loads(original[0])
+    assert snapshot["last_updated"].startswith(yesterday.isoformat())
+    assert snapshot["retrievedAt"].startswith(today().isoformat())
+    assert all(item["carried"] and item["reason"] for item in snapshot["observations"].values())
+    prices.index = pd.DatetimeIndex([today() - timedelta(days=5)])
+    assert not fx.fetch_forex_data()
+    assert original == (path.read_bytes(), csv_path.read_bytes())

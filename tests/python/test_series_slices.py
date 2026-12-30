@@ -74,7 +74,7 @@ def test_pipeline_refreshes_all_transports(tmp_path: Path, monkeypatch) -> None:
     history = {"^LZ": [{"date": "2024-01-01", "value": 1.01}]}
     monkeypatch.setattr(pipeline, "get_performance_series", lambda: history)
     for name in ("calculate_stats", "calculate_holdings"):
-        monkeypatch.setattr(pipeline, name, lambda rates: ("", {}))
+        monkeypatch.setattr(pipeline, name, lambda rates, dated_funding=None: ("", {}))
     for name in ("calculate_cagr", "calculate_annual_returns"):
         monkeypatch.setattr(pipeline, name, lambda series: "")
 

@@ -651,3 +651,58 @@ def test_failed_mixed_statement_restores_all_files(tmp_path, monkeypatch, fail_t
     assert importer.main(_flex_args(repo, statement, '--apply')) == 2
     assert _import_files(repo) == saved
     assert not list(tmp_path.rglob('*.import-tmp'))
+
+
+@pytest.mark.parametrize("boundary", ["transactions.csv", "split_history.csv", "receipts.jsonl"])
+def test_abrupt_exit_then_replay_is_exactly_once(tmp_path, boundary):
+    import subprocess
+    import sys
+
+    repo = _repo_with_reinvested_dividend(tmp_path)
+    statement = _write(tmp_path, "mixed.xml", FLEX_WITH_ACTIONS)
+    args = _flex_args(repo, statement, "--apply")
+    probe = """
+import os, sys
+from pathlib import Path
+from scripts.portfolio import import_broker_trades as importer
+replace=os.replace
+def interrupted(src, dest):
+    replace(src,dest)
+    if Path(dest).name == sys.argv[1]:
+        os._exit(73)
+os.replace=interrupted
+sys.exit(importer.main(sys.argv[2:]))
+"""
+    result = subprocess.run([sys.executable, "-c", probe, boundary, *args], check=False)
+    assert result.returncode == 73
+    assert importer.main(_flex_args(repo, statement)) == 2
+    assert importer.main(args) == 0
+    after = _import_files(repo)
+    assert importer.main(args) == 0
+    assert _import_files(repo) == after
+    clean = tmp_path / "control"
+    clean.mkdir()
+    clean_repo = _repo_with_reinvested_dividend(clean)
+    assert importer.main(_flex_args(clean_repo, statement, "--apply")) == 0
+    assert _import_files(clean_repo) == after
+
+
+def test_recovery_rejects_another_account_or_manual_ledger_edit(tmp_path):
+    import hashlib
+    import json
+
+    from scripts.portfolio import import_recovery
+
+    journal = tmp_path / "pending.json"
+    ledger = tmp_path / "ledger"
+    ledger.write_bytes(b"manual")
+    journal.write_text(
+        json.dumps(
+            [{"path": str(ledger), "before": None, "after": hashlib.sha256(b"batch").hexdigest()}]
+        )
+    )
+    with pytest.raises(OSError, match="another ledger"):
+        import_recovery._recover(journal, set())
+    with pytest.raises(OSError, match="changed"):
+        import_recovery._recover(journal, {ledger})
+    assert journal.exists() and ledger.read_bytes() == b"manual"
