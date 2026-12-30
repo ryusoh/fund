@@ -2070,3 +2070,95 @@ describe('decisionChart (WO4)', () => {
         }
     });
 });
+
+describe('estimated decision history', () => {
+    function payload() {
+        const bands = { strongBuy: 65, buy: 80, fair: 99, sell: 110 };
+        const dates = [
+            '2026-01-07',
+            '2026-01-09',
+            '2026-01-14',
+            '2026-01-21',
+            '2026-01-23',
+            '2026-01-30',
+        ];
+        return {
+            config: { symbol: 'ABC' },
+            decision: { snapshotDate: '2026-01-31', bands },
+            metrics: { price: 100, horizon: 5, outcomes: [{ name: 'Base', totalReturnCagr: 0.1 }] },
+            history: {
+                symbol: 'ABC',
+                asOf: '2026-01-31',
+                priceBasis: 'rawClose',
+                priceBasisVerified: true,
+                daily: { bars: dates.map((d) => ({ d, c: 100 })) },
+                replay: {
+                    symbol: 'ABC',
+                    asOf: '2026-01-30',
+                    anchor: 100,
+                    weeks: [
+                        ['2021-05-07', 41],
+                        ['2026-01-09', 100],
+                    ],
+                    rows: [
+                        { d: dates[0], source: 'consensus', ...bands },
+                        { d: dates[2], source: 'bad', ...bands },
+                        { d: dates[3], source: 'thin', ...bands },
+                        { d: dates[5], source: 'filed', ...bands },
+                    ],
+                },
+                valuationHistory: [{ d: dates[4], ...bands, fair: 103 }],
+            },
+        };
+    }
+
+    it('labels the dated replay, expires gaps and yields immediately to recorded decisions', () => {
+        const item = payload();
+        const canvas = makeStubCanvas(672, 300);
+        const geometry = renderDecisionChart(canvas, { ...item, horizonMode: 'full' });
+        const points = geometry.pastPoints;
+        expect(points[0].d).toBe('2021-05-07');
+        expect(points.map((p) => p.bands?.fair)).toEqual([
+            undefined,
+            99,
+            99,
+            undefined,
+            99,
+            103,
+            103,
+        ]);
+        expect(geometry.firstPitMs).toBe(Date.parse('2026-01-23'));
+        const hit = resolveCrosshairHit(points[2].x, geometry);
+        const snap = buildValuationCrosshairSnapshot(hit, geometry, item.config);
+        expect(snap.series).toContainEqual(
+            expect.objectContaining({ label: 'Street EPS', formatted: '2026-01-07' })
+        );
+        expect(canvas.attrs['aria-label']).toContain('Reconstructed');
+        expect(
+            canvas.ops.some((op) => op[0] === 'fillText' && /replay|estimated/i.test(op[1]))
+        ).toBe(false);
+        expect(geometry.replayRows[1].until).toBe(geometry.firstPitMs);
+        expect(geometry.bandToday).toEqual(item.decision.bands);
+        const selected = renderDecisionChart(
+            canvas,
+            { ...item, dateRange: { from: '2026-01-09', to: '2026-01-14' } },
+            {},
+            hit
+        );
+        expect(selected.replayRows).toHaveLength(1);
+        expect(canvas.attrs['aria-label']).toContain('Replay Street EPS');
+    });
+
+    it('keeps the replay separate from PIT and drops unmatched share units or ticker', () => {
+        const item = payload();
+        item.history.valuationHistory = [];
+        const draw = () => renderDecisionChart(makeStubCanvas(), item);
+        expect(draw().mode).toBe('replay');
+        expect(draw().valuationPointInTime).toBe(false);
+        item.history.replay.anchor = 50;
+        expect(draw().replayRows).toEqual([]);
+        item.history.replay.anchor = 100;
+        item.history.replay.symbol = 'XYZ';
+        expect(draw().mode).toBe('horizontal-bands');
+    });
+});
