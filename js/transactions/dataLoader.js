@@ -1,4 +1,4 @@
-import { fetchBenchmarkQuotes } from '@services/dataService.js';
+import { matchesLiveSession } from '@services/dataService.js';
 import { nextSessionAfter } from './sessionReturns.js';
 import { logger } from '@utils/logger.js';
 import { fetchSeriesJson } from './seriesTransport.js';
@@ -897,18 +897,19 @@ function _findLastPointBefore(series, targetDate) {
     return null;
 }
 
-function livePositionMarks(realtime, base, opening, quotes, symbol) {
+function livePositionMarks(realtime, base, opening, symbol) {
     const shares = Number(realtime.holdings?.[symbol]?.shares);
     const close = Number(base.closingPrices[symbol]);
     const live = Number(realtime.prices?.[symbol]);
     if (![shares, close, live].every((x) => Number.isFinite(x) && x > 0)) {
         return null;
     }
-    const quote = quotes?.[symbol];
+    const quote = realtime.quotes?.[symbol];
     const weight = base.closingWeights?.[symbol];
     if (
         !validBenchmarkQuote(quote) ||
-        quote.date !== realtime.date ||
+        !matchesLiveSession(quote, realtime.date) ||
+        quote.price !== live ||
         Math.abs(quote.prevClose - close) > 0.01 ||
         !Number.isFinite(weight) ||
         weight <= 0 ||
@@ -921,7 +922,7 @@ function livePositionMarks(realtime, base, opening, quotes, symbol) {
 
 // The live feed has quotes and current positions, but no verified intraday
 // transaction ledger. Reprice only an unchanged basket after the last close.
-function livePriceFactor(realtime, base, opening, quotes) {
+function livePriceFactor(realtime, base, opening) {
     const symbols = Object.keys(base.closingPrices || {});
     if (!symbols.length || !opening || opening.date !== base.date || !(opening.value > 0)) {
         return null;
@@ -935,7 +936,7 @@ function livePriceFactor(realtime, base, opening, quotes) {
     let priorMark = 0;
     let liveMark = 0;
     for (const symbol of symbols) {
-        const marks = livePositionMarks(realtime, base, opening, quotes, symbol);
+        const marks = livePositionMarks(realtime, base, opening, symbol);
         if (!marks) {
             return null;
         }
@@ -966,8 +967,8 @@ export async function _estimateRealtimePerformance(seriesMap, realtime) {
         const balPayload = await loadBalanceSeriesPayload();
         const usdSeries = Array.isArray(balPayload) ? balPayload : balPayload?.USD;
         const opening = _findLastPointBefore(usdSeries, realtime.date);
-        const quotes = await fetchBenchmarkQuotes(Object.keys(base.closingPrices));
-        const factor = livePriceFactor(realtime, base, opening, quotes);
+        // Use the same quote snapshot as the basket, even across a session rollover.
+        const factor = livePriceFactor(realtime, base, opening);
         if (factor !== null && Number.isFinite(base.value * factor) && series.at(-1) === base) {
             series.push({ date: realtime.date, value: base.value * factor, provisional: true });
         }
