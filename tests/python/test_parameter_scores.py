@@ -40,7 +40,17 @@ def filings():
     return rows
 
 
-def register(root, day=DAY, *, rule=RULE, consensus=True, incomplete=False, records=None):
+def register(
+    root,
+    day=DAY,
+    *,
+    rule=RULE,
+    consensus=True,
+    incomplete=False,
+    records=None,
+    original_eps=2.3,
+    revised_eps=2.3,
+):
     ref, cfg, proposal = setup_case()
     proposal["underwriting"]["asOf"] = str(day)
     settings = ref["settings"]
@@ -55,6 +65,8 @@ def register(root, day=DAY, *, rule=RULE, consensus=True, incomplete=False, reco
     ticker = root / "data/analysis/ABC.json"
     ticker.parent.mkdir(parents=True, exist_ok=True)
     initial = deepcopy(cfg)
+    initial["scenarios"][1]["growth"]["firstYearEps"] = original_eps
+    cfg["scenarios"][1]["growth"]["firstYearEps"] = revised_eps
     if incomplete:
         initial["scenarios"][0]["growth"] = dict(epsCagr=0.1, interimEps=[2] * 4)
     ticker.write_text(json.dumps(initial))
@@ -152,7 +164,9 @@ def test_first_filing_paired_controls_and_immutable_results(tmp_path):
     assert end["valuation.exitPe"]["actual"] == 20
     assert end["valuation.exitPe"]["estimates"]["reviewed"] == 19
     assert end["probability"]["actual"] == "base"
-    assert end["probability"]["errors"] == pytest.approx(dict(reviewed=0.375, mechanical=0.26))
+    assert end["probability"]["errors"] == pytest.approx(
+        dict(reviewed=0.375, mechanical=0.26, blind=0.375)
+    )
     pair = next(
         r
         for r in result["paired"]
@@ -286,3 +300,43 @@ def test_index_separates_repeated_reviews_and_earlier_information(tmp_path, monk
     assert len(pairs) == 24 and sum(p["first_review"] for p in pairs) == 12
     with pytest.raises(ValueError, match="base"):
         history.query(tmp_path, "ABC", "bear", scores=True)
+
+
+def test_joint_scores_and_updates_use_one_frozen_observation(tmp_path, monkeypatch):
+    archive, _ = register(tmp_path, original_eps=1.9)
+    register(tmp_path, DAY + timedelta(days=1), original_eps=2.3, revised_eps=2.2)
+    monkeypatch.setattr(
+        history, "_git", lambda root, *args: "abc" if args[0] == "rev-parse" else ""
+    )
+    assert history.rebuild(tmp_path)["judgment"]["matchedEps"] == []
+    scores.advance(tmp_path, archive, {"ABC": {"statements": filings()}}, FINAL)
+    report = history.rebuild(tmp_path)["judgment"]
+    (changed,) = [r for r in report["matchedEps"] if r["cohort"] == "changed" and r["horizon"] == 1]
+    assert changed["pairs"] == changed["issuers"] == 1
+    assert changed["field"] == "liveEps"
+    assert changed["revision_gain"] == pytest.approx(-0.4)
+    assert changed["over_consensus"] == pytest.approx(-0.4)
+    assert changed["over_mechanical"] == pytest.approx(-0.45)
+    assert changed["beat_both"] == 0
+    assert not history.query(tmp_path, "ABC", field="eps", revisions=True, through=DAY)
+    with pytest.raises(ValueError, match="base"):
+        history.query(tmp_path, "ABC", "bull", revisions=True)
+    rows = history.query(tmp_path, "ABC", field="valuation.exitPe", revisions=True)
+    assert not rows  # No verified fiscal close was supplied.
+    with history.sqlite3.connect(history.database(tmp_path)) as db:
+        update = db.execute(
+            "select update_gain from reforecasts where field='liveEps' and horizon=1"
+        ).fetchone()
+        assert update[0] == pytest.approx(0.1)
+        db.execute(
+            "UPDATE scores SET accession='different' WHERE decision=(SELECT id FROM decisions ORDER BY recorded DESC LIMIT 1)"
+        )
+        assert not db.execute("select * from reforecasts").fetchall()
+        db.execute("DELETE FROM scores where method='consensus'")
+        assert not db.execute("select * from matched_eps").fetchall()
+        assert (
+            db.execute(
+                "select count(*) from revision_scores where over_consensus IS NULL"
+            ).fetchone()[0]
+            > 0
+        )

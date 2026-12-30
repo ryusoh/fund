@@ -1748,7 +1748,36 @@ venv/bin/python -m scripts.analysis.parameter_history --symbol PLAB --case base 
 venv/bin/python -m scripts.analysis.parameter_history --symbol NVDA --case base --field netMargin --annual
 venv/bin/python -m scripts.analysis.parameter_history --symbol GOOG --scores --field eps --through 2026-12-01
 venv/bin/python -m scripts.analysis.parameter_history --symbol ANET --due
+venv/bin/python -m scripts.analysis.parameter_history --symbol GOOG --revisions --field eps
 ```
+
+The daily job rebuilds the index for every issuer, including retired
+tickers. Use a full Git checkout. Replay follows published inputs until
+the migration to reviewed assumptions, skips the stale GOOG import in
+`9a21c193a` and ignores generated outputs thereafter. The `context` table
+links each Git decision to its journal and then-current thesis in
+`theses`. A deleted file ends that context. A thesis or a nearby note
+provides context only. Never infer a frozen benchmark or agent identity
+from a commit. Git records alone cannot enter the annual sample.
+
+Read `parameterIndex.judgment.matchedEps` in the daily result. Each row
+reports a separate EPS path, horizon and cohort. The primary cohort uses
+the first registered review with both benchmarks required on that exact
+review. The changed subset compares unequal blind and reviewed estimates.
+Positive gains mean lower absolute error in dollars per share. Compare
+`revision_gain` against the blind estimate and `over_consensus` and
+`over_mechanical` against the frozen controls. Bias is forecast minus
+actual. Check pairs, distinct issuers and missing controls before
+interpreting a win. An empty array means insufficient observations.
+
+Use `revision_scores` to audit each comparison, including incomplete
+controls. The `reforecasts` view compares successive changed estimates
+for the same target, horizon, basis and first filing. These later updates
+can use newer information and stay outside the primary comparison.
+`event_revisions` measures Brier loss reduction on verified binary calls
+with identical claim text and target, revised before both target and
+release. It excludes generated checkpoints. Keep these events separate
+from annual earnings and scenario outcomes.
 
 - **History.** Compare `previous`, `value`, units, basis, model version,
   method and calculated level. A private receipt and a Git commit can

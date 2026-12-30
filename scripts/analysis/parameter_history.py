@@ -8,11 +8,11 @@ import json
 import sqlite3
 import subprocess
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from scripts.analysis import parameter_scores
+from scripts.analysis import parameter_archive, parameter_scores
 from scripts.analysis.parameter_schema import VERSION, compare, digest, evidence_id, snapshot, units
 from scripts.analysis.valuation_consensus import Row
 from scripts.utils import strict_json
@@ -43,6 +43,53 @@ CREATE TABLE scores(
   decision TEXT REFERENCES decisions, fiscal_end TEXT, horizon INTEGER, filed TEXT,
   scored TEXT, accession TEXT, field TEXT, unit TEXT, actual, method TEXT, estimate REAL,
   error REAL, loss REAL, PRIMARY KEY(decision,fiscal_end,field,method));
+CREATE TABLE theses(symbol TEXT,revision TEXT,recorded TEXT,body TEXT,PRIMARY KEY(symbol,revision));
+CREATE TABLE context(decision TEXT PRIMARY KEY REFERENCES decisions,thesis_revision TEXT,journal TEXT);
+CREATE TABLE predictions(symbol TEXT,entity TEXT,revision TEXT,recorded TEXT,item TEXT,verified INTEGER,
+ PRIMARY KEY(symbol,entity,revision));
+CREATE VIEW event_revisions AS
+ WITH versions AS (
+   SELECT rowid AS seq,*,json_extract(item,'$.probability') AS p,json_extract(item,'$.claim') AS claim,
+     json_extract(item,'$.target_date') AS target,json_extract(item,'$.outcome') AS outcome,
+     json_extract(item,'$.outcome_available_date') AS available,
+     row_number() OVER(PARTITION BY symbol,entity ORDER BY rowid) AS n,
+     min(CASE WHEN verified THEN rowid END) OVER(PARTITION BY symbol,entity) AS first_settlement
+   FROM predictions WHERE entity NOT LIKE 'checkpoint:%')
+ SELECT f.symbol,f.entity,f.claim,f.recorded AS first_recorded,f.p AS original,u.recorded AS revised_at,u.p AS revised,
+   r.recorded AS settled,r.outcome,r.available,r.revision,
+   (f.p-r.outcome)*(f.p-r.outcome)-(u.p-r.outcome)*(u.p-r.outcome) AS improvement
+ FROM versions f JOIN versions r USING(symbol,entity) JOIN versions u USING(symbol,entity)
+ WHERE f.n=1 AND r.seq=r.first_settlement AND u.n=r.n-1 AND f.p<>u.p
+ AND NOT EXISTS(SELECT 1 FROM versions v WHERE v.symbol=f.symbol AND v.entity=f.entity AND v.seq<r.seq
+   AND (v.claim IS NOT f.claim OR v.target IS NOT f.target OR v.outcome IS NOT NULL
+   OR json_type(v.item,'$.resolved') IS NOT 'false'
+   OR json_type(v.item,'$.probability') NOT IN ('integer','real') OR v.p IS NULL OR v.p NOT BETWEEN 0 AND 1
+   OR substr(v.recorded,1,10)>=r.available OR substr(v.recorded,1,10)>=f.target));
+CREATE VIEW revision_scores AS
+ SELECT d.symbol,d.recorded,d.author,d.basis,r.decision,r.fiscal_end,r.horizon,r.field,r.unit,
+    r.actual,r.filed,r.accession,r.scored,t.first_review,b.estimate AS original,r.estimate AS revised,
+    m.estimate AS mechanical,c.estimate AS consensus,b.loss AS original_loss,r.loss AS revised_loss,
+    m.loss AS mechanical_loss,c.loss AS consensus_loss,b.loss-r.loss AS revision_gain,
+    m.loss-r.loss AS over_mechanical,c.loss-r.loss AS over_consensus
+ FROM scores r JOIN decisions d ON d.id=r.decision
+ JOIN settlements t ON t.decision=r.decision AND t.fiscal_end=r.fiscal_end
+ JOIN scores b ON b.decision=r.decision AND b.fiscal_end=r.fiscal_end AND b.field=r.field AND b.method='blind'
+ LEFT JOIN scores m ON m.decision=r.decision AND m.fiscal_end=r.fiscal_end AND m.field=r.field AND m.method='mechanical'
+ LEFT JOIN scores c ON c.decision=r.decision AND c.fiscal_end=r.fiscal_end AND c.field=r.field AND c.method='consensus'
+ WHERE r.method='reviewed';
+CREATE VIEW matched_eps AS
+ SELECT * FROM revision_scores WHERE field IN ('eps','liveEps') AND horizon IN (1,2)
+ AND first_review AND consensus IS NOT NULL AND mechanical IS NOT NULL;
+CREATE VIEW reforecasts AS
+ WITH vintages AS (
+ SELECT *,lag(revised) OVER w AS prior_estimate,lag(recorded) OVER w AS prior_date,
+ lag(accession) OVER w AS prior_accession,lag(actual) OVER w AS prior_actual,lag(basis) OVER w AS prior_basis
+ FROM revision_scores WHERE field NOT LIKE 'epsImpact.%' AND field NOT LIKE 'growth.%'
+ WINDOW w AS (PARTITION BY symbol,fiscal_end,horizon,field ORDER BY recorded))
+ SELECT *,abs(prior_estimate-actual)-revised_loss AS update_gain FROM vintages
+ WHERE prior_estimate<>revised AND prior_date<recorded AND recorded<fiscal_end
+ AND prior_accession=accession AND prior_actual=actual AND prior_basis=basis;
+
 CREATE INDEX parameter_lookup ON parameters(field,scenario);
 CREATE INDEX ticker_lookup ON decisions(symbol,recorded);
 CREATE VIEW history AS
@@ -158,52 +205,64 @@ def _decision(
 
 
 def _tracked(db: sqlite3.Connection, root: Path, revision: str) -> None:
-    files = ("valuation/assumptions", "valuation/evidence")
+    if _git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise ValueError("full Git history required for parameter replay")
     log = _git(
         root,
         "log",
         "--reverse",
         "--first-parent",
+        "--no-renames",
+        "--raw",
+        "--no-abbrev",
         "--format=%H%x09%cI%x09%an%x09%s",
         revision,
         "--",
-        *files,
+        *parameter_archive.PATHS,
     )
     previous: dict[str, tuple[str, Row]] = {}
-    blobs: dict[str, str] = {}
-    for entry in log.splitlines():
-        sha, stamp, author, reason = entry.split("\t", 3)
-        listing = _git(root, "ls-tree", "-r", sha, "--", *files)
-        now = {line.split("\t")[1]: line.split()[2] for line in listing.splitlines()}
-        for path in sorted(blobs.keys() | now.keys()):
-            if now.get(path) == blobs.get(path):
-                continue
-            symbol = Path(path).stem
-            raw = _git(root, "cat-file", "blob", now[path]) if path in now else ""
-            if path.endswith(".jsonl"):
-                for line in raw.splitlines():
-                    if line.strip():
-                        _note(db, symbol, strict_json.loads(line), sha)
-            elif path.endswith(".json"):
-                after = snapshot(strict_json.loads(raw)) if raw else dict(symbol=symbol, fields={})
-                if symbol != after["symbol"]:
-                    raise ValueError("issuer mismatch in assumption history")
-                key = sha + ":" + symbol
-                parent, before = previous.get(symbol, (None, {}))
-                _decision(
-                    db,
-                    key=key,
-                    parent=parent,
-                    before=before,
-                    after=after,
-                    origin="git",
-                    recorded=datetime.fromisoformat(stamp).astimezone(timezone.utc).isoformat(),
-                    author=author,
-                    reason=reason,
-                    revision=sha,
-                )
-                previous[symbol] = (key, after)
-        blobs = now
+    documents: dict[str, str | None] = {}
+    calls: dict[tuple[str, str], Row] = {}
+    for entry in parameter_archive.inputs(root, log):
+        sha, symbol, body = entry["revision"], entry["symbol"], entry["body"]
+        recorded = entry["recorded"]
+        if entry["kind"] == "thesis":
+            db.execute("INSERT INTO theses VALUES(?,?,?,?)", (symbol, sha, recorded, body))
+            documents[symbol] = sha if body is not None else None
+            continue
+        if entry["kind"] == "notes":
+            for line in body.splitlines():
+                if line.strip():
+                    _note(db, symbol, strict_json.loads(line), sha)
+            db.execute(
+                "UPDATE evidence SET available=max(available,?) WHERE symbol=? AND version=?",
+                (recorded, symbol, sha),
+            )
+            continue
+        parent, before = previous.get(symbol, (None, {}))
+        cfg = parameter_archive.config(body, symbol) if body is not None else {}
+        after = snapshot(cfg) if cfg else dict(symbol=symbol, fields={})
+        parameter_archive.calls(db, entry, cfg, calls)
+        if before == after:
+            continue
+        key = sha + ":" + symbol
+        _decision(
+            db,
+            key=key,
+            parent=parent,
+            before=before,
+            after=after,
+            origin="git",
+            recorded=recorded,
+            author=entry["author"],
+            reason=entry["reason"],
+            revision=sha,
+        )
+        db.execute(
+            "INSERT INTO context VALUES(?,?,?)",
+            (key, documents.get(symbol), json.dumps(cfg.get("decision_journal", []))),
+        )
+        previous[symbol] = (key, after)
 
 
 def _link(db: sqlite3.Connection, key: str, scenario: str, field: str, note_id: str) -> None:
@@ -402,6 +461,30 @@ def database(root: Path) -> Path:
     return root / ".agents/state/parameter_history/history.sqlite"
 
 
+def scorecard(db: sqlite3.Connection) -> Row:
+    """Compare only the same observations, with changed estimates shown separately."""
+    rows = db.execute("""
+        WITH cohorts AS (
+            SELECT *, 'all' AS cohort FROM matched_eps
+            UNION ALL SELECT *, 'changed' FROM matched_eps WHERE original<>revised
+        )
+        SELECT field,horizon,cohort,count(*) AS pairs,count(DISTINCT symbol) AS issuers,
+          avg(original_loss) AS blind_mae,avg(revised_loss) AS reviewed_mae,
+          avg(consensus_loss) AS consensus_mae,avg(mechanical_loss) AS mechanical_mae,
+          avg(revision_gain) AS revision_gain,avg(over_consensus) AS over_consensus,
+          avg(over_mechanical) AS over_mechanical,avg(revised-actual) AS bias,
+          sum(over_consensus>0 AND over_mechanical>0) AS beat_both
+        FROM cohorts GROUP BY field,horizon,cohort ORDER BY field,horizon,cohort""")
+    return dict(
+        matchedEps=[dict(r) for r in rows],
+        missingControls=db.execute(
+            "SELECT count(*) FROM revision_scores WHERE first_review AND field='eps' AND horizon<=2 AND (consensus IS NULL OR mechanical IS NULL)"
+        ).fetchone()[0],
+        updates=db.execute("SELECT count(*) FROM reforecasts").fetchone()[0],
+        events=db.execute("SELECT count(*) FROM event_revisions").fetchone()[0],
+    )
+
+
 def rebuild(root: Path, revision: str = "HEAD") -> Row:
     """Replace the disposable index only after a complete, validated read of the sources."""
     dest = database(root)
@@ -428,6 +511,7 @@ def rebuild(root: Path, revision: str = "HEAD") -> Row:
                     (SELECT count(*) FROM scores) scores,
                     (SELECT count(*) FROM checkpoints) checkpoints,
                     (SELECT count(*) FROM due) due""").fetchone())
+                counts["judgment"] = scorecard(db)
             tmp.replace(dest)
         finally:
             tmp.unlink(missing_ok=True)
@@ -440,6 +524,7 @@ def query(
     scenario: str | None = None,
     field: str | None = None,
     *,
+    revisions: bool = False,
     scores: bool = False,
     through: date | None = None,
     annual: bool = False,
@@ -468,6 +553,12 @@ def query(
                FROM settlements t JOIN decisions d ON d.id=t.decision
                WHERE symbol=? AND recorded<=? AND (t.scored IS NULL OR t.scored>?) ORDER BY recorded,horizon"""
         args = (symbol.upper(), end, end)
+    elif revisions:
+        if scenario and scenario != "base":
+            raise ValueError("only base revisions have matching annual outcomes")
+        sql = """SELECT * FROM revision_scores WHERE symbol=? AND scored<=? AND (? IS NULL OR field=?)
+               ORDER BY fiscal_end,horizon,recorded,field"""
+        args = (symbol.upper(), end, field, field)
     elif scores:
         if scenario and scenario != "base":
             raise ValueError("only base forecasts and overall probabilities are scored")
@@ -475,13 +566,13 @@ def query(
                ORDER BY fiscal_end,horizon,field,method"""
         args = (symbol.upper(), end, field, field)
     else:
-        sql = """SELECT h.*,
+        sql = """SELECT h.*,cx.thesis_revision,
                (SELECT group_concat(DISTINCT s.detail) FROM support s
                 WHERE s.decision=h.id AND s.scenario=h.scenario AND s.field=h.field) AS rationale
-               FROM history h WHERE symbol=? AND substr(recorded,1,10)<=?
+               FROM history h LEFT JOIN context cx ON cx.decision=h.id WHERE symbol=? AND substr(recorded,1,10)<=?
                AND (changed OR method IN ('judgment','calculated'))
                AND (? IS NULL OR field=?) AND (? IS NULL OR scenario=?)
-               ORDER BY recorded,id,scenario,field"""
+               ORDER BY recorded,(SELECT rowid FROM decisions WHERE id=h.id),scenario,field"""
         args = (symbol.upper(), end, field, field, scenario, scenario)
     with closing(sqlite3.connect(database(root).as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -495,16 +586,20 @@ def main() -> None:
     cli.add_argument("--field")
     cli.add_argument("--through", type=date.fromisoformat)
     mode = cli.add_mutually_exclusive_group()
-    for name in ("--scores", "--annual", "--due"):
+    for name in ("--scores", "--annual", "--due", "--revisions"):
         mode.add_argument(name, action="store_true")
     args = cli.parse_args()
     result = rebuild(ROOT)
+    if args.through:
+        # The aggregate describes the full daily run, not a historical cutoff.
+        result.pop("judgment", None)
     if args.symbol:
         result["rows"] = query(
             ROOT,
             args.symbol,
             args.case,
             args.field,
+            revisions=args.revisions,
             scores=args.scores,
             through=args.through,
             annual=args.annual,
