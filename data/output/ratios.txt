@@ -4,16 +4,16 @@
 +--------+--------+---------+---------+------+---------+------------+
 | Series | Sharpe | Sortino | PSR(>0) | Beta |   Alpha | Info Ratio |
 +========+========+=========+=========+======+=========+============+
-| ^LZ    |  0.896 |   1.310 |   98.9% | 1.08 |  +4.82% |      0.525 |
-| ^DJI   |  0.566 |   0.813 |   92.5% | 0.80 |  -2.19% |     -0.680 |
-| ^GSPC  |  0.709 |   1.012 |   96.4% | 0.99 |  -1.26% |     -1.471 |
+| ^LZ    |  0.889 |   1.299 |   98.8% | 1.08 |  +4.72% |      0.516 |
+| ^DJI   |  0.565 |   0.811 |   92.5% | 0.80 |  -2.16% |     -0.674 |
+| ^GSPC  |  0.705 |   1.007 |   96.4% | 0.99 |  -1.26% |     -1.476 |
 | ^HSI   | -0.142 |  -0.208 |   36.5% | 0.16 |  -5.46% |     -0.624 |
-| ^IXIC  |  0.605 |   0.861 |   93.8% | 1.27 |  -3.18% |      0.048 |
+| ^IXIC  |  0.600 |   0.854 |   93.7% | 1.27 |  -3.21% |      0.043 |
 | ^N225  |  0.539 |   0.765 |   90.1% | 0.19 | +10.04% |      0.024 |
 | ^SSEC  |  0.028 |   0.040 |   52.7% | 0.10 |  -0.95% |     -0.596 |
 +--------+--------+---------+---------+------+---------+------------+
 
-  Note: US equity sessions, historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg 3.01%, latest 4.31%), SPY benchmark.
+  Note: US equity sessions, historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg 3.02%, latest 4.32%), SPY benchmark.
   Historical returns estimate equity performance with gross distributions,
   inferred funding and incomplete fees. Verify archive units before attribution.
   Beta, alpha and information ratio use paired closes against SPY.
@@ -25,10 +25,10 @@
   - Beta & Alpha: CAPM slope and annualized excess alpha vs. SPY
   - Info Ratio: Annualized active return vs. SPY / Tracking Error
 
-CAPM on 1634 matched returns from 2020-06-26 through 2026-12-28.
+CAPM on 1635 matched returns from 2020-06-26 through 2026-12-29.
 Annual portfolio alpha with approximate 95% Newey-West intervals (21 lags).
-SPY (adjusted ETF)   +4.82% [-2.82%, +12.46%]
-IVV (adjusted ETF)   +4.63% [-3.00%, +12.25%]
-VOO (adjusted ETF)   +4.58% [-3.05%, +12.21%]
-^GSPC (price index)  +6.20% [-1.45%, +13.85%]
+SPY (adjusted ETF)   +4.72% [-2.89%, +12.34%]
+IVV (adjusted ETF)   +4.54% [-3.06%, +12.14%]
+VOO (adjusted ETF)   +4.49% [-3.11%, +12.09%]
+^GSPC (price index)  +6.11% [-1.51%, +13.74%]
 All four intervals include zero.
