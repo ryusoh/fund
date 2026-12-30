@@ -71,10 +71,11 @@ before `make twrr-validate` in a fresh checkout.
 - A missing position, missing price, wrong session, invalid FX, unmatched
   sale above 0.01 share, stale checkpoint or mismatched report blocks the
   batch. Each USD regular close must agree with the corresponding ledger
-  mark within the larger of one cent and 0.1%. The last legacy quote file
-  is pinned by date and hash and disclosed without guessed timestamps.
-  The nightly `--live` check requires fresh per-symbol evidence even for
-  that date. Revalidate after rebase and rebuild if inputs changed.
+  mark within the larger of one cent and 0.1%. Every symbol requires a dated
+  regular close in `fund_data.sources.json`. Check the last completed
+  session at retrieval, the currency and the price. Reject future retrievals.
+  The nightly `--live` check also requires the latest completed session.
+  Revalidate after rebase and rebuild if inputs changed.
 - The independent FX snapshot records the oldest observation date, retrieval
   time and each currency's carry status. Reject observations older than four
   calendar days and do not roll a failed quote into a new snapshot.
@@ -84,11 +85,45 @@ before `make twrr-validate` in a fresh checkout.
   `venv/bin/python -m scripts.analysis.valuation_snapshot --pages` defers Pages on a mismatch in
   closing prices, performance, cached EPS or the analysis engine until
   analysis sync completes. Standalone FX does not change this dependency.
-- The portfolio maintainer reviews the manifest disclosures within 30 days
-  of the close. Keep unresolved archive units, inferred funding, missing
-  fees, off-session trades, estimated costs and unmatched fractional
-  residues open until reconciled to original statements and vendor records.
-  Never infer a missing lot at zero cost.
+
+### Financial exceptions
+
+The portfolio maintainer owns the exceptions in
+`data/output/financial_release.json`. [Release limits](../../scripts/portfolio/financial_quality.py)
+pin the reviewed trade prefix, cost differences, disposal quantities and
+archived evidence. The review date stays fixed across refreshes. Writes and
+live checks block overdue P1 exceptions using the later of UTC today and the
+ledger cutoff. Historical checks use the release cutoff.
+
+- **P1** requires broker lot allocations, contribution or reinvestment
+  records, and original share units or dated corporate action notices.
+- **P2** requires execution dates with exchange time zones and explicit
+  fees, including a reported zero.
+- **P3** requires fractional share quantities and cash in lieu for each
+  unmatched disposal.
+
+Keep identifying statements private. Reconcile the affected trades and splits
+to those records, then regenerate the anchor and reports. Update the limits
+only after reviewing the old and new values and evidence together. A smaller
+count alone cannot establish that the same trades were reviewed. Never advance
+the date automatically or book unknown costs as realized gains. The signed
+`costDifferenceUSD` measures the replay average less the recorded average,
+multiplied by the recorded share quantity. It does not measure investment loss.
+
+### Nominal closing history
+
+[Nominal history](../../scripts/portfolio/nominal_history.py) verifies the
+unadjusted Stock Analysis daily low, close and high over each exited holding
+window. Source URLs and bars in that order after the date are retained in
+`data/checkpoints/nominal_history.json`. The source field `c` is the close.
+Use `capture` with the checkpoints directory, a symbol-to-response-path map
+and the distribution frame to stage additional observations for review.
+Review the source identity and corporate actions before pinning the digest.
+Require a complete exchange calendar, a flat ending position, no intervening
+splits or payments, and every fill within one cent of the daily range.
+The verified window supersedes the vendor adjustment for ledger prices.
+A later purchase uses the subsequent feed. Rebuild the series offline and
+check trade cash, income and terminal value before accepting the revision.
 
 ### Revisions and restoration
 
@@ -160,7 +195,8 @@ This estimate assumes complete split-adjusted distributions and an
 aligned price history. A changed corporate action, incomplete distribution
 history or provider rebase requires reconciliation. Missing held-session
 prices fail the ledger except for explicitly delisted positions, where a
-prior mark is carried with a warning. An earned distribution without an
+prior mark is carried with a warning during diagnostics. The release gate
+requires observed quotes even for these positions and their sale dates. An earned distribution without an
 ex-date observation fails. There is no backward fill of an opening mark.
 
 **Archived units after an exit.** A provider can restate old bars after
