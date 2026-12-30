@@ -10,6 +10,76 @@ For current prices, scenario math, position sizing and verdicts, start with
 the private experiments in [scripts/analysis](../../scripts/analysis/).
 The module names below omit the common `valuation_` prefix and `.py` suffix.
 
+## Exit PE and terminal price ratchets
+
+**Mandatory for new exit P/E or terminal price experiments.** Start with
+`python3 -m scripts.analysis.valuation_ratchet`. Keep the current private
+valuation bank from the latest handoff including its complete `ledger.json`.
+Recover missing files before proceeding. Never initialize another ledger,
+reset the controls or treat a previously exposed issuer as independent.
+Use the separate EPS ratchet too for changes to FY3–5 EPS.
+
+Use a fresh private study folder. Register both targets in one submission
+if the experiment forecasts both. A price-only method has no exit multiple.
+Run registration before opening fresh outcomes. A standalone comparison,
+a partial sample or an old handoff without subsequent receipts does not
+qualify. Never put the bank, reports or real forecasts into Git.
+
+```sh
+python3 -m scripts.analysis.valuation_ratchet register --bank "$BANK" --study "$STUDY"
+python3 -m scripts.analysis.valuation_ratchet score --bank "$BANK" --study "$STUDY"
+python3 -m scripts.analysis.valuation_ratchet check --bank "$BANK" --study "$STUDY"
+```
+
+1. Freeze the rules, model revision, selection and availability clocks in
+   `design.md`. Put all fresh symbols and integer SEC CIKs in a JSON
+   object in `issuers.json`, including names later lost to gaps.
+   Verify identity changes and corporate actions against prior studies.
+2. Supply `independent.csv` with columns
+   `kind,id,symbol,sector,signal,target,weekly,spot,shadow`.
+   Use `pe` or `price`, IDs like `ABC-2018-12-5` and ISO dates.
+   Use the last close before December 15. Include all eligible fresh
+   decisions and any additional dated watchlist cases from the pinned
+   roster. Never duplicate a frozen decision.
+3. Compare five-calendar-year positive exit multiples against the trailing
+   weekly median, unchanged P/E and the walk-forward ensemble F. Set
+   `target` to the exit December observation. For FY5 prices set it to the
+   expected fiscal end. Use bounded EPS times weekly and unchanged P/E,
+   then independent recombination from the joint study. Audit the reference
+   inputs and clocks independently. Benchmark levels are positive.
+4. Issue `predictions.csv` with `kind,id,prediction` once per applicable
+   frozen and new case. The bank pins 896 multiple and 540 price outcomes.
+   Do not give any labels to the forecaster. Supply `operations.json` as in
+   [operational review](#operational-review), replacing the baseline key
+   `bounded` with `shadow`. Include a separately generated `rerun.csv`
+   before registration for the simplification route.
+5. After registration supply `outcomes.csv` with `kind,id,actual,date,gap`
+   for every new case only. Use positive multiple levels on the target
+   date or the first close after the relevant annual filing, before
+   dividends, even for loss exits. Otherwise leave actual and date empty
+   and explain the gap. Audit exclusions, filing accessions, eligibility,
+   calendar and split alignment before sealing. Retain the ledger with all
+   inputs. An identical replay is allowed. Changed settlement is rejected.
+
+`score` records results even on failure. `check` requires that recorded
+settlement and exits unsuccessfully unless every target qualifies for
+independent review. Report the receipt, both routes and coverage gaps
+even on failure. Recompute mean absolute log error on identical cases.
+Each target must beat weekly, spot and shadow on watchlist and fresh
+samples, pooled and equally weighted by issuer, and on historical external
+technology and other companies separately. Against each reference require
+at least 2% changes on 10 watchlist decisions across five issuers and
+20 fresh decisions across ten issuers. The original price panel has four
+watchlist issuers. Add genuine observations before claiming coverage.
+
+Alternatively require the automation and burden reductions below, the
+same coverage counting ties, at most 1% relative deterioration against
+shadow on watchlist and fresh samples and 2% on remaining comparisons.
+Intervals and omissions are diagnostics. Review other horizons separately.
+The tool cannot establish provenance, prevent outside exposure or certify
+that an omitted case was unavailable. A pass never changes a research
+reference or production valuation. Retain prior banks when versioning.
+
 ## EPS growth ratchet
 
 Run `python3 -m scripts.analysis.eps_ratchet` before designing a Year 3–5

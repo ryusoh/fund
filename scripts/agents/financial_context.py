@@ -26,7 +26,8 @@ DOMAINS = {
     ),
     "valuation": Domain(
         SPEC + "#22-core-formulas",
-        "Separate terminal price from reinvested dividends. Dated cash replaces market cash.",
+        "Separate terminal price from reinvested dividends. Dated cash replaces market cash. "
+        "Exit P/E and terminal price studies require python3 -m scripts.analysis.valuation_ratchet.",
         ("scenario_math", "burn_in", "js/pages/analysis/decision.js"),
         ("analysis_math_parity", "financial_examples"),
     ),
@@ -44,9 +45,17 @@ DOMAINS = {
     ),
     "research": Domain(
         RESEARCH + "#study-map",
-        "Keep forecast origins frozen. Exclude future evidence and require review for promotion.",
-        ("valuation_daily", "valuation_replay", "forecast_eval", "valuation_learning"),
-        ("valuation_replay", "valuation_pit_controls", "forecast_eval"),
+        "Freeze origins and exclude future evidence. Before exit P/E or terminal price trials run "
+        "python3 -m scripts.analysis.valuation_ratchet. Require register, score and check before "
+        "promotion review.",
+        (
+            "valuation_daily",
+            "valuation_replay",
+            "forecast_eval",
+            "valuation_learning",
+            "valuation_ratchet",
+        ),
+        ("valuation_replay", "valuation_pit_controls", "forecast_eval", "valuation_ratchet"),
     ),
     "accounting": Domain(
         "docs/data/twrr-data-pipeline.md",
@@ -106,6 +115,8 @@ def domains(path: str) -> set[str]:
         (
             "valuation_",
             "research_",
+            "exit_pe",
+            "joint_shadow",
             "forecast",
             "operating_",
             "annual_",

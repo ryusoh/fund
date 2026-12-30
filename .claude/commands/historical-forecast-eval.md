@@ -1,8 +1,17 @@
 ---
-description: Run or compare private, blinded historical operating forecast trials for thesis-update using the fixed filing panel.
+description: Run historical operating forecast trials or mandatory exit P/E and terminal price comparisons.
 ---
 
 # Historical operating forecast evaluation
+
+For exit P/E or terminal price experiments first run
+`python3 -m scripts.analysis.valuation_ratchet`. Follow the mandatory
+registration, scoring and check procedure in
+`docs/operations/valuation-research.md`. Use the latest private valuation
+bank with its ledger. Register all applicable targets together before
+opening outcomes. Report failed checks and missing coverage. Only a
+passing check permits promotion review. The operating trial steps below
+do not apply to standalone multiple or price comparisons.
 
 For Year 3–5 EPS growth experiments start with
 `python3 -m scripts.analysis.eps_ratchet` and the EPS growth ratchet in
