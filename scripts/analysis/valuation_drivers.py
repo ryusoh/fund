@@ -80,6 +80,38 @@ def _comparatives(gaap: Row) -> dict[tuple[str, str, str, str], set[float]]:
     return result
 
 
+def _capital(gaap: Row, end: str, filed: str, accession: str) -> Row:
+    """Same-accession USD balances for the private expansion comparison."""
+
+    def balance(tag: str) -> float | None:
+        values = {
+            sec._to_finite(x.get("val"))
+            for x in sec._concept_unit_entries(gaap, tag, ("USD",))
+            if (x.get("end"), x.get("filed"), x.get("accn")) == (end, filed, accession)
+            and not x.get("start")
+        }
+        if len(values) == 1:
+            return values.pop()
+        return None
+
+    out: Row = {}
+    assets = balance("Assets")
+    cash = balance("CashAndCashEquivalentsAtCarryingValue")
+    current = balance("LiabilitiesCurrent")
+    if assets is not None and cash is not None and current is not None:
+        out["investedCapital"] = (
+            assets
+            - current
+            - cash
+            + (balance("LongTermDebtCurrent") or 0)
+            + (balance("ShortTermBorrowings") or 0)
+        )
+    rpo = balance("RevenueRemainingPerformanceObligation")
+    if rpo is not None:
+        out["remainingPerformanceObligation"] = rpo
+    return out
+
+
 def statements(
     facts: Row,
     through: date,
@@ -146,6 +178,7 @@ def statements(
         )
         rows.append(
             dict(
+                **_capital(gaap, end, filed, accession),
                 comparativeMismatch=inconsistent,
                 start=start,
                 end=end,

@@ -58,6 +58,15 @@ def register(
         settings["baseRates"]["outcomeRule"] = rule
     if consensus:
         cfg["market"]["consensus"] = quote()[1]["market"]["consensus"]
+        cfg["market"]["consensus"]["fy0"]["epsAvg"] = 1.8
+        # Flat consensus at $1.80. The fixture earns $18 after tax on ten shares.
+        for year, row in zip(
+            proposal["underwriting"]["cases"]["base"]["years"][2:5],
+            proposal["path"][2:],
+            strict=True,
+        ):
+            year["cashOpex"] = 19
+            row.update(operatingMargin=0.27, netMargin=0.18, ocf=10)
     ref = anchors.prepare(cfg, settings, records or filings(), day)
     archive = root / ".agents/state/valuation_anchors"
     run = archive / "ABC" / str(day)

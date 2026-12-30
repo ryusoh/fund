@@ -69,7 +69,7 @@ def test_register_score_replay_and_close(study, capsys):
     bank, path = study
     args = ["--bank", str(bank), "--study", str(path)]
     gate.main([])
-    assert json.loads(capsys.readouterr().out)["version"] == 3
+    assert json.loads(capsys.readouterr().out)["version"] == 4
     with pytest.raises(SystemExit):
         gate.main(["register"])
     with pytest.raises(FileNotFoundError):
@@ -80,7 +80,7 @@ def test_register_score_replay_and_close(study, capsys):
         gate.run("register", bank, path)
     gate.main(["score", *args])
     report = json.loads(capsys.readouterr().out)
-    assert len(report["tests"]) == 10 and all(report["tests"].values())
+    assert len(report["tests"]) == 8 and all(report["tests"].values())
     assert report["panels"]["tracked"]["bounded"]["decisions"] == 10
     assert report["min_leave"] == 20 and report["tracked_interval"] == [20, 20]
     assert gate.run("score", bank, path) == report
@@ -184,7 +184,7 @@ def test_simpler_noninferiority(study, prediction, eligible):
     report = gate.run("score", bank, path)
     assert report["routes"] == dict(accuracy=False, simplification=eligible)
     assert (report["decision"] == "eligible for independent review") is eligible
-    assert report["version"] == 3 and not report["tests"]["material"]
+    assert report["version"] == 4 and not report["tests"]["material"]
     assert gate.run("score", bank, path) == report
 
 
@@ -247,5 +247,26 @@ def test_issuer_uncertainty_and_missing_horizons(study):
     )
     assert result["safety"]["tracked"]["pooled_slack"] > 0
     assert result["safety"]["tracked"]["lower_slack"] < 0
-    assert not result["operational_tests"]["accuracy_budget"]
+    assert result["operational_tests"]["accuracy_budget"]
+    assert not result["diagnostics"]["lower_budget_bound"]
     assert not result["operational_tests"]["independent_horizons"]
+
+
+def test_v4_diagnostics_do_not_veto_and_v3_replay(study):
+    bank, path = study
+    data = gate.run("register", bank, path)
+    panels = gate._settle(bank, path, gate._register(bank, path, False)[0])
+    for r in panels["tracked"]:
+        r["candidate"] = 135 if r["symbol"] == "S1" else 98
+        r["cap30"] = 100
+    result = gate._review(panels, gate.verdict(panels), data["operations"])
+    assert result["routes"]["accuracy"]
+    assert not result["diagnostics"]["robust_to_any_one_removal"]
+    assert not result["diagnostics"]["lower_95_positive"]
+    assert not gate._review(panels, gate.verdict(panels), data["operations"], 3)["routes"][
+        "accuracy"
+    ]
+    receipt = bank / "receipts" / (data["predictions"] + ".json")
+    del data["version"]
+    receipt.write_text(json.dumps(data))
+    assert gate.run("score", bank, path)["version"] == 3

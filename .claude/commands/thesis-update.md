@@ -332,7 +332,7 @@ multiples. Report the prior, independent, reviewed and proposed live values,
 the drivers of disagreement and any unmatched horizons. Report the result
 even when the best-supported decision is to leave the model unchanged.
 
-**Consensus-first base EPS for fiscal years 1 and 2 in every review.**
+**Consensus-first base EPS for fiscal years 1–5 in every review.**
 Keep the analyst blind through registration. Then use `epsPolicy` and
 `epsComparison` from `valuation_anchors` and the two-year EPS procedure in
 the research guide. Start the reviewed base case at each `defaultEps`.
@@ -345,9 +345,15 @@ requires separate dated `persistence` evidence. Record each `unavailable`
 gap even when accepting the fallback. Report the fiscal end, provider,
 clock, count, basis, consensus, mechanical, blind and reviewed diluted
 EPS, signed dollars per share and relative gap. Never substitute growth
-or compare normalized EPS directly with GAAP. Keep guidance diagnostic,
-years 3–5 driver-based and bull and bear independent. Preserve the
-private archive for automatic first-filing scoring.
+or compare normalized EPS directly with GAAP. Use bounded consensus
+for the reviewed FY3–5 base when both reconciled benchmarks are positive
+and share one vintage and provider. Compound FY2/FY1 growth clipped to
+−15% through +30% from the frozen FY2 benchmark. Report `epsGrowth.gap`
+and retain the operating plan when the pair is unavailable. Resolve
+`epsTarget.N` through dated operating evidence or hold the review. Keep
+fundamental overrides, guidance and calibrated `growthComparison` ranges
+in shadow. Preserve independent bull and bear plans and the private
+archive for first-filing scoring.
 
 **Required exit P/E table in every final answer, including gap and offline
 reviews.** After freezing, run the targeted verifier below. Repeat after sync
@@ -520,7 +526,7 @@ Present:
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
    (read its pinned inputs after registration) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
-   Years 3–5 fade). **Anti-anchoring on probabilities:** derive `prob` from an
+   Years 3–5 bounded path). **Anti-anchoring on probabilities:** derive `prob` from an
    outside-view base rate (business durability, balance-sheet/cycle volatility,
    customer/governance/geopolitical tail risk) _before_ inspecting price or Kelly
    outputs — never inherit `20/55/25` by default. Price `prob` as the **union

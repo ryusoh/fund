@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_shadow, parameter_scores, scenario_research
+from scripts.analysis import eps_growth, eps_shadow, parameter_scores, scenario_research
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.operating_parameters import (
@@ -257,9 +257,11 @@ def prepare(
             or not eps_shadow.reconciles(bridge, bridge["adjustment"])
         ):
             raise ValueError("invalid normalized EPS reconciliation")
+    quotes = eps_shadow.benchmarks(symbol, market, consensus, settings, today)
     return dict(
+        epsGrowth=eps_growth.policy(quotes, _window(statements, today)[::-1]),
         scenarioControls=scenario_research.controls(config, settings, today),
-        epsBenchmarks=eps_shadow.benchmarks(symbol, market, consensus, settings, today),
+        epsBenchmarks=quotes,
         symbol=symbol,
         observed=today.isoformat(),
         ends=ends,
@@ -425,6 +427,7 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         paths=dict(reference["paths"], agent=path),
         snapshot=snapshot,
         epsComparison=comparisons,
+        growthComparison=eps_growth.comparisons(reference, path),
         epsPolicy=eps_shadow.base_plan(reference, path, comparisons),
         values=dict(reference["values"], agent=agent),
         requiresEvidence=gaps,
@@ -574,6 +577,11 @@ def outlook_gaps(evidence: Row, symbol: str, today: date) -> list[str]:
 def review(record: Row, evidence: Row, today: date) -> list[str]:
     """Require a dated, attributable explanation for each individual departure."""
     unresolved = list(record.get("scenarioResearch", {}).get("holds", []))
+    unresolved.extend(
+        f"epsTarget.{r['horizon']}"
+        for r in record["epsPolicy"][2:]
+        if r["source"] == "bounded" and r["requiredOverride"]
+    )
     residuals = {
         f"parameters.{name}": row["residual"]
         for name, row in parameter_bridge(record).items()
@@ -637,6 +645,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             visible = {"periods": {}, "error": "public quote unavailable"}
         annual = public_annual(archive, symbol, settings["ends"], today)
         reference = prepare(config, settings, statements, today, export, visible, annual)
+        reference["epsResiduals"] = eps_shadow.residuals(archive, symbol, today)
         reference["calibration"] = score_archive(archive, issuers, today)
         freeze(ref, reference)
         return {"prepared": symbol}
@@ -650,7 +659,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         freeze(forecast, result)
         return result
     original = _read(forecast)
-    if "epsPolicy" not in original:
+    if "epsPolicy" not in original or "epsGrowth" not in original:
         raise ValueError("legacy forecast lacks EPS policy, prepare a new blind registration")
     if args.action == "parameters":
         if "underwriting" not in original:
@@ -663,7 +672,10 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         # Standalone fixtures can keep their authored sections in the ticker itself.
         config = compose(ticker, dict(frozen, model=config["model"], scenarios=config["scenarios"]))
     current = audit(_read(ref), config, _read(Path(args.input)))
-    if any(original.get(k) != current[k] for k in ("epsBenchmarks", "history", "observed")):
+    if any(
+        original.get(k) != current.get(k)
+        for k in ("epsBenchmarks", "epsGrowth", "epsResiduals", "ends", "history", "observed")
+    ):
         raise ValueError("changed EPS registration")
     if ("underwriting" in original) != ("underwriting" in current):
         raise ValueError("inconsistent registration")
@@ -678,6 +690,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             caseEvidence={
                 k: v for k, v in current["requiresEvidence"].items() if k.startswith("case.")
             },
+            growthComparison=current["growthComparison"],
             epsComparison=current["epsComparison"],
             epsPolicy=current["epsPolicy"],
         )
