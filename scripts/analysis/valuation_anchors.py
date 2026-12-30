@@ -8,6 +8,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
+from scripts.analysis import eps_shadow
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.operating_parameters import matched_exit, parameter_bridge
@@ -239,7 +240,18 @@ def prepare(
         if number(base.get("cashMargin"))
         else None
     )
+    for end, bridge in settings.get("epsToGaap", {}).items():
+        if (
+            end not in ends[:2]
+            or not isinstance(bridge, dict)
+            or not _source_ok(bridge, today)
+            or not _text(bridge.get("reason"), 6)
+            or not number(bridge.get("adjustment"))
+            or not eps_shadow.reconciles(bridge, bridge["adjustment"])
+        ):
+            raise ValueError("invalid normalized EPS reconciliation")
     return dict(
+        epsBenchmarks=eps_shadow.benchmarks(symbol, market, consensus, settings, today),
         symbol=symbol,
         observed=today.isoformat(),
         ends=ends,
@@ -395,6 +407,7 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         reference,
         paths=dict(reference["paths"], agent=path),
         snapshot=snapshot,
+        epsComparison=eps_shadow.compare(reference, path, gaps),
         values=dict(reference["values"], agent=agent),
         requiresEvidence=gaps,
     )
@@ -570,6 +583,10 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
         if (
             not _source_ok(item, today)
             or not _text(item.get("reason"), 6)
+            or (
+                key.startswith("epsBenchmark.")
+                and not eps_shadow.justified(item, record["requiresEvidence"][key])
+            )
             or (key in residuals and item.get("residual") != residuals[key])
         ):
             unresolved.append(key)
@@ -585,7 +602,11 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     if args.action == "rank":
         return {"questions": challenge.brief(_read(Path(args.input))["underwriting"])}
     if args.action == "score":
-        return score_archive(archive, _read(Path(args.drivers))["issuers"], today, by_agent=True)
+        issuers = _read(Path(args.drivers))["issuers"]
+        return dict(
+            score_archive(archive, issuers, today, by_agent=True),
+            epsShadow=eps_shadow.advance(archive, issuers, today),
+        )
     if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):
         raise ValueError("supply a listed ticker")
     symbol = args.symbol
@@ -637,6 +658,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             marketChanged=market_changed,
             independent=parameter_bridge(original),
             reviewed=parameter_bridge(current),
+            epsComparison=current["epsComparison"],
         )
     evidence = _read(Path(args.evidence))
     if (
@@ -651,7 +673,11 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     freeze(
         run / "review.json", dict(original=original["values"], reviewed=current, evidence=evidence)
     )
-    return {"reviewed": symbol, "values": current["values"]}
+    return {
+        "reviewed": symbol,
+        "values": current["values"],
+        "epsComparison": current["epsComparison"],
+    }
 
 
 def main() -> None:

@@ -337,6 +337,8 @@ def test_review(tmp_path, monkeypatch, capsys):
     current = a.audit(ref, cfg, proposal)
     current["requiresEvidence"]["revision"] = "change since blind registration"
     evidence = dict.fromkeys(current["requiresEvidence"], plan()["evidence"]["rates"])
+    for key in ("epsBenchmark.1", "epsBenchmark.2"):
+        evidence[key] = dict(evidence[key], unavailable=current["requiresEvidence"][key])
     c = controls()
     pre_edit = deepcopy(cfg)
     pre_edit["scenarios"][0]["valuation"]["exitPe"] = 15
