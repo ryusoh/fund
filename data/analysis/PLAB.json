@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-30T01:58:29.754382+00:00",
+        "asOf": "2026-12-30T02:48:52.538356+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -34,14 +34,14 @@
     },
     "market": {
         "price": 19.72,
-        "eps": 2.09,
-        "forwardEps": 1.73,
-        "pe": 9.4354,
-        "forwardPe": 11.3988,
+        "eps": 2.84,
+        "forwardEps": 2.0767,
+        "pe": 6.9437,
+        "forwardPe": 9.496,
         "beta": 1.415,
         "marketCap": 1158705536.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-30T01:58:05.966074+00:00",
+        "marketDataUpdatedAt": "2026-12-30T02:48:29.332842+00:00",
         "dividendYield": 0.0,
         "enterpriseValue": 1006173568.0,
         "ebitda": 270035008.0,
@@ -94,7 +94,7 @@
                 "median": 28.0,
                 "high": 29.0
             },
-            "asOf": "2026-12-30T01:58:06.142655+00:00"
+            "asOf": "2026-12-30T02:48:29.461975+00:00"
         },
         "pegRatio": 0.51,
         "fiftyDayAverage": 25.2114,
@@ -152,7 +152,7 @@
         }
     },
     "risk": {
-        "volatility": null,
+        "volatility": 0.7541,
         "estimateSource": null,
         "correlations": null
     },
@@ -432,18 +432,18 @@
         "expectedMultiple": 1.7696,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": null,
-            "scaledKelly": null
+            "fullKelly": 0.1262,
+            "scaledKelly": 0.0442
         },
         "fundamental": {
             "fair": 25.47,
             "cagr": 0.120916,
-            "kelly": null
+            "kelly": 0.044173
         },
         "marketAdjusted": {
             "fair": 25.47,
             "cagr": 0.120916,
-            "kelly": null
+            "kelly": 0.040289
         },
         "rateSensitivity": {
             "asOf": "2026-12-30",
@@ -496,7 +496,7 @@
             "ratesOnly": {
                 "fair": 25.47,
                 "cagr": 0.120916,
-                "kelly": null
+                "kelly": 0.040289
             },
             "auto": {
                 "alerts": {
@@ -1047,39 +1047,38 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-30T01:58:06.142655+00:00",
+        "observedAt": "2026-12-30T02:48:29.461975+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-30T01:58:06.142655+00:00",
-            "averageVolume": "2026-12-30T01:58:06.142655+00:00",
-            "beta": "2026-12-30T01:58:06.142655+00:00",
-            "consensus": "2026-12-30T01:58:06.142655+00:00",
-            "currency": "2026-12-30T01:58:06.142655+00:00",
-            "dividendYield": "2026-12-30T01:58:06.142655+00:00",
-            "ebitda": "2026-12-30T01:58:06.142655+00:00",
-            "enterpriseValue": "2026-12-30T01:58:06.142655+00:00",
-            "eps": "2026-12-30T01:58:06.142655+00:00",
-            "fiftyDayAverage": "2026-12-30T01:58:06.142655+00:00",
-            "fiftyTwoWeekHigh": "2026-12-30T01:58:06.142655+00:00",
-            "fiftyTwoWeekLow": "2026-12-30T01:58:06.142655+00:00",
-            "forwardEps": "2026-12-30T01:58:06.142655+00:00",
-            "forwardPe": "2026-12-30T01:58:06.142655+00:00",
-            "marketCap": "2026-12-30T01:58:06.142655+00:00",
-            "pe": "2026-12-30T01:58:06.142655+00:00",
-            "pegRatio": "2026-12-30T01:58:06.142655+00:00",
-            "price": "2026-12-30T01:58:06.142655+00:00",
-            "twoHundredDayAverage": "2026-12-30T01:58:06.142655+00:00",
+            "averageDailyVolume10Day": "2026-12-30T02:48:29.461975+00:00",
+            "averageVolume": "2026-12-30T02:48:29.461975+00:00",
+            "beta": "2026-12-30T02:48:29.461975+00:00",
+            "consensus": "2026-12-30T02:48:29.461975+00:00",
+            "currency": "2026-12-30T02:48:29.461975+00:00",
+            "dividendYield": "2026-12-30T02:48:29.461975+00:00",
+            "ebitda": "2026-12-30T02:48:29.461975+00:00",
+            "enterpriseValue": "2026-12-30T02:48:29.461975+00:00",
+            "eps": "2026-12-30T02:48:29.461975+00:00",
+            "fiftyDayAverage": "2026-12-30T02:48:29.461975+00:00",
+            "fiftyTwoWeekHigh": "2026-12-30T02:48:29.461975+00:00",
+            "fiftyTwoWeekLow": "2026-12-30T02:48:29.461975+00:00",
+            "forwardEps": "2026-12-30T02:48:29.461975+00:00",
+            "forwardPe": "2026-12-30T02:48:29.461975+00:00",
+            "marketCap": "2026-12-30T02:48:29.461975+00:00",
+            "pe": "2026-12-30T02:48:29.461975+00:00",
+            "pegRatio": "2026-12-30T02:48:29.461975+00:00",
+            "price": "2026-12-30T02:48:29.461975+00:00",
+            "twoHundredDayAverage": "2026-12-30T02:48:29.461975+00:00",
             "quote": "2026-12-29T21:00:00+00:00",
             "volatility": "2026-12-29",
-            "fcfPerShare": "2026-12-30T01:58:06.142655+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-30T01:58:06.142655+00:00",
-            "fcfConversion": "2026-12-30T01:58:06.142655+00:00",
-            "netShareChange3y": "2026-12-30T01:58:06.142655+00:00",
-            "fundamentalStability": "2026-12-30T01:58:06.142655+00:00",
-            "historicalMultiples": "2026-12-30T01:58:06.142655+00:00",
-            "insiderActivity": "2026-12-30T01:58:06.142655+00:00"
+            "fcfPerShare": "2026-12-30T02:48:29.461975+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-30T02:48:29.461975+00:00",
+            "fcfConversion": "2026-12-30T02:48:29.461975+00:00",
+            "netShareChange3y": "2026-12-30T02:48:29.461975+00:00",
+            "fundamentalStability": "2026-12-30T02:48:29.461975+00:00",
+            "historicalMultiples": "2026-12-30T02:48:29.461975+00:00",
+            "insiderActivity": "2026-12-30T02:48:29.461975+00:00"
         },
         "issues": [
-            "volatility unavailable",
             "review new corporate filing",
             "forecasts need review (0 unscorable, 8 unsigned)",
             "unclassified scenario fields",
@@ -1090,7 +1089,8 @@
             "verify consensus fiscal year and earnings basis"
         ],
         "valuationUntil": "2026-12-30T22:00:00+00:00",
-        "sizingUntil": null,
+        "sizingUntil": "2026-12-30T22:00:00+00:00",
+        "volatilityMethod": "annual",
         "manualReview": [
             "model.preferences.horizon",
             "model.preferences.benchmark",
@@ -1148,7 +1148,7 @@
             }
         },
         "eps": {
-            "reported": 2.09,
+            "reported": 2.84,
             "base": 1.75,
             "asOf": "2026-12-28",
             "status": "review"
