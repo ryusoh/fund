@@ -273,6 +273,51 @@ Keep original submissions and omissions. Compare paired forecasts to
 weekly and reconstruction separately. Archived decisions remain distinct.
 Do not promote from a historical reconstruction alone.
 
+## Joint EPS and exit P/E shadow forecasts
+
+Run `venv/bin/python -m scripts.analysis.joint_shadow library.json signals.json`
+on private data. Both inputs are arrays. Store the JSON output before
+opening outcomes. This tool only issues price forecasts.
+
+Supply `symbol`, `sector`, `close`, `price`, `filed`, `end`, `accession`,
+`eps`, `count`, `weekly`, `account`, `sales`, `epsGrowth`, `quality` and
+`lastBreak` as in the exit multiple study, plus the filing `form`.
+Use fractional growth and return inputs or null. Use the same share basis
+for all inputs including predecessor securities. Verify splits, currency,
+depositary ratios, fiscal calendars and source availability upstream.
+Use an empty string for no known discontinuity.
+
+- Library rows must belong to `panel` named `cohort` and use the last
+  trading close before December 15. Include unprofitable years. Only
+  earlier settled positive EPS pairs without an intervening break qualify.
+- Each signal needs a unique `id`, a fiscal horizon `h` of 2–5, quote date
+  `quote`, positive same-vintage estimates `e1` and `e2` for `fy1` and
+  `fy2` end dates, minimum analyst count `n` and previous annual
+  `previousEnd`, `previousFiling`, reported `annual0` and comparable
+  provider `provider0`. Keep thin coverage separate. Multiplying the
+  bounded path by the prior reported/provider ratio approximates the
+  accounting bridge. The ratio can change sharply.
+
+Match peer duration to the nearest whole year from the decision to FY2
+plus one year per later fiscal period. Record this as `peerYears`.
+Choose at most 40 different prior issuers by starting log P/E, log premium
+to weekly, growth, operating return and sector. Use each issuer's closest
+vintage, excluding the subject. For each pair, blend bounded EPS with the
+subject's trailing EPS grown by that peer's historical factor. Blend weekly
+P/E with that multiple scaled by the peer's exit P/E relative to its starting
+weekly median. Both blends use equal log weights. The paired median of the
+products and the median of all cross-products isolate the effect of keeping
+earnings and valuation changes together. Report their 10th and 90th
+percentiles separately. They are empirical scenarios without a coverage
+guarantee. Fewer than 20 peers yields weekly fallback and no bands.
+
+The response variant adjusts weekly P/E for the gap between implied EPS
+growth and peer growth using a bounded slope. Compare all variants with
+bounded EPS times weekly, unchanged spot and matching discretionary exits.
+Score terminal prices before dividends on the same dates, including losses.
+Separate price accuracy from multiple accuracy, keep missing outcomes
+visible and never count reconstructed judgment as archived decisions.
+
 ## Exit P/E since IPO
 
 After freezing the forecast, run `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`.
