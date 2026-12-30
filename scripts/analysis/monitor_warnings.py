@@ -29,6 +29,7 @@ def route(alert: Row) -> str:
         return "MONITOR"
     if family in {
         "INPUT_REVIEW",
+        "RESEARCH",
         "REFERENCE",
         "STALE_MARK",
         "EDGAR_OUTAGE",

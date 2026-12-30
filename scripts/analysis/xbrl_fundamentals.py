@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import re
 import statistics
 import sys
 from datetime import date, timedelta
@@ -23,6 +24,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.kelly_math import is_finite_number
+from scripts.analysis.research_conditions import CashPeriod
 from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
 from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
 
@@ -961,7 +964,85 @@ def extract_lookthrough(
     }
 
 
-def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> dict[str, Any] | None:
+CASH_TAGS = {
+    "ocf": OCF_CONCEPTS[0],
+    "ppe": CAPEX_CONCEPTS[0],
+    "withholding": "PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+}
+
+
+def cash_facts(period_def: CashPeriod, facts: dict[str, Any], today: date) -> dict[str, Any]:
+    """Use only USD flows from the same fiscal YTD period and SEC accession."""
+    cik, start, end, _ = period_def
+    if str(facts.get("cik")) != str(cik):
+        return {}
+    base: dict[str, Any] = dict(cik=cik, yearEnd=end, annual=False)
+    groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    blocks = facts.get("facts")
+    gaap = blocks.get("us-gaap") if isinstance(blocks, dict) else None
+    if not isinstance(gaap, dict) or not gaap:
+        return {}
+    for key, tag in CASH_TAGS.items():
+        for row in _concept_unit_entries(gaap, tag, ("USD",)):
+            filed, period = _parse_iso_day(row.get("filed")), _parse_iso_day(row.get("end"))
+            form = row.get("form")
+            if not (
+                row.get("start") == start
+                and filed
+                and period
+                and str(filed) == row["filed"]
+                and str(period) == row["end"]
+                and start < str(period) <= end
+                and period <= filed <= today
+                and form in ("10-Q", "10-K", "10-K/A", "10-Q/A")
+            ):
+                continue
+            group = groups.setdefault((str(period), str(filed), str(row.get("accn")), form), {})
+            value = row.get("val")
+            if not is_finite_number(value) or abs(value) > 2**53 or (key != "ocf" and value < 0):
+                value = None
+            group[key] = value if group.get(key, value) == value else None
+    if not groups:
+        return base
+    period_end, stamp, accession, form = latest = max(groups)
+    if (
+        not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession)
+        or sum(k[:2] == latest[:2] for k in groups) != 1
+    ):
+        return {}
+    values = groups[latest]
+    base.update(
+        start=start,
+        end=period_end,
+        filed=stamp,
+        accession=accession,
+        annual=form in ("10-K", "10-K/A") and period_end == end,
+        form=form,
+        **values,
+    )
+    for metric in ("fcf", "ownerFcf"):
+        if (amount := research_flow(values, metric)) is not None:
+            base[metric] = amount
+    return base
+
+
+def research_flow(data: dict[str, Any], metric: str) -> float | None:
+    ocf, ppe = data.get("ocf"), data.get("ppe")
+    tax = data.get("withholding") if metric == "ownerFcf" else 0
+    if (
+        is_finite_number(ocf)
+        and is_finite_number(ppe)
+        and ppe >= 0
+        and is_finite_number(tax)
+        and tax >= 0
+    ):
+        return ocf - ppe - tax
+    return None
+
+
+def fetch_xbrl_fundamentals(
+    ticker: str, *, workspace: Path | None = None, research_periods: list[CashPeriod] | None = None
+) -> dict[str, Any] | None:
     """Fail-open SEC EDGAR XBRL fundamentals bundle for one ticker."""
     sym = ticker.strip().upper()
     if not sym or sym in EDGAR_SKIP_TICKERS:
@@ -988,6 +1069,12 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
             companyfacts, symbol=sym, through=date.today(), split_events=splits
         )
     from scripts.analysis.valuation_drivers import statements
+
+    if research_periods:
+        annuals["researchCash"] = {
+            period.end: cash_facts(period, companyfacts, date.today())
+            for period in research_periods
+        }
 
     annuals["firstFilings"] = (
         statements(companyfacts, date.today(), splits) if sym not in ADS_RATIOS else []

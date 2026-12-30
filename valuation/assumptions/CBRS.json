@@ -3,6 +3,14 @@
     "name": "Cerebras Systems",
     "model": {
         "version": "1.0.0",
+        "researchMonitor": {
+            "predictions": {
+                "cbrs-ye2026-250mw-delivery": "2026 capacity delivered",
+                "cbrs-fy27-conversion": "FY27 conversion",
+                "cbrs-durable-cash": "durable cash generation"
+            },
+            "reviews": ["financing", "customer acceptance", "deployment costs"]
+        },
         "engine": {
             "type": "fermat-pascal-kelly",
             "useMonteCarlo": false,

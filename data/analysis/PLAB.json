@@ -9,6 +9,29 @@
     },
     "model": {
         "version": "1.0.0",
+        "researchMonitor": {
+            "predictions": {
+                "plab-q1fy27-outside-jv": "Q1 cash outside JVs",
+                "plab-fy27-capex-range": "FY27 capex range",
+                "plab-fy27-ocf-exceeds-capex": "FY27 consolidated FCF positive"
+            },
+            "reviews": [
+                "capacity utilization",
+                "parent cash after investment",
+                "JV distributions",
+                "independent underwriting"
+            ],
+            "cik": 810136,
+            "cashPeriods": [
+                {
+                    "start": "2026-11-01",
+                    "end": "2027-10-31",
+                    "metrics": {
+                        "fcf": "plab-fy27-ocf-exceeds-capex"
+                    }
+                }
+            ]
+        },
         "engine": {
             "type": "fermat-pascal-kelly",
             "useMonteCarlo": false,
