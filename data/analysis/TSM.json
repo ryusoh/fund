@@ -3,7 +3,7 @@
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-30T08:22:21.325215+00:00",
+        "asOf": "2026-12-30T09:58:10.810796+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -32,7 +32,7 @@
     },
     "market": {
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-30T08:21:14.988434+00:00",
+        "marketDataUpdatedAt": "2026-12-30T09:57:04.678176+00:00",
         "price": 342.59,
         "eps": 15.43,
         "forwardEps": 23.4245,
@@ -94,7 +94,7 @@
                 "median": 560.0,
                 "high": 1000.0
             },
-            "asOf": "2026-12-30T08:21:15.403716+00:00"
+            "asOf": "2026-12-30T09:57:04.914031+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-30",
@@ -128,7 +128,7 @@
         "evToEbitda": 15.4979
     },
     "risk": {
-        "volatility": 0.4748,
+        "volatility": 0.4749,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -261,18 +261,18 @@
         "expectedMultiple": 1.6661,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2645,
-            "scaledKelly": 0.0926
+            "fullKelly": 0.2644,
+            "scaledKelly": 0.0925
         },
         "fundamental": {
             "fair": 416.61,
             "cagr": 0.107492,
-            "kelly": 0.092579
+            "kelly": 0.092541
         },
         "marketAdjusted": {
             "fair": 426.34,
             "cagr": 0.112618,
-            "kelly": 0.094751
+            "kelly": 0.094712
         },
         "rateSensitivity": {
             "asOf": "2026-12-30",
@@ -325,7 +325,7 @@
             "ratesOnly": {
                 "fair": 416.61,
                 "cagr": 0.107492,
-                "kelly": 0.083388
+                "kelly": 0.083353
             },
             "auto": {
                 "alerts": {
@@ -763,31 +763,31 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-30T08:21:15.403716+00:00",
+        "observedAt": "2026-12-30T09:57:04.914031+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-30T08:21:15.403716+00:00",
-            "averageVolume": "2026-12-30T08:21:15.403716+00:00",
-            "beta": "2026-12-30T08:21:15.403716+00:00",
-            "consensus": "2026-12-30T08:21:15.403716+00:00",
-            "currency": "2026-12-30T08:21:15.403716+00:00",
-            "dividendYield": "2026-12-30T08:21:15.403716+00:00",
-            "eps": "2026-12-30T08:21:15.403716+00:00",
-            "fiftyDayAverage": "2026-12-30T08:21:15.403716+00:00",
-            "fiftyTwoWeekHigh": "2026-12-30T08:21:15.403716+00:00",
-            "fiftyTwoWeekLow": "2026-12-30T08:21:15.403716+00:00",
-            "forwardEps": "2026-12-30T08:21:15.403716+00:00",
-            "forwardPe": "2026-12-30T08:21:15.403716+00:00",
-            "marketCap": "2026-12-30T08:21:15.403716+00:00",
-            "pe": "2026-12-30T08:21:15.403716+00:00",
-            "pegRatio": "2026-12-30T08:21:15.403716+00:00",
-            "price": "2026-12-30T08:21:15.403716+00:00",
-            "twoHundredDayAverage": "2026-12-30T08:21:15.403716+00:00",
+            "averageDailyVolume10Day": "2026-12-30T09:57:04.914031+00:00",
+            "averageVolume": "2026-12-30T09:57:04.914031+00:00",
+            "beta": "2026-12-30T09:57:04.914031+00:00",
+            "consensus": "2026-12-30T09:57:04.914031+00:00",
+            "currency": "2026-12-30T09:57:04.914031+00:00",
+            "dividendYield": "2026-12-30T09:57:04.914031+00:00",
+            "eps": "2026-12-30T09:57:04.914031+00:00",
+            "fiftyDayAverage": "2026-12-30T09:57:04.914031+00:00",
+            "fiftyTwoWeekHigh": "2026-12-30T09:57:04.914031+00:00",
+            "fiftyTwoWeekLow": "2026-12-30T09:57:04.914031+00:00",
+            "forwardEps": "2026-12-30T09:57:04.914031+00:00",
+            "forwardPe": "2026-12-30T09:57:04.914031+00:00",
+            "marketCap": "2026-12-30T09:57:04.914031+00:00",
+            "pe": "2026-12-30T09:57:04.914031+00:00",
+            "pegRatio": "2026-12-30T09:57:04.914031+00:00",
+            "price": "2026-12-30T09:57:04.914031+00:00",
+            "twoHundredDayAverage": "2026-12-30T09:57:04.914031+00:00",
             "quote": "2026-12-29T21:00:02+00:00",
             "volatility": "2026-12-29",
-            "insiderActivity": "2026-12-30T08:21:15.403716+00:00",
-            "ebitda": "2026-12-30T08:21:15.403716+00:00",
-            "enterpriseFx": "2026-12-30T08:21:15.403716+00:00",
-            "enterpriseValue": "2026-12-30T08:21:15.403716+00:00"
+            "insiderActivity": "2026-12-30T09:57:04.914031+00:00",
+            "ebitda": "2026-12-30T09:57:04.914031+00:00",
+            "enterpriseFx": "2026-12-30T09:57:04.914031+00:00",
+            "enterpriseValue": "2026-12-30T09:57:04.914031+00:00"
         },
         "issues": [
             "forecasts need review (0 unscorable, 9 unsigned)",
