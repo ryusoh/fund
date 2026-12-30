@@ -12,7 +12,7 @@ from scripts.analysis import parameter_scores as scores
 from scripts.analysis import valuation_anchors as anchors
 from scripts.analysis import valuation_drivers
 from scripts.analysis.valuation_scorecard import freeze
-from tests.python.test_eps_shadow import DRIVER, SOURCE, statements
+from tests.python.test_eps_shadow import DRIVER, PERSISTENCE, SOURCE, statements
 from tests.python.test_eps_shadow import setup_case as quote
 from tests.python.test_operating_parameters import DAY, setup_case
 from tests.python.test_valuation_anchors import case_evidence, outlook
@@ -88,14 +88,17 @@ def register(
     evidence.update(case_evidence(current), revision=note, outlook=dict(outlook(), asOf=str(day)))
     for key in ("epsBenchmark.1", "epsBenchmark.2"):
         gap = current["requiresEvidence"][key]
+        delta = current["epsPolicy"][int(key[-1]) - 1]["requiredOverride"]
+        evidence[key] = dict(
+            SOURCE,
+            override=delta,
+            drivers=[dict(DRIVER, change=delta / 0.1)],
+            falsifier="Shipments below two million units",
+        )
         if isinstance(gap, str):
-            evidence[key] = dict(note, unavailable=gap)
-        else:
-            evidence[key] = dict(
-                SOURCE,
-                drivers=[dict(DRIVER, change=gap / 0.1)],
-                falsifier="Shipments below two million units",
-            )
+            evidence[key]["unavailable"] = gap
+        if key == "epsBenchmark.2":
+            evidence[key]["persistence"] = PERSISTENCE
     for k, row in anchors.parameter_bridge(current).items():
         evidence[f"parameters.{k}"] = dict(plan["evidence"]["service"], residual=row["residual"])
     freeze(args.evidence, evidence)

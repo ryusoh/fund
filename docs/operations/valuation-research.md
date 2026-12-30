@@ -1329,6 +1329,24 @@ when earnings are negative. The signed difference is analyst minus
 benchmark in USD per share. Divide by the absolute benchmark for the
 relative gap, leaving it undefined at zero.
 
+After registration, use `epsPolicy` to start the reviewed **base** forecast.
+For each of years 1 and 2, `defaultEps` equals eligible consensus. If
+comparison is unavailable, use the frozen historical estimate for that
+year (projected revenue times historical net margin divided by projected
+shares). Check `defaultMinusMechanical` and the implied net margin at the
+proposed sales and share count. Rebuild the operating drivers or explicitly
+justify a different forecast. A matching base path needs no override.
+`defaultModelEps` separately includes the accounting bridge. Do not use
+that bridge to close a forecasting gap. Leave years 3–5 and the other cases
+driven by their operating plans. Retain the blind forecast unchanged.
+
+The review checks the actual base operating path. Its signed difference
+from the default is `requiredOverride`. A nonzero difference blocks the
+review until supported. Reconcile the reviewed plan to each proposed
+live growth parameter through the existing case worksheet. Publication
+remains a separate decision. A rolling growth curve need not reproduce
+each fiscal point exactly.
+
 Match each of the first two fiscal ends exactly. Give the validated
 GAAP export priority under its 45-day rule. Otherwise use the unique
 matching Yahoo annual estimate observed within seven UTC calendar days.
@@ -1353,19 +1371,27 @@ per share, provide the following structure with real dated evidence.
         "date": "2026-02-01",
         "locator": "page 17",
         "reason": "Firm orders add shipments above the expected run rate",
+        "override": 0.2,
         "drivers": [{ "name": "volume", "unit": "million units", "change": 2, "epsPerUnit": 0.1 }],
         "falsifier": "Shipments miss the contracted minimum next quarter"
     }
 }
 ```
 
-Use `epsBenchmark.2` independently. The sum of signed changes times EPS
-sensitivity must reconcile to each deviation within the smaller of $0.0001
-or 1% of the gap. Only floating-point noise up to $0.00000001 is ignored.
-No directional uplift is applied. If a year cannot be compared, retain the
-source, date, locator and reason, and set `unavailable` to that year's
-exact `gap` instead of supplying drivers. Disclose the missing comparison.
-It never counts as a match or a win.
+Use `epsBenchmark.2` independently. For a second-year override, include a
+`persistence` object with the exact fiscal `end`, a second document's
+HTTPS `source`, `date`, `locator` and a `reason` explaining why the effect
+lasts into that year. Both documents must be available by registration.
+The check compares host and path, ignoring query parameters and fragments.
+Reviewers verify substantive independence and the underlying facts.
+
+The signed `override` must match the difference in USD per share within
+$0.00000001. The sum of signed changes times EPS sensitivity must reconcile
+within the smaller of $0.0001 or 1% of the gap. No directional uplift is
+applied. For a missing comparison retain the source, date, locator and
+reason, and set `unavailable` to the exact `gap`. A departure from the
+mechanical fallback requires the same override evidence as a departure
+from consensus. Missing comparisons never count as matches or wins.
 
 The daily `drivers` step and manual `valuation_anchors score` both return
 `epsShadow`. Keep the default private archive on the persistent runner.
@@ -1377,12 +1403,16 @@ filings and unchanged base share units. Hold splits, missing filings and
 basis conflicts for verification. Settlement writes `eps-YYYY-MM-DD.json`
 once beside the forecast. Old forecasts without frozen comparisons stay
 outside the experiment. Prepare a fresh registration for live review of a
-legacy archive. Inspect pending, overdue, repeat and coverage rows. An
+legacy archive, including any forecast without `epsPolicy`. Inspect pending,
+overdue, repeat and coverage rows. An
 archive error marks the daily report partial. Inspect its `gap` and use
 the manual score command for detailed diagnostics.
 Report pairs, MAE, signed forecast-minus-actual bias, wins and ties by
 horizon and basis. Positive `maeSavedByConsensus` favors consensus.
-This study cannot change published estimates, sizing or positions.
+For new reviews, compare `consensusFirst` (all eligible reviewed pairs)
+and `overrides` (only changed forecasts) with the same consensus on each
+subset. Older settlements remain in the original cohorts. This study
+cannot change published estimates, sizing or positions.
 
 ### Account-free sources
 
