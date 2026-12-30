@@ -187,3 +187,50 @@ def test_issuer_confirms_one_action_on_two_vendor_dates(archive, symbol, first, 
         assert row["events"] == {"2025-01-02": 2.0}
     else:
         assert symbol in pending_reviews(folder)
+
+
+def test_restore_observed_closes_without_inventing_a_conversion(archive):
+    from scripts.portfolio import nominal_history as observed
+
+    (folder, marks, cash), _ = archive
+    cash["ETF"] = 0
+    path = folder / "transactions_with_splits.parquet"
+    trades = pd.read_parquet(path)
+    trades["executed_price"] = trades.trade_value / trades.adjusted_quantity
+    trades.to_parquet(path)
+    source = folder / "source.json"
+    payload = {
+        "data": [
+            {"t": str(day.date()), "l": 9, "h": 11, "c": price}
+            for day, price in zip(marks.index, [10, 9.5, 9.8, 10], strict=True)
+        ]
+    }
+    source.write_text(json.dumps(payload))
+    observed.capture(folder, {"ETF": source}, cash)
+    checkpoint = folder / "archive_units.json"
+    checkpoint.write_text(json.dumps({"ETF": {"review": "nonstandard corporate action"}}))
+    restored, _ = align_archives(folder, marks, cash)
+    assert restored.ETF.tolist() == [10, 9.5, 9.8, 40]
+    assert pending_reviews(folder) == {}
+    assert read_factors(folder) == {}
+    checkpoint.write_text(json.dumps({"ETF": {"events": {"2024-02-08": 2}}}))
+    with pytest.raises(ValueError, match="conflicting"):
+        align_archives(folder, marks, cash)
+    row = observed.records(folder)["ETF"]
+    reopened = pd.concat([trades, trades.iloc[:1].assign(trade_date=marks.index[-1])])
+    assert observed.verified_closes("ETF", row, reopened, cash.ETF).tolist() == [10, 9.5, 9.8]
+    for column, value, match in [
+        ("split_adjustment_factor", 2, "units"),
+        ("order_type", "Buy", "closed"),
+        ("executed_price", 12, "outside"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            observed.verified_closes("ETF", row, trades.assign(**{column: value}), cash.ETF)
+    with pytest.raises(ValueError, match="distribution"):
+        observed.verified_closes("ETF", row, trades, cash.ETF + 1)
+    original = (folder / observed.FILE).read_bytes()
+    payload["data"].pop(1)
+    source.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="incomplete"):
+        observed.capture(folder, {"ETF": source}, cash)
+    assert (folder / observed.FILE).read_bytes() == original

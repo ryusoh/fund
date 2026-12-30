@@ -4,7 +4,7 @@
 import json
 import sys
 from datetime import timedelta
-from decimal import Decimal, getcontext
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
@@ -16,13 +16,11 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
-from scripts.portfolio.reconcile_holdings import load_splits  # noqa: E402
+from scripts.portfolio.reconcile_holdings import REPLAY_DECIMAL_PRECISION, load_splits  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
 from scripts.utils.market_sessions import is_session, session_returns, sessions  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
-
-getcontext().prec = 12
 
 PORTFOLIO_SERIES_KEY = '^LZ'
 BENCHMARK_SERIES_KEY = 'SPY'
@@ -320,6 +318,12 @@ def calculate_stats(
 
 def calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, Any]]:
     """Calculate current holdings directly from the transaction ledger."""
+    with localcontext() as context:
+        context.prec = REPLAY_DECIMAL_PRECISION
+        return _calculate_holdings(latest_fx_rates)
+
+
+def _calculate_holdings(latest_fx_rates: Dict[str, float]) -> Tuple[str, Dict[str, Any]]:
     transactions_path = DATA_DIR / 'transactions.csv'
     if not transactions_path.exists():
         return "No current holdings.", {}

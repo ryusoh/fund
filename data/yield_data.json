@@ -8939,7 +8939,7 @@
     "date": "2023-06-23",
     "forward_yield": 1.6278,
     "ttm_income": 2787.98,
-    "market_value": 210227.51,
+    "market_value": 210229.12,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8947,7 +8947,7 @@
     "date": "2023-06-24",
     "forward_yield": 1.6278,
     "ttm_income": 2787.98,
-    "market_value": 210228.81,
+    "market_value": 210230.42,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8955,7 +8955,7 @@
     "date": "2023-06-25",
     "forward_yield": 1.6278,
     "ttm_income": 2787.98,
-    "market_value": 210227.64,
+    "market_value": 210229.25,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8963,7 +8963,7 @@
     "date": "2023-06-26",
     "forward_yield": 1.6208,
     "ttm_income": 2787.98,
-    "market_value": 211399.48,
+    "market_value": 211401.07,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8971,7 +8971,7 @@
     "date": "2023-06-27",
     "forward_yield": 1.5947,
     "ttm_income": 2787.98,
-    "market_value": 213806.0,
+    "market_value": 213807.65,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8979,7 +8979,7 @@
     "date": "2023-06-28",
     "forward_yield": 1.5966,
     "ttm_income": 2787.98,
-    "market_value": 215266.0,
+    "market_value": 215267.65,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -8987,7 +8987,7 @@
     "date": "2023-06-29",
     "forward_yield": 1.5841,
     "ttm_income": 2759.91,
-    "market_value": 216619.81,
+    "market_value": 216621.43,
     "daily_dividend": 6.3,
     "daily_dividends_by_ticker": {
       "VOO": 6.3
@@ -8995,9 +8995,9 @@
   },
   {
     "date": "2023-06-30",
-    "forward_yield": 1.5624,
+    "forward_yield": 1.5623,
     "ttm_income": 2759.91,
-    "market_value": 218467.99,
+    "market_value": 218469.63,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9005,7 +9005,7 @@
     "date": "2023-07-01",
     "forward_yield": 1.5611,
     "ttm_income": 2759.91,
-    "market_value": 218467.16,
+    "market_value": 218468.81,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9013,7 +9013,7 @@
     "date": "2023-07-02",
     "forward_yield": 1.5611,
     "ttm_income": 2759.91,
-    "market_value": 218465.91,
+    "market_value": 218467.56,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9021,7 +9021,7 @@
     "date": "2023-07-03",
     "forward_yield": 1.5665,
     "ttm_income": 2761.35,
-    "market_value": 217808.62,
+    "market_value": 217810.26,
     "daily_dividend": 1.44,
     "daily_dividends_by_ticker": {
       "JEPI": 1.44
@@ -9031,15 +9031,15 @@
     "date": "2023-07-04",
     "forward_yield": 1.5665,
     "ttm_income": 2761.35,
-    "market_value": 217809.54,
+    "market_value": 217811.18,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-05",
-    "forward_yield": 1.5785,
+    "forward_yield": 1.5784,
     "ttm_income": 2761.49,
-    "market_value": 218860.62,
+    "market_value": 218871.96,
     "daily_dividend": 0.14,
     "daily_dividends_by_ticker": {
       "JPM": 0.14
@@ -9047,65 +9047,65 @@
   },
   {
     "date": "2023-07-06",
-    "forward_yield": 1.5945,
+    "forward_yield": 1.5944,
     "ttm_income": 2761.49,
-    "market_value": 221315.31,
+    "market_value": 221326.51,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-07",
-    "forward_yield": 1.5986,
+    "forward_yield": 1.5985,
     "ttm_income": 2761.49,
-    "market_value": 221094.87,
+    "market_value": 221106.0,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-08",
-    "forward_yield": 1.5986,
+    "forward_yield": 1.5985,
     "ttm_income": 2761.49,
-    "market_value": 221094.87,
+    "market_value": 221106.0,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-09",
-    "forward_yield": 1.5986,
+    "forward_yield": 1.5985,
     "ttm_income": 2761.49,
-    "market_value": 221094.87,
+    "market_value": 221106.0,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-10",
-    "forward_yield": 1.5863,
+    "forward_yield": 1.5862,
     "ttm_income": 2761.49,
-    "market_value": 222863.89,
+    "market_value": 222875.09,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-11",
-    "forward_yield": 1.5819,
+    "forward_yield": 1.5817,
     "ttm_income": 2761.49,
-    "market_value": 225631.78,
+    "market_value": 225661.41,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-12",
-    "forward_yield": 1.56,
+    "forward_yield": 1.5598,
     "ttm_income": 2761.49,
-    "market_value": 229594.01,
+    "market_value": 229623.91,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-13",
-    "forward_yield": 1.5368,
+    "forward_yield": 1.5366,
     "ttm_income": 2761.62,
-    "market_value": 233242.5,
+    "market_value": 233272.87,
     "daily_dividend": 0.13,
     "daily_dividends_by_ticker": {
       "ABT": 0.13
@@ -9113,41 +9113,41 @@
   },
   {
     "date": "2023-07-14",
-    "forward_yield": 1.5468,
+    "forward_yield": 1.5466,
     "ttm_income": 2761.62,
-    "market_value": 232814.93,
+    "market_value": 232844.63,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-15",
-    "forward_yield": 1.5448,
+    "forward_yield": 1.5446,
     "ttm_income": 2761.24,
-    "market_value": 232814.84,
+    "market_value": 232844.54,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-16",
-    "forward_yield": 1.5449,
+    "forward_yield": 1.5447,
     "ttm_income": 2761.24,
-    "market_value": 232813.21,
+    "market_value": 232842.9,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-17",
-    "forward_yield": 0.5433,
+    "forward_yield": 0.5432,
     "ttm_income": 2761.24,
-    "market_value": 236408.69,
+    "market_value": 236438.06,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-18",
-    "forward_yield": 0.5392,
+    "forward_yield": 0.5391,
     "ttm_income": 2761.24,
-    "market_value": 239390.06,
+    "market_value": 239419.99,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9155,7 +9155,7 @@
     "date": "2023-07-19",
     "forward_yield": 0.537,
     "ttm_income": 2761.24,
-    "market_value": 240898.23,
+    "market_value": 240916.91,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9163,7 +9163,7 @@
     "date": "2023-07-20",
     "forward_yield": 0.5457,
     "ttm_income": 2761.97,
-    "market_value": 238213.23,
+    "market_value": 238232.07,
     "daily_dividend": 0.74,
     "daily_dividends_by_ticker": {
       "CVS": 0.18,
@@ -9172,9 +9172,9 @@
   },
   {
     "date": "2023-07-21",
-    "forward_yield": 0.5494,
+    "forward_yield": 0.5493,
     "ttm_income": 2771.37,
-    "market_value": 238771.41,
+    "market_value": 238790.15,
     "daily_dividend": 9.4,
     "daily_dividends_by_ticker": {
       "DIA": 9.4
@@ -9182,17 +9182,17 @@
   },
   {
     "date": "2023-07-22",
-    "forward_yield": 0.5494,
+    "forward_yield": 0.5493,
     "ttm_income": 2771.37,
-    "market_value": 238770.67,
+    "market_value": 238789.41,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-23",
-    "forward_yield": 0.5494,
+    "forward_yield": 0.5493,
     "ttm_income": 2771.37,
-    "market_value": 238771.65,
+    "market_value": 238790.39,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9200,7 +9200,7 @@
     "date": "2023-07-24",
     "forward_yield": 0.5494,
     "ttm_income": 2771.37,
-    "market_value": 239626.01,
+    "market_value": 239644.95,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9208,7 +9208,7 @@
     "date": "2023-07-25",
     "forward_yield": 0.5447,
     "ttm_income": 2772.33,
-    "market_value": 241871.94,
+    "market_value": 241889.83,
     "daily_dividend": 0.96,
     "daily_dividends_by_ticker": {
       "LOW": 0.96
@@ -9216,17 +9216,17 @@
   },
   {
     "date": "2023-07-26",
-    "forward_yield": 0.5577,
+    "forward_yield": 0.5576,
     "ttm_income": 2772.33,
-    "market_value": 238346.85,
+    "market_value": 238365.01,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-27",
-    "forward_yield": 0.5693,
+    "forward_yield": 0.5692,
     "ttm_income": 2772.58,
-    "market_value": 237436.91,
+    "market_value": 237455.07,
     "daily_dividend": 0.25,
     "daily_dividends_by_ticker": {
       "SIG": 0.25
@@ -9234,25 +9234,25 @@
   },
   {
     "date": "2023-07-28",
-    "forward_yield": 0.5694,
+    "forward_yield": 0.5693,
     "ttm_income": 2765.38,
-    "market_value": 235918.47,
+    "market_value": 235936.84,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-29",
-    "forward_yield": 0.5694,
+    "forward_yield": 0.5693,
     "ttm_income": 2765.38,
-    "market_value": 235919.35,
+    "market_value": 235937.71,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-07-30",
-    "forward_yield": 0.5694,
+    "forward_yield": 0.5693,
     "ttm_income": 2765.38,
-    "market_value": 235919.79,
+    "market_value": 235938.15,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9260,7 +9260,7 @@
     "date": "2023-07-31",
     "forward_yield": 0.561,
     "ttm_income": 2765.38,
-    "market_value": 237891.51,
+    "market_value": 237910.6,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9268,7 +9268,7 @@
     "date": "2023-08-01",
     "forward_yield": 0.54,
     "ttm_income": 2766.54,
-    "market_value": 249239.73,
+    "market_value": 249259.97,
     "daily_dividend": 1.16,
     "daily_dividends_by_ticker": {
       "JEPI": 1.16
@@ -9278,15 +9278,15 @@
     "date": "2023-08-02",
     "forward_yield": 0.5549,
     "ttm_income": 2766.54,
-    "market_value": 242761.7,
+    "market_value": 242780.58,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-03",
-    "forward_yield": 0.5996,
+    "forward_yield": 0.5993,
     "ttm_income": 2766.92,
-    "market_value": 252673.69,
+    "market_value": 252820.99,
     "daily_dividend": 0.38,
     "daily_dividends_by_ticker": {
       "WFC": 0.38
@@ -9294,9 +9294,9 @@
   },
   {
     "date": "2023-08-04",
-    "forward_yield": 0.5986,
+    "forward_yield": 0.5982,
     "ttm_income": 2770.09,
-    "market_value": 253349.69,
+    "market_value": 253493.45,
     "daily_dividend": 3.16,
     "daily_dividends_by_ticker": {
       "COF": 3.16
@@ -9304,49 +9304,49 @@
   },
   {
     "date": "2023-08-05",
-    "forward_yield": 0.5914,
+    "forward_yield": 0.591,
     "ttm_income": 2756.52,
-    "market_value": 253355.83,
+    "market_value": 253499.59,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-06",
-    "forward_yield": 0.5914,
+    "forward_yield": 0.591,
     "ttm_income": 2756.52,
-    "market_value": 253357.96,
+    "market_value": 253501.72,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-07",
-    "forward_yield": 0.5888,
+    "forward_yield": 0.5885,
     "ttm_income": 2756.52,
-    "market_value": 254461.65,
+    "market_value": 254609.08,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-08",
-    "forward_yield": 0.609,
+    "forward_yield": 0.6086,
     "ttm_income": 2756.52,
-    "market_value": 246029.18,
+    "market_value": 246180.15,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-09",
-    "forward_yield": 0.6157,
+    "forward_yield": 0.6153,
     "ttm_income": 2756.52,
-    "market_value": 243346.59,
+    "market_value": 243523.72,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-10",
-    "forward_yield": 0.6212,
+    "forward_yield": 0.6208,
     "ttm_income": 2761.55,
-    "market_value": 239132.15,
+    "market_value": 239300.22,
     "daily_dividend": 5.03,
     "daily_dividends_by_ticker": {
       "SBUX": 0.65,
@@ -9357,9 +9357,9 @@
   },
   {
     "date": "2023-08-11",
-    "forward_yield": 0.627,
+    "forward_yield": 0.6265,
     "ttm_income": 2777.19,
-    "market_value": 240672.18,
+    "market_value": 240842.8,
     "daily_dividend": 15.64,
     "daily_dividends_by_ticker": {
       "AAPL": 15.64
@@ -9367,17 +9367,17 @@
   },
   {
     "date": "2023-08-12",
-    "forward_yield": 0.627,
+    "forward_yield": 0.6265,
     "ttm_income": 2777.19,
-    "market_value": 240681.59,
+    "market_value": 240852.22,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-13",
-    "forward_yield": 0.627,
+    "forward_yield": 0.6265,
     "ttm_income": 2777.19,
-    "market_value": 240684.72,
+    "market_value": 240855.34,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
@@ -9385,23 +9385,23 @@
     "date": "2023-08-14",
     "forward_yield": 0.6728,
     "ttm_income": 2777.19,
-    "market_value": 239881.64,
+    "market_value": 239884.76,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-15",
-    "forward_yield": 0.6172,
+    "forward_yield": 0.6171,
     "ttm_income": 2777.19,
-    "market_value": 248750.06,
+    "market_value": 248797.55,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-16",
-    "forward_yield": 0.7041,
+    "forward_yield": 0.704,
     "ttm_income": 2791.9,
-    "market_value": 222354.0,
+    "market_value": 222399.44,
     "daily_dividend": 14.71,
     "daily_dividends_by_ticker": {
       "MSFT": 14.71
@@ -9409,9 +9409,9 @@
   },
   {
     "date": "2023-08-17",
-    "forward_yield": 0.7019,
+    "forward_yield": 0.7017,
     "ttm_income": 2777.74,
-    "market_value": 221453.51,
+    "market_value": 221496.77,
     "daily_dividend": 0.1,
     "daily_dividends_by_ticker": {
       "SHW": 0.1
@@ -9419,9 +9419,9 @@
   },
   {
     "date": "2023-08-18",
-    "forward_yield": 0.7079,
+    "forward_yield": 0.7077,
     "ttm_income": 2796.14,
-    "market_value": 222639.52,
+    "market_value": 222685.39,
     "daily_dividend": 18.41,
     "daily_dividends_by_ticker": {
       "DIA": 18.41
@@ -9429,49 +9429,49 @@
   },
   {
     "date": "2023-08-19",
-    "forward_yield": 0.6972,
+    "forward_yield": 0.6971,
     "ttm_income": 2793.52,
-    "market_value": 222639.52,
+    "market_value": 222685.39,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-20",
-    "forward_yield": 0.6972,
+    "forward_yield": 0.6971,
     "ttm_income": 2793.52,
-    "market_value": 222639.52,
+    "market_value": 222685.39,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-21",
-    "forward_yield": 0.6759,
+    "forward_yield": 0.6757,
     "ttm_income": 2793.52,
-    "market_value": 234093.23,
+    "market_value": 234138.63,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-22",
-    "forward_yield": 0.7222,
+    "forward_yield": 0.722,
     "ttm_income": 2793.52,
-    "market_value": 231396.72,
+    "market_value": 231442.71,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-23",
-    "forward_yield": 0.7417,
+    "forward_yield": 0.7416,
     "ttm_income": 2793.52,
-    "market_value": 225172.47,
+    "market_value": 225219.04,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-24",
-    "forward_yield": 0.7967,
+    "forward_yield": 0.7966,
     "ttm_income": 2799.15,
-    "market_value": 226770.29,
+    "market_value": 226816.42,
     "daily_dividend": 5.63,
     "daily_dividends_by_ticker": {
       "COST": 5.51,
@@ -9480,9 +9480,9 @@
   },
   {
     "date": "2023-08-25",
-    "forward_yield": 0.8188,
+    "forward_yield": 0.8186,
     "ttm_income": 2801.15,
-    "market_value": 232107.08,
+    "market_value": 232152.8,
     "daily_dividend": 2.0,
     "daily_dividends_by_ticker": {
       "JNJ": 2.0
@@ -9490,49 +9490,49 @@
   },
   {
     "date": "2023-08-26",
-    "forward_yield": 0.8188,
+    "forward_yield": 0.8186,
     "ttm_income": 2801.15,
-    "market_value": 232107.08,
+    "market_value": 232152.8,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-27",
-    "forward_yield": 0.8188,
+    "forward_yield": 0.8186,
     "ttm_income": 2801.15,
-    "market_value": 232107.08,
+    "market_value": 232152.8,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-28",
-    "forward_yield": 0.809,
+    "forward_yield": 0.8088,
     "ttm_income": 2801.15,
-    "market_value": 234108.92,
+    "market_value": 234158.41,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-29",
-    "forward_yield": 0.7995,
+    "forward_yield": 0.7993,
     "ttm_income": 2801.15,
-    "market_value": 237183.18,
+    "market_value": 237232.59,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-30",
-    "forward_yield": 0.794,
+    "forward_yield": 0.7939,
     "ttm_income": 2801.15,
-    "market_value": 238802.19,
+    "market_value": 238851.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-08-31",
-    "forward_yield": 0.9543,
+    "forward_yield": 0.9542,
     "ttm_income": 2804.25,
-    "market_value": 277489.05,
+    "market_value": 277536.03,
     "daily_dividend": 3.1,
     "daily_dividends_by_ticker": {
       "MCD": 1.44,
@@ -9541,9 +9541,9 @@
   },
   {
     "date": "2023-09-01",
-    "forward_yield": 0.9466,
+    "forward_yield": 0.9464,
     "ttm_income": 2805.6,
-    "market_value": 279603.16,
+    "market_value": 279651.77,
     "daily_dividend": 1.35,
     "daily_dividends_by_ticker": {
       "JEPI": 1.35
@@ -9551,33 +9551,33 @@
   },
   {
     "date": "2023-09-02",
-    "forward_yield": 0.9466,
+    "forward_yield": 0.9464,
     "ttm_income": 2805.6,
-    "market_value": 279603.16,
+    "market_value": 279651.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-03",
-    "forward_yield": 0.9466,
+    "forward_yield": 0.9464,
     "ttm_income": 2805.6,
-    "market_value": 279603.16,
+    "market_value": 279651.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-04",
-    "forward_yield": 0.9466,
+    "forward_yield": 0.9464,
     "ttm_income": 2805.6,
-    "market_value": 279603.16,
+    "market_value": 279651.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-05",
-    "forward_yield": 0.9506,
+    "forward_yield": 0.9504,
     "ttm_income": 2807.04,
-    "market_value": 279080.83,
+    "market_value": 279127.41,
     "daily_dividend": 1.44,
     "daily_dividends_by_ticker": {
       "CI": 1.44
@@ -9585,9 +9585,9 @@
   },
   {
     "date": "2023-09-06",
-    "forward_yield": 0.9579,
+    "forward_yield": 0.9578,
     "ttm_income": 2808.06,
-    "market_value": 277326.27,
+    "market_value": 277374.1,
     "daily_dividend": 1.02,
     "daily_dividends_by_ticker": {
       "NVDA": 0.13,
@@ -9596,9 +9596,9 @@
   },
   {
     "date": "2023-09-07",
-    "forward_yield": 0.9809,
+    "forward_yield": 0.9808,
     "ttm_income": 2857.61,
-    "market_value": 275940.71,
+    "market_value": 275985.91,
     "daily_dividend": 50.35,
     "daily_dividends_by_ticker": {
       "CME": 0.54,
@@ -9607,9 +9607,9 @@
   },
   {
     "date": "2023-09-08",
-    "forward_yield": 0.9995,
+    "forward_yield": 0.9994,
     "ttm_income": 2954.3,
-    "market_value": 276359.37,
+    "market_value": 276406.92,
     "daily_dividend": 101.89,
     "daily_dividends_by_ticker": {
       "FBCGX": 101.89
@@ -9617,49 +9617,49 @@
   },
   {
     "date": "2023-09-09",
-    "forward_yield": 0.9995,
+    "forward_yield": 0.9994,
     "ttm_income": 2954.3,
-    "market_value": 276359.37,
+    "market_value": 276406.92,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-10",
-    "forward_yield": 0.9995,
+    "forward_yield": 0.9994,
     "ttm_income": 2954.3,
-    "market_value": 276359.37,
+    "market_value": 276406.92,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-11",
-    "forward_yield": 0.9961,
+    "forward_yield": 0.996,
     "ttm_income": 2954.3,
-    "market_value": 277334.64,
+    "market_value": 277382.38,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-12",
-    "forward_yield": 1.0226,
+    "forward_yield": 1.0224,
     "ttm_income": 2954.3,
-    "market_value": 375439.1,
+    "market_value": 375489.82,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-13",
-    "forward_yield": 1.0215,
+    "forward_yield": 1.0213,
     "ttm_income": 2954.3,
-    "market_value": 375318.16,
+    "market_value": 375364.61,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-14",
-    "forward_yield": 1.0182,
+    "forward_yield": 1.0181,
     "ttm_income": 2999.2,
-    "market_value": 377386.24,
+    "market_value": 377433.27,
     "daily_dividend": 49.93,
     "daily_dividends_by_ticker": {
       "KO": 2.14,
@@ -9668,9 +9668,9 @@
   },
   {
     "date": "2023-09-15",
-    "forward_yield": 1.1539,
+    "forward_yield": 1.1538,
     "ttm_income": 3031.62,
-    "market_value": 425818.26,
+    "market_value": 425862.78,
     "daily_dividend": 32.43,
     "daily_dividends_by_ticker": {
       "DIA": 31.51,
@@ -9679,25 +9679,25 @@
   },
   {
     "date": "2023-09-16",
-    "forward_yield": 1.1471,
+    "forward_yield": 1.147,
     "ttm_income": 3003.57,
-    "market_value": 425818.26,
+    "market_value": 425862.78,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-17",
-    "forward_yield": 1.1471,
+    "forward_yield": 1.147,
     "ttm_income": 3003.57,
-    "market_value": 425818.26,
+    "market_value": 425862.78,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-18",
-    "forward_yield": 1.3024,
+    "forward_yield": 1.3023,
     "ttm_income": 3647.8,
-    "market_value": 426327.91,
+    "market_value": 426371.16,
     "daily_dividend": 644.23,
     "daily_dividends_by_ticker": {
       "QQQ": 0.07,
@@ -9707,9 +9707,9 @@
   },
   {
     "date": "2023-09-19",
-    "forward_yield": 1.1661,
+    "forward_yield": 1.166,
     "ttm_income": 3628.76,
-    "market_value": 431193.69,
+    "market_value": 431237.05,
     "daily_dividend": 1.21,
     "daily_dividends_by_ticker": {
       "QSR": 1.17,
@@ -9718,9 +9718,9 @@
   },
   {
     "date": "2023-09-20",
-    "forward_yield": 1.2133,
+    "forward_yield": 1.2132,
     "ttm_income": 3792.19,
-    "market_value": 427797.91,
+    "market_value": 427841.32,
     "daily_dividend": 163.43,
     "daily_dividends_by_ticker": {
       "PSQ": 29.22,
@@ -9730,49 +9730,49 @@
   },
   {
     "date": "2023-09-21",
-    "forward_yield": 1.4249,
+    "forward_yield": 1.4248,
     "ttm_income": 3792.19,
-    "market_value": 434303.06,
+    "market_value": 434346.16,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-22",
-    "forward_yield": 1.4247,
+    "forward_yield": 1.4245,
     "ttm_income": 3759.79,
-    "market_value": 434624.59,
+    "market_value": 434667.11,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-23",
-    "forward_yield": 1.4247,
+    "forward_yield": 1.4245,
     "ttm_income": 3755.81,
-    "market_value": 434624.59,
+    "market_value": 434667.11,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-24",
-    "forward_yield": 1.4247,
+    "forward_yield": 1.4245,
     "ttm_income": 3755.81,
-    "market_value": 434624.59,
+    "market_value": 434667.11,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-25",
-    "forward_yield": 1.4706,
+    "forward_yield": 1.4705,
     "ttm_income": 3755.81,
-    "market_value": 435610.01,
+    "market_value": 435652.27,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-26",
-    "forward_yield": 1.4941,
+    "forward_yield": 1.494,
     "ttm_income": 3758.33,
-    "market_value": 435954.37,
+    "market_value": 435995.79,
     "daily_dividend": 2.53,
     "daily_dividends_by_ticker": {
       "IHF": 0.26,
@@ -9781,17 +9781,17 @@
   },
   {
     "date": "2023-09-27",
-    "forward_yield": 1.4926,
+    "forward_yield": 1.4925,
     "ttm_income": 3758.33,
-    "market_value": 436395.35,
+    "market_value": 436437.66,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-28",
-    "forward_yield": 1.485,
+    "forward_yield": 1.4849,
     "ttm_income": 3723.63,
-    "market_value": 438883.94,
+    "market_value": 438926.56,
     "daily_dividend": 0.55,
     "daily_dividends_by_ticker": {
       "CP": 0.19,
@@ -9801,33 +9801,33 @@
   },
   {
     "date": "2023-09-29",
-    "forward_yield": 1.4883,
+    "forward_yield": 1.4882,
     "ttm_income": 3723.63,
-    "market_value": 443457.62,
+    "market_value": 443500.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-09-30",
-    "forward_yield": 1.4883,
+    "forward_yield": 1.4882,
     "ttm_income": 3723.63,
-    "market_value": 443457.62,
+    "market_value": 443500.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-01",
-    "forward_yield": 1.4883,
+    "forward_yield": 1.4882,
     "ttm_income": 3723.63,
-    "market_value": 443457.62,
+    "market_value": 443500.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-02",
-    "forward_yield": 1.4962,
+    "forward_yield": 1.496,
     "ttm_income": 3725.08,
-    "market_value": 445904.31,
+    "market_value": 445947.09,
     "daily_dividend": 1.45,
     "daily_dividends_by_ticker": {
       "JEPI": 1.45
@@ -9835,25 +9835,25 @@
   },
   {
     "date": "2023-10-03",
-    "forward_yield": 1.5199,
+    "forward_yield": 1.5197,
     "ttm_income": 3725.08,
-    "market_value": 448791.92,
+    "market_value": 448832.13,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-04",
-    "forward_yield": 1.5155,
+    "forward_yield": 1.5154,
     "ttm_income": 3725.08,
-    "market_value": 451642.13,
+    "market_value": 451682.33,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-05",
-    "forward_yield": 1.5118,
+    "forward_yield": 1.5117,
     "ttm_income": 3725.56,
-    "market_value": 456657.22,
+    "market_value": 456697.9,
     "daily_dividend": 0.48,
     "daily_dividends_by_ticker": {
       "JPM": 0.39,
@@ -9862,9 +9862,9 @@
   },
   {
     "date": "2023-10-06",
-    "forward_yield": 1.4961,
+    "forward_yield": 1.496,
     "ttm_income": 3726.47,
-    "market_value": 461494.63,
+    "market_value": 461534.99,
     "daily_dividend": 0.91,
     "daily_dividends_by_ticker": {
       "FXAIX": 0.91
@@ -9872,49 +9872,49 @@
   },
   {
     "date": "2023-10-07",
-    "forward_yield": 1.4959,
+    "forward_yield": 1.4958,
     "ttm_income": 3726.47,
-    "market_value": 461494.63,
+    "market_value": 461534.99,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-08",
-    "forward_yield": 1.4959,
+    "forward_yield": 1.4958,
     "ttm_income": 3726.47,
-    "market_value": 461494.63,
+    "market_value": 461534.99,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-09",
-    "forward_yield": 1.4908,
+    "forward_yield": 1.4907,
     "ttm_income": 3726.47,
-    "market_value": 464482.82,
+    "market_value": 464523.86,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-10",
-    "forward_yield": 1.4831,
+    "forward_yield": 1.483,
     "ttm_income": 3726.47,
-    "market_value": 466889.09,
+    "market_value": 466929.19,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-11",
-    "forward_yield": 1.4845,
+    "forward_yield": 1.4844,
     "ttm_income": 3726.47,
-    "market_value": 470741.15,
+    "market_value": 470781.1,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-12",
-    "forward_yield": 1.5143,
+    "forward_yield": 1.5142,
     "ttm_income": 3726.99,
-    "market_value": 473938.45,
+    "market_value": 473977.14,
     "daily_dividend": 0.52,
     "daily_dividends_by_ticker": {
       "ABT": 0.52
@@ -9922,57 +9922,57 @@
   },
   {
     "date": "2023-10-13",
-    "forward_yield": 1.5713,
+    "forward_yield": 1.5711,
     "ttm_income": 3726.99,
-    "market_value": 476773.88,
+    "market_value": 476812.88,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-14",
-    "forward_yield": 1.5713,
+    "forward_yield": 1.5711,
     "ttm_income": 3726.99,
-    "market_value": 476773.88,
+    "market_value": 476812.88,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-15",
-    "forward_yield": 1.5713,
+    "forward_yield": 1.5711,
     "ttm_income": 3726.99,
-    "market_value": 476773.88,
+    "market_value": 476812.88,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-16",
-    "forward_yield": 1.5552,
+    "forward_yield": 1.5551,
     "ttm_income": 3726.99,
-    "market_value": 481748.62,
+    "market_value": 481787.93,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-17",
-    "forward_yield": 1.5561,
+    "forward_yield": 1.5559,
     "ttm_income": 3726.99,
-    "market_value": 482708.04,
+    "market_value": 482746.78,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-18",
-    "forward_yield": 1.5837,
+    "forward_yield": 1.5836,
     "ttm_income": 3726.99,
-    "market_value": 484077.89,
+    "market_value": 484116.1,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-19",
-    "forward_yield": 1.6007,
+    "forward_yield": 1.6006,
     "ttm_income": 3731.73,
-    "market_value": 483276.33,
+    "market_value": 483313.65,
     "daily_dividend": 4.74,
     "daily_dividends_by_ticker": {
       "CVS": 2.27,
@@ -9981,9 +9981,9 @@
   },
   {
     "date": "2023-10-20",
-    "forward_yield": 1.6236,
+    "forward_yield": 1.6234,
     "ttm_income": 3732.02,
-    "market_value": 484048.51,
+    "market_value": 484085.62,
     "daily_dividend": 0.29,
     "daily_dividends_by_ticker": {
       "CAT": 0.29
@@ -9991,33 +9991,33 @@
   },
   {
     "date": "2023-10-21",
-    "forward_yield": 1.6235,
+    "forward_yield": 1.6234,
     "ttm_income": 3731.11,
-    "market_value": 484048.51,
+    "market_value": 484085.62,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-22",
-    "forward_yield": 1.6235,
+    "forward_yield": 1.6234,
     "ttm_income": 3731.11,
-    "market_value": 484048.51,
+    "market_value": 484085.62,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-23",
-    "forward_yield": 1.6251,
+    "forward_yield": 1.625,
     "ttm_income": 3731.11,
-    "market_value": 483569.4,
+    "market_value": 483606.25,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-24",
-    "forward_yield": 1.6141,
+    "forward_yield": 1.614,
     "ttm_income": 3731.87,
-    "market_value": 486909.06,
+    "market_value": 486946.02,
     "daily_dividend": 0.76,
     "daily_dividends_by_ticker": {
       "LOW": 0.76
@@ -10025,17 +10025,17 @@
   },
   {
     "date": "2023-10-25",
-    "forward_yield": 1.6351,
+    "forward_yield": 1.635,
     "ttm_income": 3731.87,
-    "market_value": 488623.34,
+    "market_value": 488659.04,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-26",
-    "forward_yield": 1.6623,
+    "forward_yield": 1.6622,
     "ttm_income": 3732.59,
-    "market_value": 490513.35,
+    "market_value": 490548.78,
     "daily_dividend": 0.72,
     "daily_dividends_by_ticker": {
       "SIG": 0.72
@@ -10043,41 +10043,41 @@
   },
   {
     "date": "2023-10-27",
-    "forward_yield": 1.6661,
+    "forward_yield": 1.666,
     "ttm_income": 3724.49,
-    "market_value": 493425.85,
+    "market_value": 493461.17,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-28",
-    "forward_yield": 1.6661,
+    "forward_yield": 1.666,
     "ttm_income": 3724.49,
-    "market_value": 493425.85,
+    "market_value": 493461.17,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-29",
-    "forward_yield": 1.6661,
+    "forward_yield": 1.666,
     "ttm_income": 3724.49,
-    "market_value": 493425.85,
+    "market_value": 493461.17,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-30",
-    "forward_yield": 1.6725,
+    "forward_yield": 1.6724,
     "ttm_income": 3724.49,
-    "market_value": 499532.32,
+    "market_value": 499567.85,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-10-31",
-    "forward_yield": 1.6494,
+    "forward_yield": 1.6493,
     "ttm_income": 3791.56,
-    "market_value": 506649.15,
+    "market_value": 506685.1,
     "daily_dividend": 67.07,
     "daily_dividends_by_ticker": {
       "O": 67.07
@@ -10085,9 +10085,9 @@
   },
   {
     "date": "2023-11-01",
-    "forward_yield": 1.6317,
+    "forward_yield": 1.6315,
     "ttm_income": 3793.0,
-    "market_value": 512330.94,
+    "market_value": 512366.42,
     "daily_dividend": 1.44,
     "daily_dividends_by_ticker": {
       "JEPI": 1.44
@@ -10095,9 +10095,9 @@
   },
   {
     "date": "2023-11-02",
-    "forward_yield": 1.6023,
+    "forward_yield": 1.6022,
     "ttm_income": 3796.54,
-    "market_value": 521937.98,
+    "market_value": 521974.2,
     "daily_dividend": 3.54,
     "daily_dividends_by_ticker": {
       "COST": 3.54
@@ -10105,41 +10105,41 @@
   },
   {
     "date": "2023-11-03",
-    "forward_yield": 1.5885,
+    "forward_yield": 1.5884,
     "ttm_income": 3796.54,
-    "market_value": 526480.65,
+    "market_value": 526517.57,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-04",
-    "forward_yield": 1.5858,
+    "forward_yield": 1.5857,
     "ttm_income": 3782.51,
-    "market_value": 526480.65,
+    "market_value": 526517.57,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-05",
-    "forward_yield": 1.5858,
+    "forward_yield": 1.5857,
     "ttm_income": 3782.51,
-    "market_value": 526480.65,
+    "market_value": 526517.57,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-06",
-    "forward_yield": 1.8512,
+    "forward_yield": 1.8511,
     "ttm_income": 3782.51,
-    "market_value": 529978.25,
+    "market_value": 530014.62,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-07",
-    "forward_yield": 1.8481,
+    "forward_yield": 1.848,
     "ttm_income": 3782.71,
-    "market_value": 530236.26,
+    "market_value": 530271.51,
     "daily_dividend": 0.2,
     "daily_dividends_by_ticker": {
       "URI": 0.2
@@ -10147,9 +10147,9 @@
   },
   {
     "date": "2023-11-08",
-    "forward_yield": 1.8495,
+    "forward_yield": 1.8494,
     "ttm_income": 3782.95,
-    "market_value": 529843.81,
+    "market_value": 529879.33,
     "daily_dividend": 0.24,
     "daily_dividends_by_ticker": {
       "V": 0.24
@@ -10157,9 +10157,9 @@
   },
   {
     "date": "2023-11-09",
-    "forward_yield": 1.8575,
+    "forward_yield": 1.8574,
     "ttm_income": 3783.83,
-    "market_value": 527540.94,
+    "market_value": 527575.39,
     "daily_dividend": 0.88,
     "daily_dividends_by_ticker": {
       "SBUX": 0.88
@@ -10167,9 +10167,9 @@
   },
   {
     "date": "2023-11-10",
-    "forward_yield": 1.8464,
+    "forward_yield": 1.8463,
     "ttm_income": 3798.47,
-    "market_value": 532618.23,
+    "market_value": 532657.24,
     "daily_dividend": 14.64,
     "daily_dividends_by_ticker": {
       "AAPL": 14.64
@@ -10177,25 +10177,25 @@
   },
   {
     "date": "2023-11-11",
-    "forward_yield": 1.8464,
+    "forward_yield": 1.8463,
     "ttm_income": 3798.47,
-    "market_value": 532618.23,
+    "market_value": 532657.24,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-12",
-    "forward_yield": 1.8464,
+    "forward_yield": 1.8463,
     "ttm_income": 3798.47,
-    "market_value": 532618.23,
+    "market_value": 532657.24,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-13",
-    "forward_yield": 1.8451,
+    "forward_yield": 1.845,
     "ttm_income": 3798.89,
-    "market_value": 533006.28,
+    "market_value": 533044.47,
     "daily_dividend": 0.42,
     "daily_dividends_by_ticker": {
       "WELL": 0.42
@@ -10203,17 +10203,17 @@
   },
   {
     "date": "2023-11-14",
-    "forward_yield": 1.7884,
+    "forward_yield": 1.7882,
     "ttm_income": 3798.89,
-    "market_value": 539064.17,
+    "market_value": 539102.64,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-15",
-    "forward_yield": 1.7892,
+    "forward_yield": 1.7891,
     "ttm_income": 3815.68,
-    "market_value": 539735.45,
+    "market_value": 539773.91,
     "daily_dividend": 16.79,
     "daily_dividends_by_ticker": {
       "MSFT": 16.79
@@ -10221,9 +10221,9 @@
   },
   {
     "date": "2023-11-16",
-    "forward_yield": 1.7866,
+    "forward_yield": 1.7864,
     "ttm_income": 3800.26,
-    "market_value": 539924.29,
+    "market_value": 539961.85,
     "daily_dividend": 0.23,
     "daily_dividends_by_ticker": {
       "HLT": 0.13,
@@ -10232,33 +10232,33 @@
   },
   {
     "date": "2023-11-17",
-    "forward_yield": 1.7799,
+    "forward_yield": 1.7798,
     "ttm_income": 3800.26,
-    "market_value": 541902.76,
+    "market_value": 541940.32,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-18",
-    "forward_yield": 1.7799,
+    "forward_yield": 1.7798,
     "ttm_income": 3796.86,
-    "market_value": 541902.76,
+    "market_value": 541940.32,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-19",
-    "forward_yield": 1.7799,
+    "forward_yield": 1.7798,
     "ttm_income": 3796.86,
-    "market_value": 541902.76,
+    "market_value": 541940.32,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-20",
-    "forward_yield": 1.748,
+    "forward_yield": 1.7479,
     "ttm_income": 3798.87,
-    "market_value": 559367.74,
+    "market_value": 559405.51,
     "daily_dividend": 2.01,
     "daily_dividends_by_ticker": {
       "JNJ": 2.01
@@ -10266,57 +10266,57 @@
   },
   {
     "date": "2023-11-21",
-    "forward_yield": 1.751,
+    "forward_yield": 1.7509,
     "ttm_income": 3798.87,
-    "market_value": 558312.67,
+    "market_value": 558349.15,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-22",
-    "forward_yield": 1.7787,
+    "forward_yield": 1.7786,
     "ttm_income": 3798.87,
-    "market_value": 547526.5,
+    "market_value": 547561.74,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-23",
-    "forward_yield": 1.7787,
+    "forward_yield": 1.7786,
     "ttm_income": 3798.87,
-    "market_value": 547526.5,
+    "market_value": 547561.74,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-24",
-    "forward_yield": 1.775,
+    "forward_yield": 1.7749,
     "ttm_income": 3798.87,
-    "market_value": 549774.65,
+    "market_value": 549810.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-25",
-    "forward_yield": 1.775,
+    "forward_yield": 1.7749,
     "ttm_income": 3798.87,
-    "market_value": 549774.65,
+    "market_value": 549810.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-26",
-    "forward_yield": 1.775,
+    "forward_yield": 1.7749,
     "ttm_income": 3798.87,
-    "market_value": 549774.65,
+    "market_value": 549810.77,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },
   {
     "date": "2023-11-27",
-    "forward_yield": 1.78,
+    "forward_yield": 1.7798,
     "ttm_income": 3798.87,
-    "market_value": 558442.18,
+    "market_value": 558477.48,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   },

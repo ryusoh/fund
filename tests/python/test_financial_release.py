@@ -43,24 +43,26 @@ def test_price_dates_coverage_and_per_position_seam(monkeypatch):
         gate.SOURCES: {s: source.copy() for s in symbols},
     }
     monkeypatch.setattr(gate, "read", data.__getitem__)
-    gate.check_marks(session, False)
+    gate.check_marks(session)
     for bad in (
         {"session": "2026-01-02"},
         {"carried": True},
         {"price": 101},
         {"currency": "CAD"},
         {"provider": ""},
+        {"retrievedAt": "2026-01-05T14:00:00-05:00"},
+        {"retrievedAt": "2099-01-05T18:00:00-05:00"},
     ):
         data[gate.SOURCES]["B"] = {**source, **bad}
         with pytest.raises(ValueError, match="evidence"):
-            gate.check_marks(session, False)
+            gate.check_marks(session)
     data[gate.SOURCES]["B"] = source
     data["fund_data.json"].update(A=101, B=99)
     with pytest.raises(ValueError, match="divergent"):
-        gate.check_marks(session, False)
+        gate.check_marks(session)
     del data["fund_data.json"]["A"]
     with pytest.raises(ValueError, match="Missing"):
-        gate.check_marks(session, False)
+        gate.check_marks(session)
 
 
 def test_bad_funding_and_missing_shard_fail_before_manifest(monkeypatch):

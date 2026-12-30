@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from scripts.portfolio import nominal_history
 from scripts.utils.market_sessions import sessions
 
 CHECKPOINT = "archive_units.json"
@@ -179,7 +180,12 @@ def read_factors(folder: Path) -> dict[str, float]:
 
 def pending_reviews(folder: Path) -> dict[str, str]:
     """Retain audit exceptions so a replay cannot be mistaken for broker reconciliation."""
-    return {name: row["review"] for name, row in _records(folder).items() if "review" in row}
+    observed = nominal_history.records(folder)
+    return {
+        name: row["review"]
+        for name, row in _records(folder).items()
+        if "review" in row and name not in observed
+    }
 
 
 def align_archives(
@@ -197,9 +203,17 @@ def align_archives(
             raise ValueError("Recheck lost verified archive conversions")
         records = fresh
     nominal, cash = marks.copy(), payments.copy()
+    observed = nominal_history.records(folder)
+    for name, evidence in observed.items():
+        if "events" in records.get(name, {}):
+            raise ValueError(f"{name}: conflicting nominal and converted prices")
+        close = nominal_history.verified_closes(name, evidence, trades, payments[name])
+        window = marks.loc[close.index[0] : close.index[-1]].index
+        nominal.loc[window, name] = close.reindex(window, method="ffill")
     for name, row in records.items():
         if "review" in row:
-            logging.warning("No conversion for %s: %s", name, row["review"])
+            if name not in observed:
+                logging.warning("No conversion for %s: %s", name, row["review"])
             continue
         rows = trades[trades.security == name]
         scale = _factor(row["events"])

@@ -7,7 +7,7 @@ import gzip
 import hashlib
 import json
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.pnl.update_daily_pnl import CURRENCIES, DATA, from_ledger
+from scripts.portfolio import financial_quality as quality
 from scripts.portfolio.reconcile_holdings import ACTIVE_SHARE_TOLERANCE
 from scripts.twrr import step01_load_transactions as trades
 from scripts.twrr import step02_apply_splits as splits
@@ -25,9 +26,9 @@ from scripts.utils.market_sessions import session_on_or_before
 
 MANIFEST = "output/financial_release.json"
 SOURCES = "fund_data.sources.json"
-# The final pre-migration snapshot has no vendor timestamps. Never roll it forward.
-LEGACY_CLOSE = ("2026-12-29", "7b3778fc695bfb8ab33a194de6f14c1e4fb01c16d76cc242e7a0101cbee965de")
 INPUTS = (
+    SOURCES,
+    "checkpoints/nominal_history.json",
     "transactions.csv",
     "split_history.csv",
     "holdings_details.json",
@@ -131,16 +132,25 @@ def replay(days: pd.DatetimeIndex) -> dict[str, Any]:
         all(abs(active[k] - v) <= float(ACTIVE_SHARE_TOLERANCE) for k, v in shares.items()),
         "Current share mismatch",
     )
-    return {k: int(flows[k].sum()) for k in ("missing_fees", "assumed_funding", "off_session")}
+    counts = {k: int(flows[k].sum()) for k in quality.COUNTS}
+    quality.check_trades(DATA / "transactions.csv", counts)
+    quality.check_coverage(holdings, read("historical_prices.json"))
+    return {
+        **counts,
+        "costDifferenceUSD": quality.cost_differences(DATA),
+        "unmatchedSales": quality.unmatched_sales(adjusted),
+    }
 
 
-def check_marks(session: str, legacy: bool) -> None:
+def check_marks(session: str) -> None:
+    from scripts.data.update_fund_data import ET_TZ, completed_session
+
     fund = read("fund_data.json")
     closes = read("checkpoints/holding_closes.json")
     prices = read("historical_prices.json")
-    sources = {} if legacy else read(SOURCES)
+    sources = read(SOURCES)
     require(set(fund) == set(read("holdings_details.json")), "Missing or extra fund price")
-    require(legacy or set(fund) == set(sources), "Price source coverage")
+    require(set(fund) == set(sources), "Price source coverage")
     for symbol, value in fund.items():
         historical = prices[symbol].get(session)
         close = closes[symbol].get(session)
@@ -149,8 +159,6 @@ def check_marks(session: str, legacy: bool) -> None:
             and math.isclose(value, close, rel_tol=0.001, abs_tol=0.01),
             f"Missing or divergent close for {symbol} on {session}",
         )
-        if legacy:
-            continue
         row = sources[symbol]
         retrieved = datetime.fromisoformat(row["retrievedAt"])
         require(
@@ -161,7 +169,8 @@ def check_marks(session: str, legacy: bool) -> None:
             and row["carried"] is False
             and row["session"] == session
             and retrieved.tzinfo is not None
-            and retrieved.date().isoformat() >= session,
+            and retrieved <= datetime.now(timezone.utc)
+            and completed_session(retrieved.astimezone(ET_TZ)) == session,
             f"Invalid price evidence for {symbol}",
         )
 
@@ -211,13 +220,8 @@ def release(*, live: bool = False) -> dict[str, Any]:
     days = pd.DatetimeIndex(report.index)
     cutoff = days[-1].date()
     session = session_on_or_before(cutoff).isoformat()
-    legacy = not (DATA / SOURCES).exists()
-    if legacy:
-        require(
-            not live and (cutoff.isoformat(), digest(DATA / "fund_data.json")) == LEGACY_CLOSE,
-            "Missing price provenance",
-        )
-    check_marks(session, legacy)
+    require((DATA / SOURCES).is_file(), "Missing price provenance")
+    check_marks(session)
     if live:
         from scripts.data.update_fund_data import ET_TZ, completed_session
 
@@ -231,26 +235,30 @@ def release(*, live: bool = False) -> dict[str, Any]:
     ]
     check_series(report, rates)
     warnings = replay(days)
-    warnings["archiveUnits"] = sorted(
-        k for k, v in read("checkpoints/archive_units.json").items() if "review" in v
-    )
+    reviews = quality.archive_exceptions(DATA / "checkpoints")
+    warnings["archiveUnits"] = sorted(reviews)
+    warnings["archiveEvidence"] = reviews
     accounting = read("output/transaction_stats.json")["accounting"]
     require(accounting["missingFees"] == warnings["missing_fees"], "Incomplete fee disclosure")
-    warnings["unmatchedDustSales"] = accounting["unmatchedDustSales"]
-    warnings["unverifiedCosts"] = sorted(
-        row["security"]
-        for row in read("output/holdings.json")["USD"]
-        if row["cost_quality"] != "VERIFIED"
+    warnings["unmatchedDustSales"] = len(warnings["unmatchedSales"])
+    require(
+        accounting["unmatchedDustSales"] == warnings["unmatchedDustSales"],
+        "Incomplete sale disclosure",
     )
-    warnings["unverifiedQuotes"] = sorted(read("fund_data.json")) if legacy else []
+    warnings["unverifiedCosts"] = quality.check_cost_output(
+        read("holdings_details.json"), read("output/holdings.json")["USD"]
+    )
+    require(
+        set(warnings["costDifferenceUSD"]) <= set(warnings["unverifiedCosts"]),
+        "Missing cost disclosure",
+    )
+    warnings["unverifiedQuotes"] = []
     for name in COMPRESSED:
         require(
             gzip.decompress((DATA / (name + ".gz")).read_bytes()) == (DATA / name).read_bytes(),
             f"Compressed copy differs for {name}",
         )
     inputs = {k: digest(DATA / k) for k in INPUTS}
-    if not legacy:
-        inputs[SOURCES] = digest(DATA / SOURCES)
     inputs["fx_daily_rates.csv@through"] = hashlib.sha256(rates.to_csv().encode()).hexdigest()
     outputs = {
         k: digest(DATA / k) for k in (*OUTPUTS, *COMPRESSED, *(name + ".gz" for name in COMPRESSED))
@@ -259,6 +267,10 @@ def release(*, live: bool = False) -> dict[str, Any]:
         name: digest(DATA.parent / "scripts" / name)
         for name in (
             "portfolio/equity_ledger.py",
+            "portfolio/financial_quality.py",
+            "portfolio/nominal_history.py",
+            "portfolio/archive_units.py",
+            "portfolio/reconcile_holdings.py",
             "pnl/update_daily_pnl.py",
             "ratios/calculate_ratios.py",
             "twrr/step01_load_transactions.py",
@@ -280,7 +292,12 @@ def release(*, live: bool = False) -> dict[str, Any]:
         "outputs": outputs,
         "exceptions": {
             "owner": "portfolio maintainer",
-            "reviewBy": (cutoff + timedelta(days=30)).isoformat(),
+            "reviewBy": quality.REVIEW_BY.isoformat(),
+            "priorities": {
+                "P1": ["archiveUnits", "costDifferenceUSD", "assumed_funding"],
+                "P2": ["off_session", "missing_fees"],
+                "P3": ["unmatchedSales"],
+            },
             **warnings,
         },
     }
@@ -288,6 +305,10 @@ def release(*, live: bool = False) -> dict[str, Any]:
 
 def run(*, write: bool = False, live: bool = False) -> None:
     record = release(live=live)
+    as_of = datetime.fromisoformat(record["through"]).date()
+    if live or write:
+        as_of = max(as_of, datetime.now(timezone.utc).date())
+    quality.check_deadline(as_of)
     if write:
         path = DATA / MANIFEST
         with NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
@@ -296,7 +317,13 @@ def run(*, write: bool = False, live: bool = False) -> None:
         Path(stream.name).replace(path)
     else:
         require(record == read(MANIFEST), "Financial release changed. Rebuild before publication.")
-    print("Reconciled through", record["through"], "Disclosures", record["exceptions"])
+    issues = record["exceptions"]
+    counts = {
+        k: len(issues[k]) if isinstance(issues[k], (dict, list)) else issues[k]
+        for keys in issues["priorities"].values()
+        for k in keys
+    }
+    print("Reconciled through", record["through"], "Review by", issues["reviewBy"], counts)
 
 
 if __name__ == "__main__":
