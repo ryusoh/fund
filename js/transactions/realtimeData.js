@@ -161,17 +161,15 @@ async function fetchRealTimeDataUncached() {
     try {
         const today = getEffectiveTradingDate(getNyDate());
         if (!isTradingDay(today)) {
-            // Optional: You might still want to return data if you want to show
-            // the "latest" closed price even on weekends, but usually charts
-            // stick to trading days. For now, let's respect the trading day check.
-            // But if the user wants "real time", they might expect to see it updates
-            // even if the market is closed but data was updated?
-            // "data updated every 30min" implies it might change.
-            // Let's allow it for now, as isTradingDay might strict check weekends.
+            return null;
         }
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        const dateStr = `${year}-${month}-${day}`;
 
-        const [{ holdingsDetails: holdings, prices }, fx] = await Promise.all([
-            fetchPortfolioData(),
+        const [{ holdingsDetails: holdings, prices, quotes }, fx] = await Promise.all([
+            fetchPortfolioData(dateStr),
             fetchJSON(FX_DATA_URL),
         ]);
 
@@ -183,6 +181,20 @@ async function fetchRealTimeDataUncached() {
         const composition = [];
         const tickers = Object.keys(holdings);
 
+        if (
+            !tickers.length ||
+            tickers.some((ticker) => {
+                const quantity = Number(holdings[ticker].shares);
+                const price = Number(prices[ticker]);
+                return (
+                    !Number.isFinite(quantity) ||
+                    quantity < 0 ||
+                    (quantity > 0 && (!Number.isFinite(price) || price <= 0))
+                );
+            })
+        ) {
+            return null;
+        }
         const marketRatiosByTicker = await fetchMarketRatiosForTickers(tickers);
 
         const {
@@ -211,13 +223,11 @@ async function fetchRealTimeDataUncached() {
         // Sort composition by value desc for consistency
         composition.sort((a, b) => b.value - a.value);
 
-        const year = today.getFullYear();
-        const month = String(today.getMonth() + 1).padStart(2, '0');
-        const day = String(today.getDate()).padStart(2, '0');
-        const dateStr = `${year}-${month}-${day}`;
-
         return {
             date: dateStr,
+            quotes,
+            retrievedAt: new Date().toISOString(),
+            fxObservedAt: fx.last_updated ?? null,
             balance: totalBalanceUSD,
             composition,
             fxRates: fx.rates || { USD: 1.0 },

@@ -18,11 +18,13 @@ jest.mock('@utils/logger.js', () => ({
 }));
 
 jest.mock('@utils/date.js', () => ({
-    ...jest.requireActual('@utils/date.js'),
+    .../** @type {typeof import('@utils/date.js')} */ (jest.requireActual('@utils/date.js')),
     getNyDate: jest.fn(() => new Date()),
     isTradingDay: jest.fn(() => true),
-    getEffectiveTradingDate: jest.fn((d) =>
-        jest.requireActual('@utils/date.js').getEffectiveTradingDate(d)
+    getEffectiveTradingDate: jest.fn((/** @type {Date} */ d) =>
+        /** @type {typeof import('@utils/date.js')} */ (
+            jest.requireActual('@utils/date.js')
+        ).getEffectiveTradingDate(d)
     ),
 }));
 
@@ -35,7 +37,7 @@ describe('realtimeData', () => {
 
         mockFetchPortfolioData = jest.fn();
         mockFetch = jest.fn();
-        global.fetch = mockFetch;
+        global.fetch = /** @type {typeof fetch} */ (mockFetch);
     });
 
     afterEach(() => {
@@ -122,7 +124,7 @@ describe('realtimeData', () => {
             expect(result).toBeNull();
         });
 
-        it('should handle weekend case logic correctly', async () => {
+        it('does not stamp a closed session with a live value', async () => {
             const { isTradingDay } = require('@utils/date.js');
             jest.mocked(isTradingDay).mockReturnValueOnce(false);
 
@@ -137,11 +139,10 @@ describe('realtimeData', () => {
             await loadModule();
             const result = await fetchRealTimeData();
 
-            expect(result).not.toBeNull();
-            expect(result.balance).toBe(11000);
+            expect(result).toBeNull();
         });
 
-        it('should handle prices or shares being 0', async () => {
+        it('rejects invalid prices on active positions', async () => {
             mockFetchPortfolioData.mockResolvedValueOnce({
                 holdingsDetails: {
                     VT: { shares: '100', average_price: '100' },
@@ -155,8 +156,18 @@ describe('realtimeData', () => {
             await loadModule();
             const result = await fetchRealTimeData();
 
-            expect(result).not.toBeNull();
-            expect(result.balance).toBe(0);
+            expect(result).toBeNull();
+        });
+
+        it('keeps the last chart point when a second held ticker has no price', async () => {
+            mockFetchPortfolioData.mockResolvedValueOnce({
+                holdingsDetails: { VT: { shares: '2' }, ABC: { shares: '1' } },
+                prices: { VT: 100 },
+            });
+            mockFx();
+            await loadModule();
+            expect(await fetchRealTimeData()).toBeNull();
+            expect(mockFetchPortfolioData).toHaveBeenCalledWith(expect.stringMatching(DATE_REGEX));
         });
 
         it('should process dynamic PE values and calculate portfolio PE', async () => {

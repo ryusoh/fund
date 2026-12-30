@@ -515,6 +515,8 @@ export interface HoldingOutputRow {
     shares: number;
     average_price: number;
     total_cost: number;
+    cost_quality: "UNVERIFIED" | "UNKNOWN";
+    cost_basis: "holdings_details";
     [key: string]: unknown;
 }
 
@@ -651,6 +653,14 @@ export interface CurrencyTransactionTotals {
 export interface TransactionStatsPayload {
     counts: Record<string, number>;
     currency_values: Record<string, CurrencyTransactionTotals>;
+    accounting: {
+        netContributions: "trade-date FX";
+        otherAmounts: "closing FX";
+        realizedGain: "FIFO estimate";
+        unmatchedDustSales: number;
+        missingFees: number;
+        [key: string]: unknown;
+    };
     [key: string]: unknown;
 }
 

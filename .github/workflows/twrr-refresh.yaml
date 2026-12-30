@@ -25,7 +25,7 @@ jobs:
     refresh:
         runs-on: ubuntu-latest
         env:
-            PYTHON_VERSION: '3.11'
+            PYTHON_VERSION: '3.12'
             FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
             - name: Checkout
@@ -87,7 +87,7 @@ jobs:
               if: steps.precheck.outputs.skip != 'true'
               run: |
                   python -m pip install --upgrade pip
-                  pip install -r requirements.txt
+                  pip install -r requirements.txt jsonschema
 
             - name: Update fund price data
               if: steps.precheck.outputs.skip != 'true'
@@ -97,11 +97,6 @@ jobs:
                   ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
               run: |
                   python scripts/data/update_fund_data.py
-
-            - name: Update historical portfolio data
-              if: steps.precheck.outputs.skip != 'true'
-              run: |
-                  python scripts/pnl/update_daily_pnl.py
 
             - name: Run TWRR pipeline
               if: steps.precheck.outputs.skip != 'true'
@@ -120,14 +115,18 @@ jobs:
               if: steps.precheck.outputs.skip != 'true'
               run: |
                   make twrr-validate
+                  python -m scripts.twrr.financial_release --live
+                  python -m scripts.agents.validate_data_schemas
 
             - name: Commit outputs if changed
               if: steps.precheck.outputs.skip != 'true'
               id: autocommit
+              env:
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git add data/fund_data.json data/checkpoints data/daily_cash_flow.parquet data/daily_market_value.parquet data/historical_portfolio_values.csv data/historical_prices.parquet data/historical_prices.json data/historical_prices_overrides.parquet data/output data/twrr_series.parquet data/ticker_metadata.json data/yield_data.json data/benchmark_history.json data/market_caps.json data/rf_daily_rates.csv
+                  git add data/fund_data.json data/fund_data.sources.json data/checkpoints data/daily_cash_flow.parquet data/daily_market_value.parquet data/historical_portfolio_values.csv data/historical_prices.parquet data/historical_prices.json data/historical_prices_overrides.parquet data/output data/twrr_series.parquet data/ticker_metadata.json data/yield_data.json data/benchmark_history.json data/market_caps.json data/rf_daily_rates.csv
                   if git diff --cached --quiet; then
                     echo 'No changes to commit.'
                   else
@@ -142,6 +141,12 @@ jobs:
                       fi
                       echo "Push failed (attempt $i), rebasing and retrying..."
                       git pull --rebase
+                      if ! python -m scripts.twrr.financial_release --live; then
+                        echo "Inputs changed. Rebuilding from a clean checkout."
+                        gh workflow run twrr-refresh.yaml --ref main
+                        exit 1
+                      fi
+                      python -m scripts.agents.validate_data_schemas
                     done
                     if [ -z "$pushed" ]; then
                       echo 'Push failed after 3 attempts.'

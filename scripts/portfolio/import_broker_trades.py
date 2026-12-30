@@ -5,8 +5,8 @@ executions strictly after the watermark are candidates; everything on or
 before it is ignored as history and can never rewrite the historical ledger
 or anchor. Dry-run is the default and prints redacted diagnostics only.
 Explicit apply stages the merged ledger, strictly replays it offline, and
-only then atomically replaces the ledger and the local-only receipt index.
-Any failure leaves the ledger untouched (failure-closed). Raw statements,
+then records a durable undo journal before replacing files. The next apply
+recovers an interrupted swap before reading receipts. Raw statements,
 account identifiers, parsed payloads, source IDs, and receipts stay
 local-only under .agents/state/broker_imports/ and are never transmitted.
 """
@@ -26,7 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional, Protocol, Sequence, Tuple
 
-from scripts.portfolio import reconcile_holdings
+from scripts.portfolio import import_recovery, reconcile_holdings
 
 SUPPORTED_CURRENCIES = ('USD',)
 DEFAULT_STATE_ROOT = Path('.agents/state/broker_imports')
@@ -500,7 +500,6 @@ def _stage_and_swap(
     originals = {path: path.read_bytes() for path in additions}
     staged = {path: path.with_suffix(path.suffix + '.import-tmp') for path in additions}
     receipt_temp = receipt_path.with_suffix('.jsonl.import-tmp')
-    swapped: List[Path] = []
     try:
         for path, rows in additions.items():
             suffix = ('\n'.join(rows) + '\n').encode('utf-8')
@@ -512,14 +511,11 @@ def _stage_and_swap(
                 handle.write(json.dumps(entry) + '\n')
             if receipt_path.exists():
                 handle.write(receipt_path.read_text(encoding='utf-8'))
-        for path, temp in staged.items():
-            os.replace(temp, path)
-            swapped.append(path)
-        os.replace(receipt_temp, receipt_path)
-    except BaseException:
-        for path in reversed(swapped):
-            path.write_bytes(originals[path])
-        raise
+            handle.flush()
+            os.fsync(handle.fileno())
+        import_recovery.publish(
+            {**staged, receipt_path: receipt_temp}, receipt_path.parent.parent / "pending.json"
+        )
     finally:
         for temp in staged.values():
             temp.unlink(missing_ok=True)
@@ -750,7 +746,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             path = activate(args.state_root, args.account, date.fromisoformat(args.date))
             print(f'Activation watermark for {args.account} written to {path}')
             return 0
-        return _run_import(args)
+        receipt = state_dir(args.state_root, args.account) / "receipts.jsonl"
+        with import_recovery.statement_lock(args.ledger, args.splits, receipt, args.apply):
+            return _run_import(args)
     except (ImportFailure, reconcile_holdings.LotReplayError, OSError) as exc:
         print(f'ERROR: {exc}', file=sys.stderr)
         return 2

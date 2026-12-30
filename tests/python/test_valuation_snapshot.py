@@ -403,6 +403,17 @@ def test_pages_waits_for_consistent_files_without_blocking_other_feeds(universe,
     assert not snapshot.pages_ready(folder)
     run(monkeypatch)
     assert snapshot.pages_ready(folder)
+    record = snapshot.read_manifest(folder)
+    for key in (
+        "engine",
+        "data/fund_data.json",
+        "data/historical_prices.json",
+        "data/output/performance_series.json",
+        "data/checkpoints/fetched_eps_cache.json",
+    ):
+        changed = {**record, "inputs": {**record["inputs"], key: "different version"}}
+        with pytest.raises(ValueError, match="inputs changed"):
+            snapshot.verify(folder, changed, pages=True)
     Clock.instant += timedelta(days=5)
     (folder.parent / "fx_data.json").write_text("{}")
     assert snapshot.pages_ready(folder)

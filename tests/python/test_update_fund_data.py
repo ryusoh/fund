@@ -469,11 +469,17 @@ def test_main_with_and_without_args(
     )
 
     mock_get_tickers.return_value = ["AAPL"]
-    mock_get_prices.return_value = {"AAPL": 150.0}
+
+    def prices(tickers, *, sources):
+        sources["AAPL"] = "Yahoo"
+        return {"AAPL": 150.0}
+
+    mock_get_prices.side_effect = prices
     mock_exists.return_value = False
 
     # Test without args (uses defaults)
-    main()
+    with patch("scripts.data.update_fund_data.DEFAULT_OUTPUT_PATH", tmp_path / "default.json"):
+        main()
     mock_get_tickers.assert_called_with(DEFAULT_HOLDINGS_PATH)
 
     # Test with args
@@ -481,3 +487,50 @@ def test_main_with_and_without_args(
     custom_output = tmp_path / "custom_output.json"
     main(holdings_path=custom_holdings, output_path=custom_output)
     mock_get_tickers.assert_called_with(custom_holdings)
+
+
+def test_session_and_missing_quotes_preserve_the_previous_pair(
+    tmp_path, mock_holdings_file, monkeypatch
+):
+    import json
+
+    from scripts.data import update_fund_data as fund
+
+    output = tmp_path / "fund.json"
+    sidecar = tmp_path / "fund.sources.json"
+    output.write_text('{"old":1}')
+    sidecar.write_text('{}')
+    monkeypatch.delenv("POLYGON_KEY", raising=False)
+    with (
+        patch.object(fund, "datetime") as now,
+        patch.object(fund.yf, "download") as download,
+        patch.object(fund, "get_alpaca_prices", return_value={}) as alpaca,
+    ):
+        now.now.return_value = ET.localize(datetime(2026, 1, 5, 11))
+        assert fund.completed_session(now.now()) == "2026-01-02"
+        download.return_value = {
+            "Close": pd.DataFrame(
+                {"AAPL": [100, 101], "TSLA": [None, 99]},
+                index=pd.to_datetime(["2026-01-02", "2026-01-05"]),
+            )
+        }
+        with pytest.raises(ValueError, match="TSLA"):
+            fund.main(mock_holdings_file, output)
+        alpaca.assert_called_with(["TSLA"], session="2026-01-02")
+        assert output.read_text() == '{"old":1}' and sidecar.read_text() == '{}'
+        alpaca.return_value = {"TSLA": 102}
+        fund.main(mock_holdings_file, output)
+        assert json.loads(output.read_text()) == {"AAPL": 100, "TSLA": 102}
+        records = json.loads(sidecar.read_text())
+        assert records["AAPL"]["provider"] == "Yahoo"
+        assert records["TSLA"]["provider"] == "Alpaca"
+        assert {r["session"] for r in records.values()} == {"2026-01-02"}
+        assert not any(r["carried"] for r in records.values())
+
+
+def test_alpaca_missing_session_has_no_trade_fallback():
+    from scripts.data.update_fund_data import _matched_bar
+
+    bars = [{"c": 99, "t": "2026-01-06T05:00:00Z"}, {"c": 101, "t": "2026-01-05T05:00:00Z"}]
+    assert _matched_bar(bars, "2026-01-05") == 101
+    assert _matched_bar(bars, "2026-01-02") is None

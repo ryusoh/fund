@@ -164,6 +164,8 @@ describe('DomRenderer', () => {
                     valueUSD: 0.02,
                     dailyChange: 5,
                     total: 1000,
+                    closed: true,
+                    balanceChangeUSD: 105,
                     dailyChangeUSD: 5,
                     totalUSD: 1000,
                 },
@@ -182,6 +184,7 @@ describe('DomRenderer', () => {
         expect(cell.classList.contains('domcal-cell--labeled')).toBe(true);
         expect(cell.querySelector('.domcal-line0').textContent).toBe('15');
 
+        expect(cell.getAttribute('title')).toBe('P/L $5.00 · Balance change $105.00');
         // Toggling labels off clears the cell content
         r.renderState(
             /** @type {{ byDate: any; state: any; currencySymbols: any; onComplete: any; }} */ ({
@@ -192,6 +195,7 @@ describe('DomRenderer', () => {
         );
         expect(cell.classList.contains('domcal-cell--labeled')).toBe(false);
         expect(cell.childElementCount).toBe(0);
+        expect(cell.hasAttribute('title')).toBe(false);
     });
 
     it('jumpTo scrolls an out-of-view month into the window', async () => {

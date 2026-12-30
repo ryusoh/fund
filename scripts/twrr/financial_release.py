@@ -1,0 +1,306 @@
+"""Reconcile a checkout offline before publishing the closed equity ledger."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import math
+from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from scripts.pnl.update_daily_pnl import CURRENCIES, DATA, from_ledger
+from scripts.portfolio.reconcile_holdings import ACTIVE_SHARE_TOLERANCE
+from scripts.twrr import step01_load_transactions as trades
+from scripts.twrr import step02_apply_splits as splits
+from scripts.twrr import step04_compute_holdings as positions
+from scripts.twrr.step05_cashflows import compute_flow_legs
+from scripts.utils.market_sessions import session_on_or_before
+
+MANIFEST = "output/financial_release.json"
+SOURCES = "fund_data.sources.json"
+# The final pre-migration snapshot has no vendor timestamps. Never roll it forward.
+LEGACY_CLOSE = ("2026-12-29", "7b3778fc695bfb8ab33a194de6f14c1e4fb01c16d76cc242e7a0101cbee965de")
+INPUTS = (
+    "transactions.csv",
+    "split_history.csv",
+    "holdings_details.json",
+    "holdings_baseline.json",
+    "historical_prices.parquet",
+    "historical_prices.json",
+    "historical_prices_overrides.parquet",
+    "fund_data.json",
+    "delisted_tickers.csv",
+    "checkpoints/dividend_cache.json",
+    "checkpoints/archive_units.json",
+    "checkpoints/quoted_closes.parquet",
+)
+OUTPUTS = (
+    "checkpoints/transactions_clean.parquet",
+    "checkpoints/transactions_with_splits.parquet",
+    "checkpoints/holdings_daily.parquet",
+    "checkpoints/holding_closes.json",
+    "daily_market_value.parquet",
+    "daily_cash_flow.parquet",
+    "twrr_series.parquet",
+    "historical_portfolio_values.csv",
+    "yield_data.json",
+    "output/transaction_stats.json",
+    "output/holdings.json",
+    "output/holdings.txt",
+    "output/transaction_stats.txt",
+    "output/balance_series.json",
+    "output/contribution_series.json",
+)
+COMPRESSED = (
+    "output/performance_series.json",
+    "output/fx_daily_rates.json",
+    *(
+        f"output/series/{kind}_series-{currency}.json"
+        for kind in ("balance", "contribution")
+        for currency in CURRENCIES
+    ),
+)
+
+
+def read(name: str) -> Any:
+    return json.loads((DATA / name).read_bytes())
+
+
+def require(ok: bool, message: str) -> None:
+    if not ok:
+        raise ValueError(message)
+
+
+def compare(actual: Any, expected: Any, name: str) -> None:
+    require(
+        bool(np.isfinite(actual).all() and np.allclose(actual, expected, rtol=1e-12, atol=1e-8)),
+        f"Mismatch in {name}",
+    )
+
+
+def replay(days: pd.DatetimeIndex) -> dict[str, Any]:
+    clean = trades.clean_transactions(trades.load_transactions())
+    adjusted = splits.apply_split_adjustments(clean, splits.load_split_history())
+    holdings = positions.build_holdings(adjusted, days.rename(None))
+    flows = compute_flow_legs(clean, diagnostics=True)
+    for name, expected in (
+        ("checkpoints/transactions_clean", clean),
+        ("checkpoints/transactions_with_splits", adjusted),
+        ("checkpoints/holdings_daily", holdings),
+        ("daily_cash_flow", flows),
+    ):
+        actual = pd.read_parquet(DATA / f"{name}.parquet")
+        for key in expected.select_dtypes(include=["datetime"]).columns:
+            expected[key] = expected[key].astype(actual[key].dtype)
+        pd.testing.assert_frame_equal(
+            actual,
+            expected,
+            check_freq=False,
+            check_dtype=False,
+            check_column_type=False,
+            rtol=1e-12,
+            atol=1e-10,
+            obj=name,
+        )
+    prices = positions.load_prices()
+    require(
+        days[0] == clean.trade_date.min() and days[-1] == prices.index.max(),
+        "Incomplete valuation window",
+    )
+    marks, income, _ = positions.build_ledger(holdings, prices, offline=True)
+    require(
+        positions.holding_closes(holdings, marks) == read("checkpoints/holding_closes.json"),
+        "Held price mismatch",
+    )
+    values = pd.read_parquet(DATA / "daily_market_value.parquet")
+    compare(values.market_value, positions.compute_market_value(holdings, marks), "market value")
+    compare(values.income, income.sum(axis=1), "distribution income")
+    positions.validate_split_basis(adjusted, marks)
+    positions.validate_reinvestments(adjusted, income)
+    active = holdings.iloc[-1]
+    shares = {k: float(v["shares"]) for k, v in read("holdings_details.json").items()}
+    require(set(active[active > 0.01].index) == set(shares), "Held symbol mismatch")
+    require(
+        all(abs(active[k] - v) <= float(ACTIVE_SHARE_TOLERANCE) for k, v in shares.items()),
+        "Current share mismatch",
+    )
+    return {k: int(flows[k].sum()) for k in ("missing_fees", "assumed_funding", "off_session")}
+
+
+def check_marks(session: str, legacy: bool) -> None:
+    fund = read("fund_data.json")
+    closes = read("checkpoints/holding_closes.json")
+    prices = read("historical_prices.json")
+    sources = {} if legacy else read(SOURCES)
+    require(set(fund) == set(read("holdings_details.json")), "Missing or extra fund price")
+    require(legacy or set(fund) == set(sources), "Price source coverage")
+    for symbol, value in fund.items():
+        historical = prices[symbol].get(session)
+        close = closes[symbol].get(session)
+        require(
+            all(x is not None and math.isfinite(x) and x > 0 for x in (value, historical, close))
+            and math.isclose(value, close, rel_tol=0.001, abs_tol=0.01),
+            f"Missing or divergent close for {symbol} on {session}",
+        )
+        if legacy:
+            continue
+        row = sources[symbol]
+        retrieved = datetime.fromisoformat(row["retrievedAt"])
+        require(
+            row["price"] == value
+            and row["provider"] in ("Yahoo", "Alpaca", "Polygon")
+            and row["currency"] == "USD"
+            and row["basis"] == "regular close"
+            and row["carried"] is False
+            and row["session"] == session
+            and retrieved.tzinfo is not None
+            and retrieved.date().isoformat() >= session,
+            f"Invalid price evidence for {symbol}",
+        )
+
+
+def check_series(report: pd.DataFrame, rates: pd.DataFrame) -> None:
+    days = report.index.strftime("%Y-%m-%d").tolist()
+    perf = read("output/performance_series.json")["^LZ"]
+    require([p["date"] for p in perf] == days, "Performance date mismatch")
+    compare([p["value"] for p in perf], (1 + report.return_usd).cumprod(), "wealth index")
+    chart_fx = read("output/fx_daily_rates.json")["rates"]
+    require(list(chart_fx) == rates.index.strftime("%Y-%m-%d").tolist(), "FX date mismatch")
+    compare(
+        [[row[c] for c in CURRENCIES] for row in chart_fx.values()], rates.to_numpy(), "FX series"
+    )
+    balances = read("output/balance_series.json")
+    funding = read("output/contribution_series.json")
+    stats = read("output/transaction_stats.json")["currency_values"]
+    for code in CURRENCIES:
+        for kind, rows in (("balance", balances[code]), ("contribution", funding[code])):
+            require(
+                rows == read(f"output/series/{kind}_series-{code}.json"),
+                f"{kind} shard mismatch for {code}",
+            )
+        require([p["date"] for p in balances[code]] == days, "Balance date mismatch")
+        compare(
+            [p["value"] for p in balances[code]], report["value_" + code.lower()], code + " balance"
+        )
+        points = pd.DataFrame(funding[code])
+        require(points.tradeDate.is_monotonic_increasing, "Unordered funding")
+        compare(points.amount, points.netAmount.cumsum(), code + " running funding")
+        totals = points.groupby("tradeDate").netAmount.sum()
+        require(totals.loc[~totals.index.isin(days)].eq(0).all(), "Funding outside ledger window")
+        dated = rates[code].reindex(report.index, method="ffill") * report.net_funding_usd
+        compare(totals.reindex(days, fill_value=0), dated, code + " trade-date funding")
+        compare(
+            stats[code]["net_contributions"], points.amount.iloc[-1], code + " net contributions"
+        )
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def release(*, live: bool = False) -> dict[str, Any]:
+    report = from_ledger(DATA)
+    days = pd.DatetimeIndex(report.index)
+    cutoff = days[-1].date()
+    session = session_on_or_before(cutoff).isoformat()
+    legacy = not (DATA / SOURCES).exists()
+    if legacy:
+        require(
+            not live and (cutoff.isoformat(), digest(DATA / "fund_data.json")) == LEGACY_CLOSE,
+            "Missing price provenance",
+        )
+    check_marks(session, legacy)
+    if live:
+        from scripts.data.update_fund_data import ET_TZ, completed_session
+
+        require(session == completed_session(datetime.now(ET_TZ)), "Stale closing session")
+    calendar = pd.read_csv(
+        DATA / "historical_portfolio_values.csv", index_col="date", parse_dates=True
+    )
+    pd.testing.assert_frame_equal(calendar, report, check_freq=False, rtol=1e-12, atol=1e-10)
+    rates = pd.read_csv(DATA / "fx_daily_rates.csv", index_col="date", parse_dates=True).loc[
+        : days[-1], list(CURRENCIES)
+    ]
+    check_series(report, rates)
+    warnings = replay(days)
+    warnings["archiveUnits"] = sorted(
+        k for k, v in read("checkpoints/archive_units.json").items() if "review" in v
+    )
+    accounting = read("output/transaction_stats.json")["accounting"]
+    require(accounting["missingFees"] == warnings["missing_fees"], "Incomplete fee disclosure")
+    warnings["unmatchedDustSales"] = accounting["unmatchedDustSales"]
+    warnings["unverifiedCosts"] = sorted(
+        row["security"]
+        for row in read("output/holdings.json")["USD"]
+        if row["cost_quality"] != "VERIFIED"
+    )
+    warnings["unverifiedQuotes"] = sorted(read("fund_data.json")) if legacy else []
+    for name in COMPRESSED:
+        require(
+            gzip.decompress((DATA / (name + ".gz")).read_bytes()) == (DATA / name).read_bytes(),
+            f"Compressed copy differs for {name}",
+        )
+    inputs = {k: digest(DATA / k) for k in INPUTS}
+    if not legacy:
+        inputs[SOURCES] = digest(DATA / SOURCES)
+    inputs["fx_daily_rates.csv@through"] = hashlib.sha256(rates.to_csv().encode()).hexdigest()
+    outputs = {
+        k: digest(DATA / k) for k in (*OUTPUTS, *COMPRESSED, *(name + ".gz" for name in COMPRESSED))
+    }
+    engine = {
+        name: digest(DATA.parent / "scripts" / name)
+        for name in (
+            "portfolio/equity_ledger.py",
+            "pnl/update_daily_pnl.py",
+            "ratios/calculate_ratios.py",
+            "twrr/step01_load_transactions.py",
+            "twrr/step02_apply_splits.py",
+            "twrr/step03_fetch_prices.py",
+            "twrr/step04_compute_holdings.py",
+            "twrr/step05_cashflows.py",
+            "twrr/step06_compute_twrr.py",
+            "utils/market_sessions.py",
+            "figures/generate_yield_data.py",
+        )
+    }
+    return {
+        "version": 1,
+        "engine": engine,
+        "through": cutoff.isoformat(),
+        "session": session,
+        "inputs": inputs,
+        "outputs": outputs,
+        "exceptions": {
+            "owner": "portfolio maintainer",
+            "reviewBy": (cutoff + timedelta(days=30)).isoformat(),
+            **warnings,
+        },
+    }
+
+
+def run(*, write: bool = False, live: bool = False) -> None:
+    record = release(live=live)
+    if write:
+        path = DATA / MANIFEST
+        with NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
+            json.dump(record, stream, sort_keys=True, indent=2)
+            stream.write("\n")
+        Path(stream.name).replace(path)
+    else:
+        require(record == read(MANIFEST), "Financial release changed. Rebuild before publication.")
+    print("Reconciled through", record["through"], "Disclosures", record["exceptions"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--live", action="store_true")
+    run(**vars(parser.parse_args()))

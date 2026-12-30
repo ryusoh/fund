@@ -43,7 +43,10 @@ function formatHoldingsData(currencyData, normalizedCurrency) {
         rows,
         alignments: ['left', 'right', 'right', 'right'],
     });
-    return `\n${table}\n`;
+    const note = currencyData.some((item) => item.cost_quality)
+        ? '\nCosts from holdings details. Tax lots unverified.'
+        : '';
+    return `\n${table}${note}\n`;
 }
 
 async function fetchLegacyHoldingsData() {

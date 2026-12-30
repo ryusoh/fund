@@ -236,7 +236,8 @@ def test_update_all_success():
     with (
         patch("scripts.data.fetch_forex.fetch_forex_data") as mock_forex,
         patch("scripts.data.update_fund_data.main") as mock_fund,
-        patch("scripts.pnl.update_daily_pnl.main") as mock_pnl,
+        patch("scripts.commands.update_all.subprocess.run") as refresh,
+        patch("scripts.twrr.financial_release.run") as verify,
         patch(
             "scripts.analysis.screener.run_screener",
             return_value={"ankiAvailable": False},
@@ -246,7 +247,8 @@ def test_update_all_success():
         args.func(args)
         mock_forex.assert_called_once()
         mock_fund.assert_called_once()
-        mock_pnl.assert_called_once()
+        refresh.assert_called_once_with(["make", "twrr-refresh"], cwd=PROJECT_ROOT, check=True)
+        verify.assert_called_once_with(live=True)
         mock_screener.assert_called_once()
 
         mock_print.assert_any_call("Updating all data...")
@@ -265,14 +267,15 @@ def test_update_all_failures():
     with (
         patch("scripts.data.fetch_forex.fetch_forex_data", side_effect=Exception("forex err")),
         patch("scripts.data.update_fund_data.main", side_effect=Exception("fund err")),
-        patch("scripts.pnl.update_daily_pnl.main", side_effect=Exception("pnl err")),
+        patch("scripts.commands.update_all._refresh_ledger") as refresh,
         patch("scripts.analysis.screener.run_screener", side_effect=Exception("screener err")),
         patch("builtins.print") as mock_print,
     ):
-        args.func(args)
+        with pytest.raises(SystemExit, match="incomplete"):
+            args.func(args)
         mock_print.assert_any_call("Forex update failed: forex err")
         mock_print.assert_any_call("Fund data update failed: fund err")
-        mock_print.assert_any_call("Daily P&L update failed: pnl err")
+        refresh.assert_not_called()
         mock_print.assert_any_call("Anki competence update skipped: screener err")
 
 

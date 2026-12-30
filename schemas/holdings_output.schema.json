@@ -13,13 +13,34 @@
     "$defs": {
         "HoldingOutputRow": {
             "type": "object",
-            "required": ["security", "shares", "average_price", "total_cost"],
+            "required": [
+                "security",
+                "shares",
+                "average_price",
+                "total_cost",
+                "cost_quality",
+                "cost_basis"
+            ],
             "additionalProperties": true,
             "properties": {
-                "security": { "type": "string" },
-                "shares": { "type": "number" },
-                "average_price": { "type": "number" },
-                "total_cost": { "type": "number" }
+                "security": {
+                    "type": "string"
+                },
+                "shares": {
+                    "type": "number"
+                },
+                "average_price": {
+                    "type": "number"
+                },
+                "total_cost": {
+                    "type": "number"
+                },
+                "cost_quality": {
+                    "enum": ["UNVERIFIED", "UNKNOWN"]
+                },
+                "cost_basis": {
+                    "enum": ["holdings_details"]
+                }
             }
         }
     }

@@ -41,6 +41,7 @@ TWRR_STEPS := scripts/twrr/step01_load_transactions.py \
 	 scripts/twrr/step06_compute_twrr.py \
 	 scripts/data/fetch_rf_rates.py \
 	 scripts/ratios/calculate_ratios.py \
+	 scripts/pnl/update_daily_pnl.py \
 	 scripts/twrr/step07_plot_twrr.py
 
 ifeq ($(TWRR_OFFLINE),1)
@@ -259,7 +260,15 @@ docs-check:
 schema-types:
 	$(PY) -m scripts.agents.generate_schema_types
 
+.PHONY: financial-check financial-release
+financial-check:
+	$(PYTHON_BIN) -m scripts.twrr.financial_release
+
+financial-release:
+	$(PYTHON_BIN) -m scripts.twrr.financial_release --write
+
 schema-check:
+	@$(MAKE) financial-check
 	$(PY) -m scripts.agents.validate_data_schemas
 	$(PY) -m scripts.agents.generate_schema_types --check
 
@@ -592,8 +601,9 @@ twrr-refresh:
 		echo "Running $$step"; \
 		$(PYTHON_BIN) $$step || exit $$?; \
 	done
+	@$(MAKE) financial-release
 
-twrr-validate:
+twrr-validate: financial-check
 	@# Pre-commit data gate: fails when regenerated data violates invariants
 	@# (held ticker without recent prices, coverage regression vs HEAD,
 	@# historical/real-time seam gap). Run after twrr-refresh, before committing.

@@ -1,10 +1,12 @@
 import atexit
 import json
+import math
 import os
 import shutil
 import tempfile
 import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import cast
 
 import pandas as pd
@@ -80,7 +82,11 @@ def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> 
         if column != "date":
             df[column] = pd.to_numeric(df[column], errors="coerce")
 
-    df.to_csv(FX_DAILY_RATES_FILE, index=False, float_format="%.6f")
+    with tempfile.NamedTemporaryFile(
+        "w", dir=Path(FX_DAILY_RATES_FILE).parent, delete=False
+    ) as stream:
+        df.to_csv(stream, index=False, float_format="%.6f")
+    os.replace(stream.name, FX_DAILY_RATES_FILE)
     print(f"Forex daily rates updated in {FX_DAILY_RATES_FILE}")
 
 
@@ -104,7 +110,21 @@ def _load_previous_rates() -> dict[str, float]:
         return {}
 
 
-def _fetch_single(currency: str) -> float | None:
+def _observation(series: pd.Series) -> tuple[float, date] | None:
+    if series.empty or not isinstance(series.index, pd.DatetimeIndex):
+        return None
+    value = float(series.iloc[-1])
+    observed = series.index[-1].date()
+    if (
+        not math.isfinite(value)
+        or value <= 0
+        or not 0 <= (datetime.now(timezone.utc).date() - observed).days <= 4
+    ):
+        return None
+    return value, observed
+
+
+def _fetch_single(currency: str) -> tuple[float, date] | None:
     """Fetch a single currency rate via yfinance; return the rate or None on failure."""
     ticker = f"USD{currency}=X"
     try:
@@ -115,7 +135,7 @@ def _fetch_single(currency: str) -> float | None:
         if isinstance(close, pd.DataFrame):
             close = close.iloc[:, 0]
         s = close.dropna()
-        return float(s.iloc[-1]) if not s.empty else None
+        return _observation(s)
     except Exception as e:
         print(f"Error fetching USD/{currency} individually: {e}")
         return None
@@ -201,7 +221,12 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
             if series is None:
                 continue
             eligible = series[cast(pd.DatetimeIndex, series.index).date <= target_date]
-            if not eligible.empty:
+            if (
+                not eligible.empty
+                and (target_date - eligible.index[-1].date()).days <= 4
+                and math.isfinite(eligible.iloc[-1])
+                and eligible.iloc[-1] > 0
+            ):
                 rates[currency] = round(float(eligible.iloc[-1]), 6)
         if len(rates) != len(currencies) + 1:
             print(f"Warning: incomplete historical rates for {target_date}; leaving a gap")
@@ -213,7 +238,8 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
         print(f"Backfilled {recovered} missing Forex daily rows")
 
 
-def fetch_forex_data() -> None:
+def fetch_forex_data() -> bool:
+    observed: dict[str, date] = {}
     print("Fetching forex data...")
     json_rates = {"USD": 1.0}
     csv_rates = {"USD": 1.0}
@@ -255,8 +281,9 @@ def fetch_forex_data() -> None:
                         if len(tickers) == 1 or close_data.name == ticker:
                             s = close_data.dropna()
 
-                    if s is not None and not s.empty:
-                        latest_price = float(s.iloc[-1])
+                    quote = _observation(s) if s is not None else None
+                    if quote is not None:
+                        latest_price, observed[currency] = quote
                         json_rates[currency] = round(latest_price, 4)
                         csv_rates[currency] = round(latest_price, 6)
                         print(f"Fetched USD/{currency}: {json_rates[currency]}")
@@ -273,38 +300,48 @@ def fetch_forex_data() -> None:
         print(f"Error during batch fetching forex data: {e}")
         failed_currencies.extend(currencies_to_fetch)
 
-    # Retry failed currencies individually, then fall back to yesterday's value
-    if failed_currencies:
-        previous_rates = _load_previous_rates()
-        for currency in failed_currencies:
-            rate = _fetch_single(currency)
-            if rate is not None:
-                json_rates[currency] = round(rate, 4)
-                csv_rates[currency] = round(rate, 6)
-                print(f"Fetched USD/{currency} (retry): {json_rates[currency]}")
-            elif currency in previous_rates:
-                json_rates[currency] = round(previous_rates[currency], 4)
-                csv_rates[currency] = round(previous_rates[currency], 6)
-                print(f"USD/{currency}: retry failed, using previous value {json_rates[currency]}")
-            else:
-                print(f"USD/{currency}: no data and no previous value available")
-
-    if len(json_rates) > 1:  # Proceed if at least one non-USD rate was obtained
-        output = {
-            "base": "USD",
-            "rates": json_rates,
-            "last_updated": datetime.now(timezone.utc).isoformat(),
-        }
-        with open(FX_DATA_FILE, "w") as f:
-            json.dump(output, f, indent=4)
-            f.write("\n")
-        print(f"Forex data updated in {FX_DATA_FILE}")
-
+    for currency in failed_currencies:
+        retry = _fetch_single(currency)
+        if retry is not None:
+            rate, observed[currency] = retry
+            json_rates[currency] = round(rate, 4)
+            csv_rates[currency] = round(rate, 6)
+    if set(observed) != set(currencies_to_fetch) or not observed or min(json_rates.values()) <= 0:
+        print("Incomplete FX batch. Keeping the last complete snapshot.")
+        return False
+    now = datetime.now(timezone.utc)
+    oldest = min(observed.values())
+    output = {
+        "base": "USD",
+        "rates": json_rates,
+        "last_updated": (
+            now
+            if oldest == now.date()
+            else datetime.combine(oldest, datetime.min.time(), timezone.utc)
+        ).isoformat(),
+        "retrievedAt": now.isoformat(),
+        "observations": {
+            k: {
+                "date": d.isoformat(),
+                "provider": "Yahoo",
+                "carried": d != now.date(),
+                "reason": "latest available daily observation" if d != now.date() else None,
+            }
+            for k, d in observed.items()
+        },
+    }
+    with tempfile.NamedTemporaryFile("w", dir=Path(FX_DATA_FILE).parent, delete=False) as snapshot:
+        json.dump(output, snapshot, indent=4, allow_nan=False)
+        snapshot.write("\n")
+    try:
         update_fx_daily_csv(csv_rates)
-    else:
-        print("Failed to fetch significant new forex data. File not updated.")
+        os.replace(snapshot.name, FX_DATA_FILE)
+    finally:
+        Path(snapshot.name).unlink(missing_ok=True)
+    return True
 
 
 if __name__ == "__main__":
     backfill_missing_daily_rates()
-    fetch_forex_data()
+    if not fetch_forex_data():
+        raise SystemExit("FX refresh failed")

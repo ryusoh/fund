@@ -47,16 +47,19 @@ jobs:
             - name: Set up Python
               uses: actions/setup-python@v7
               with:
-                  python-version: '3.11'
+                  python-version: '3.12'
 
             - name: Install figure generation dependencies
-              run: pip install "pandas~=2.3" "pyarrow>=25.0.1"
+              run: pip install "pandas~=3.1" "pyarrow>=27" "yfinance~=1.9" jsonschema
 
             - name: Generate filtered balance price shards
               run: python scripts/frontend/prepare_historical_price_shards.py data/checkpoints/holding_closes.json data/historical_prices/held
 
             - name: Regenerate and validate figure data
-              run: python scripts/figures/generate_deploy_figures.py
+              run: |
+                  python scripts/figures/generate_deploy_figures.py
+                  python -m scripts.agents.validate_data_schemas
+                  make financial-check
 
             - name: Stamp service worker cache version
               run: |

@@ -978,7 +978,10 @@ function createCalendarTooltip(processedData) {
             return (
                 `${dayjsDate.format('MMMM D, YYYY')}<br>` +
                 `<span class="${pnlClass}">P/L: ${sign}${pnlPercent}%</span><br>` +
-                `Value: ${totalValue}`
+                `Value: ${totalValue}` +
+                (entry?.closed
+                    ? `<br>Balance change: ${getNumberFormatter('en-US', 2, 2, { style: 'currency', currency: 'USD' }).format(entry.balanceChange)}`
+                    : '')
             );
         },
     };

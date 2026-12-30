@@ -365,6 +365,7 @@ export class DomRenderer extends CalendarRenderer {
 
     #renderCellLabel(cell, entry, state, currencySymbols) {
         cell.removeAttribute('aria-label');
+        cell.removeAttribute('title');
         if (!state.labelsVisible) {
             if (cell.childElementCount > 0) {
                 cell.replaceChildren();
@@ -378,6 +379,11 @@ export class DomRenderer extends CalendarRenderer {
             state.rates,
             currencySymbols
         );
+        if (entry?.closed && display.showDetails) {
+            const code = state.selectedCurrency;
+            const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: code });
+            cell.title = `P/L ${amount.format(entry['dailyChange' + code])} · Balance change ${amount.format(entry['balanceChange' + code])}`;
+        }
         const items =
             !display.showDetails || cell.dataset.date === state.today
                 ? state.disclosures?.get(cell.dataset.date)

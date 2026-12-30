@@ -70,3 +70,23 @@ def test_generated_data_contracts_are_up_to_date(tmp_path: Path) -> None:
     stale = tmp_path / "stale.d.ts"
     stale.write_text("// stale\n", encoding="utf-8")
     assert gen_main(["--check", "--out", str(stale)]) == 1
+
+
+def test_required_reports_shards_and_history_cannot_disappear(tmp_path):
+    (tmp_path / "fund_data.json").write_text('{"VT":100}')
+    directory = tmp_path / "analysis"
+    directory.mkdir()
+    (directory / "index.json").write_text('{"tickers":[{"symbol":"VT"}]}')
+    _, errors = validate_all(DEFAULT_SCHEMAS_DIR, tmp_path)
+    for name in (
+        "holdings_details.json",
+        "contribution_series-CNY.json",
+        "VT.history.json",
+        "balance_series.json",
+    ):
+        assert any(name in e for e in errors)
+    assert not any("composition.json" in e for e in errors)
+    figures = tmp_path / "output" / "figures"
+    figures.mkdir(parents=True)
+    (figures / "sectors.json").write_text("{}")
+    assert any("composition.json" in e for e in validate_all(DEFAULT_SCHEMAS_DIR, tmp_path)[1])

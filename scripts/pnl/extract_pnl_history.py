@@ -17,7 +17,7 @@ REPO_PATH = Path(".")
 HOLDINGS_FILE = Path("data/holdings_details.json")
 FUND_DATA_FILE = Path("data/fund_data.json")
 FOREX_FILE = Path("data/fx_data.json")
-OUTPUT_CSV = Path("data/historical_portfolio_values.csv")
+OUTPUT_CSV = Path("scratch/as_published_estimates.csv")
 
 
 def run_git_command(command: List[str], repo_path: Path) -> Optional[str]:

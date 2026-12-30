@@ -387,6 +387,7 @@ export const TICKER_TO_LOGO_MAP = {
 
 export const DATA_PATHS = {
     historical: '../data/historical_portfolio_values.csv',
+    closedLedger: true,
     fx: '../data/fx_data.json',
     holdings: '../data/holdings_details.json',
     fund: '../data/fund_data.json',

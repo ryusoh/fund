@@ -41,9 +41,93 @@ checks paid executions against the
 final split-only closes. A persistent split-sized discrepancy across at
 least two trade dates triggers review. It never sets a conversion factor.
 
+## Closed calendar, controls and recovery
+
+The calendar consumes `historical_portfolio_values.csv` only. Step 06 and
+the calendar share an opening-capital convention. Convert the previous
+close at its own rate. Convert today's trades, income, internal settlement
+and closing value at today's last known rate. Subtract opening value and
+external contributions from closing value plus withdrawals, gross income
+and internal cash. Divide that gain by opening value plus contributions.
+The first close establishes the baseline. Link daily growth factors within
+each month and sum gains in each reporting currency. A balance change can
+include deposits and appears separately. Intraday quotes never replace a
+closed day. Transaction turnover and estimated FIFO gains use closing FX,
+while cumulative investment sums external flows at their individual dates.
+Holdings costs use the separate holdings-detail anchor. Missing fees are
+assumed zero. The reports cannot establish tax basis.
+
+Generate each release in a clean checkout. The nightly job uses an isolated
+runner. A successful Git push switches the entire dataset and Pages uploads
+only a checked revision. `make financial-release` replays the trades,
+splits, distributions, positions and cash flows offline before writing
+`data/output/financial_release.json`. `make financial-check` repeats the
+replay and compares the manifest, calendar, four balance and funding series,
+compressed copies and transaction statistics. Required schemas and shards
+must exist. Composition, sectors and marketcap are generated together during
+deployment. Use `venv/bin/python scripts/figures/generate_deploy_figures.py`
+before `make twrr-validate` in a fresh checkout.
+
+- A missing position, missing price, wrong session, invalid FX, unmatched
+  sale above 0.01 share, stale checkpoint or mismatched report blocks the
+  batch. Each USD regular close must agree with the corresponding ledger
+  mark within the larger of one cent and 0.1%. The last legacy quote file
+  is pinned by date and hash and disclosed without guessed timestamps.
+  The nightly `--live` check requires fresh per-symbol evidence even for
+  that date. Revalidate after rebase and rebuild if inputs changed.
+- The independent FX snapshot records the oldest observation date, retrieval
+  time and each currency's carry status. Reject observations older than four
+  calendar days and do not roll a failed quote into a new snapshot.
+  A later FX row can publish independently. A revision inside the closed
+  window requires a new ledger release.
+- The valuation snapshot owns its own inputs and output digests.
+  `venv/bin/python -m scripts.analysis.valuation_snapshot --pages` defers Pages on a mismatch in
+  closing prices, performance, cached EPS or the analysis engine until
+  analysis sync completes. Standalone FX does not change this dependency.
+- The portfolio maintainer reviews the manifest disclosures within 30 days
+  of the close. Keep unresolved archive units, inferred funding, missing
+  fees, off-session trades, estimated costs and unmatched fractional
+  residues open until reconciled to original statements and vendor records.
+  Never infer a missing lot at zero cost.
+
+### Revisions and restoration
+
+Keep the source commit and correction reason in the review. Read the
+original and revised series independently. This example records every
+changed date, field, before and after value and delta. Blanks indicate an
+absent row or field. Keep these working files private.
+
+```sh
+mkdir -p scratch
+git show "$previous":data/historical_portfolio_values.csv >scratch/original.csv
+venv/bin/python -m scripts.pnl.calendar_revisions scratch/original.csv \
+  --reason "$reason" >scratch/revisions.csv
+```
+
+Restore the entire last verified commit into an empty directory with
+`git archive "$verified" | tar -x -C "$empty"`. Use the matching dependencies,
+run the figure generator, `make financial-check`, `make twrr-validate` and
+the valuation readiness check there. Compare the closing value, wealth
+index and funding totals with the archived release before promotion.
+A release rollback loses updates since that commit until replayed.
+
+Broker imports serialize on the ledger, split and state directories. A
+private undo journal precedes all replacements. Resume the same statement
+with `--apply` after a crash. An unexpected file or account stops recovery.
+Back up the private state directory, including activation, journal and
+receipts, consistently with the CSVs while the writer is stopped. Public
+Git snapshots cannot restore private source IDs. If the receipts or the
+journal are missing after an interruption, reconcile with the original
+statements before resuming imports. Never publish private recovery files.
+
 ## Equity returns and the valuation clock
 
-`make twrr-refresh` rebuilds the pipeline. For a repeatable check on
+`bin/update-all` fetches FX and fund prices, then runs `make twrr-refresh`
+to rebuild the ledger, calendar and release manifest. Both fetches must
+succeed before the rebuild starts. The command validates the release against
+the latest completed session before reporting success.
+
+For a repeatable check on
 existing inputs use `TWRR_OFFLINE=1 make twrr-refresh` followed by
 `make twrr-validate`. Offline mode starts from the existing clean and
 split-adjusted transaction checkpoints. It also uses cached dividends,

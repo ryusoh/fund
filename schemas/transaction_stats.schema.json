@@ -4,17 +4,48 @@
     "title": "TransactionStatsPayload",
     "description": "Aggregated transaction counts and currency-converted totals.",
     "type": "object",
-    "required": ["counts", "currency_values"],
+    "required": ["counts", "currency_values", "accounting"],
     "additionalProperties": true,
     "properties": {
         "counts": {
             "type": "object",
-            "additionalProperties": { "type": "integer" }
+            "additionalProperties": {
+                "type": "integer"
+            }
         },
         "currency_values": {
             "type": "object",
             "additionalProperties": {
                 "$ref": "#/$defs/CurrencyTransactionTotals"
+            }
+        },
+        "accounting": {
+            "type": "object",
+            "required": [
+                "netContributions",
+                "otherAmounts",
+                "realizedGain",
+                "unmatchedDustSales",
+                "missingFees"
+            ],
+            "properties": {
+                "netContributions": {
+                    "enum": ["trade-date FX"]
+                },
+                "otherAmounts": {
+                    "enum": ["closing FX"]
+                },
+                "realizedGain": {
+                    "enum": ["FIFO estimate"]
+                },
+                "unmatchedDustSales": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "missingFees": {
+                    "type": "integer",
+                    "minimum": 0
+                }
             }
         }
     },
@@ -24,9 +55,15 @@
             "required": ["total_buy_amount", "total_sell_amount", "net_contributions"],
             "additionalProperties": true,
             "properties": {
-                "total_buy_amount": { "type": "number" },
-                "total_sell_amount": { "type": "number" },
-                "net_contributions": { "type": "number" }
+                "total_buy_amount": {
+                    "type": "number"
+                },
+                "total_sell_amount": {
+                    "type": "number"
+                },
+                "net_contributions": {
+                    "type": "number"
+                }
             }
         }
     }
