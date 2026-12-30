@@ -282,12 +282,23 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       the vertical scale or forward curves.
     - Historical valuation appears as a borderless backdrop at 55% of
       the forward bands' opacity. In `pit-valuation` mode each daily
-      `valuationHistory` entry applies until the next snapshot. Dates before
-      the first entry stay unshaded. Hover shows historical rolling
+      `valuationHistory` entry applies until the next snapshot. Earlier
+      dates can show the dated research estimates described below. Hover shows historical rolling
       five-year P/E quartiles where available and omits missing zones. Sync preserves the first frozen
       daily snapshot. Legacy backfills use current formulas and cannot certify
       past decisions. Restated snapshots are kept separately.
-    - Without recorded history, `eps-corridor` uses current multiples against
+    - `plot decision <TICKER> all` includes older weekly closes and the full
+      projection. Default and mobile windows retain their usual spans.
+      An optional `data/analysis/replay/<SYM>.json` file supplies earlier
+      closes and [reconstructed estimates](../operations/valuation-research.md#historical-decision-replay).
+      Require verified raw history and a matching dated close to check
+      share units. Draw lighter zones and a gold fair-value line. Keep the
+      method and Wednesday estimate date on hover. Each estimate
+      stops after seven days, at the archive cutoff or
+      the first recorded valuation, whichever comes first. Leave gaps blank.
+      A mixed view never certifies a fully recorded history. The chart
+      continues to work without a replay file. Gate 1 remains text-only.
+    - Without recorded or reconstructed history, `eps-corridor` uses current multiples against
       historical EPS when the bases agree within 15%. Otherwise
       `horizontal-bands` uses today's thresholds for comparison. These
       reconstructions and P/E references appear on hover only. They are

@@ -33,7 +33,12 @@ function historyLoader(entry) {
     let request;
     return () => {
         if (!request) {
-            request = fetchJson(path).catch(() => unavailableHistory(entry.symbol));
+            request = Promise.all([
+                fetchJson(path),
+                fetchJson(`../data/analysis/replay/${entry.symbol}.json`).catch(() => null),
+            ])
+                .then(([history, replay]) => (replay?.rows ? { ...history, replay } : history))
+                .catch(() => unavailableHistory(entry.symbol));
         }
         return request;
     };

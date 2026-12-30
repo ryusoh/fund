@@ -1317,6 +1317,57 @@ reports missing coverage, source indices and claim IDs alongside other
 evidence gaps. Resolve them before freezing the review. Keep the original
 registration unchanged for scoring.
 
+### Historical decision replay
+
+The chart's weekly **replay** is a fixed research proxy. It answers what
+the same rule would have estimated across the current watchlist. It cannot
+recover an unrecorded analyst opinion. It uses no live scenario assumptions,
+subsequent outcomes, forecast overrides or holdings. Keep reconstructed
+observations out of `valuationHistory`, the blind registry, timing training,
+portfolio sizing and order decisions.
+
+- The archive starts in May 2021. For Wednesday estimates, take the
+  latest provider observation no more than seven days old, present in
+  an earlier UTC-day commit of the
+  [historical estimates table](https://www.dolthub.com/repositories/post-no-preference/earnings).
+  Match current and next open annual provider periods in one vintage.
+  Check per-share units against splits. Five contributors per period
+  qualify for **Street EPS**. These are provider estimates with no
+  certified GAAP bridge. Never promote them to the reported-EPS ledger.
+- Use the second positive forecast level. Fade annual growth from the
+  first to second forecast (clamped to −15% through +30%) toward 3% over
+  three steps and finish at the fifth anniversary. Start with 3% growth
+  when the first level is nonpositive. If either quote is unavailable
+  or thin, prefer **Filed EPS**, a positive certified historical level
+  released before the signal and at most 180 days old (400 for annual
+  PDD). Fade year-over-year growth the same way, using 3% when no positive
+  comparable exists. Without that fallback show a **Thin EPS** estimate
+  only when two provider forecasts exist. Exclude it from primary tests.
+- Take the median of prior weekly price to positive base earnings ratios
+  on the same method over three years. For provider rows the base is the
+  prior fiscal year's provider EPS. Clamp the median to 8–45× and average
+  it with 20×. Use 20× alone until twelve samples exist. For VT, **Fund
+  yield** capitalizes trailing distributions grown 4% annually at the
+  median prior price/distribution ratio, initially 50×. Add five flat
+  years of trailing distributions to terminal prices. Discount total
+  value at 17%, 12%, 6.5% and 4% for the four zone boundaries.
+- Regenerate with `venv/bin/python -m scripts.analysis.decision_replay <archive>`
+  from a frozen input directory. Supply one JSON per symbol with
+  date-keyed split-aligned USD `prices` and `dividends`, ISO `splits`,
+  certified `eps` entries (`d`, `v`) and ascending paired `quotes`.
+  Each quote records `observed`, `committed`, `commit`, two fiscal `ends`,
+  `first`, `second`, `prior` and the lower analyst count in `analysts`.
+  Retain raw source vintages and publication clocks with the private
+  experiment. Verify the overlapping daily bars before generation.
+  The chart validates the archive's final close against current history.
+  A changed share basis requires a new archive.
+- For the four-way comparison freeze the Wednesday decision before the
+  next session close. Compare passive, price at or below estimated fair,
+  the previous completed week's close above its 20-week mean, and both
+  conditions. Use total returns with costs and include idle cash. Report
+  a common-coverage test separately. The current watchlist creates
+  selection bias. This experiment cannot measure unrecorded overrides.
+
 ### Two-year EPS procedure
 
 Every new anchor registration freezes two fiscal EPS comparisons. Run
