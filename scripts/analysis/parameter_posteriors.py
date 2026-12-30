@@ -21,7 +21,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from scripts.analysis import burn_in
+from scripts.analysis import burn_in, parameter_store
+from scripts.analysis.parameter_schema import evidence_id
 from scripts.analysis.valuation_inputs import evidence_dir, source_path
 from scripts.utils import strict_json
 
@@ -240,6 +241,7 @@ def _base_result(
 def _evidence_provenance(observation: Observation) -> dict[str, Any]:
     return {
         "line": observation.line,
+        "evidenceId": evidence_id(observation.record),
         "date": observation.record["date"],
         "claim": observation.record["claim"],
         "sourceUrl": observation.record["source_url"],
@@ -466,9 +468,9 @@ def _validate_incorporated_date(raw: str | None) -> str:
 
 def _collect_accepted_updates(
     report: dict[str, Any],
-) -> tuple[dict[tuple[str, str], tuple[float, float]], set[int]]:
+) -> tuple[dict[tuple[str, str], tuple[float, float]], dict[int, str]]:
     updates: dict[tuple[str, str], tuple[float, float]] = {}
-    accepted_lines: set[int] = set()
+    accepted_lines: dict[int, str] = {}
     for item in report.get("results") or []:
         if item.get("status") not in ("UPDATED", "UPDATED_WITH_CONFLICTS"):
             continue
@@ -486,26 +488,38 @@ def _collect_accepted_updates(
             if group.get("status") != "ACCEPTED":
                 continue
             for ev in group.get("evidence") or []:
-                line_no = ev.get("line")
-                if isinstance(line_no, int):
-                    accepted_lines.add(line_no)
+                accepted_lines[ev["line"]] = ev["evidenceId"]
     return updates, accepted_lines
 
 
-def _stamp_evidence_lines(evidence_path: Path, accepted_lines: set[int], stamp: str) -> None:
-    if not accepted_lines or not evidence_path.is_file():
-        return
-    raw_lines = evidence_path.read_text(encoding="utf-8").splitlines()
-    out_lines: list[str] = []
-    for idx, line in enumerate(raw_lines, start=1):
-        if idx in accepted_lines and line.strip():
-            obj = json.loads(line)
-            if isinstance(obj, dict):
-                obj["incorporated_at"] = stamp
-                out_lines.append(json.dumps(obj, ensure_ascii=False))
-                continue
-        out_lines.append(line)
-    evidence_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+def _stamped(
+    evidence: Path, lines: dict[int, str], stamp: str
+) -> tuple[list[dict[str, Any]], str | None]:
+    if not lines:
+        return [], None
+    raw = evidence.read_bytes().decode().splitlines()
+    notes = []
+    ids = set(lines.values())
+    for index, line in enumerate(raw, 1):
+        if not line.strip():
+            continue
+        note = strict_json.loads(line)
+        key = evidence_id(note)
+        if key not in ids:
+            continue
+        if lines.get(index) != key:
+            raise ValueError("ambiguous duplicate accepted evidence")
+        if note.get("incorporated_at") is not None or note.get("valid_to") is not None:
+            raise ValueError("cannot reapply incorporated or retired evidence")
+        if max(
+            date.fromisoformat(note[k]) for k in ("date", "valid_from") if note.get(k)
+        ) > date.fromisoformat(stamp):
+            raise ValueError("evidence unavailable on incorporation date")
+        notes.append(note)
+        raw[index - 1] = json.dumps(dict(note, incorporated_at=stamp), ensure_ascii=False)
+    if len(notes) != len(ids) or {evidence_id(n) for n in notes} != ids:
+        raise ValueError("ambiguous duplicate accepted evidence")
+    return notes, "\n".join(raw) + "\n"
 
 
 def apply_report_to_files(
@@ -517,15 +531,22 @@ def apply_report_to_files(
 ) -> dict[str, Any]:
     """Atomically apply accepted Bayesian posteriors to config and stamp accepted evidence rows."""
     stamp = _validate_incorporated_date(incorporated_at)
+    config_path = source_path(config_path)
+    with parameter_store.locked(config_path, evidence_path):
+        parameter_store.check(report, config_path, evidence_path)
+        config = strict_json.loads(config_path.read_text(encoding="utf-8"))
+        raw = evidence_path.read_text(encoding="utf-8") if evidence_path.is_file() else ""
+    rows, diagnostics = parse_evidence(raw)
+    replay = build_report(config, rows, sigma_floors=report["sigmaFloors"])
+    if (
+        diagnostics
+        or replay["ticker"] != report["ticker"]
+        or replay["results"] != report["results"]
+    ):
+        raise ValueError("posterior report differs from current evidence")
     updates, accepted_lines = _collect_accepted_updates(report)
     applied_params: list[str] = []
     if updates:
-        config_path = source_path(config_path)
-        config = strict_json.loads(config_path.read_text(encoding="utf-8"))
-        if not isinstance(config, dict):
-            raise ValueError(f"Expected JSON object in {config_path}")
-        if "burnIn" in config.get("model", {}):
-            raise ValueError("Update operating inputs to change projected parameters")
         for scen in config.get("scenarios") or []:
             if not isinstance(scen, dict):
                 continue
@@ -539,12 +560,19 @@ def apply_report_to_files(
                 bucket[mean_field], bucket[sigma_field] = val
                 applied_params.append(f"{sid}.{param}")
         if applied_params:
-            config_path.write_text(
-                json.dumps(config, indent=4, ensure_ascii=False) + "\n",
-                encoding="utf-8",
+            notes, stamped = _stamped(evidence_path, accepted_lines, stamp)
+            parameter_store.commit(
+                config_path,
+                evidence_path,
+                report,
+                config,
+                method="parameter_posteriors",
+                reasons=dict(
+                    incorporatedAt=stamp, floors=report["sigmaFloors"], results=report["results"]
+                ),
+                notes=notes,
+                stamped=stamped,
             )
-    if applied_params and accepted_lines:
-        _stamp_evidence_lines(evidence_path, accepted_lines, stamp)
     return {
         "applied": bool(applied_params),
         "incorporatedAt": stamp,
@@ -605,6 +633,9 @@ def main(argv: list[str] | None = None) -> int:
         output_path = _resolve_output(args.output) if args.output else None
         config_path = source_path(args.analysis_dir / f"{ticker}.json")
         evidence_path = args.evidence or evidence_dir(args.analysis_dir) / f"{ticker}.jsonl"
+        if args.apply:
+            with parameter_store.locked(config_path, evidence_path):
+                pass
         config_raw = config_path.read_bytes()
         evidence_raw = evidence_path.read_bytes() if evidence_path.is_file() else b""
         config = strict_json.loads(config_raw.decode("utf-8"))

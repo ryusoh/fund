@@ -45,6 +45,8 @@ def engine_files() -> Row:
 def inputs(folder: Path) -> Row:
     """Capture file membership as well as contents, including optional inputs."""
     data = folder.parent
+    if any((data.parent / ".agents/state/parameter_history").glob("*/pending.json")):
+        raise ValueError("Recover the unfinished parameter update before publishing")
     paths = [
         data / name
         for name in (

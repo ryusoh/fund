@@ -232,3 +232,37 @@ def test_child_imports_pinned_package_even_with_external_pythonpath(tmp_path, mo
     monkeypatch.setenv("PYTHONPATH", str(other))
     assert daily._invoke(pinned, "thesis") == 0
     assert os.environ["PYTHONPATH"] == str(other)
+
+
+@pytest.mark.parametrize("error", [True, False])
+def test_history_rebuild_uses_pinned_checkout_and_masks_failures(
+    tmp_path, prepared, monkeypatch, error
+):
+    (tmp_path / "valuation/assumptions").mkdir(parents=True)
+
+    def index(folder, revision):
+        assert folder == tmp_path and revision == "abc"
+        if error:
+            raise ValueError("private file path")
+        return dict(revision=revision, decisions=2)
+
+    def invoke(root, name):
+        daily._save(
+            daily._folder(prepared, name) / "latest.json", {"asOf": NOW.isoformat(), "name": name}
+        )
+        return 0
+
+    monkeypatch.setattr(daily, "STEPS", ("cycle",))
+    monkeypatch.setattr(daily, "_invoke", invoke)
+    monkeypatch.setattr(daily.parameter_history, "rebuild", index)
+    report = daily.run(tmp_path)
+    assert tuple(report["steps"]) == daily.STEPS
+    for item in report["steps"].values():
+        assert daily._read(prepared / item["report"])["digest"] == item["digest"]
+    (receipt,) = (prepared / "valuation_daily/runs").glob("*.json")
+    assert daily._read(receipt)["snapshot"] == report
+    step = report["parameterIndex"]
+    if error:
+        assert step == dict(revision="abc", status="failed", reason="ValueError")
+    else:
+        assert step == dict(revision="abc", status="ok", decisions=2)

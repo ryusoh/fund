@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis import parameter_store
 from scripts.analysis.belief_gap import (
     CONSENSUS_MIN_ANALYSTS,
     DEFAULT_DATA_DIR,
@@ -44,11 +45,15 @@ from scripts.analysis.belief_gap import (
 )
 from scripts.analysis.calibration_report import manual_forecasts, signed_surprises
 from scripts.analysis.parameter_posteriors import (
+    _stamped,
+)
+from scripts.analysis.parameter_posteriors import (
     build_report as build_posterior_report,
 )
 from scripts.analysis.parameter_posteriors import (
     parse_evidence as parse_posterior_evidence,
 )
+from scripts.analysis.parameter_schema import digest, evidence_id
 from scripts.analysis.valuation_inputs import compose, evidence_dir, source_path
 from scripts.utils import strict_json
 
@@ -250,12 +255,33 @@ def _macro_family(macro_state: Any) -> str | None:
     return "_".join(parts[:-1])
 
 
+def _peer_inputs(
+    sym: str, family: str, configs: dict[str, dict[str, Any]]
+) -> dict[str, dict[str, float]]:
+    """Use exactly the same eligible observations at preparation and acceptance."""
+    peers = {}
+    for name, config in configs.items():
+        if name == sym:
+            continue
+        active = {str(s.get("id") or "").lower(): s for s in _active_scenarios(config)}
+        if _macro_family(active.get("base", {}).get("macroState")) != family:
+            continue
+        weights = {}
+        for case in ("bull", "base", "bear"):
+            value = _to_finite(active.get(case, {}).get("prob"))
+            if value is not None:
+                weights[case] = value
+        if len(weights) == 3:
+            peers[name] = weights
+    return peers
+
+
 def _resolve_macro_base_probs(
     sym: str,
     config: dict[str, Any],
     configs: dict[str, dict[str, Any]],
     policy: dict[str, Any],
-) -> tuple[dict[str, float], str]:
+) -> tuple[dict[str, float], str, dict[str, Any]]:
     smap = {str(s.get("id") or "").lower(): s for s in _active_scenarios(config)}
     base_scen = smap.get("base")
     family = _macro_family((base_scen or {}).get("macroState"))
@@ -271,37 +297,32 @@ def _resolve_macro_base_probs(
             and b_e is not None
             and math.isclose(b_u + b_a + b_e, 1.0, abs_tol=1e-6)
         ):
-            return {"bull": b_u, "base": b_a, "bear": b_e}, f"policy.macroRegimes.{family}"
+            return {"bull": b_u, "base": b_a, "bear": b_e}, f"policy.macroRegimes.{family}", {}
 
     if family:
-        peer_probs: dict[str, list[float]] = {"bull": [], "base": [], "bear": []}
-        for peer_sym, peer_cfg in configs.items():
-            if peer_sym == sym:
-                continue
-            p_map = {str(s.get("id") or "").lower(): s for s in _active_scenarios(peer_cfg)}
-            if _macro_family((p_map.get("base") or {}).get("macroState")) != family:
-                continue
-            vals = {
-                k: _to_finite((p_map.get(k) or {}).get("prob")) for k in ("bull", "base", "bear")
+        peers = _peer_inputs(sym, family, configs)
+        if peers:
+            med = {
+                k: statistics.median(p[k] for p in peers.values()) for k in ("bull", "base", "bear")
             }
-            if all(v is not None for v in vals.values()):
-                for k, v in vals.items():
-                    assert v is not None
-                    peer_probs[k].append(v)
-        if peer_probs["base"]:
-            med = {k: statistics.median(v) for k, v in peer_probs.items()}
             total = sum(med.values())
             if total > 0:
-                return {
-                    k: v / total for k, v in med.items()
-                }, f"peer_median.{family}(n={len(peer_probs['base'])})"
+                return (
+                    {k: v / total for k, v in med.items()},
+                    f"peer_median.{family}(n={len(peers)})",
+                    dict(
+                        peerFamily=family,
+                        peerUniverse=sorted(configs.keys() - {sym}),
+                        peerInputs=peers,
+                    ),
+                )
 
     cur = {
         k: _to_finite((smap.get(k) or {}).get("prob")) or default
         for k, default in (("bull", 0.20), ("base", 0.55), ("bear", 0.25))
     }
     total = sum(cur.values())
-    return {k: v / total for k, v in cur.items()}, "authored_prior"
+    return {k: v / total for k, v in cur.items()}, "authored_prior", {}
 
 
 def _visible_evidence(record: dict[str, Any], as_of: date) -> bool:
@@ -326,6 +347,7 @@ def _compute_evidence_and_checkpoint_tilt(
 
     # 2) Recent active evidence direction x strength, deduplicated by independenceGroup/source_url
     evid_groups: dict[str, list[float]] = {}
+    ids = []
     if evidence_path.is_file():
         rows, _ = parse_posterior_evidence(evidence_path.read_text(encoding="utf-8"))
         for row in rows:
@@ -348,6 +370,7 @@ def _compute_evidence_and_checkpoint_tilt(
             if sign == 0.0 or strength is None:
                 continue
             group = str(rec.get("independenceGroup") or rec.get("source_url") or f"line:{row.line}")
+            ids.append(evidence_id(rec))
             evid_groups.setdefault(group, []).append(sign * _clamp(strength, 0.0, 1.0))
 
     group_scores = [sum(vals) / len(vals) for vals in evid_groups.values()]
@@ -360,6 +383,7 @@ def _compute_evidence_and_checkpoint_tilt(
         "resolvedPredictionCount": len(pred_surprises),
         "predictionSurpriseMean": round(pred_signal, 4),
         "recentEvidenceGroups": len(group_scores),
+        "evidenceIds": sorted(ids),
         "evidenceDirectionSignal": round(evid_signal, 4),
         "logOddsTilt": round(tilt, 4),
     }
@@ -411,7 +435,7 @@ def _propose_probabilities(
     }
     tier = infer_position_tier(config, policy)
     bear_floor = BEAR_PROB_FLOOR_ETF if tier == "broad_etf" else BEAR_PROB_FLOOR_STOCK
-    macro_base, macro_source = _resolve_macro_base_probs(sym, config, configs, policy)
+    macro_base, macro_source, peer_data = _resolve_macro_base_probs(sym, config, configs, policy)
     tilt, signal_detail = _compute_evidence_and_checkpoint_tilt(config, evidence_path, as_of)
     proposed = _apply_log_odds_tilt(macro_base, tilt, bear_floor=bear_floor)
     changed = any(
@@ -426,6 +450,7 @@ def _propose_probabilities(
         "suppressed": suppressed,
         "macroBaseRate": {k: round(v, 4) for k, v in macro_base.items()},
         "macroSource": macro_source,
+        **peer_data,
         "bearFloor": bear_floor,
         "signals": signal_detail,
         "changed": changed,
@@ -814,6 +839,30 @@ def _current_valuation_snapshot(
     }
 
 
+def _unchanged(proposal: dict[str, Any], folder: Path, symbol: str) -> bool:
+    if proposal.get("pins") != _inputs(folder, symbol):
+        return False
+    prior = proposal["probabilities"]
+    if "peerInputs" not in prior:
+        return True
+    configs = {}
+    for peer in prior["peerUniverse"]:
+        path = source_path(folder / f"{peer}.json")
+        if path.is_file():
+            configs[peer] = strict_json.loads(path.read_text())
+    return bool(_peer_inputs(symbol, prior["peerFamily"], configs) == prior["peerInputs"])
+
+
+def _inputs(analysis_dir: Path, sym: str) -> dict[str, Any]:
+    ticker = analysis_dir / f"{sym}.json"
+    evidence = evidence_dir(analysis_dir) / f"{sym}.jsonl"
+    return dict(
+        parameter_store.pins(source_path(ticker), evidence),
+        publication=parameter_store.fingerprint(ticker),
+        policy=parameter_store.fingerprint(analysis_dir / "risk_policy.json"),
+    )
+
+
 def propose_ticker_parameters(
     symbol: str,
     configs: dict[str, dict[str, Any]],
@@ -831,6 +880,7 @@ def propose_ticker_parameters(
 
     as_of_date = as_of or datetime.now(timezone.utc).date()
     config = configs[sym]
+    pins = _inputs(analysis_dir, sym)
     risk_policy = (
         policy if policy is not None else _load_json_dict(analysis_dir / "risk_policy.json")
     )
@@ -887,7 +937,26 @@ def propose_ticker_parameters(
         elif cagr_delta is not None and abs(cagr_delta) >= PROPOSAL_CAGR_DRIFT_TRIGGER:
             drift_reasons.append(f"CAGR_DELTA({cagr_delta:+.1%})")
 
-    return {
+    used = {
+        (scenario["id"], field)
+        for scenario in scenario_props
+        for field in ("nearTermCagr", "epsCagr", "exitPe")
+        if scenario[field].get("source") == "bayesian_posterior"
+        and scenario[field]["current"] != scenario[field]["proposed"]
+    }
+    proposal: dict[str, Any] = {
+        "pins": pins,
+        "inputCases": digest([config.get("model"), config.get("scenarios")]),
+        "posteriorEvidence": sorted(
+            {
+                ev["evidenceId"]
+                for key, row in posteriors.items()
+                if key in used
+                for group in row["independenceGroups"]
+                if group["status"] == "ACCEPTED"
+                for ev in group["evidence"]
+            }
+        ),
         "schemaVersion": "1.0.0",
         "diagnosticOnly": True,
         "symbol": sym,
@@ -907,6 +976,8 @@ def propose_ticker_parameters(
         "driftDetected": bool(drift_reasons),
         "driftReasons": drift_reasons,
     }
+    proposal["proposalId"] = digest(proposal)
+    return proposal
 
 
 def propose_universe_parameters(
@@ -1038,20 +1109,64 @@ def apply_proposal_to_config(
     """Persist an explicitly accepted proposal to the reviewed assumptions."""
     sym = str(proposal["symbol"]).upper()
     config_path = source_path(analysis_dir / f"{sym}.json")
-    config = strict_json.loads(config_path.read_text(encoding="utf-8"))
+    evidence = evidence_dir(analysis_dir) / f"{sym}.jsonl"
+    with parameter_store.locked(config_path, evidence):
+        if not _unchanged(proposal, analysis_dir, sym):
+            raise parameter_store.StaleInputs("stale proposal, refresh inputs")
+        config = strict_json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError(f"Expected JSON object in {config_path}")
     if "burnIn" in config.get("model", {}):
         raise ValueError("Update operating inputs to change projected parameters")
+    if proposal.get("inputCases") != digest([config.get("model"), config.get("scenarios")]):
+        raise ValueError("proposal differs from the reviewed assumptions")
+    if proposal.get("proposalId") != digest(
+        {k: v for k, v in proposal.items() if k != "proposalId"}
+    ):
+        raise ValueError("changed proposal, regenerate it")
     changed = _apply_proposal_fields(
         config,
         proposal["horizon"]["proposed"],
         list(proposal.get("scenarios") or []),
     )
     if changed:
-        config_path.write_text(
-            json.dumps(config, indent=4, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+        signals = proposal["probabilities"]["signals"]
+        numerical = set(proposal["posteriorEvidence"])
+        refs = numerical | set(signals["evidenceIds"])
+        notes = []
+        stamped = None
+        if refs:
+            rows, problems = parse_posterior_evidence(evidence.read_text())
+            if problems:
+                raise ValueError("malformed proposal evidence")
+            notes = [r.record for r in rows if evidence_id(r.record) in refs]
+            accepted = {
+                r.line: evidence_id(r.record) for r in rows if evidence_id(r.record) in numerical
+            }
+            _, stamped = _stamped(evidence, accepted, proposal["asOf"])
+        if len(notes) != len(refs) or {evidence_id(note) for note in notes} != refs:
+            raise ValueError("missing proposal evidence")
+        parameter_store.commit(
+            config_path,
+            evidence,
+            proposal["pins"],
+            config,
+            method="parameter_proposals",
+            reasons={
+                k: proposal[k]
+                for k in (
+                    "asOf",
+                    "driftReasons",
+                    "horizon",
+                    "scenarios",
+                    "probabilities",
+                    "posteriorEvidence",
+                    "proposalId",
+                )
+            },
+            notes=notes,
+            stamped=stamped,
+            verify=lambda: _unchanged(proposal, analysis_dir, sym),
         )
     return changed
 
@@ -1120,11 +1235,16 @@ def run_interactive_review(
         output_fn(format_proposal_report(prop).replace("(read-only)", "(interactive)"))
         decision = _prompt_decision(sym, input_fn=input_fn, output_fn=output_fn)
         if decision == "q":
-            remaining = [str(item["symbol"]).upper() for item in actionable[idx - 1 :]]
+            remaining.extend(str(item["symbol"]).upper() for item in actionable[idx - 1 :])
             output_fn("Stopped review.")
             break
         if decision == "y":
-            wrote = apply_proposal_to_config(prop, analysis_dir=analysis_dir)
+            try:
+                wrote = apply_proposal_to_config(prop, analysis_dir=analysis_dir)
+            except parameter_store.StaleInputs as error:
+                remaining.append(sym)
+                output_fn(f"Deferred {sym} because of {error}. Regenerate before accepting.")
+                continue
             accepted.append(sym)
             status_txt = "Updated" if wrote else "No field changes needed for"
             output_fn(f"{status_txt} {source_path(analysis_dir / f'{sym}.json')}.")

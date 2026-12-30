@@ -37,6 +37,16 @@ def _rates(item: Row, today: date, horizon: float) -> Row:
         and date.fromisoformat(item["through"]) <= date.fromisoformat(item["date"]),
         "define the cohort and outcomes at the model horizon using completed observations",
     )
+    if "outcomeRule" in item:
+        rule = item["outcomeRule"]
+        need(
+            isinstance(rule, dict)
+            and rule.get("metric") == "reportedEpsCagr"
+            and number(rule.get("bearBelow"))
+            and number(rule.get("bullAbove"))
+            and -1 < rule["bearBelow"] < rule["bullAbove"],
+            "invalid preregistered EPS outcome rule",
+        )
     return {name: counts[name] / sum(counts.values()) for name in CASES}
 
 

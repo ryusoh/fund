@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_shadow, scenario_research
+from scripts.analysis import eps_shadow, parameter_scores, scenario_research
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.operating_parameters import (
@@ -611,6 +611,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         return dict(
             score_archive(archive, issuers, today, by_agent=True),
             epsShadow=eps_shadow.advance(archive, issuers, today),
+            parameterScores=parameter_scores.advance(root, archive, issuers, today),
         )
     if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):
         raise ValueError("supply a listed ticker")
@@ -680,9 +681,10 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     missing = review(current, evidence, today)
     if missing:
         return {"unresolved": missing}
-    freeze(
-        run / "review.json", dict(original=original["values"], reviewed=current, evidence=evidence)
-    )
+    receipt = dict(original=original["values"], reviewed=current, evidence=evidence)
+    if current.get("scenarioResearch"):
+        receipt["parameterRun"] = parameter_scores.binding(original, current, evidence)
+    freeze(run / "review.json", receipt)
     return {
         "reviewed": symbol,
         "values": current["values"],

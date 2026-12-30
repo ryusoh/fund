@@ -52,6 +52,11 @@ A comparison is informative about learning only when the predictions differ.
 | 12. `risk`                                           | How did covariance policies behave in a replay of today's universe?                                                                  | Dated report, including `base.unresolved.start`. Monthly when due.                       |
 | 13. [`timing`](#tier-2-timing-portfolios)            | Do conditional entry delays beat immediate execution, fixed staging and valuation depth after costs?                                 | `registration`, `sessions`, `gap`, `summary`                                             |
 
+After the research commands, the runner rebuilds the private index from
+the pinned revision and local archives. Check the top-level
+`parameterIndex` status in the dated manifest. See
+[parameter history and scoring](#parameter-history-and-scoring).
+
 ### What changes when a result arrives?
 
 ```mermaid
@@ -1728,6 +1733,82 @@ each retained difference with a quantified mechanism. An unchanged
 aggregate value cannot resolve opposing discrepancies. Review recomputes
 these differences and checks the source fields. The independent reviewer
 checks the economic explanation and the mapping of unmatched items.
+
+### Parameter history and scoring
+
+Keep the reviewed inputs in `valuation/assumptions` and the private
+research files in `.agents/state`. Back up both. The daily run and each
+query rebuild `.agents/state/parameter_history/history.sqlite` from the
+committed first-parent history, local acceptance receipts and registered
+reviews. Delete only this SQLite file to discard the index. A failed
+rebuild leaves the previous index in place.
+
+```sh
+venv/bin/python -m scripts.analysis.parameter_history --symbol PLAB --case base --field valuation.exitPe
+venv/bin/python -m scripts.analysis.parameter_history --symbol NVDA --case base --field netMargin --annual
+venv/bin/python -m scripts.analysis.parameter_history --symbol GOOG --scores --field eps --through 2026-12-01
+venv/bin/python -m scripts.analysis.parameter_history --symbol ANET --due
+```
+
+- **History.** Compare `previous`, `value`, units, basis, model version,
+  method and calculated level. A private receipt and a Git commit can
+  describe the same change. Compare their previous and current state IDs.
+  Git dates refer to commits. The commit author and subject cannot establish
+  who selected an input or when supporting information became available.
+  Historical notes remain unlinked unless the record identifies their use.
+- **Coverage.** The `current_fields` view shows the latest committed
+  fields, including scenario-specific driver IDs. Separate present values
+  (including zero), explicit unknowns, absent fields, optional choices,
+  projected outputs, removed cases and inapplicable fields. Inspect
+  `unsupported_changes` for entries without direct links. Join `support`
+  by decision, case and field for the recorded sources and dates.
+- **Acceptance.** Regenerate a stale proposal or posterior. The writers
+  verify the reviewed assumptions, evidence and accepted results, serialize
+  by ticker and save a private receipt. A note keeps its ID across reordering,
+  incorporation and retirement. Only accepted numerical evidence is stamped.
+  A peer median uses active cases with all three probabilities from the
+  same macro family. Interactive review defers stale proposals for a fresh
+  calculation and continues with independent cards.
+  An interrupted pair blocks publication. Reopen the writer with the same
+  source and evidence paths to recover. Pending files without a receipt
+  revert to the prior bytes. Unrelated edits require reconciliation.
+- **Reviews.** A new comparable three-case review binds its frozen proposal,
+  reviewed forecast and evidence. The annual query shows independent and
+  reviewed checkpoints, historical controls and matched consensus. It adds
+  first-filed base-case outcomes and the change in absolute error as they
+  arrive. `--through` limits results to the specified UTC day. The index
+  counts always describe the whole rebuild. Older reviews without a
+  registration stay outside the scored sample.
+
+The drivers job and `valuation_anchors score` settle the same reviews.
+Require consecutive fiscal periods, the original base filing and comparable
+share and revenue bases. Hold split mismatches. Keep the first score
+immutable, including explicit gaps. The primary sample takes the first
+review per issuer, fiscal end and horizon. Filter `paired` on
+`first_review = 1` for that sample. Keep later revisions for diagnostics.
+
+Compare base operating EPS (`eps`) and the actual scenario growth projection
+converted to reported EPS (`liveEps`) separately. Use eligible year-one and
+year-two consensus only. Historical revenue and share growth compound from
+the frozen filing. Net margin uses the frozen historical assumption and
+operating margin uses the latest reported level when available.
+`epsImpact.*` replaces one operating input at a time. `growth.*` restores
+one solved input while retaining the other reviewed terms. These effects
+can overlap. For exit P/E compare equity on reported earnings, including
+any separate cash credit once, against the verified raw closing price on
+the last fiscal session divided by positive reported EPS.
+
+For a cohort defined by diluted reported EPS growth over complete fiscal
+years, specify numeric thresholds in `baseRates.outcomeRule` before
+registration. For example, use
+`{"metric":"reportedEpsCagr","bearBelow":0,"bullAbove":0.10}` when the
+cohort counts use those exact definitions. The base case includes both
+endpoints. Without a matching horizon, positive initial EPS and a numeric
+rule the probability score stays unavailable. Multiclass Brier loss sums
+the three squared probability errors. Other scores report absolute error
+and signed forecast minus actual bias. Positive improvement means the
+reviewed loss was lower on the same observations. Scores never set weights
+or change a published valuation.
 
 ### Interim losses and fiscal transitions
 
