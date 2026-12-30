@@ -14,7 +14,7 @@ from tests.python.test_underwriting import (
     discoveries,
     panel_plan,
 )
-from tests.python.test_valuation_anchors import inputs, outlook, rows
+from tests.python.test_valuation_anchors import case_evidence, inputs, outlook, rows
 
 
 def split():
@@ -179,6 +179,7 @@ def test_replay_approved_history(tmp_path, monkeypatch):
     ref = a.prepare(cfg, settings, rows(), day)
     current = a.audit(ref, cfg, proposal)
     evidence = dict.fromkeys(current["requiresEvidence"], plan["evidence"]["rates"])
+    evidence.update(case_evidence(current))
     for key in ("epsBenchmark.1", "epsBenchmark.2"):
         evidence[key] = dict(evidence[key], unavailable=current["requiresEvidence"][key])
     evidence["outlook"] = outlook()

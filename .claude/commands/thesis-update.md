@@ -312,6 +312,11 @@ For onboarding, any operating or valuation review, or a material warning,
 pin the pre-edit commit with `git rev-parse HEAD` (use the merge base for
 an existing PR). Follow `docs/operations/valuation-research.md`. Have the
 coordinator run `valuation_anchors prepare` and leave the output closed.
+For a standard three-case review, freeze the EPS basis and sourced
+same-horizon outcome counts in the private settings before registration.
+Keep the cohort and its frequencies hidden from the independent analysts.
+Use company-specific drivers for all three operating paths. For adjusted
+earnings include a dated annual EPS reconciliation for every case.
 If the prior is already visible, give the operating build to a fresh analyst
 with only primary facts. Preserve read-only scope for audit requests.
 
@@ -404,6 +409,12 @@ starting EPS, each growth stage, probability and exit valuation. Show the
 signed remaining gaps even if the total is flat. Check fiscal dates, cash,
 dilution, omitted segments and accounting basis. For unlike bases rebuild
 the comparison by hand. Follow the guide for `parameters.<case>` evidence.
+Complete all nine `caseEvidence` entries under their exact `case.*` keys.
+Check the operating growth calculation, the exit equity premium to
+reported P/E history and the shift from empirical frequencies. Attribute
+each adjustment to signed driver effects with a source and a falsifier.
+Resolve `scenarioResearch.holds` before approval. The worksheet never
+updates the live assumptions. Keep new estimators in shadow evaluation.
 
 For each material driver disagreement, substitute the new level alone,
 show the EPS and valuation effect and solve for the offset required to

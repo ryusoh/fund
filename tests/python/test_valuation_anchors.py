@@ -69,8 +69,38 @@ def test_historical():
         historical(sparse, today, prior | dict(dilution=-1))
 
 
+def case_evidence(report):
+    return {
+        key: dict(
+            source="https://example.org/filing",
+            date="2025-02-16",
+            locator="service volume",
+            reason="Renewals shift margins and the chance of expansion",
+            falsifier="Reject if renewals fall below five units",
+            method=row["method"],
+            proposed=row["proposed"],
+            premium=row.get("premium"),
+            effects={k: [dict(driver="renewals", effect=v)] for k, v in row["adjustments"].items()},
+        )
+        for key, row in report["requiresEvidence"].items()
+        if key.startswith("case.")
+    }
+
+
 def inputs():
     settings = dict(
+        epsBasis="reported",
+        baseRates=dict(
+            through="2024-12-31",
+            years=5,
+            counts=dict(bull=1, base=6, bear=3),
+            cohort="All original hardware listings including subsequent delistings",
+            outcomes="EPS growth above ten percent, zero through ten, or negative",
+            source="https://example.org/panel",
+            locator="Table 3",
+            date="2025-01-23",
+            reason="Starting profitability matches this hardware supplier cohort",
+        ),
         ends=[f"{y}-12-31" for y in range(2025, 2030)],
         required=0.1,
         perpetual=0,
@@ -85,7 +115,7 @@ def inputs():
             marketDataUpdatedAt="2025-03-01",
             eps=2,
             currency="USD",
-            historicalMultiples={"peMedian": 20},
+            historicalMultiples=dict(sampleCount=35, peP25=15, peMedian=20, peP75=23),
         ),
         model=dict(preferences={}),
         scenarios=[dict(id="base", growth={"epsCagr": 0}, valuation={"exitPe": 20})],
