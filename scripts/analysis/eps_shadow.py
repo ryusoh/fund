@@ -98,6 +98,7 @@ def compare(reference: Row, path: list[Row], gaps: Row) -> list[Row]:
 def base_plan(reference: Row, path: list[Row], comparisons: list[Row]) -> list[Row]:
     """Set reported EPS targets without changing any operating or cash-flow driver."""
     plan = []
+    growth = reference["epsGrowth"]
     for t, (end, row) in enumerate(zip(reference["ends"], path, strict=True), 1):
         mechanical = reference["history"]["path"][t - 1]["eps"]
         target, source = row["eps"], "operating"
@@ -107,6 +108,9 @@ def base_plan(reference: Row, path: list[Row], comparisons: list[Row]) -> list[R
                 target, source = mechanical, "mechanical"
             else:
                 target, source = quote["benchmark"], "consensus"
+        elif "growth" in growth:
+            target = growth["anchor"] * (1 + growth["growth"]) ** (t - 2)
+            source = "bounded"
         delta = row["eps"] - target
         plan.append(
             dict(
@@ -175,7 +179,7 @@ def _forecasts(root: Path) -> Iterator[tuple[Path, Row, Row]]:
     seen = set()
     for path in sorted(root.glob("*/*/forecast.json")):
         forecast = json.loads(path.read_text())
-        for row in forecast.get("epsComparison", []):
+        for row in forecast.get("epsComparison", []) + forecast.get("growthComparison", []):
             key = (forecast["symbol"], row["end"], row["horizon"])
             if "benchmark" in row:
                 if key in seen:
@@ -194,6 +198,22 @@ def outstanding(root: Path) -> set[str]:
         for run, f, r in _forecasts(root)
         if "gap" not in r and not _output(run, r).exists()
     }
+
+
+def residuals(root: Path, symbol: str, today: date) -> Row:
+    """Latest matured forecast per other issuer and horizon, available before preparation."""
+    latest: dict[str, dict[str, float]] = {str(h): {} for h in (3, 4, 5)}
+    for run, f, row in _forecasts(root):
+        if f["symbol"] == symbol or row.get("source") != "bounded" or "gap" in row:
+            continue
+        output = _output(run, row)
+        if output.exists():
+            saved = json.loads(output.read_text())
+            if saved["scored"] < str(today):
+                latest[str(row["horizon"])][f["symbol"]] = (saved["actual"] - row["benchmark"]) / f[
+                    "epsGrowth"
+                ]["anchor"]
+    return {h: list(values.values()) for h, values in latest.items()}
 
 
 def _actual(f: Row, row: Row, statements: list[Row], today: date) -> Row | str:
@@ -237,13 +257,21 @@ def _score(run: Path, f: Row, row: Row, statements: list[Row], today: date) -> R
     target = _actual(f, row, statements, today)
     if isinstance(target, str):
         return target
+    if row["horizon"] > 2 and any(
+        f["observed"] < str(d) <= str(today) for d, _ in sec._split_events(f["symbol"])
+    ):
+        return "split since registration"
     actual = target["eps"]
     predictions = dict(blind=row["analyst"], consensus=row["benchmark"])
+    if "fundamental" in row:
+        predictions["fundamental"] = row["fundamental"]
     review = run / "review.json"
     policy = None
     if review.exists():
         reviewed = json.loads(review.read_text())["reviewed"]
-        if reviewed["observed"] != f["observed"] or reviewed["epsBenchmarks"] != f["epsBenchmarks"]:
+        if any(
+            reviewed.get(k) != f.get(k) for k in ("observed", "epsBenchmarks", "epsGrowth", "ends")
+        ):
             raise ValueError("unmatched EPS review")
         index = row["horizon"] - 1
         predictions["reviewed"] = reviewed["paths"]["agent"][index]["eps"]
@@ -275,6 +303,15 @@ def _summary(records: list[Row], method: str) -> Row:
     return result
 
 
+def _coverage(cohort: list[Row]) -> Row:
+    sample = [r for r in cohort if "bull" in r["interval"]]
+    if not sample:
+        return {"pairs": 0}
+    above = sum(r["actual"] > r["interval"]["bull"] for r in sample)
+    below = sum(r["actual"] < r["interval"]["bear"] for r in sample)
+    return dict(pairs=len(sample), above=above, below=below, covered=len(sample) - above - below)
+
+
 def advance(root: Path, issuers: Row, today: date) -> Row:
     """Keep the first eligible registration per symbol, fiscal end and horizon."""
     rows = []
@@ -293,17 +330,21 @@ def advance(root: Path, issuers: Row, today: date) -> Row:
         else:
             entry.update(result, status="scored")
     groups = {}
-    for horizon in (1, 2):
-        for basis in ("gaap", "normalized"):
+    for horizon in range(1, 6):
+        for basis in (("gaap", "normalized") if horizon <= 2 else ("gaap",)):
             cohort = [
                 r
                 for r in rows
                 if r["status"] == "scored" and r["horizon"] == horizon and r["basis"] == basis
             ]
-            group = {m: _summary(cohort, m) for m in ("blind", "reviewed")}
+            group: Row = {m: _summary(cohort, m) for m in ("blind", "reviewed")}
             group["consensusFirst"] = _summary([r for r in cohort if r.get("policy")], "reviewed")
             group["overrides"] = _summary(
                 [r for r in cohort if r.get("policy") == "override"], "reviewed"
             )
+            if horizon > 2:
+                group["source"] = "bounded"
+                group["interval"] = _coverage(cohort)
+                group["fundamental"] = _summary(cohort, "fundamental")
             groups[f"Y{horizon}.{basis}"] = group
     return dict(asOf=str(today), researchOnly=True, rows=rows, results=groups)

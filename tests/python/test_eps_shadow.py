@@ -75,8 +75,10 @@ def test_consensus_first_review_preserves_registration_and_settles_defaults(tmp_
     before = (run / "forecast.json").read_bytes()
     assert [r["eps"] for r in original["paths"]["agent"]] == [2] * 5
     plan = original["epsPolicy"]
-    assert [p["source"] for p in plan] == ["consensus"] * 2 + ["operating"] * 3
-    assert [p["defaultEps"] for p in plan] == [1.8, 2.1, 2, 2, 2]
+    assert [p["source"] for p in plan] == ["consensus"] * 2 + ["bounded"] * 3
+    assert [p["defaultEps"] for p in plan] == pytest.approx(
+        [1.8, 2.1] + [2.1 * (2.1 / 1.8) ** i for i in (1, 2, 3)]
+    )
     assert plan[0]["defaultMinusMechanical"] == pytest.approx(-0.2)
     evidence = dict.fromkeys(original["requiresEvidence"], SOURCE)
     evidence.update(outlook=outlook(), revision=SOURCE)
@@ -86,9 +88,11 @@ def test_consensus_first_review_preserves_registration_and_settles_defaults(tmp_
     freeze(args.evidence, evidence)
     args.action = "review"
     missing = anchors._run(args, tmp_path, DAY)["unresolved"]
-    assert {"epsBenchmark.1", "epsBenchmark.2"} <= set(missing)
+    assert {"epsBenchmark.1", "epsBenchmark.2", "epsTarget.3", "epsTarget.4", "epsTarget.5"} <= set(
+        missing
+    )
     assert not (run / "review.json").exists()
-    for row, target in zip(proposal["path"][:2], plan[:2], strict=True):
+    for row, target in zip(proposal["path"], plan, strict=True):
         row["netMargin"] = target["impliedNetMargin"]
     args.input.write_text(json.dumps(proposal))
     aligned = anchors.audit(ref, cfg, proposal)
@@ -280,8 +284,10 @@ def test_first_comparable_immutable_paired_settlement(tmp_path):
     assert [r["status"] for r in shadow.advance(tmp_path, panel, date(2025, 3, 2))["rows"]] == [
         "pending",
         "pending",
-        "repeat",
-        "repeat",
+        "pending",
+        "pending",
+        "pending",
+        *(["repeat"] * 5),
     ]
     result = shadow.advance(tmp_path, panel, date(2026, 2, 10))
     stats = result["results"]["Y1.gaap"]
@@ -298,7 +304,7 @@ def test_first_comparable_immutable_paired_settlement(tmp_path):
     assert later["results"]["Y2.gaap"]["blind"]["pairs"] == 1
     assert later["results"]["Y2.normalized"]["blind"]["pairs"] == 0
     assert len(list(run.glob("eps-*.json"))) == 2
-    assert not shadow.outstanding(tmp_path)
+    assert shadow.outstanding(tmp_path) == {"ABC"}
 
 
 def test_only_valid_share_and_period_matches(tmp_path):

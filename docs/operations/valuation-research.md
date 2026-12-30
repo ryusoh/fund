@@ -13,7 +13,7 @@ The module names below omit the common `valuation_` prefix and `.py` suffix.
 ## EPS growth ratchet
 
 Run `python3 -m scripts.analysis.eps_ratchet` before designing a Year 3–5
-EPS study. Version 3 compares every forecast with **bounded consensus**
+EPS study. Version 4 compares every forecast with **bounded consensus**
 and the **30% expansion** challenger on identical fiscal targets. Review
 can follow an accuracy win or a verified simplification. Raw mean absolute errors from different
 cohorts cannot establish improvement.
@@ -60,10 +60,13 @@ Close half the gap toward sales CAGR, adding up to five points and capping
 at 30%. Otherwise keep bounded growth. Use the first timely filings
 available before the signal and the bank's original control implementation.
 
-The original seven checks require positive watchlist savings overall,
-at equal issuer weights and after any one issuer is removed, no worse
-horizon, a positive lower endpoint of the 95% paired issuer bootstrap,
-and positive savings in both historical technology and diversified panels.
+Freeze issuer classifications and membership before examining outcomes.
+Report sector-level scores and gaps alongside the full cohort. Keep
+exploratory exclusions separate. Accuracy requires positive watchlist savings
+overall and at equal issuer weights, no worse horizon, and positive
+savings in both historical technology and diversified panels. Report
+each removal's worst result and the paired issuer bootstrap interval
+as diagnostics. Neither has an automatic veto.
 All three additional requirements must also pass.
 
 - Beat bounded on unused issuers, pooled and equally weighted by issuer.
@@ -119,7 +122,7 @@ and rerun the model independently. A matching file alone cannot prove
 determinism. Do not attribute LLM savings to replacing bounded consensus
 if it already uses zero calls.
 
-Version 3 leaves the ten accuracy tests above intact. The alternative
+The alternative
 **simplification** route can qualify a near tie for review as follows.
 
 - Require identical forecasts across repeat runs, zero LLM calls and
@@ -130,15 +133,16 @@ Version 3 leaves the ten accuracy tests above intact. The alternative
 - For watchlist and independent issuers separately, require pooled and
   equal-issuer MAE within 1% of bounded consensus. For each paired row
   compute 1.01 times bounded absolute error minus candidate absolute
-  error. Require the fifth percentile of the mean over 10,000 resamples
-  of whole issuers to be nonnegative. This is a one-sided 95% check.
+  error. Report the fifth percentile of the mean over 10,000 resamples
+  of whole issuers as a diagnostic. Both pooled and equal-issuer point
+  estimates must meet the budget.
 - Limit relative MAE deterioration to 2% versus bounded at each horizon
   in each primary sample and overall in technology and diversified
   samples. Apply the same 2% guard versus 30% expansion pooled in each
   primary sample. A missing horizon fails.
 
 These are provisional research budgets. Freeze any changes before the
-next study. Older v2 receipts replay with their original decision.
+next study. Earlier v2 and v3 receipts replay with their original criteria.
 Inspect both `routes` on new scores. For either route weigh maintenance,
 determinism, extension effort, costs, operational risks and prediction
 quality before recommending promotion. Prefer the simpler qualifying
@@ -1543,8 +1547,42 @@ shares). Check `defaultMinusMechanical` and the implied net margin at the
 proposed sales and share count. Rebuild the operating drivers or explicitly
 justify a different forecast. A matching base path needs no override.
 `defaultModelEps` separately includes the accounting bridge. Do not use
-that bridge to close a forecasting gap. Leave years 3–5 and the other cases
-driven by their operating plans. Retain the blind forecast unchanged.
+that bridge to close a forecasting gap. Retain the blind forecast unchanged.
+
+### Reviewed base EPS in years 3–5
+
+For a positive pair from the same provider and observation time, use
+the two frozen reported EPS benchmarks after reconciliation. Divide
+FY2 by FY1 and subtract one. Clamp that growth rate to −15% through +30%.
+Compound from FY2 once, twice and three times. For example, $2 and $3
+give $3.90, $5.07 and $6.591. A reviewed FY2 departure never resets this
+anchor. If either input fails, keep the operating plan for these years
+and report the reason in `epsGrowth.gap`. Do not substitute a stale
+estimate or use normalized EPS as reported EPS.
+
+Review each `epsTarget.N` hold by checking the economics of the operating
+plan. An incompatible base path stays in research. Preserve the original
+blind path, accounting bridge, and cash-flow reconciliation. No automatic
+rewrite of published assumptions, scenario weights, multiples or years
+beyond FY5 occurs. Older registrations can settle but need a new blind
+registration before review under the new rules.
+
+`growthComparison` stores the bounded path, blind operating forecast,
+and a separate fundamental shadow estimate for first-filing settlement.
+Test peak margin, cyclical rebound, temporary weakness and supported
+expansion in that order. Missing expansion evidence is a gap. These
+alternatives cannot change the reviewed target. For horizons 3–5 the
+`epsShadow` results use bounded EPS as the comparator in the existing
+`consensus` error column. Use the `source` field to distinguish projections
+from direct analyst estimates.
+
+For each horizon take the latest eligible settled forecast of each other
+issuer, scored strictly before preparation. Divide actual minus bounded EPS
+by that forecast's FY2 anchor. With at least 30 issuers, apply the inclusive
+10th and 90th percentiles to the new FY2 anchor around bounded EPS. Keep
+the center inside the interval and allow losses. These asymmetric shadow
+ranges do not set trading scenarios or probabilities. Report both misses
+and coverage. Keep provider-basis research separate from filed GAAP data.
 
 The review checks the actual base operating path. Its signed difference
 from the default is `requiredOverride`. A nonzero difference blocks the

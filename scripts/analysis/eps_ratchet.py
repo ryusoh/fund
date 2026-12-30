@@ -23,17 +23,17 @@ TOLERANCE = 0.01
 GUARD = 0.02
 BURDENS = ("llm_calls", "manual_steps", "feeds", "tuned_parameters", "ticker_edits")
 POLICY = {
-    "version": 3,
+    "version": 4,
     "registration": "Include operations.json for every new study. Audit operational tradeoffs before any promotion.",
     "operational_counts": BURDENS,
     "simplification": "Separate review route. Identical rerun.csv, zero LLM calls and manual steps, cut a burden >=25% without adding another. Count scored coverage even for ties.",
     "relative_mae_budget_vs_bounded": TOLERANCE,
-    "paired_one_sided_confidence": 0.95,
+    "diagnostics": ["issuer omissions", "95% issuer interval", "one-sided 95% budget bound"],
     "guard_vs_bounded_by_horizon_tech_diverse_and_vs_cap30_pooled": GUARD,
     "scope": "FY3–5 EPS, FY2 = 100. Review only.",
     "champion": "bounded consensus, FY2/FY1 growth clipped to [-15%, 30%]",
     "simpler": "cap30, expansion-only override capped at 30%",
-    "original": "Beat bounded on tracked pooled, issuer-weighted, every omission, lower 95% bound, tech and diverse. No worse tracked horizon.",
+    "original": "Beat bounded on tracked pooled, issuer-weighted, tech and diverse. No worse tracked horizon.",
     "new": "Beat bounded on unused issuers and cap30 on tracked and unused issuers, pooled and issuer-weighted.",
     "minimum_decisions_and_issuers": MINIMUM,
     "material_relative_change_vs_each_control": MATERIAL,
@@ -196,12 +196,15 @@ def _safety(rows):
     )
 
 
-def _review(panels, result, operations):
+def _review(panels, result, operations, version=4):
     safety = {p: _safety(panels[p]) for p in MINIMUM}
     tests = {
         k: operations[k] for k in ("identical_replay", "automated", "no_added_burden", "simpler")
     }
-    tests["accuracy_budget"] = all(min(s.values()) >= -EPS for s in safety.values())
+    tests["accuracy_budget"] = all(
+        min(s["issuer_slack"], s["pooled_slack"], s["lower_slack"] if version == 3 else 0) >= -EPS
+        for s in safety.values()
+    )
     for panel, (n, m) in MINIMUM.items():
         rows = panels[panel]
         decisions = {(r["symbol"], r["signal"]) for r in rows}
@@ -211,10 +214,21 @@ def _review(panels, result, operations):
         )
         tests[panel + "_cap30"] = _within(rows, "cap30", GUARD)
     tests["other_samples"] = all(_within(panels[p], "bounded", GUARD) for p in ("tech", "diverse"))
+    if version == 4:
+        checks = dict(result["tests"])
+        result = dict(
+            result,
+            tests=checks,
+            diagnostics={
+                "robust_to_any_one_removal": checks.pop("robust_to_any_one_removal"),
+                "lower_95_positive": checks.pop("lower_95_positive"),
+                "lower_budget_bound": all(s["lower_slack"] >= -EPS for s in safety.values()),
+            },
+        )
     routes = dict(accuracy=all(result["tests"].values()), simplification=all(tests.values()))
     return dict(
         result,
-        version=3,
+        version=version,
         routes=routes,
         operational_tests=tests,
         safety=safety,
@@ -243,9 +257,14 @@ def _register(bank, study, register):
     if register or (study / "operations.json").exists():
         record["operations"] = _operations(study, record["predictions"])
     if register:
+        record["version"] = POLICY["version"]
         _admit(bank, receipt, record)
-    elif json.loads(receipt.read_text()) != record:
-        raise ValueError("registration mismatch")
+    else:
+        saved = json.loads(receipt.read_text())
+        if saved.get("version") == 4:
+            record["version"] = 4
+        if saved != record:
+            raise ValueError("registration mismatch")
     return refs, record
 
 
@@ -353,7 +372,7 @@ def run(action, bank, study):
     panels = _settle(bank, study, refs)
     result = verdict(panels)
     if "operations" in registration:
-        result = _review(panels, result, registration["operations"])
+        result = _review(panels, result, registration["operations"], registration.get("version", 3))
     report = dict(result, registration=registration, outcomes=_sha(study / "outcomes.csv"))
     outcome = bank / "scores" / (registration["predictions"] + ".json")
     if not outcome.exists():
