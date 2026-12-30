@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import monitor_warnings
+from scripts.analysis import monitor_warnings, research_monitor
 from scripts.analysis.belief_gap import (
     _parse_single_outcome,
     _resolve_dividend_rate,
@@ -1587,6 +1587,7 @@ def evaluate_all_alerts(
             *evaluate_insider_alerts(configs),
             *evaluate_reference_alerts(configs, today),
             *review_alerts(configs, policy),
+            *research_monitor.alerts(configs, analysis_dir, today, prev_alerts),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy, today),

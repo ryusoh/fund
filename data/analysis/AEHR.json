@@ -9,6 +9,28 @@
     },
     "model": {
         "version": "1.0.0",
+        "researchMonitor": {
+            "predictions": {
+                "aehr-fy27-cash": "FY27 reported FCF positive",
+                "aehr-fy27-owner-cash": "FY27 owner FCF positive",
+                "aehr-ai-volume-order": "volume order",
+                "aehr-ai-reorder": "paid repeat order"
+            },
+            "reviews": [
+                "independent underwriting"
+            ],
+            "cik": 1040470,
+            "cashPeriods": [
+                {
+                    "start": "2026-06-27",
+                    "end": "2027-06-25",
+                    "metrics": {
+                        "fcf": "aehr-fy27-cash",
+                        "ownerFcf": "aehr-fy27-owner-cash"
+                    }
+                }
+            ]
+        },
         "engine": {
             "type": "fermat-pascal-kelly",
             "useMonteCarlo": false,

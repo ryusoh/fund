@@ -234,6 +234,9 @@ def filings(
     state = cfg["refresh"]
     success = state["lastSuccess"]
     data = bundle or {}
+    state.pop("researchCash", None)
+    if data.get("researchCash") and not share_mismatch:
+        state["researchCash"] = data["researchCash"]
     points = data.get("pitEps") or []
     stamp = points[-1]["d"] if points else None
     valid = not share_mismatch and recent(stamp, today, 400 if cfg["symbol"] == "PDD" else 135)

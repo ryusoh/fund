@@ -70,6 +70,7 @@ _TASK_KIND = {
     "INPUT_REVIEW": "input_review",
     "STALE_MARK": "input_review",
     "FILING": "source_review",
+    "RESEARCH": "source_review",
     "PRED_OVERDUE": "adjudication",
     "ZONE": "gap_diagnosis",
     "REFERENCE": "reference_review",
@@ -112,6 +113,8 @@ def research_tasks(
         if alert["id"].startswith("REFERENCE:") and alert.get("referenceStatus") != old.get(
             "referenceStatus"
         ):
+            changed.append(alert)
+        elif alert["id"].startswith("RESEARCH:") and alert.get("research") != old.get("research"):
             changed.append(alert)
         elif alert["id"].startswith(("INPUT_REVIEW:", "MACRO_STATE_PROB_DRIFT:")) and alert.get(
             "detail"

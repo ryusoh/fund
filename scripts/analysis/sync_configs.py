@@ -21,7 +21,7 @@ except Exception as e:
     logging.warning(f"Error: {e}")
     yf = None
 
-from scripts.analysis import burn_in, rate_sensitivity
+from scripts.analysis import burn_in, rate_sensitivity, research_conditions
 from scripts.analysis import valuation_freshness as freshness
 from scripts.analysis import valuation_snapshot as snapshot
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
@@ -2041,7 +2041,12 @@ def main() -> None:
             except ValueError as e:
                 logging.warning(f"Failed to update shares for {symbol}: {e}")
 
-        xbrl_bundle = fetch_xbrl_fundamentals(symbol)
+        periods = research_conditions.watch_for(config).periods if guarded else []
+        xbrl_bundle = (
+            fetch_xbrl_fundamentals(symbol, research_periods=periods)
+            if periods
+            else fetch_xbrl_fundamentals(symbol)
+        )
         share_mismatch = (
             xbrl_bundle is not None
             and _share_units_match(market, xbrl_bundle.get("ttmShares")) is False

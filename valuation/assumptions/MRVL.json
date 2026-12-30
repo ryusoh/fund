@@ -3,6 +3,14 @@
     "name": "Marvell Technology, Inc.",
     "model": {
         "version": "1.0.0",
+        "researchMonitor": {
+            "predictions": {
+                "mrvl-q4-fy27-guidance": "Q4 guidance met",
+                "mrvl-q4-cash": "Q4 cash target",
+                "mrvl-lumentum-close-2027": "Lumentum close by 2027"
+            },
+            "reviews": ["branch odds", "ownership and dilution", "distributions", "exit values"]
+        },
         "engine": {
             "type": "fermat-pascal-kelly",
             "useMonteCarlo": false,

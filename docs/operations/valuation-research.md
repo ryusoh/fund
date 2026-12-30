@@ -2428,6 +2428,83 @@ held-out window and loss tolerances. Review issuer and fiscal clusters
 and missing controls before considering any change. These tools neither
 promote a calibration nor clear a research hold.
 
+### Underwriting monitor
+
+On each guarded publication the [monitor](../../scripts/analysis/research_monitor.py)
+emits one stable `RESEARCH:<ticker>` warning per research hold, event hold
+or retired thesis. The public row shows named checks and a recheck date.
+The private inbox groups changes with other issuer tasks. A new hold,
+changed check, filing data, evidence ledger or event plan starts a fresh
+review cycle. An unchanged case returns on the first publication at least
+30 days later. A quote change alone cannot restart it. Filing and prediction
+alerts remain independent. Compare the previous and current
+`alerts[].research.checks` by name at the pinned publication. Use the
+revision to detect changed evidence even when every status stays the same.
+
+| Status  | Interpretation                                                       |
+| ------- | -------------------------------------------------------------------- |
+| PASS    | The specific claim is supported.                                     |
+| FAIL    | The specific claim is contradicted.                                  |
+| PENDING | A registered observation is outstanding and its window remains open. |
+| UNKNOWN | Evidence is missing, invalid, conflicting, expired or overdue.       |
+
+During each research inbox pass, review new, changed, due and unfinished
+checks. Reuse existing assignments and the closed-thesis queue. Confirm
+the primary source, reporting period, units, date, locator and calculation.
+Check issuer and customer releases as well as filings. In the private
+handoff record the change, outstanding questions, reversal test and next
+source or date. Use the independent alpha, downside and probability
+reviews before rerunning valuation and hypothetical sizing privately.
+Keep all position limits and holds in force. Open a tested review PR for
+a verified factual or calculation correction using the existing procedure.
+Leave uncertain conclusions and changes to odds, policy, holds or retired
+status for explicit owner review. No check settles a forecast, approves
+a thesis or authorizes a position.
+
+- **PLAB** — distinguish consolidated cash flow from actual parent cash
+  after investment. Verify project utilization, JV distributions and
+  independent underwriting. Permission to distribute cash proves no payment.
+- **MRVL** — compare quarterly results with guidance and the registered
+  cash target. Reconcile Lumentum filings, branch weights, diluted ownership,
+  distributions and exit values with the dated event plan.
+- **AEHR** — use FY27 operating cash flow less cash PP&E, then subtract
+  tax withholding on net share settlement for owner cash flow. Keep the
+  June transition month separate. Verify production and repeat orders
+  independently. A quarterly flow cannot settle either full-year check.
+- **CBRS** — preserve retirement. Investigate delivered capacity,
+  customer acceptance, financing, deployment costs and cash conversion
+  through the existing closed-thesis process.
+
+To add checks, edit `model.researchMonitor` in
+`valuation/assumptions/<symbol>.json`. A held issuer without a definition
+gets a generic underwriting review. The
+[parser](../../scripts/analysis/research_conditions.py) accepts these fields.
+
+| Field         | Use                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `predictions` | Map existing prediction IDs to short public labels.                                                          |
+| `reviews`     | List qualitative checks using distinct public labels.                                                        |
+| `cik`         | Pin the SEC issuer number for cash checks.                                                                   |
+| `cashPeriods` | List exact full-year `start` and `end` dates and a `metrics` map from `fcf` or `ownerFcf` to registered IDs. |
+
+Use a new claim ID for each additional fiscal year. Preserve earlier
+registrations. Periods may span 52 or 53 weeks and cannot overlap.
+Do not infer the period from a prediction deadline. AEHR's fiscal
+calendar change, for example, leaves a transition month outside FY27.
+The guarded sync reuses one Company Facts download per issuer.
+`refresh.researchCash` stores USD flows by fiscal year end and accession.
+Check amendments and investigate conflicts with settlements. Only the
+specified full fiscal year can establish a sign. Prediction settlements
+require a captured origin, dates, recognized source, document digest
+and observation. New metrics and publisher rules require separate review.
+
+For a reviewed qualitative finding use the existing append-only issuer
+evidence record with a dated claim and direct primary `source_url`.
+Include `researchCheck` matching the exact review label, `result` equal
+to `PASS` or `FAIL`, and an exclusive ISO `reviewBy` date. Keep private
+materials outside Git. Only active, unambiguous records from recognized
+publishers count. A bullish direction or a missing filing proves nothing.
+
 ### Independent research after thesis closure
 
 The recurring [inbox](../../.agents/skills/research-inbox/SKILL.md)
