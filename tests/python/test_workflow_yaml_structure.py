@@ -95,6 +95,11 @@ def test_analysis_sync_pushes_to_checkout_remote() -> None:
     push = "git push origin HEAD:main"
     assert push in script
     assert script.index("risk_alerts --check-inputs") < script.index(push)
+    assert (
+        script.index("for i in")
+        < script.index("scripts.analysis.ticker_coverage")
+        < script.index(push)
+    )
 
 
 def test_analysis_validates_inputs_before_any_rewrite_and_after_sync() -> None:
@@ -104,4 +109,8 @@ def test_analysis_validates_inputs_before_any_rewrite_and_after_sync() -> None:
     )
     validation = "python -m scripts.agents.validate_data_schemas"
     assert script.index(validation) < script.index("scripts.analysis.event_scanner")
-    assert script.index("scripts.analysis.sync_configs") < script.rindex(validation)
+    assert (
+        script.index("scripts.analysis.sync_configs")
+        < script.index("scripts.analysis.ticker_coverage")
+        < script.rindex(validation)
+    )

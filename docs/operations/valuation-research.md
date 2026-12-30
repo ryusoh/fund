@@ -1361,6 +1361,26 @@ portfolio sizing and order decisions.
   experiment. Verify the overlapping daily bars before generation.
   The chart validates the archive's final close against current history.
   A changed share basis requires a new archive.
+- Use `--ticker <TICKER>` to publish a single addition. Full publication
+  validates all required panels before writing. Both modes use holdings
+  plus watchlist, including dotted symbols. In `valuation/replay_policy.json`
+  the default equity method uses a 180-day filing window. Select
+  `{"method":"annual"}` for 400 days or `{"method":"fund"}` for distributions.
+  If defensible inputs do not exist, record a reason such as
+  `{"unavailable":"IPO postdates all frozen observations"}` under the symbol.
+  Remove that reason before publishing. Never use it to mask a stale series.
+- Run `make ticker-coverage` offline after onboarding, promotion or removal.
+  CI and scheduled sync check authored inputs, shares, index paths, history
+  and replay against the same universe. READY includes a non-thin estimate
+  before today (UTC) and the first recorded valuation. THIN means only
+  sparse forecasts are available for that period. UNAVAILABLE needs an
+  explicit reason and no replay file. MISSING, STALE, malformed or
+  orphaned outputs fail the gate.
+  A rolled-off or changed anchor needs a refreshed frozen archive. Retire
+  orphaned outputs and policy entries when a ticker leaves both lists.
+  Advisory columns show thematic cluster, screener bucket, public candidate,
+  event file, local IR/RSS registration, EPS checkpoints and manual prediction
+  counts. Absence from a local source list says nothing about live feed health.
 - For the four-way comparison freeze the Wednesday decision before the
   next session close. Compare passive, price at or below estimated fair,
   the previous completed week's close above its 20-week mean, and both

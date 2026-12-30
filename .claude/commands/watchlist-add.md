@@ -146,6 +146,19 @@ complete `WATCH` onboarding. Do not bend assumptions to justify entry.
 4. Confirm generation of `data/analysis/<TICKER>.history.json` and the ticker's
    entry in `data/analysis/index.json`.
 
+5. Check the replay method in `valuation/replay_policy.json`. The default is
+   quarterly equity. Select `annual` for annual filings or `fund` for a
+   distribution-based fund when appropriate. With certified frozen inputs run
+   `venv/bin/python -m scripts.analysis.decision_replay <archive> --ticker <TICKER>`.
+   Keep inputs private. If no usable history can be reconstructed, document a
+   specific public reason under the symbol's `unavailable` key. Never waive a
+   failed anchor check or invent historical inputs.
+6. Run `make ticker-coverage` for the entire universe. Resolve all errors.
+   Report thin or unavailable replay, checkpoint applicability, manual
+   predictions and opt-in coverage (risk clusters, screener, event files,
+   local IR and RSS). Confirm applicable sources separately. Do not populate
+   human-owned risk policy, private feeds or global snapshots to clear a gap.
+
 ### 6. Verify and close
 
 1. Run the deterministic thesis gate and complete the Blind Checker pass when
@@ -178,6 +191,8 @@ Required generated outcomes:
   explanation of unavailable upstream data.
 - `data/analysis/<TICKER>.history.json`.
 - A matching entry in `data/analysis/index.json`.
+- A validated `data/analysis/replay/<TICKER>.json` or a reviewed unavailability
+  reason, with a passing `make ticker-coverage`.
 - Inclusion in subsequent normal analysis synchronization and monitoring via
   the holdings-union-watchlist universe, without manual edits to global
   monitoring snapshots.

@@ -90,24 +90,89 @@ def test_bridges_and_gaps():
         replay.reconstruct(panel(prices={D: 0}))
 
 
-def test_publish_is_separate_and_rejects_wrong_units(tmp_path):
-    recorded = tmp_path / "ABC.history.json"
-    original = json.dumps(
+@pytest.fixture
+def folder(tmp_path):
+    folder = tmp_path / "data/analysis"
+    folder.mkdir(parents=True)
+    (folder.parent / "holdings_details.json").write_text("{}")
+    (folder / "watchlist.json").write_text('{"tickers":["ABC"]}')
+    (tmp_path / "valuation").mkdir()
+    (tmp_path / "valuation/replay_policy.json").write_text("{}")
+    return folder
+
+
+def history(symbol):
+    return json.dumps(
         dict(
-            symbol="ABC",
+            symbol=symbol,
             priceBasis="rawClose",
             priceBasisVerified=True,
-            valuationHistory=[dict(d=D)],
+            valuationHistory=[dict(d=str(DAY + replay.WEEK))],
             daily=dict(bars=[dict(d=D, c=10)]),
         )
     )
+
+
+def test_publish_is_separate_and_rejects_wrong_units(tmp_path, folder):
+    recorded = folder / "ABC.history.json"
+    original = history("ABC")
     recorded.write_text(original)
     input_file = tmp_path / "ABC.json"
     input_file.write_text(json.dumps(panel(prices={D: 100})))
     with pytest.raises(ValueError, match="share basis"):
-        replay.publish(tmp_path, tmp_path)
-    assert not (tmp_path / "replay").exists()
+        replay.publish(tmp_path, folder)
+    assert not (folder / "replay").exists()
     input_file.write_text(json.dumps(panel()))
-    replay.publish(tmp_path, tmp_path)
+    replay.publish(tmp_path, folder)
     assert recorded.read_text() == original
-    assert json.loads((tmp_path / "replay/ABC.json").read_text()) == replay.reconstruct(panel())[0]
+    assert json.loads((folder / "replay/ABC.json").read_text()) == replay.reconstruct(panel())[0]
+
+
+def test_scoped_publish_and_no_partial_batch(tmp_path, folder):
+    (folder / "watchlist.json").write_text('{"tickers":["ABC","NEW.A"]}')
+    (tmp_path / "NEW.A.json").write_text(json.dumps(panel(symbol="NEW.A")))
+    (folder / "NEW.A.history.json").write_text(history("NEW.A"))
+    with pytest.raises(ValueError, match="unregistered"):
+        replay.publish(tmp_path, folder, "NEW")
+    with pytest.raises(FileNotFoundError, match="ABC.history"):
+        replay.publish(tmp_path, folder)
+    replay.publish(tmp_path, folder, "NEW.A")
+    target = folder / "replay/NEW.A.json"
+    assert json.loads(target.read_text())["symbol"] == "NEW.A"
+    (folder / "ABC.history.json").write_text(history("ABC"))
+    (tmp_path / "ABC.json").write_text(json.dumps(panel()))
+    (tmp_path / "NEW.A.json").write_text(json.dumps(panel(symbol="NEW.A", quotes=[])))
+    with pytest.raises(ValueError, match="NEW.A: no replay rows"):
+        replay.publish(tmp_path, folder)
+    assert not (folder / "replay/ABC.json").exists()
+    assert json.loads(target.read_text())["rows"]
+
+
+def test_methods_and_explicit_absence(tmp_path, folder):
+    (folder / "watchlist.json").write_text('{"tickers":["ABC","ETF","IPO"]}')
+    (tmp_path / "valuation/replay_policy.json").write_text(
+        json.dumps(
+            dict(
+                ABC=dict(method="annual"),
+                ETF=dict(method="fund"),
+                IPO=dict(unavailable="No vintages"),
+            )
+        )
+    )
+    annual = panel(quotes=[], eps=[dict(d="2020-06-01", v=1)])
+    assert not replay.reconstruct(annual)[1]
+    (tmp_path / "ABC.json").write_text(json.dumps(annual))
+    for symbol in ("ABC", "ETF"):
+        (folder / f"{symbol}.history.json").write_text(history(symbol))
+    with pytest.raises(FileNotFoundError, match="ETF.json"):
+        replay.publish(tmp_path, folder)
+    (tmp_path / "ETF.json").write_text(json.dumps(panel(symbol="ETF", dividends={"2021-02-03": 1})))
+    replay.publish(tmp_path, folder)
+    for symbol, source in (("ABC", "filed"), ("ETF", "fund")):
+        assert (
+            json.loads((folder / f"replay/{symbol}.json").read_text())["rows"][0]["source"]
+            == source
+        )
+    assert not (folder / "replay/IPO.json").exists()
+    with pytest.raises(ValueError, match="remove unavailable"):
+        replay.publish(tmp_path, folder, "IPO")

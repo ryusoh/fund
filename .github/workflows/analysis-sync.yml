@@ -9,6 +9,7 @@ on:
             - 'valuation/assumptions/**'
             - 'valuation/evidence/**'
             - 'valuation/events/**'
+            - 'valuation/replay_policy.json'
             - 'valuation/lessons.jsonl'
             - 'data/checkpoints/fetched_eps_cache.json'
             - 'data/holdings_details.json'
@@ -56,6 +57,7 @@ jobs:
                   python -m scripts.agents.validate_data_schemas
                   python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json
                   python -m scripts.analysis.sync_configs --auto --guarded --rate-summary "$GITHUB_STEP_SUMMARY"
+                  python -m scripts.analysis.ticker_coverage
                   python -m scripts.analysis.verify_thesis --all --no-git-diff
                   python -m scripts.analysis.risk_alerts --write --github-out /tmp/risk_alerts
                   python -m scripts.analysis.triage_brief --from-alerts-state /tmp/risk_alerts/state.json --markdown-out /tmp/risk_alerts/triage_brief.md
@@ -75,6 +77,7 @@ jobs:
                     for i in 1 2 3; do
                       python -m scripts.analysis.risk_alerts --check-inputs
                       python -m scripts.analysis.valuation_snapshot
+                      python -m scripts.analysis.ticker_coverage
                       if git push origin HEAD:main; then
                         pushed=true
                         echo "changes_detected=true" >> "$GITHUB_OUTPUT"
