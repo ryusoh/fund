@@ -332,17 +332,22 @@ multiples. Report the prior, independent, reviewed and proposed live values,
 the drivers of disagreement and any unmatched horizons. Report the result
 even when the best-supported decision is to leave the model unchanged.
 
-**Required EPS comparison for fiscal years 1 and 2 in every review.**
-Keep the analyst blind through registration. Then use `epsComparison` from
-`valuation_anchors` and follow the two-year EPS procedure in the research
-guide. Report each exact fiscal end, provider, timestamp, count, basis,
-consensus, blind and reviewed diluted EPS, signed dollars per share and
-relative gap. Use consensus as the benchmark for both years. Explain every
-reviewed deviation with sourced driver changes times EPS per unit and a
-falsifier in `epsBenchmark.1` and `epsBenchmark.2`. Document unavailable
-comparisons individually. Never substitute growth or compare normalized
-EPS directly with GAAP. Keep guidance diagnostic and years 3–5 independent.
-Preserve the private archive for automatic first-filing scoring.
+**Consensus-first base EPS for fiscal years 1 and 2 in every review.**
+Keep the analyst blind through registration. Then use `epsPolicy` and
+`epsComparison` from `valuation_anchors` and the two-year EPS procedure in
+the research guide. Start the reviewed base case at each `defaultEps`.
+Reconcile the operating plan to eligible consensus or, for a missing
+comparison, the frozen mechanical estimate. Check the implied margins.
+Never plug a margin or use the accounting bridge to force agreement.
+For each departure supply a signed `override`, dated source, driver math
+and falsifier under `epsBenchmark.1` or `epsBenchmark.2`. Year 2 also
+requires separate dated `persistence` evidence. Record each `unavailable`
+gap even when accepting the fallback. Report the fiscal end, provider,
+clock, count, basis, consensus, mechanical, blind and reviewed diluted
+EPS, signed dollars per share and relative gap. Never substitute growth
+or compare normalized EPS directly with GAAP. Keep guidance diagnostic,
+years 3–5 driver-based and bull and bear independent. Preserve the
+private archive for automatic first-filing scoring.
 
 **Required exit P/E table in every final answer, including gap and offline
 reviews.** After freezing, run the targeted verifier below. Repeat after sync

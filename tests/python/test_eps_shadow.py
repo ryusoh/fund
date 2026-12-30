@@ -1,6 +1,7 @@
 """Two-year private EPS registration, review and prospective settlement."""
 
 import json
+from argparse import Namespace
 from datetime import date, datetime, timezone
 
 import pytest
@@ -9,7 +10,7 @@ from scripts.analysis import eps_shadow as shadow
 from scripts.analysis import valuation_anchors as anchors
 from scripts.analysis.valuation_consensus import BASIS
 from scripts.analysis.valuation_scorecard import freeze
-from tests.python.test_valuation_anchors import inputs, rows
+from tests.python.test_valuation_anchors import inputs, outlook, rows
 
 DAY = date(2025, 3, 1)
 SOURCE = dict(
@@ -19,6 +20,14 @@ SOURCE = dict(
     reason="New capacity adds volume at contracted prices",
 )
 DRIVER = dict(name="volume", unit="million shipments", change=2, epsPerUnit=0.1)
+
+
+PERSISTENCE = dict(
+    SOURCE,
+    source="https://example.org/orders",
+    end="2026-12-31",
+    reason="The new contracts extend through the following fiscal year",
+)
 
 
 def setup_case():
@@ -46,6 +55,108 @@ def statements():
     ]
 
 
+def test_consensus_first_review_preserves_registration_and_settles_defaults(tmp_path):
+    settings, cfg, proposal = setup_case()
+    ticker = tmp_path / "data/analysis/ABC.json"
+    ticker.parent.mkdir(parents=True)
+    freeze(ticker, cfg)
+    run = tmp_path / "ABC" / str(DAY)
+    ref = anchors.prepare(cfg, settings, statements(), DAY)
+    freeze(run / "reference.json", ref)
+    args = Namespace(
+        action="register",
+        symbol="ABC",
+        archive=tmp_path,
+        input=run / "proposal.json",
+        evidence=run / "evidence.json",
+    )
+    freeze(args.input, proposal)
+    original = anchors._run(args, tmp_path, DAY)
+    before = (run / "forecast.json").read_bytes()
+    assert [r["eps"] for r in original["paths"]["agent"]] == [2] * 5
+    plan = original["epsPolicy"]
+    assert [p["source"] for p in plan] == ["consensus"] * 2 + ["operating"] * 3
+    assert [p["defaultEps"] for p in plan] == [1.8, 2.1, 2, 2, 2]
+    assert plan[0]["defaultMinusMechanical"] == pytest.approx(-0.2)
+    evidence = dict.fromkeys(original["requiresEvidence"], SOURCE)
+    evidence.update(outlook=outlook(), revision=SOURCE)
+    evidence["epsBenchmark.1"] = dict(
+        SOURCE, drivers=[DRIVER], falsifier="Shipments below two million units"
+    )
+    freeze(args.evidence, evidence)
+    args.action = "review"
+    missing = anchors._run(args, tmp_path, DAY)["unresolved"]
+    assert {"epsBenchmark.1", "epsBenchmark.2"} <= set(missing)
+    assert not (run / "review.json").exists()
+    for row, target in zip(proposal["path"][:2], plan[:2], strict=True):
+        row["netMargin"] = target["impliedNetMargin"]
+    args.input.write_text(json.dumps(proposal))
+    aligned = anchors.audit(ref, cfg, proposal)
+    assert not any(k.startswith("epsBenchmark.") for k in aligned["requiresEvidence"])
+    notes = dict.fromkeys(aligned["requiresEvidence"], SOURCE)
+    args.evidence.write_text(json.dumps(dict(notes, outlook=outlook(), revision=SOURCE)))
+    result = anchors._run(args, tmp_path, DAY)
+    assert result.get("reviewed") == "ABC", result
+    assert [p["requiredOverride"] for p in result["epsPolicy"]] == [0] * 5
+    assert (run / "forecast.json").read_bytes() == before
+    stats = shadow.advance(tmp_path, dict(ABC=dict(statements=statements())), date(2027, 2, 11))
+    for group in ("Y1.gaap", "Y2.gaap"):
+        assert stats["results"][group]["consensusFirst"]["ties"] == 1
+        assert stats["results"][group]["overrides"]["pairs"] == 0
+    ref["epsBenchmarks"][0]["benchmark"] = 9
+    (run / "reference.json").write_text(json.dumps(ref))
+    with pytest.raises(ValueError, match="changed EPS registration"):
+        anchors._run(args, tmp_path, DAY)
+
+
+def test_legacy_forecast_can_settle_but_cannot_create_mixed_review(tmp_path):
+    settings, cfg, proposal = setup_case()
+    ref = anchors.prepare(cfg, settings, statements(), DAY)
+    legacy = anchors.audit(ref, cfg, proposal)
+    del legacy["epsPolicy"]
+    run = tmp_path / "ABC" / str(DAY)
+    freeze(run / "forecast.json", legacy)
+    ticker = tmp_path / "data/analysis/ABC.json"
+    ticker.parent.mkdir(parents=True)
+    freeze(ticker, cfg)
+    for action in ("parameters", "review"):
+        args = Namespace(action=action, symbol="ABC", archive=tmp_path)
+        with pytest.raises(ValueError, match="new blind registration"):
+            anchors._run(args, tmp_path, DAY)
+    assert not (run / "review.json").exists()
+    freeze(run / "review.json", dict(reviewed=legacy))
+    report = shadow.advance(tmp_path, dict(ABC=dict(statements=statements())), date(2027, 2, 11))
+    stats = report["results"]["Y1.gaap"]
+    assert stats["blind"]["pairs"] == stats["reviewed"]["pairs"] == 1
+    assert stats["consensusFirst"]["pairs"] == stats["overrides"]["pairs"] == 0
+
+
+def test_mixed_mechanical_fallback_needs_both_gap_and_signed_override():
+    settings, cfg, proposal = setup_case()
+    cfg["market"]["consensus"]["fy0"]["analysts"] = 4
+    cfg["market"]["consensus"]["fy1"]["epsAvg"] = -0.4
+    ref = anchors.prepare(cfg, settings, statements(), DAY)
+    proposal["path"][1].update(netMargin=0.22, epsBridge=-0.2)
+    record = anchors.audit(ref, cfg, proposal)
+    first, second = record["epsPolicy"][:2]
+    assert first["source"] == "consensus" and first["defaultEps"] == -0.4
+    assert second["source"] == "mechanical" and second["defaultEps"] == 2
+    assert second["defaultModelEps"] == 1.8
+    assert second["requiredOverride"] == pytest.approx(0.2)
+    key = "epsBenchmark.2"
+    gap = dict(SOURCE, unavailable="thin EPS coverage")
+    assert key in anchors.review(record, {key: gap}, DAY)
+    override = dict(
+        SOURCE,
+        override=0.2,
+        drivers=[DRIVER],
+        persistence=PERSISTENCE,
+        falsifier="Shipments below two million units",
+    )
+    assert key in anchors.review(record, {key: override}, DAY)
+    assert key not in anchors.review(record, {key: gap | override}, DAY)
+
+
 def test_required_reconciliation_both_years_even_small_differences():
     settings, config, proposal = setup_case()
     ref = anchors.prepare(config, settings, statements(), DAY)
@@ -56,13 +167,30 @@ def test_required_reconciliation_both_years_even_small_differences():
     assert first["analyst"] == 2 and first["benchmark"] == 1.8
     assert second["deltaPct"] == pytest.approx(-0.1 / 2.1)
     k1, k2 = "epsBenchmark.1", "epsBenchmark.2"
-    reason = dict(SOURCE, drivers=[DRIVER], falsifier="Shipments below two million units")
+    reason = dict(
+        SOURCE, override=0.2, drivers=[DRIVER], falsifier="Shipments below two million units"
+    )
     evidence = {k1: reason, k2: reason}
     assert set(anchors.review(record, evidence, DAY)) & {k1, k2} == {k2}
-    evidence[k2] = dict(reason, drivers=[DRIVER, dict(DRIVER, change=-3, name="returns")])
+    evidence[k2] = dict(
+        reason,
+        override=-0.1,
+        persistence=PERSISTENCE,
+        drivers=[DRIVER, dict(DRIVER, change=-3, name="returns")],
+    )
     assert not set(anchors.review(record, evidence, DAY)) & {k1, k2}
+    for bad in (
+        None,
+        dict(PERSISTENCE, end="2025-12-31"),
+        dict(PERSISTENCE, reason="still valid"),
+        dict(PERSISTENCE, date="2025-03-02"),
+        dict(PERSISTENCE, source=SOURCE["source"] + "/?ref=2#page4"),
+    ):
+        assert k2 in anchors.review(record, {k2: dict(evidence[k2], persistence=bad)}, DAY)
     for invalid in (
         dict(date="2025-03-02"),
+        dict(override=True),
+        dict(override=-0.2),
         dict(falsifier=""),
         dict(drivers=[]),
         dict(drivers=[None]),
@@ -119,6 +247,10 @@ def test_export_precedence_and_sourced_basis_conversion():
     settings["epsToGaap"] = {y2: dict(SOURCE, adjustment=-0.3, drivers=[dict(DRIVER, change=-3)])}
     ref = anchors.prepare(config, settings, statements(), DAY, export)
     first, second = anchors.audit(ref, config, proposal)["epsComparison"]
+    assert [p["defaultEps"] for p in anchors.audit(ref, config, proposal)["epsPolicy"][:2]] == [
+        0,
+        1.8,
+    ]
     assert first["provider"] == "Research" and first["delta"] == 2 and first["deltaPct"] is None
     assert second["benchmark"] == 1.8 and second["mean"] == 2.1
     settings["epsToGaap"][y2]["adjustment"] = True
@@ -156,6 +288,7 @@ def test_first_comparable_immutable_paired_settlement(tmp_path):
     assert stats["blind"]["consensusWins"] == 1
     assert stats["blind"]["maeSavedByConsensus"] == pytest.approx(0.1)
     assert stats["reviewed"]["reviewed"]["mae"] == 0
+    assert stats["overrides"] == stats["consensusFirst"] == stats["reviewed"]
     assert stats["blind"]["consensus"]["bias"] == pytest.approx(-0.05)
     assert result["results"]["Y2.gaap"]["blind"]["pairs"] == 0
     assert shadow.advance(tmp_path, panel, DAY)["rows"][0]["status"] == "pending"

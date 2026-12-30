@@ -419,11 +419,13 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         gaps["market.growth"] = "no positive terminal cash flow"
     if reference["issues"]:
         gaps["coverage"] = reference["issues"]
+    comparisons = eps_shadow.compare(reference, path, gaps)
     result = dict(
         reference,
         paths=dict(reference["paths"], agent=path),
         snapshot=snapshot,
-        epsComparison=eps_shadow.compare(reference, path, gaps),
+        epsComparison=comparisons,
+        epsPolicy=eps_shadow.base_plan(reference, path, comparisons),
         values=dict(reference["values"], agent=agent),
         requiresEvidence=gaps,
     )
@@ -577,6 +579,7 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
         for name, row in parameter_bridge(record).items()
         if "residual" in row and (row["residual"] or row["unmatched"])
     }
+    targets = {f"epsBenchmark.{r['horizon']}": r for r in record["epsPolicy"][:2]}
     for key in (*record["requiresEvidence"], *residuals):
         item = evidence.get(key, {})
         if not isinstance(item, dict):
@@ -585,8 +588,10 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
             not _source_ok(item, today)
             or not _text(item.get("reason"), 6)
             or (
-                key.startswith("epsBenchmark.")
-                and not eps_shadow.justified(item, record["requiresEvidence"][key])
+                key in targets
+                and not eps_shadow.justified(
+                    item, record["requiresEvidence"][key], targets[key], today
+                )
             )
             or (key in residuals and item.get("residual") != residuals[key])
             or (
@@ -645,6 +650,8 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         freeze(forecast, result)
         return result
     original = _read(forecast)
+    if "epsPolicy" not in original:
+        raise ValueError("legacy forecast lacks EPS policy, prepare a new blind registration")
     if args.action == "parameters":
         if "underwriting" not in original:
             raise ValueError("parameters require a registered operating plan")
@@ -656,6 +663,8 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         # Standalone fixtures can keep their authored sections in the ticker itself.
         config = compose(ticker, dict(frozen, model=config["model"], scenarios=config["scenarios"]))
     current = audit(_read(ref), config, _read(Path(args.input)))
+    if any(original.get(k) != current[k] for k in ("epsBenchmarks", "history", "observed")):
+        raise ValueError("changed EPS registration")
     if ("underwriting" in original) != ("underwriting" in current):
         raise ValueError("inconsistent registration")
     if args.action == "parameters":
@@ -670,6 +679,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
                 k: v for k, v in current["requiresEvidence"].items() if k.startswith("case.")
             },
             epsComparison=current["epsComparison"],
+            epsPolicy=current["epsPolicy"],
         )
     evidence = _read(Path(args.evidence))
     if (
@@ -689,6 +699,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         "reviewed": symbol,
         "values": current["values"],
         "epsComparison": current["epsComparison"],
+        "epsPolicy": current["epsPolicy"],
     }
 
 

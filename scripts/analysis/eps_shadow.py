@@ -6,8 +6,10 @@ from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from statistics import mean
+from urllib.parse import urlparse
 
 from scripts.analysis import xbrl_fundamentals as sec
+from scripts.analysis.research_evidence import source_ok, text
 from scripts.analysis.valuation_consensus import Row, eps_issue, number
 from scripts.analysis.valuation_scorecard import freeze
 
@@ -93,6 +95,36 @@ def compare(reference: Row, path: list[Row], gaps: Row) -> list[Row]:
     return results
 
 
+def base_plan(reference: Row, path: list[Row], comparisons: list[Row]) -> list[Row]:
+    """Set reported EPS targets without changing any operating or cash-flow driver."""
+    plan = []
+    for t, (end, row) in enumerate(zip(reference["ends"], path, strict=True), 1):
+        mechanical = reference["history"]["path"][t - 1]["eps"]
+        target, source = row["eps"], "operating"
+        if t <= 2:
+            quote = comparisons[t - 1]
+            if "gap" in quote:
+                target, source = mechanical, "mechanical"
+            else:
+                target, source = quote["benchmark"], "consensus"
+        delta = row["eps"] - target
+        plan.append(
+            dict(
+                horizon=t,
+                end=end,
+                source=source,
+                defaultEps=target,
+                defaultModelEps=target + row["epsBridge"],
+                impliedNetMargin=target * row["shares"] / row["revenue"],
+                mechanicalEps=mechanical,
+                defaultMinusMechanical=target - mechanical,
+                proposedEps=row["eps"],
+                requiredOverride=delta if abs(delta) > 1e-8 else 0.0,
+            )
+        )
+    return plan
+
+
 def reconciles(item: Row, delta: float) -> bool:
     """Each driver is a signed operational change times USD EPS per unit."""
     drivers = item.get("drivers")
@@ -110,12 +142,32 @@ def reconciles(item: Row, delta: float) -> bool:
     return math.isclose(sum(effects), delta, abs_tol=min(0.0001, abs(delta) * 0.01), rel_tol=0)
 
 
-def justified(item: Row, requirement: str | float) -> bool:
-    if isinstance(requirement, str):
-        return item.get("unavailable") == requirement
-    falsifier = item.get("falsifier")
+def _document(link: str) -> tuple[str | None, str]:
+    url = urlparse(link)
+    return url.hostname, url.path.rstrip("/")
+
+
+def justified(item: Row, requirement: str | float, target: Row, today: date) -> bool:
+    """Require an explicit signed override, including deviations from the fallback."""
+    if isinstance(requirement, str) and item.get("unavailable") != requirement:
+        return False
+    delta = target["requiredOverride"]
+    override = item.get("override", 0)
+    if not number(override) or not math.isclose(override, delta, abs_tol=1e-8, rel_tol=0):
+        return False
+    if not delta:
+        return True
+    if not text(item.get("falsifier"), 4) or not reconciles(item, delta):
+        return False
+    if target["horizon"] == 1:
+        return True
+    support = item.get("persistence")
     return (
-        isinstance(falsifier, str) and len(falsifier.split()) >= 4 and reconciles(item, requirement)
+        isinstance(support, dict)
+        and source_ok(support, today)
+        and support.get("end") == target["end"]
+        and text(support.get("reason"), 6)
+        and _document(support["source"]) != _document(item["source"])
     )
 
 
@@ -188,16 +240,21 @@ def _score(run: Path, f: Row, row: Row, statements: list[Row], today: date) -> R
     actual = target["eps"]
     predictions = dict(blind=row["analyst"], consensus=row["benchmark"])
     review = run / "review.json"
+    policy = None
     if review.exists():
         reviewed = json.loads(review.read_text())["reviewed"]
         if reviewed["observed"] != f["observed"] or reviewed["epsBenchmarks"] != f["epsBenchmarks"]:
             raise ValueError("unmatched EPS review")
-        predictions["reviewed"] = reviewed["paths"]["agent"][row["horizon"] - 1]["eps"]
+        index = row["horizon"] - 1
+        predictions["reviewed"] = reviewed["paths"]["agent"][index]["eps"]
+        if "epsPolicy" in reviewed:
+            policy = "override" if reviewed["epsPolicy"][index]["requiredOverride"] else "default"
     saved = dict(
         actual=actual,
         accession=target["accession"],
         filed=target["filed"],
         scored=str(today),
+        policy=policy,
         errors={k: v - actual for k, v in predictions.items()},
     )
     freeze(output, saved)
@@ -243,5 +300,10 @@ def advance(root: Path, issuers: Row, today: date) -> Row:
                 for r in rows
                 if r["status"] == "scored" and r["horizon"] == horizon and r["basis"] == basis
             ]
-            groups[f"Y{horizon}.{basis}"] = {m: _summary(cohort, m) for m in ("blind", "reviewed")}
+            group = {m: _summary(cohort, m) for m in ("blind", "reviewed")}
+            group["consensusFirst"] = _summary([r for r in cohort if r.get("policy")], "reviewed")
+            group["overrides"] = _summary(
+                [r for r in cohort if r.get("policy") == "override"], "reviewed"
+            )
+            groups[f"Y{horizon}.{basis}"] = group
     return dict(asOf=str(today), researchOnly=True, rows=rows, results=groups)
