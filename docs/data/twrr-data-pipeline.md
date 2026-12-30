@@ -43,8 +43,17 @@ least two trade dates triggers review. It never sets a conversion factor.
 
 ## Closed calendar, controls and recovery
 
-The calendar consumes `historical_portfolio_values.csv` only. Step 06 and
-the calendar share an opening-capital convention. Convert the previous
+Finalized cells and monthly P&L come exclusively from
+`historical_portfolio_values.csv`. Until the next trading session has a
+ledger row, its cell can show provisional P&L from current-session quotes
+and the latest FX rates. Published ex-date dividends from
+`checkpoints/dividend_cache.json` count toward P&L on opening shares,
+without increasing equity value. The previous closes must reconcile the
+holdings to the last ledger value. Missing quotes or dividend histories,
+invalid rates or a gap in sessions leave the cell blank. The next ledger
+refresh replaces the estimate.
+
+Step 06 and the calendar share an opening-capital convention. Convert the previous
 close at its own rate. Convert today's trades, income, internal settlement
 and closing value at today's last known rate. Subtract opening value and
 external contributions from closing value plus withdrawals, gross income
