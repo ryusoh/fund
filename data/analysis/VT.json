@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-29T16:04:41.763005+00:00",
+        "asOf": "2026-12-30T01:59:37.770528+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,13 +41,13 @@
         }
     },
     "market": {
-        "pe": 14.8937,
+        "pe": 14.8803,
         "dividendYield": 1.6,
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-29T16:04:40.931399+00:00",
-        "price": 150.195,
+        "marketDataUpdatedAt": "2026-12-30T01:59:37.232669+00:00",
+        "price": 150.06,
         "eps": 10.0845,
         "fiftyDayAverage": 151.856,
         "twoHundredDayAverage": 153.7596,
@@ -55,7 +55,7 @@
         "averageDailyVolume10Day": 4716220.0
     },
     "risk": {
-        "volatility": 0.1653,
+        "volatility": null,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -118,42 +118,42 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0672,
-        "expectedMultiple": 1.9162,
+        "expectedCagr": 0.0673,
+        "expectedMultiple": 1.918,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.7306,
-            "scaledKelly": 0.2557
+            "fullKelly": null,
+            "scaledKelly": null
         },
         "fundamental": {
             "fair": 176.69,
-            "cagr": 0.067198,
-            "kelly": 0.255714
+            "cagr": 0.067294,
+            "kelly": null
         },
         "marketAdjusted": {
             "fair": 176.69,
-            "cagr": 0.067198,
-            "kelly": 0.185896
+            "cagr": 0.067294,
+            "kelly": null
         },
         "rateSensitivity": {
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "maxAgeDays": 4,
             "rates": {
-                "date": "2026-12-28",
-                "cash": 0.045,
-                "ten": 0.0504,
-                "twenty": 0.0547,
+                "date": "2026-12-29",
+                "cash": 0.0447,
+                "ten": 0.0507,
+                "twenty": 0.054900000000000004,
                 "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
-                "previousDate": "2026-12-24",
+                "previousDate": "2026-12-28",
                 "changeBp": {
-                    "cash": 4.0,
-                    "ten": 0.0,
-                    "twenty": 1.0
+                    "cash": -3.0,
+                    "ten": 3.0,
+                    "twenty": 2.0
                 }
             },
             "held": true,
-            "price": 150.195,
-            "priceDate": "2026-12-29",
+            "price": 150.06,
+            "priceDate": "2026-12-30",
             "horizon": 10.0,
             "cash": 0.04,
             "benchmark": 0.05,
@@ -185,8 +185,8 @@
             ],
             "ratesOnly": {
                 "fair": 176.69,
-                "cagr": 0.067198,
-                "kelly": 0.185896
+                "cagr": 0.067294,
+                "kelly": null
             },
             "auto": {
                 "alerts": {},
@@ -309,27 +309,27 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-29T16:04:41.481588+00:00",
+        "observedAt": "2026-12-30T01:59:37.553611+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-29T16:04:41.481588+00:00",
-            "averageVolume": "2026-12-29T16:04:41.481588+00:00",
-            "currency": "2026-12-29T16:04:41.481588+00:00",
-            "dividendYield": "2026-12-29T16:04:41.481588+00:00",
-            "fiftyDayAverage": "2026-12-29T16:04:41.481588+00:00",
-            "fiftyTwoWeekHigh": "2026-12-29T16:04:41.481588+00:00",
-            "fiftyTwoWeekLow": "2026-12-29T16:04:41.481588+00:00",
-            "pe": "2026-12-29T16:04:41.481588+00:00",
-            "price": "2026-12-29T16:04:41.481588+00:00",
-            "twoHundredDayAverage": "2026-12-29T16:04:41.481588+00:00",
-            "quote": "2026-12-29T16:04:32+00:00",
+            "averageDailyVolume10Day": "2026-12-30T01:59:37.553611+00:00",
+            "averageVolume": "2026-12-30T01:59:37.553611+00:00",
+            "currency": "2026-12-30T01:59:37.553611+00:00",
+            "dividendYield": "2026-12-30T01:59:37.553611+00:00",
+            "fiftyDayAverage": "2026-12-30T01:59:37.553611+00:00",
+            "fiftyTwoWeekHigh": "2026-12-30T01:59:37.553611+00:00",
+            "fiftyTwoWeekLow": "2026-12-30T01:59:37.553611+00:00",
+            "pe": "2026-12-30T01:59:37.553611+00:00",
+            "price": "2026-12-30T01:59:37.553611+00:00",
+            "twoHundredDayAverage": "2026-12-30T01:59:37.553611+00:00",
+            "quote": "2026-12-29T21:00:00+00:00",
             "volatility": "2026-12-29"
         },
         "issues": [
+            "volatility unavailable",
             "forecasts need review (0 unscorable, 2 unsigned)"
         ],
         "valuationUntil": "2026-12-30T22:00:00+00:00",
-        "sizingUntil": "2026-12-30T22:00:00+00:00",
-        "volatilityMethod": "annual",
+        "sizingUntil": null,
         "manualReview": [
             "model.preferences.horizon",
             "model.preferences.benchmark",
@@ -364,11 +364,11 @@
             },
             "exCash": null,
             "drivers": {
-                "point": 0.06719838004762724,
+                "point": 0.06729435065190281,
                 "values": [
-                    0.11744717600850763,
-                    0.0651502969828397,
-                    -0.013871074718570187
+                    0.11754766536712435,
+                    0.0652460834078914,
+                    -0.013782394496952177
                 ],
                 "mass": [
                     0.25,
@@ -415,11 +415,11 @@
                 ]
             },
             "history": {
-                "point": 0.06719838004762724,
+                "point": 0.06729435065190281,
                 "values": [
-                    0.11744717600850763,
-                    0.0651502969828397,
-                    -0.013871074718570187
+                    0.11754766536712435,
+                    0.0652460834078914,
+                    -0.013782394496952177
                 ],
                 "mass": [
                     0.25,
