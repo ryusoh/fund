@@ -2887,6 +2887,11 @@ A refresh records retrieval time, last successful observations and distinct
 valuation and sizing deadlines in UTC. A US quote expires at 5 pm New York time
 on the next trading day. A missed feed can suppress an output sooner. Historical
 snapshots remain in Git. A missing volatility series or filing scan stops sizing.
+If the daily feed ends with blank adjusted closes, volatility uses the latest
+uninterrupted run through the last reported close. Its actual session date
+controls freshness. Sizing still requires at least 60 returns and a volatility
+observation no more than seven calendar days old. An interior gap starts a
+new run. Never substitute an unadjusted quote for an adjusted close.
 An expired thesis, unreconciled earnings release or new periodic report stops
 valuation. Verify the report, record its exact URL and review date in
 `reviewed_filings`, and reconcile the decision journal and any EPS override

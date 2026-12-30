@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -547,3 +547,63 @@ def test_fund_review_uses_paired_sponsor_inputs(tmp_path: Path) -> None:
     cfg["derived"] = dict(rateSensitivity=dict(asOf=str(DAY), auto=auto))
     assert risk_alerts.reference_status(cfg, str(DAY), "basis") == "paired sponsor inputs"
     assert risk_alerts.reference_status(cfg, str(DAY), "growth") == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("last_close", "samples", "eligible"),
+    [("2026-12-23", 60, True), ("2026-12-23", 59, False), ("2026-12-18", 60, False)],
+)
+def test_missing_last_adjusted_close_keeps_original_volatility_clock(
+    monkeypatch: pytest.MonkeyPatch, last_close: str, samples: int, eligible: bool
+) -> None:
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from scripts.utils.market_sessions import sessions
+
+    days = sessions(date(2026, 8, 1), date.fromisoformat(last_close))[-(samples + 1) :]
+    prices = pd.Series([100.0 + i % 3 for i in range(len(days))], index=days)
+    frame = prices.to_frame("Close")
+    frame.loc[pd.Timestamp("2026-12-24"), "Close"] = float("nan")
+    ticker = SimpleNamespace(info={"regularMarketPrice": 200}, history=lambda **_: frame)
+    monkeypatch.setattr(sync_configs, "yf", SimpleNamespace(Ticker=lambda _: ticker))
+    fresh = sync_configs.fetch_market_metadata("XYZ")
+    assert fresh["volatilityThrough"] == last_close
+    assert fresh["volatilitySamples"] == samples
+    expected = prices.pct_change(fill_method=None).std() * (252**0.5)
+    assert fresh["volatility"] == pytest.approx(expected)
+    cfg = sample()
+    cfg["risk"]["volatility"] = fresh["volatility"]
+    clocks.record(cfg, {**feed(), **fresh}, set(), NOW)
+    assert clocks.permitted(cfg, "sizing", NOW) is eligible
+    if eligible:
+        assert cfg["refresh"]["lastSuccess"]["volatility"] == last_close
+    else:
+        assert cfg["risk"]["volatility"] is None
+
+
+@pytest.mark.parametrize(("payment", "expected"), [(0.25, None), (0.0, 0.0)])
+def test_blank_close_does_not_discard_dividend_information(
+    monkeypatch: pytest.MonkeyPatch, payment: float, expected: float | None
+) -> None:
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from scripts.utils.market_sessions import sessions
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> FixedClock:
+            return cls.fromtimestamp(NOW.timestamp(), tz)
+
+    days = sessions(date(2025, 12, 1), date(2026, 12, 24))[-247:]
+    frame = pd.DataFrame({"Close": range(100, 346), "Dividends": 0.0}, index=days[:-1])
+    frame.loc[days[-1]] = [float("nan"), payment]
+    ticker = SimpleNamespace(info={}, history=lambda **_: frame)
+    monkeypatch.setattr(sync_configs, "datetime", FixedClock)
+    monkeypatch.setattr(sync_configs, "yf", SimpleNamespace(Ticker=lambda _: ticker))
+    fresh = sync_configs.fetch_market_metadata("XYZ")
+    assert fresh["volatilitySamples"] == 245
+    assert fresh.get("dividendYield") == expected

@@ -131,6 +131,11 @@ def session_returns(levels: pd.Series, *, latest_run: bool = False) -> pd.Series
     if not series.index.is_unique or series.index.hasnans:
         raise ValueError('Invalid or duplicate price dates.')
     series = series.reindex(sessions(series.index.min().date(), series.index.max().date()))
+    if latest_run:
+        # A provider can publish volume before the adjusted close. End the
+        # calibration at the last reported observation, keeping interior gaps.
+        # A reported zero, negative or infinite price must still break the run.
+        series = series.loc[: series.last_valid_index()]
     series = series.where(np.isfinite(series) & (series > 0))
     if latest_run and series.isna().any():
         # A rolling calibration block may not jump over a missing price.
