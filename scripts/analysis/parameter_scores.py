@@ -116,11 +116,10 @@ def _mechanical(blind: Row, t: int) -> Row:
     )
 
 
-def _growth(current: Row, t: int, actual: float, consensus: float | None) -> Iterator[Row]:
-    """Revert one reviewed growth input at a time, keeping all other inputs fixed."""
+def _live(current: Row, t: int) -> tuple[float, float, float, float]:
+    """Translate this vintage's live assumptions to reported EPS on its own bridge."""
     inputs = current["snapshot"]
     years = inputs["horizon"]
-    decision = current["requiresEvidence"]["case.base.growth"]
     growth = inputs["scenarios"]["base"]["growth"]
     point = current["scenarioResearch"]["cases"]["base"]["checkpoints"][t - 1]
     elapsed = float(t)
@@ -136,12 +135,25 @@ def _growth(current: Row, t: int, actual: float, consensus: float | None) -> Ite
     live = resolve_scenario_eps_at_time(inputs["eps"], growth, elapsed, years)
     if live is None:
         raise ValueError("unusable frozen growth path")
-    reported = live / discount - bridge
+    return live / discount - bridge, elapsed, discount, bridge
+
+
+def _growth(
+    blind: Row, current: Row, t: int, actual: float, consensus: float | None
+) -> Iterator[Row]:
+    """Compare the two frozen paths and isolate the effect of growth adjustments."""
+    inputs = current["snapshot"]
+    years = inputs["horizon"]
+    growth = inputs["scenarios"]["base"]["growth"]
+    decision = current["requiresEvidence"]["case.base.growth"]
+    point = current["scenarioResearch"]["cases"]["base"]["checkpoints"][t - 1]
+    reported, elapsed, discount, bridge = _live(current, t)
     yield _error(
         "liveEps",
         "USD/share",
         actual,
         reviewed=reported,
+        blind=_live(blind, t)[0],
         operating=point["reportedEps"],
         mechanical=_mechanical(current, t)["eps"],
         consensus=consensus,
@@ -153,8 +165,15 @@ def _growth(current: Row, t: int, actual: float, consensus: float | None) -> Ite
         if key not in decision["adjustments"]:
             continue
         values = {}
-        for label, source in (("reviewed", "proposed"), ("mechanical", "calculated")):
-            level = decision[source][key]
+        prior = blind["requiresEvidence"]["case.base.growth"]["proposed"]
+        for label, source in (
+            ("reviewed", decision["proposed"]),
+            ("mechanical", decision["calculated"]),
+            ("blind", prior),
+        ):
+            if key not in source:
+                continue
+            level = source[key]
             if key.startswith("eps."):
                 value = level
             else:
@@ -163,7 +182,11 @@ def _growth(current: Row, t: int, actual: float, consensus: float | None) -> Ite
                 )
             if value is not None:
                 values[label] = value / discount - bridge
-        if len(values) == 2 and abs(values["mechanical"] - values["reviewed"]) > 1e-9:
+        if (
+            "mechanical" in values
+            and "reviewed" in values
+            and abs(values["mechanical"] - values["reviewed"]) > 1e-9
+        ):
             yield _error("growth." + key, "USD/share", actual, consensus=consensus, **values)
 
 
@@ -199,18 +222,21 @@ def _annual(blind: Row, current: Row, t: int, target: Row) -> list[Row]:
         if field in ("revenue", "shares", "netMargin"):
             reset = reviewed | {field: control[field]}
             alternative = reset["revenue"] * reset["netMargin"] / reset["shares"]
-            if abs(alternative - reviewed["eps"]) > 1e-9:
+            prior = reviewed | {field: forecast[field]}
+            original = prior["revenue"] * prior["netMargin"] / prior["shares"]
+            if abs(alternative - reviewed["eps"]) > 1e-9 or abs(original - reviewed["eps"]) > 1e-9:
                 rows.append(
                     _error(
                         "epsImpact." + field,
                         "USD/share",
                         target["eps"],
                         mechanical=alternative,
+                        blind=original,
                         reviewed=reviewed["eps"],
                         consensus=consensus,
                     )
                 )
-    return [*rows, *_growth(current, t, target["eps"], consensus)]
+    return [*rows, *_growth(blind, current, t, target["eps"], consensus)]
 
 
 def _close(root: Path, symbol: str, end: str, today: date) -> float | None:
@@ -254,9 +280,12 @@ def _probability(record: Row, actual: float, t: int) -> Row | None:
 
 
 def _exit(
-    root: Path, current: Row, target: Row, t: int, today: date, gaps: list[str]
+    root: Path, blind: Row, current: Row, target: Row, t: int, today: date, gaps: list[str]
 ) -> Iterator[Row]:
     if prob := _probability(current, target["eps"], t):
+        prior = _probability(blind, target["eps"], t)
+        if prior:
+            prob["errors"]["blind"] = prior["errors"]["reviewed"]
         yield prob
     else:
         gaps.append("no preregistered outcome rule or positive starting EPS")
@@ -272,6 +301,7 @@ def _exit(
             price / target["eps"],
             mechanical=decision["fundamentalEquity"] / point["reportedEps"],
             reviewed=decision["reportedEquityPe"],
+            blind=blind["requiresEvidence"]["case.base.exit"]["reportedEquityPe"],
             history=decision["historicalMedian"],
         )
 
@@ -304,7 +334,7 @@ def _settle(
     rows = _annual(blind, current, t, target)
     gaps: list[str] = []
     if t == len(calendar):
-        rows.extend(_exit(root, current, target, t, today, gaps))
+        rows.extend(_exit(root, blind, current, target, t, today, gaps))
     saved = dict(
         identity,
         status="scored",
