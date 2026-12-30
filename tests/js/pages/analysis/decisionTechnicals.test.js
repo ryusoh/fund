@@ -96,7 +96,13 @@ describe('weekly technical context', () => {
         const end = prices.length * WEEK;
         const final = { dMs: end + WEEK, close: 115, study: null };
         const latest = weeklyStudies([...prices, final], final.dMs, 115);
-        expect(final.study).toEqual({ bands: null, rsi: null, setup: 0, structure: null });
+        expect(final.study).toEqual({
+            bands: null,
+            rsi: null,
+            setup: 0,
+            structure: null,
+            divergence: null,
+        });
         expect(latest.up).toEqual([]);
         expect(weeklyStudies(prices, end + WEEK, 120)).toBeNull();
         expect(weeklyStudies([], end, 120)).toBeNull();
@@ -126,6 +132,43 @@ describe('weekly technical context', () => {
         expect(bottom[13].study.structure).toEqual({ side: 'Bottom', price: 100, dMs: 10 * WEEK });
         expect(study(closes.slice(0, 13)).prices.every((p) => !p.study.structure)).toBe(true);
         expect(study([...closes.slice(0, 13), 110]).prices[13].study.structure).toBeNull();
+    });
+    it.each(['Bearish', 'Bullish'])('confirms %s divergence only after two later weeks', (side) => {
+        const values = [...new Array(14).fill(100), 120, 110, 100, 110, 125, 117, 115];
+        const closes = side === 'Bearish' ? values : values.map((v) => 200 - v);
+        const { prices, latest } = study(closes);
+        expect(prices.slice(0, 20).every((p) => !p.study.divergence)).toBe(true);
+        expect(prices[20].study.divergence).toEqual({
+            side,
+            from: { price: closes[14], dMs: 14 * WEEK, rsi: prices[14].study.rsi },
+            to: { price: closes[18], dMs: 18 * WEEK, rsi: prices[18].study.rsi },
+        });
+        expect(studyDescription(latest, String)).toContain(side + ' RSI divergence');
+        expect(study([...closes, 100]).latest.divergence).toBeNull();
+        expect(study(closes.slice(1)).latest.divergence).toBeNull();
+        const gap = prices.map(({ dMs, close }, i) => ({ dMs: dMs + (i >= 17 ? WEEK : 0), close }));
+        expect(weeklyStudies(gap, 21 * WEEK, 100).divergence).toBeNull();
+    });
+    it('ignores equal price highs and sub-point RSI differences', () => {
+        const base = new Array(14).fill(100);
+        expect(study([...base, 120, 110, 100, 110, 120, 117, 115]).latest.divergence).toBeNull();
+        expect(
+            study([...base, 120, 119.99, 119.98, 119.99, 121, 117, 115]).latest.divergence
+        ).toBeNull();
+    });
+    it('prefers 104 contiguous weeks and falls back to a complete 52-week fit', () => {
+        const points = study(Array.from({ length: 106 }, (_, i) => 50 * 1.01 ** i)).prices.map(
+            (p, x) => ({ ...p, x })
+        );
+        points[105].close = 3000;
+        expect(logChannel(points, 102)).toMatchObject({ weeks: 52, x1: 51 });
+        const fit = logChannel(points, 104);
+        expect(fit).toMatchObject({ weeks: 104, x1: 1, x2: 104, position: null });
+        expect(fit.levels[0].end).toBeCloseTo(points[104].close, 9);
+        expect(logChannel(points, 105).position).toBeGreaterThan(2);
+        expect(logChannel(points, 104, 52)).toMatchObject({ weeks: 52, x1: 53 });
+        points.splice(30, 1);
+        expect(logChannel(points, 104)).toMatchObject({ weeks: 52, x1: 53 });
     });
     it('fits a trailing log channel ending at the inspected close and rejects gaps', () => {
         const closes = Array.from({ length: 53 }, (_, i) => 50 * 1.01 ** i);

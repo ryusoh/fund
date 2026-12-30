@@ -638,8 +638,93 @@ describe('decisionChart (WO4)', () => {
         expect(partial.date).toBe('2026-12-21');
         expect(partial.channel).toBeNull();
         const snap = buildValuationCrosshairSnapshot(partial, geo, payload.config);
-        expect(snap.series.map((s) => s.label)).not.toContain('QSTDD');
+        expect(snap.series.map((s) => s.key)).not.toContain('log');
+        const last = geo.pastPoints[50];
+        const long = resolveCrosshairHit(last.x, geo);
+        expect(long.channel.weeks).toBe(104);
+        expect(buildValuationCrosshairSnapshot(long, geo, payload.config).series).toContainEqual(
+            expect.objectContaining({ key: 'log', label: 'QSTDD 104W' })
+        );
+        const compact = buildValuationCrosshairSnapshot(long, { width: 400 }, payload.config);
+        expect(compact.dateLabel).toMatch(/QSTDD 104W [+-][\d.]+σ$/);
+        expect(compact.series.find((row) => row.key === 'log').label).toBe('QSTDD');
+        for (const option of [
+            { horizonMode: '1y' },
+            { dateRange: { from: '2026-01-01', to: '2026-12-24' } },
+        ]) {
+            const short = renderDecisionChart(canvas, { ...payload, ...option });
+            expect(resolveCrosshairHit(short.xPastScale(last.dMs), short).channel.weeks).toBe(52);
+        }
     });
+
+    it.each(['Bearish', 'Bullish'])(
+        'draws %s weekly divergence only from confirmation on the daily trace',
+        (side) => {
+            const values = [...new Array(14).fill(100), 120, 110, 100, 110, 125, 117, 115];
+            const bars = values.flatMap((v, i) =>
+                [false, true].map((weekEnd) => ({
+                    d: new Date(NOW_MS + (7 * (i - 20) - (weekEnd ? 0 : 1)) * 86400000)
+                        .toISOString()
+                        .slice(0, 10),
+                    c: weekEnd ? (side === 'Bearish' ? v : 200 - v) : 100,
+                    weekEnd,
+                }))
+            );
+            const payload = {
+                config: { symbol: 'XYZ', market: { price: 100 } },
+                decision: {
+                    snapshotDate: '2026-11-20',
+                    bands: { strongBuy: 60, buy: 85, fair: 110, sell: 140 },
+                },
+                metrics: { price: 100 },
+                history: {
+                    symbol: 'XYZ',
+                    asOf: '2026-11-20',
+                    priceBasis: 'rawClose',
+                    priceBasisVerified: true,
+                    daily: { bars },
+                },
+            };
+            const canvas = makeStubCanvas(684, 350);
+            const geo = renderDecisionChart(canvas, payload);
+            const points = geo.pastPoints;
+            const connector = (c) =>
+                c.strokeCalls.find(
+                    (call) =>
+                        call.dash.join() === '4,2' &&
+                        call.xs[0] === points[29].x &&
+                        call.xs[1] === points[37].x
+                );
+            expect(connector(canvas)).toBeDefined();
+            const hit = resolveCrosshairHit(points[41].x, geo);
+            expect(hit.study.divergence.side).toBe(side);
+            expect(buildValuationCrosshairSnapshot(hit, geo, payload.config).series).toContainEqual(
+                expect.objectContaining({
+                    label: side + ' div · 1W',
+                    formatted: side === 'Bearish' ? 'RSI 100.0 → 70.2' : 'RSI 0.0 → 29.8',
+                })
+            );
+            const compact = buildValuationCrosshairSnapshot(hit, { width: 400 }, payload.config);
+            expect(compact.series.find((row) => row.key === 'divergence').label).toBe(
+                side === 'Bearish' ? 'Bear div 1W' : 'Bull div 1W'
+            );
+            const hover = makeStubCanvas(684, 350);
+            renderDecisionChart(hover, payload, {}, hit);
+            expect(connector(hover).lineWidth).toBe(2);
+            expect(hover.attrs['aria-label']).toContain('Weekly ' + side + ' RSI divergence');
+            const before = resolveCrosshairHit(points[40].x, geo);
+            expect(before.study.divergence).toBeNull();
+            const early = makeStubCanvas(684, 350);
+            renderDecisionChart(early, payload, {}, before);
+            expect(connector(early)).toBeUndefined();
+            expect(early.attrs['aria-label']).not.toContain('divergence');
+            const filtered = renderDecisionChart(early, {
+                ...payload,
+                dateRange: { from: bars[0].d, to: bars[40].d },
+            });
+            expect(filtered.pastPoints.every((p) => !p.study.divergence)).toBe(true);
+        }
+    );
 
     it('keeps the outer rails and trend price when five QSTDD prices would wrap', () => {
         const channel = { levels: [157, 173, 190, 209, 230].map((end) => ({ end })) };
@@ -728,8 +813,8 @@ describe('decisionChart (WO4)', () => {
             const snap = buildValuationCrosshairSnapshot(hit, geo, payload.config);
             expect(snap.dateLabel).toMatch(/^[A-Z][a-z]{2} \d{2}, 2026$/);
             const logReading = snap.series.find((s) => s.key === 'log');
-            expect(logReading.label).toBe('QSTDD');
-            expect(logReading.formatted).toMatch(/^\$[\d.]+( \/ \$[\d.]+){4}$/);
+            expect(logReading.label).toBe('QSTDD 52W');
+            expect(logReading.formatted).toMatch(/^[+-][\d.]+σ · \$[\d.]+( \/ \$[\d.]+){4}$/);
             const bollinger = snap.series.find((s) => s.key === 'bands');
             expect(bollinger.formatted).toMatch(/^\$[\d.]+( \/ \$[\d.]+){2}$/);
             expect(snap.series).toContainEqual(
@@ -991,7 +1076,7 @@ describe('decisionChart (WO4)', () => {
         const trackedPastSnap = buildValuationCrosshairSnapshot(trackedPastHit, geo, goog, {});
         expect(trackedPastSnap.series.map((s) => s.label)).toEqual([
             'GOOG',
-            'QSTDD',
+            'QSTDD 52W',
             'BB 20W',
             'RSI 14',
             'Zone',

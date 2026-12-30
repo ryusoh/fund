@@ -216,12 +216,18 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       average. Each daily point uses the most recent completed week, including
       during a live preview. Desktop hover shows `BB 20W`. The envelope starts
       after 20 weeks. A log axis omits nonpositive lower edges.
-    - The blue logarithmic linear regression channel (QSTDD) fits 52
-      consecutive completed weeks. Regress natural log price on bar number.
+    - The blue logarithmic linear regression channel (QSTDD) fits 104
+      consecutive completed weeks by default. The one-year mobile view and
+      calendar selections with at most one year of visible history use 52 weeks.
+      If a gap or short history prevents a 104-week fit, use the most recent
+      52 consecutive weeks. Show only one channel at a time. Regress natural
+      log price on bar number.
       The dashed trend sits between lighter ±1σ guides and stronger ±2σ
       boundaries. Each step is one population standard deviation of the log
-      residuals. The `QSTDD` row shows the five prices from low to high in
-      the same slash-separated format as `BB 20W`. When the full row would
+      residuals. The `QSTDD` row shows the window length, the last weekly
+      close’s signed distance in σ and the five prices from low to high in
+      the same slash-separated format as `BB 20W`. On canvases narrower than
+      500px the window and distance move to the date line. When the full row would
       wrap, keep the outer ±2σ prices and the trend price. The chart still
       draws all five lines. The accessible chart description includes the
       close's signed distance in σ. An exact fit shows just the
@@ -238,6 +244,15 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       triangle. Swings require two closes on each side. The break week
       receives the mark and hovering reveals the crossed price. These
       describe changes in price structure, with no claim about future returns.
+    - Weekly RSI(14) divergence compares consecutive confirmed swing highs
+      or consecutive confirmed swing lows. A higher high with RSI at least
+      one point lower is bearish (peach). A lower low with RSI at least
+      one point higher is bullish (ice blue). A dashed segment joins the two
+      pivots. A ring marks the close that confirmed the second pivot two
+      completed weeks later. Hover over the ring for both weekly RSI values.
+      Moving the crosshair before confirmation hides the signal. The weekly
+      summary includes it for the confirmation week. Divergence does not
+      change the structure triangles, timing model, verdict or sizing.
     - The price line turns peach when Wilder RSI(14) reaches 70 or above
       and ice blue at 30 or below. Read `RSI 14D` on desktop hover or in
       the summary. Price uses the full height of the chart.
