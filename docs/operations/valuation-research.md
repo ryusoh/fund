@@ -1118,7 +1118,8 @@ python -m scripts.analysis.valuation_anchors score --drivers "$DRIVERS"
 
 ### Input contracts
 
-The settings example uses illustrative rates. Choose and justify rates
+The settings example uses synthetic rates, counts and evidence. Replace
+them with verified data. Choose and justify rates
 before seeing the benchmark. Use the next five **fiscal** ends after the
 last reported year. A stale price, incomplete calendar or reporting lag
 across an already ended period requires fresh inputs.
@@ -1127,6 +1128,18 @@ across an already ended period requires fresh inputs.
 {
     "ends": ["2027-12-31", "2028-12-31", "2029-12-31", "2030-12-31", "2031-12-31"],
     "basis": "USD per listed share; USD totals",
+    "epsBasis": "reported",
+    "baseRates": {
+        "years": 5,
+        "counts": { "bear": 6, "base": 11, "bull": 3 },
+        "cohort": "All profitable hardware suppliers in the starting sample including subsequent failures",
+        "outcomes": "Five year EPS CAGR below zero, zero through ten percent, or above ten percent",
+        "through": "2025-12-31",
+        "date": "2026-03-31",
+        "source": "https://example.org/illustrative-cohort",
+        "locator": "Table 3, starting cohort and final outcomes",
+        "reason": "Starting profitability and investment intensity resemble the issuer"
+    },
     "required": 0.12,
     "perpetual": 0.025,
     "peerPe": 18,
@@ -1134,6 +1147,23 @@ across an already ended period requires fresh inputs.
 }
 ```
 
+- For every three-case review the coordinator must freeze the same-horizon
+  empirical `baseRates` and scenario `epsBasis` before registration.
+  Define the starting population, mutually exclusive thresholds and
+  treatment of failures. Count completed outcomes available by the source
+  date. Preserve the underlying observations privately for replication.
+  Check for overlapping windows, survivorship and selection bias. If there
+  is no defensible cohort, document the gap and keep the hold. Never turn
+  proposed probabilities into artificial counts. The blind analysts must
+  estimate their probabilities independently of this control.
+- Use `reported` for diluted GAAP earnings. For `normalized`,
+  `operatingExInterest` or `taxedOperating`, source the matching starting
+  `overrides.eps` and `overrides.epsBasis`. Put `epsAdjustments` in
+  `underwriting` keyed by bear, base and bull. Each entry supplies a
+  source, date, locator, reason and `amounts`, one signed USD adjustment
+  per explicit operating year in fiscal order. Model EPS equals reported
+  EPS plus the adjustment. The first five base amounts must match the
+  proposal's `epsBridge`. Keep the two consensus tests on diluted GAAP.
 - An optional `industry` object holds sourced decimal `growth`, `dilution`,
   `margin` and `cashMargin` with a `source`. These replace estimates with
   fewer than two samples. Otherwise use medians from up to six consecutive
@@ -1600,6 +1630,57 @@ The seven-year equity multiples in the private comparison belong to that
 specific fiscal exit. Keep the live-horizon valuation separate.
 
 ### From operating results to scenario parameters
+
+The same worksheet applies to all standard operating companies. Model
+the company's revenue drivers in its own units, such as advertising
+volume and price, shipments and selling price, or capacity and utilization.
+Only the annual results and the rules for comparing them are common.
+
+Inspect `scenarioResearch.cases` in `parameters`. Check fiscal dates,
+segment sales, margins, diluted shares and both EPS columns against the
+operating evidence. Use version 2 for dates beyond the first five years.
+The margin sensitivity adds one percentage point of net margin at fixed
+sales and shares. The exit sensitivity adds one P/E turn in one case.
+The probability sensitivity transfers one percentage point from the
+named case. Both valuation sensitivities are probability-weighted present
+dollars per share at the model benchmark, including reinvested dividends.
+
+Review all nine `caseEvidence` entries. Each `case.<bear|base|bull>`
+has three decisions.
+
+- `growth` compares the proposed stage rates with those solved from
+  diluted EPS checkpoints, including the first-year anchor when present.
+  For a verified `annualPlan` it also compares every `eps.<fiscal-end>`
+  in the pre-dilution growth convention, including years between stages.
+- `exit` compares the stated P/E with the operating plan's exit equity
+  less separately credited cash, divided by model EPS. Explicit case
+  cash replaces the balance sheet credit. For the historical comparison
+  add that credit once and undo the dated EPS adjustment on the proposed
+  path. Divide total equity by reported EPS, then compare with the recent
+  weekly median (at least 24 observations). Document why growth,
+  reinvestment, returns and risk support the premium or discount. The
+  independent annual history and peer checks still apply.
+- `probability` compares the proposal with the empirical frequency. Check
+  the independent analyst and operating weights alongside it. The
+  frequencies never set the weights automatically.
+
+Supply each exact key in the evidence file with source, date, locator,
+reason and a measurable `falsifier` of at least six words. Include
+`proposed` and `method` from the comparison, plus `premium` for exits.
+`calculated` means agreement within 1e-9 in the displayed units. The
+underlying inputs still require judgment. For `judgment`, explain each
+signed adjustment in `effects` using the same units. A move from 15%
+observed to 20% proposed might have
+`"effects": {"prob": [{"driver": "renewals", "effect": 0.08}, {"driver": "customer churn", "effect": -0.03}]}`.
+The effects must add up separately for every changed field. Recompute
+the economics and check the evidence independently. Arithmetic alone
+cannot verify a cohort, a causal claim or a source.
+
+`scenarioResearch.holds` prevent review even with complete notes. Never
+force a standalone loss, unsupported exit or interim-loss path into the
+three cases. Keep specialist models and older archives intact. For a new
+approval, start a fresh blind registration with the required inputs.
+Use new estimators only as private comparisons until separately tested.
 
 After registration, run `parameters` with the proposal under review.
 It overlays the current assumptions on the registered market snapshot

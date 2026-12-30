@@ -16,17 +16,31 @@ def matched_exit(record: Row, horizon: float, ends: list[str] | None) -> Row:
     return horizons.get(f"{horizon:g}", {})
 
 
+def comparison_eps(row: Row) -> float:
+    """Use the reconciled scenario basis only where the underwriting provides it."""
+    return float(row["modelEps"] if "modelEps" in row else row["eps"])
+
+
+def balance_cash(config: Row, horizon: float) -> float:
+    adjustments = _resolve_balance_adjustments(
+        config["model"]["preferences"], config["market"], horizon
+    )
+    if adjustments is None:
+        raise ValueError("invalid balance adjustments")
+    return adjustments[1]
+
+
 def _growth(
     growth: Row, annual: list[Row], start: float, end: float, years: float, dilution: float
 ) -> Row:
     """Invert the one- or two-stage EPS projection. Operating EPS is already diluted."""
     split = growth.get("nearTermYears")
     target = end * (1 + dilution) ** years
-    if split is None:
+    if split is None or split == 0:
         return dict(epsCagr=(target / start) ** (1 / years) - 1)
     if not number(split) or not 0 < split < years or not float(split).is_integer():
         return {}
-    mid = annual[int(split) - 1]["eps"] * (1 + dilution) ** split
+    mid = comparison_eps(annual[int(split) - 1]) * (1 + dilution) ** split
     if mid <= 0:
         return {}
     levels = dict(
@@ -34,9 +48,10 @@ def _growth(
         epsCagr=(target / mid) ** (1 / (years - split)) - 1,
     )
     if growth.get("firstYearEps") is not None and split > 1:
-        if annual[0]["eps"] <= 0:
+        first = comparison_eps(annual[0])
+        if first <= 0:
             return {}
-        levels["firstYearEps"] = annual[0]["eps"] * (1 + dilution)
+        levels["firstYearEps"] = first * (1 + dilution)
     return levels
 
 
@@ -50,27 +65,32 @@ def _levels(report: Row, name: str, live: Row, sale: Row, fixed_cash: float) -> 
     if name not in sale.get("cases", {}):
         return levels, "unmatched operating exit"
     case = sale["cases"][name]
-    if case["eps"] <= 0 or any(y["epsBridge"] for y in report["paths"]["agent"]):
+    periods = case["exitYear"] - plan["baseYear"]
+    annual = record["valuation"]["annual"][name]
+    end = comparison_eps(annual[periods - 1])
+    if end <= 0 or (
+        "modelEps" not in annual[0] and any(y["epsBridge"] for y in report["paths"]["agent"])
+    ):
         return levels, "reconcile nonpositive or adjusted earnings on the live basis"
     if "exitCashPerShare" in live["valuation"]:
         fixed_cash = levels["exitCashPerShare"] = case["cash"]
     if case["equity"] <= fixed_cash:
         return levels, "cash credit exhausts exit equity"
-    levels["exitPe"] = (case["equity"] - fixed_cash) / case["eps"]
+    levels["exitPe"] = (case["equity"] - fixed_cash) / end
     growth = live["growth"]
     years = snapshot["horizon"]
-    if "interimEps" in growth or "burnIn" in (live.get("drivers") or {}):
+    paths = record["frozenConfig"]["model"]["preferences"].get("annualPlan", {}).get("paths", {})
+    if ("interimEps" in growth and name not in paths) or "burnIn" in (live.get("drivers") or {}):
         return levels, "rebuild the underlying fiscal path"
-    periods = case["exitYear"] - plan["baseYear"]
     if years != periods and (
         growth.get("nearTermYears") or abs(sale.get("elapsedYears", years) - years) > 0.03
     ):
         return levels, "align the operating and live calendars"
     rates = _growth(
         growth,
-        record["valuation"]["annual"][name],
+        annual,
         snapshot["eps"],
-        case["eps"],
+        end,
         years,
         snapshot["dilution"],
     )
@@ -90,6 +110,8 @@ def _drivers(record: Row, name: str, case: Row, drivers: Row) -> tuple[Row, Row,
         return {}, {}, "reconcile driver horizon"
     annual = record["valuation"]["annual"][name][periods - 1]
     implied = {"netMargin": annual["netMargin"], "sharesM": annual["shares"] / 1e6}
+    if "modelEps" in annual:
+        implied["netMargin"] = annual["modelEps"] * annual["shares"] / annual["revenue"]
     proposed = {key: drivers.get(key) for key in implied}
     legs = drivers.get("revenueBuild") or []
     sales = annual["sales"]
@@ -116,16 +138,14 @@ def parameter_bridge(report: Row) -> Row:
     prefs = config["model"]["preferences"]
     horizon = report["snapshot"]["horizon"]
     sale = matched_exit(record, horizon, prefs.get("fiscalEnds"))
-    adjustments = _resolve_balance_adjustments(prefs, config["market"], horizon)
-    if adjustments is None:
-        raise ValueError("invalid balance adjustments")
+    fixed_cash = balance_cash(config, horizon)
     result: Row = {}
     for name in record["plan"]["cases"]:
         live = report["snapshot"]["scenarios"].get(name)
         if not live:
             result[name] = dict(unmatched=["missing live case"])
             continue
-        implied, issue = _levels(report, name, live, sale, adjustments[1])
+        implied, issue = _levels(report, name, live, sale, fixed_cash)
         case = sale.get("cases", {}).get(name, {})
         drivers, authored, mapping = _drivers(record, name, case, live.get("drivers") or {})
         fields = live["growth"] | live["valuation"] | {"prob": live.get("prob")}

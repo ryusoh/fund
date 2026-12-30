@@ -8,10 +8,17 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_shadow
+from scripts.analysis import eps_shadow, scenario_research
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
-from scripts.analysis.operating_parameters import matched_exit, parameter_bridge
+from scripts.analysis.operating_parameters import (
+    balance_cash,
+    comparison_eps,
+    matched_exit,
+    parameter_bridge,
+)
+from scripts.analysis.research_evidence import source_ok as _source_ok
+from scripts.analysis.research_evidence import text as _text
 from scripts.analysis.valuation_attribution import includes_tax
 from scripts.analysis.valuation_consensus import (
     Row,
@@ -251,6 +258,7 @@ def prepare(
         ):
             raise ValueError("invalid normalized EPS reconciliation")
     return dict(
+        scenarioControls=scenario_research.controls(config, settings, today),
         epsBenchmarks=eps_shadow.benchmarks(symbol, market, consensus, settings, today),
         symbol=symbol,
         observed=today.isoformat(),
@@ -374,6 +382,11 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         times = [prefs["horizon"] - len(ends) + i for i in range(1, 6)]
     snapshot = _scenario_checks(config, path, gaps, times)
     settings = reference["settings"]
+    controls = scenario_research.controls(
+        config, settings, date.fromisoformat(reference["observed"])
+    )
+    if controls != reference.get("scenarioControls", {}):
+        raise ValueError("scenario controls changed since preparation")
     agent = cash_value(path, settings["required"], settings["perpetual"])
     _compare(path, reference["paths"], gaps)
     if reference["public"]:
@@ -385,7 +398,10 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         else:
             _gap(gaps, f"{key}.value", agent, value, 0.2)
     pe = snapshot["scenarios"]["base"]["valuation"]["exitPe"]
-    for name, anchor in (("history", reference["historicalPe"]), ("peers", settings.get("peerPe"))):
+    anchors = {"peers": settings.get("peerPe")}
+    if not controls:
+        anchors["history"] = reference["historicalPe"]
+    for name, anchor in anchors.items():
         if number(anchor) and anchor > 0:
             _gap(gaps, f"{name}.exitPe", pe, anchor, 0.2)
         else:
@@ -416,11 +432,14 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
 
         record = register(reference, config, proposal)
         result["underwriting"] = record
+        if controls:
+            scenario_research.reconcile_basis(result)
         horizon = snapshot["horizon"]
         if times and horizon < 5:
             gaps["shadow.horizon"] = "reconcile live horizon to the nearest dated operating exit"
         exit_row = matched_exit(record, horizon, prefs.get("fiscalEnds"))
         exit_cases = exit_row.get("cases", {})
+        credited_cash = balance_cash(config, horizon)
         duration = float(exit_row["elapsedYears"]) if "elapsedYears" in exit_row else horizon
         loss = record["plan"].get("totalLossProbability", 0)
         if loss:
@@ -438,7 +457,11 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
                 0.001,
                 True,
             )
-            pe = exit_cases[case]["pe"]
+            shadow = exit_cases[case]
+            annual = record["valuation"]["annual"][case]
+            sale = annual[shadow["exitYear"] - record["plan"]["baseYear"] - 1]
+            comparable = comparison_eps(sale)
+            pe = (shadow["equity"] - credited_cash) / comparable if comparable > 0 else None
             key = f"shadow.{case}.exitPe"
             valuation = live["valuation"]
             eps = resolve_scenario_eps_at_time(
@@ -450,7 +473,6 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
             if eps is None:
                 raise ValueError("invalid live exit EPS")
             if "exitCashPerShare" in valuation:
-                shadow = exit_cases[case]
                 _gap(
                     gaps, f"shadow.{case}.cash", shadow["cash"], valuation["exitCashPerShare"], 0.05
                 )
@@ -468,34 +490,13 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
             _gap(
                 gaps,
                 f"shadow.{case}.eps",
-                exit_cases[case]["eps"],
+                comparable,
                 eps / (1 + snapshot["dilution"]) ** duration,
                 0.05,
             )
+    if controls:
+        result["scenarioResearch"] = scenario_research.worksheet(result)
     return result
-
-
-def _text(value: object, words: int = 1) -> bool:
-    return isinstance(value, str) and len(value.split()) >= words
-
-
-def _source_ok(item: Row, as_of: date) -> bool:
-    link = item.get("source")
-    if not isinstance(link, str) or re.search(r"\s", link):
-        return False
-    try:
-        url = urlparse(link)
-        if url.port == 0 or url.netloc.endswith(":"):
-            return False
-        when = date.fromisoformat(item["date"])
-    except (KeyError, ValueError, TypeError):
-        return False
-    return (
-        url.scheme == "https"
-        and bool(url.hostname and url.path.strip("/"))
-        and when <= as_of
-        and _text(item.get("locator"))
-    )
 
 
 def _claim_amount(value: object) -> bool:
@@ -570,7 +571,7 @@ def outlook_gaps(evidence: Row, symbol: str, today: date) -> list[str]:
 
 def review(record: Row, evidence: Row, today: date) -> list[str]:
     """Require a dated, attributable explanation for each individual departure."""
-    unresolved = []
+    unresolved = list(record.get("scenarioResearch", {}).get("holds", []))
     residuals = {
         f"parameters.{name}": row["residual"]
         for name, row in parameter_bridge(record).items()
@@ -588,6 +589,10 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
                 and not eps_shadow.justified(item, record["requiresEvidence"][key])
             )
             or (key in residuals and item.get("residual") != residuals[key])
+            or (
+                key.startswith("case.")
+                and not scenario_research.justified(item, record["requiresEvidence"][key])
+            )
         ):
             unresolved.append(key)
     return unresolved + outlook_gaps(evidence, record["symbol"], today)
@@ -658,6 +663,11 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             marketChanged=market_changed,
             independent=parameter_bridge(original),
             reviewed=parameter_bridge(current),
+            scenarioControls=current.get("scenarioControls"),
+            scenarioResearch=current.get("scenarioResearch"),
+            caseEvidence={
+                k: v for k, v in current["requiresEvidence"].items() if k.startswith("case.")
+            },
             epsComparison=current["epsComparison"],
         )
     evidence = _read(Path(args.evidence))
