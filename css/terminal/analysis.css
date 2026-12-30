@@ -345,3 +345,18 @@
         line-height: 1.35;
     }
 }
+
+/* Divergence can coincide with a structure break and both setup counts.
+   Leave room for the valuation group when it falls below the studies. */
+.terminal-crosshair-panel:has(.terminal-crosshair-group > :nth-child(7)) {
+    padding-block: 8px;
+    gap: 6px;
+}
+
+.terminal-crosshair-list:has(.terminal-crosshair-group > :nth-child(7)) {
+    row-gap: 1px;
+}
+
+.terminal-crosshair-list:has(.terminal-crosshair-group > :nth-child(7)) .terminal-crosshair-row {
+    line-height: 1.25;
+}

@@ -472,24 +472,50 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
     assert eps_parsed["valuation"]["bands"]["buy"] > parsed["valuation"]["bands"]["buy"]
 
 
-def test_valuation_summary_and_report_include_brb_fields(tmp_path: Path) -> None:
-    from scripts.analysis.belief_gap import (
-        analyze_ticker_gap,
-        format_ticker_report,
-        load_analysis_universe,
-    )
-
-    configs, fund_prices, holdings = load_analysis_universe()
-    rep = analyze_ticker_gap("VT", configs, fund_prices, holdings, snapshot_only=True)
+def test_valuation_summary_and_report_include_brb_fields() -> None:
+    cfg = _make_config(price=95.0, volatility=0.30)
+    rep = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, snapshot_only=True)
     val = rep["valuation"]
     assert val is not None
     assert val["brbKelly"] is not None
     assert val["brbDrawdownBound"] is not None
     assert 0.0 <= val["brbKelly"] <= val["fullKelly"]
     assert 0.0 <= val["brbDrawdownBound"] <= 1.0
-    text = format_ticker_report(rep)
+    text = belief_gap.format_ticker_report(rep)
     assert "BRB(30%,5%)" in text
     assert "P(DD>30%)≤" in text
+
+
+def test_valuation_report_withholds_sizing_when_volatility_is_unavailable() -> None:
+    cfg = _make_config(price=95.0)
+    cfg["risk"]["volatility"] = None
+    rep = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, snapshot_only=True)
+    val = rep["valuation"]
+    assert val["expectedCagr"] is not None
+    for key in ("fullKelly", "scaledKelly", "recommendedWeight", "brbKelly", "brbDrawdownBound"):
+        assert val[key] is None, key
+    text = belief_gap.format_ticker_report(rep)
+    assert "BRB(30%,5%)" not in text
+    assert "P(DD>30%)≤" not in text
+
+
+def test_live_reports_show_drawdown_bounds_only_with_sizing() -> None:
+    configs, fund_prices, holdings = belief_gap.load_analysis_universe()
+    assert configs
+    for symbol in configs:
+        rep = belief_gap.analyze_ticker_gap(
+            symbol, configs, fund_prices, holdings, snapshot_only=True
+        )
+        val = rep["valuation"]
+        text = belief_gap.format_ticker_report(rep)
+        sized = val is not None and val["fullKelly"] is not None
+        assert ("BRB(" in text) == sized, symbol
+        assert ("P(DD>" in text) == sized, symbol
+        if sized:
+            assert 0 <= val["brbKelly"] <= val["fullKelly"], symbol
+            assert 0 <= val["brbDrawdownBound"] <= 1, symbol
+        elif val is not None:
+            assert val["brbKelly"] is None and val["brbDrawdownBound"] is None, symbol
 
 
 def test_quality_and_multiple_hygiene_flags() -> None:

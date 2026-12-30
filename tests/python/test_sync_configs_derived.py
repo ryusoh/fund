@@ -347,11 +347,19 @@ def test_gh7_matches_gh80_on_live_active_profiles():
             .get("volatility", config["risk"]["volatility"])
         )
         risk_free_rate = config["model"]["preferences"].get("riskFreeRate", 0.04)
-        expected = _reference_gh_kelly(scenario_returns, sigma, 80, risk_free_rate=risk_free_rate)
-        actual = sync_configs.solve_gh7_kelly(
-            scenario_returns, sigma, risk_free_rate=risk_free_rate
-        )
-        assert actual == pytest.approx(expected, abs=0.0001), symbol
+        # Always exercise numerical parity, even when a guarded refresh disables sizing.
+        test_sigmas = [0.15, 0.30, 0.45]
+        if sigma is None:
+            assert config["refresh"]["issues"], symbol
+            assert config["refresh"]["sizingUntil"] is None, symbol
+            assert config["derived"]["kelly"] == {"fullKelly": None, "scaledKelly": None}, symbol
+            assert sync_configs.solve_gh7_kelly(scenario_returns, sigma, risk_free_rate) is None
+        else:
+            test_sigmas.append(sigma)
+        for test_sigma in test_sigmas:
+            expected = _reference_gh_kelly(scenario_returns, test_sigma, 80, risk_free_rate)
+            actual = sync_configs.solve_gh7_kelly(scenario_returns, test_sigma, risk_free_rate)
+            assert actual == pytest.approx(expected, abs=0.0001), (symbol, test_sigma)
 
 
 def test_unknown_dividend_unit_is_rejected_and_missing_value_passes_through():

@@ -2,6 +2,7 @@
 const DAY = 86_400_000;
 const PERIOD = 20;
 const RSI_PERIOD = 14;
+const MIN_RSI_DIVERGENCE = 1;
 
 function bollinger(closes) {
     if (closes.length < PERIOD) {
@@ -40,22 +41,40 @@ function setupCount(closes, run) {
     return direction * run > 0 ? run + direction : 0;
 }
 
-// A pivot becomes available two completed bars later. Never annotate the pivot retroactively.
-function updateSwings(state, point) {
+// Compare RSI at consecutive price pivots of the same kind. A pivot becomes
+// available two completed weeks later, even when the daily trace is displayed.
+function confirmSwing(state) {
     const { closes, highs, lows } = state;
     const i = closes.length - 3;
-    if (i >= 2) {
-        const pivot = closes[i];
-        const neighbors = [closes[i - 2], closes[i - 1], closes[i + 1], closes[i + 2]];
-        if (pivot < Math.min(...neighbors)) {
-            lows.push({ price: pivot, dMs: state.dates[i] });
-            state.low = pivot;
-        }
-        if (pivot > Math.max(...neighbors)) {
-            highs.push({ price: pivot, dMs: state.dates[i] });
-            state.high = pivot;
-        }
+    if (i < 2) {
+        return null;
     }
+    const price = closes[i];
+    const neighbors = [closes[i - 2], closes[i - 1], closes[i + 1], closes[i + 2]];
+    const high = price > Math.max(...neighbors);
+    if (!high && price >= Math.min(...neighbors)) {
+        return null;
+    }
+    const swings = high ? highs : lows;
+    const from = swings[swings.length - 1];
+    const to = { price, dMs: state.dates[i], rsi: state.rsis[i] };
+    swings.push(to);
+    state[high ? 'high' : 'low'] = price;
+    if (!Number.isFinite(from?.rsi) || !Number.isFinite(to.rsi)) {
+        return null;
+    }
+    const direction = high ? 1 : -1;
+    if (
+        direction * (price - from.price) <= 0 ||
+        direction * (from.rsi - to.rsi) < MIN_RSI_DIVERGENCE
+    ) {
+        return null;
+    }
+    return { side: high ? 'Bearish' : 'Bullish', from, to };
+}
+
+function updateStructure(state, point) {
+    const { closes, highs, lows } = state;
     if (point.close > state.high) {
         state.high = null;
     }
@@ -72,11 +91,11 @@ function updateSwings(state, point) {
     const falling = high.price < priorHigh.price && low.price < priorLow.price;
     if (rising && prior >= low.price && point.close < low.price && state.broken !== low) {
         state.broken = low;
-        return { side: 'Top', ...low };
+        return { side: 'Top', price: low.price, dMs: low.dMs };
     }
     if (falling && prior <= high.price && point.close > high.price && state.broken !== high) {
         state.broken = high;
-        return { side: 'Bottom', ...high };
+        return { side: 'Bottom', price: high.price, dMs: high.dMs };
     }
     return null;
 }
@@ -110,6 +129,7 @@ function emptyWindow() {
     return {
         closes: [],
         dates: [],
+        rsis: [],
         highs: [],
         lows: [],
         broken: null,
@@ -141,10 +161,13 @@ export function weeklyStudies(prices, todayMs, price, asOfMs = todayMs) {
         state.closes.push(point.close);
         state.run = setupCount(state.closes, state.run);
         state.dates.push(point.dMs);
+        const rsi = count ? updateRsi(state, point.close - previous.close, count) : null;
+        state.rsis.push(rsi);
         point.study = {
-            structure: updateSwings(state, point),
+            divergence: confirmSwing(state),
+            structure: updateStructure(state, point),
             bands: bollinger(state.closes),
-            rsi: count ? updateRsi(state, point.close - previous.close, count) : null,
+            rsi,
             setup: Math.abs(state.run) === 9 ? Math.sign(state.run) : 0,
         };
         previous = point;
@@ -157,6 +180,7 @@ export function weeklyStudies(prices, todayMs, price, asOfMs = todayMs) {
     }
     return {
         rsi: previous.study.rsi,
+        divergence: previous.study.divergence,
         up: nextTurns(state.low, price, 1),
         down: nextTurns(state.high, price, -1),
     };
@@ -203,6 +227,7 @@ function addDailyStudies(prices) {
             daySetup: Math.abs(state.run) === 9 ? Math.sign(state.run) : 0,
             provisional: Boolean(point.provisional),
             structure: point.weekly?.structure || null,
+            divergence: point.weekly?.divergence || null,
         };
     }
 }
@@ -260,6 +285,9 @@ export function studyDescription(latest, formatPrice) {
     if (Number.isFinite(latest?.rsi)) {
         fields.push('RSI ' + latest.rsi.toFixed(1));
     }
+    if (latest?.divergence) {
+        fields.push(divergenceLabel(latest.divergence));
+    }
     for (const [arrow, levels] of [
         ['↑', latest?.up],
         ['↓', latest?.down],
@@ -289,14 +317,22 @@ export function studyDescription(latest, formatPrice) {
     return [reading, weekly].filter(Boolean).join(' · ');
 }
 
-// Least-squares fit to 52 contiguous weekly log closes. Only the displayed endpoint
-// or an earlier completed week under the cursor may determine the window.
-export function logChannel(points, endX) {
-    const count = 52;
-    const rows = points.filter((p) => p.x <= endX && p.study).slice(-count);
-    if (rows.length !== count) {
-        return null;
-    }
+export function divergenceLabel({ side, from, to }) {
+    return side + ' RSI divergence ' + from.rsi.toFixed(1) + ' → ' + to.rsi.toFixed(1);
+}
+
+// Use the longest complete window through the inspected week, without
+// bridging data gaps or fitting a partial window.
+export function logChannel(points, endX, maxWeeks = 104) {
+    const rows = points.filter((p) => p.x <= endX && p.study).slice(-maxWeeks);
+    return (
+        (rows.length === 104 && fitChannel(rows)) ||
+        (rows.length >= 52 ? fitChannel(rows.slice(-52)) : null)
+    );
+}
+
+function fitChannel(rows) {
+    const count = rows.length;
     const first = rows[0];
     const last = rows[count - 1];
     let sum = 0;
@@ -326,6 +362,7 @@ export function logChannel(points, endX) {
     const hasWidth = deviation > 1e-12;
     const offsets = hasWidth ? [-2, -1, 0, 1, 2] : [0];
     return {
+        weeks: count,
         x1: first.x,
         x2: last.x,
         position: hasWidth ? (logs[count - 1] - end) / deviation : null,

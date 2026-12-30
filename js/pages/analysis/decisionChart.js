@@ -41,6 +41,7 @@ import {
 import {
     availableDay,
     dailyStudies,
+    divergenceLabel,
     logChannel,
     weeklyStudies,
     studyDescription,
@@ -694,6 +695,7 @@ function chartWindow({
                 : xToday + ((ms - todayMs) / (maxFutureMs - todayMs)) * (plotRight - xToday);
         return {
             ...split,
+            channelWeeks: short ? 52 : 104,
             minPastMs,
             maxFutureMs,
             startYears: 0,
@@ -719,6 +721,7 @@ function chartWindow({
         minPastMs,
         maxFutureMs,
         splitRatio,
+        channelWeeks: minPastMs >= adjacentYear(Math.min(todayMs, maxFutureMs), -1) ? 52 : 104,
         hasScaleBreak: false,
         includesToday: minPastMs <= todayMs && maxFutureMs >= todayMs,
         pastYears: Math.max(0, (todayMs - minPastMs) / YEAR_MS),
@@ -1031,7 +1034,9 @@ export function resolveCrosshairHit(pointerX, geometry) {
             date: pt.d,
             close: pt.close,
             study: pt.study,
-            channel: pt.study ? logChannel(geometry.studyPoints, pt.x) : null,
+            channel: pt.study
+                ? logChannel(geometry.studyPoints, pt.x, geometry.channelWeeks)
+                : null,
             bands: pt.bands || null,
             priceBasis: geometry.priceBasis,
             priceBasisVerified: geometry.priceBasisVerified,
@@ -1296,7 +1301,7 @@ function paintLogChannel(ctx, geometry, colors, hit) {
     }
     const { studyPoints, xToday, yScale, plotLeft, plotTop, plotBottom } = geometry;
     const inspecting = hit?.side === 'past';
-    const fit = inspecting ? hit.channel : logChannel(studyPoints, xToday);
+    const fit = inspecting ? hit.channel : logChannel(studyPoints, xToday, geometry.channelWeeks);
     if (!fit) {
         return;
     }
@@ -1725,6 +1730,36 @@ function paintSetups(ctx, geometry, placed) {
     }
 }
 
+function paintDivergences(ctx, geometry, hit) {
+    const { pastPoints, xPastScale, yScale, plotLeft, plotTop, plotHeight, xToday } = geometry;
+    const through = hit?.side === 'past' ? hit.x : xToday;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, xToday - plotLeft, plotHeight);
+    ctx.clip();
+    for (const point of pastPoints) {
+        const signal = point.study?.divergence;
+        if (!signal || point.x > through) {
+            continue;
+        }
+        const { from, to, side } = signal;
+        ctx.strokeStyle = side === 'Bearish' ? HIGH_COLOR : LOW_COLOR;
+        ctx.lineWidth = hit?.date === point.d ? 2 : 1.4;
+        ctx.setLineDash([4, 2]);
+        ctx.beginPath();
+        ctx.moveTo(xPastScale(from.dMs), yScale(from.price));
+        ctx.lineTo(xPastScale(to.dMs), yScale(to.price));
+        ctx.stroke();
+
+        // The ring is on the confirmation close, two weeks after the second pivot.
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(point.x, yScale(point.close), 3, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
 function paintMomentum(ctx, geometry, colors, cue, hit) {
     const { pastPoints, yScale, plotBottom, plotTop } = geometry;
     ctx.save();
@@ -1752,6 +1787,7 @@ function paintMomentum(ctx, geometry, colors, cue, hit) {
         const color = comparison.gap < 0 ? colors.gold || '#f0b90b' : colors.greenDeep || '#81c995';
         strokeSeriesPath(ctx, segment, (pt) => pt.close, yScale, plotTop, plotBottom, color, 2.2);
     }
+    paintDivergences(ctx, geometry, hit);
     const placed = [];
     for (const point of pastPoints) {
         if (point.study?.structure) {
@@ -2076,7 +2112,25 @@ function formatChannelPrices(prices, width = Infinity) {
     return full;
 }
 
-function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width) {
+// On small canvases put the channel window and distance in the date line.
+// This leaves room for the two aligned price columns without a second row.
+function channelReading(channel, width) {
+    const suffix = channel.weeks ? ' ' + channel.weeks + 'W' : '';
+    const offset = channel.position;
+    const distance = Number.isFinite(offset)
+        ? (offset > 0 ? '+' : '') + offset.toFixed(2) + 'σ'
+        : '';
+    if (width < 500) {
+        return {
+            suffix: '',
+            prefix: '',
+            header: suffix ? ' · QSTDD' + suffix + (distance ? ' ' + distance : '') : '',
+        };
+    }
+    return { suffix, prefix: distance ? distance + ' · ' : '', header: '' };
+}
+
+function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width, reading) {
     const study = crosshairHit.study;
     if (study?.structure) {
         const { side, price } = study.structure;
@@ -2087,17 +2141,32 @@ function appendTechnicalReadings(series, crosshairHit, lineColor, colors, width)
             formatted: (side === 'Top' ? '↓ ' : '↑ ') + formatPriceValue(price),
         });
     }
-    if (crosshairHit.channel) {
+    if (study?.divergence) {
+        const { from, to, side } = study.divergence;
+        series.push({
+            key: 'divergence',
+            label: width < 500 ? side.slice(0, 4) + ' div 1W' : side + ' div · 1W',
+            color: side === 'Bearish' ? HIGH_COLOR : LOW_COLOR,
+            formatted:
+                'RSI ' + from.rsi.toFixed(1) + (width < 500 ? '→' : ' → ') + to.rsi.toFixed(1),
+        });
+    }
+    const channel = crosshairHit.channel;
+    if (channel) {
         // The panel has 42px less space than the plot. A second column needs about 120px.
-        const columnWidth = width - 42 - (crosshairHit.bands ? 120 : 0);
+        const { suffix, prefix } = reading;
+        const columnWidth =
+            width - 42 - (crosshairHit.bands ? 120 : 0) - (suffix.length + prefix.length) * 7.2;
         series.push({
             key: 'log',
-            label: 'QSTDD',
+            label: 'QSTDD' + suffix,
             color: colors.blue || '#64b5f6',
-            formatted: formatChannelPrices(
-                crosshairHit.channel.levels.map((level) => level.end),
-                columnWidth
-            ),
+            formatted:
+                prefix +
+                formatChannelPrices(
+                    channel.levels.map((level) => level.end),
+                    columnWidth
+                ),
         });
     }
     if (study?.bands) {
@@ -2144,7 +2213,8 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     const zoneColorKey = ZONE_COLOR_KEYS[crosshairHit.zoneLabel] || 'muted';
     const zoneColor = colors[zoneColorKey] || colors.muted || '#8b949e';
     const technical = [];
-    appendTechnicalReadings(technical, crosshairHit, lineColor, colors, geometry.width);
+    const reading = channelReading(crosshairHit.channel || {}, geometry.width);
+    appendTechnicalReadings(technical, crosshairHit, lineColor, colors, geometry.width, reading);
     const series = [
         {
             key: 'price',
@@ -2177,7 +2247,8 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     return {
         dateLabel:
             resolvePastDateLabel(crosshairHit.date) +
-            (crosshairHit.study?.provisional ? ' · Live' : ''),
+            (crosshairHit.study?.provisional ? ' · Live' : '') +
+            reading.header,
         chartKey: 'valuation',
         series,
     };
@@ -2295,10 +2366,18 @@ function selectedStudyLabel(hit) {
         return '';
     }
     const rsi = hit.study?.rsi;
-    const offset = hit.channel?.position;
+    const signal = hit.study?.divergence;
     return (
         (Number.isFinite(rsi) ? '. Selected RSI ' + rsi.toFixed(1) : '') +
-        (Number.isFinite(offset) ? '. QSTDD 52w ' + offset.toFixed(2) + 'σ' : '')
+        (signal ? '. Weekly ' + divergenceLabel(signal) : '') +
+        (hit.channel
+            ? '. QSTDD ' +
+              hit.channel.weeks +
+              'w' +
+              (Number.isFinite(hit.channel.position)
+                  ? ' ' + hit.channel.position.toFixed(2) + 'σ'
+                  : '')
+            : '')
     );
 }
 
@@ -2317,7 +2396,7 @@ function buildChartAriaLabel(config, decision, metrics, geometry, hit) {
     const trig = decision?.nextTrigger
         ? `${decision.nextTrigger.label} ${formatPriceValue(decision.nextTrigger.price)}`
         : 'n/a';
-    const study = studyDescription(geometry.latest, formatPriceValue);
+    const study = hit?.side === 'past' ? '' : studyDescription(geometry.latest, formatPriceValue);
     const windowSummary =
         geometry.horizonMode === '1y' ? '. ' + decisionRangeSummary(geometry) : '';
     return (
