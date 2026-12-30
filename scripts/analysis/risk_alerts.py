@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import monitor_warnings, research_monitor
+from scripts.analysis import monitor_reviews, monitor_warnings, research_monitor
 from scripts.analysis.belief_gap import (
     _parse_single_outcome,
     _resolve_dividend_rate,
@@ -1298,9 +1298,12 @@ def render_issue_body(
     as_of: str,
     *,
     snapshot: dict[str, Any] | None = None,
+    reviews: dict[str, Any] | None = None,
 ) -> str:
     """Render the rolling GitHub Issue body (never includes dollar balances)."""
     ordered = sort_alerts(alerts)
+    today = datetime.date.fromisoformat(as_of)
+    reviews = reviews or {}
     lines: list[str] = [f"# Portfolio & Pipeline Monitor (`{as_of}`)", ""]
 
     if not ordered:
@@ -1321,14 +1324,14 @@ def render_issue_body(
                 [
                     "",
                     f"**{counts['WARN']} warning{'s' if counts['WARN'] != 1 else ''} in {rows} review row{'s' if rows != 1 else ''}**",
-                    "Grouped IDs share a diagnostic. `AUTO_FIX` requires a tested repair before review.",
+                    "Grouped IDs share a diagnostic. Progress follows ID order. `AUTO_FIX` requires a tested repair before review.",
                 ]
             )
         lines.extend(
             [
                 "",
-                "| Severity | Handling | ID | Summary | Detail |",
-                "| --- | --- | --- | --- | --- |",
+                "| Severity | Handling | ID | Summary | Detail | Investigation · Last check · Blocker · Next review (UTC) |",
+                "| --- | --- | --- | --- | --- | --- |",
             ]
         )
         for group in groups:
@@ -1338,7 +1341,18 @@ def render_issue_body(
             ids = "<br>".join(f"`{item['id']}`" for item in group)
             detail = a["detail"].replace("|", "\\|")
             title = a["title"].replace("|", "\\|")
-            lines.append(f"| `{a['severity']}` | {handling} | {ids} | {title} | {detail} |")
+            progress = (
+                "<br>".join(monitor_reviews.progress(item, reviews, today) for item in group)
+                if route
+                else "—"
+            )
+            lines.append(
+                f"| `{a['severity']}` | {handling} | {ids} | {title} | {detail} | {progress} |"
+            )
+
+    verified = monitor_reviews.verified(reviews, {a["id"] for a in ordered}, today)
+    if verified:
+        lines.extend(["", "### Verified fixes in the last 30 days", "", *verified])
 
     if snapshot is not None:
         snapshot_md = render_daily_snapshot_markdown(snapshot)
@@ -1357,8 +1371,8 @@ def render_issue_body(
 
 
 def render_transition_comment(diff: dict[str, list[dict[str, Any]]], as_of: str) -> str:
-    """Render a comment for NEW or ESCALATED transitions; empty when nothing new."""
-    if not diff["new"] and not diff["escalated"]:
+    """Report every transition, including a check that only clears alerts."""
+    if not (diff["new"] or diff["escalated"] or diff["resolved"]):
         return ""
     lines = [f"### Monitor Transition (`{as_of}`)", ""]
     if diff["new"]:
@@ -1628,7 +1642,12 @@ def evaluate_all_alerts(
         raise ValueError("Dependencies changed during alert calculation")
     diff = diff_alerts(prev_alerts, current_alerts)
     as_of_str = today.isoformat()
-    issue_body = render_issue_body(current_alerts, as_of_str, snapshot=snapshot)
+    issue_body = render_issue_body(
+        current_alerts,
+        as_of_str,
+        snapshot=snapshot,
+        reviews=monitor_reviews.load(valuation_dir(analysis_dir)),
+    )
     transition_comment = render_transition_comment(diff, as_of_str)
     digest_comment = render_weekly_digest(current_alerts, as_of_str)
 

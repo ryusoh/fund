@@ -108,6 +108,35 @@ stale data to pipeline diagnosis. `RESEARCH_PENDING` queues source checks.
 `MONITOR` retains model comparisons for new evidence. These routes grant
 no authority.
 
+### Publishing review progress
+
+The coordinator updates [public review metadata](../valuation/monitor_reviews.json)
+after checking the evidence. Use one dedicated review PR for changed records
+per pass. Follow the same branch, independent review, checks, holds and ready
+handoff as for resolver repairs. Verify the result on the next successful
+analysis sync. Never post directly on the issue or publish notes, journal
+contents, evidence paths, balances or free text.
+
+1. Run `research_inbox warnings` on the pinned publication. Match individual
+   warning IDs and their `fingerprints` even when grouped together. Recheck
+   sources on changed evidence even when the public wording stays the same.
+2. For each investigated ID record its `fingerprint`, UTC investigation date
+   (`checked`), next UTC review date (`next`, within 30 days), `status` and
+   primary `blocker` from the [allowed values](../scripts/analysis/monitor_reviews.py).
+   Use `INVESTIGATING` for unfinished work, `WAITING_FOR_EVIDENCE` for missing
+   observations and `RESEARCHED_NO_CHANGE` for a supported difference. Retain
+   `HUMAN_DECISION` and `PR_OPEN` where appropriate. Never advance dates on a
+   quiet poll, a missed run or a failed check. The report flags due reviews
+   and requests a recheck when the alert changes. These dates do not advance
+   the private follow-up clock.
+3. Only after the private journal verifies the fix, replace the record with
+   `status` of `VERIFIED_FIXED`, `checked` and the merged PR number (`pr`).
+   Remove stale records after 30 days. The issue shows these receipts for
+   30 days while the ID is absent. Missing or invalid metadata cannot
+   suppress an alert. A resolution-only publication sends a transition
+   comment even when no new alert appears. A cleared ID alone cannot prove
+   a repair.
+
 ### Parallel research for pending warnings
 
 The scheduled Codex Cloud coordinator follows the

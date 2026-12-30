@@ -319,6 +319,28 @@ def test_cli_write_and_github_out_roundtrip(tmp_path: Path) -> None:
     assert "CAP_BREACH:ANET" in (gh_out / "issue_body.md").read_text(encoding="utf-8")
     assert "PRED_OVERDUE:anet-past" in (gh_out / "digest_comment.md").read_text(encoding="utf-8")
 
+    # Replay a publication where one review cleared and no new alert arrived.
+    saved["alerts"].append(dict(id="FILING:ANET:2026-12-07:8-K", severity="WARN"))
+    (analysis_dir / "alerts.json").write_text(json.dumps(saved))
+    args = [
+        "--data-dir",
+        str(analysis_dir),
+        "--root-data-dir",
+        str(root_data),
+        "--as-of",
+        "2026-12-08",
+        "--write",
+        "--github-out",
+        str(gh_out),
+    ]
+    assert risk_alerts.main(args) == 0
+    state = json.loads((gh_out / "state.json").read_text())
+    assert state["shouldComment"] and state["resolvedCount"] == 1
+    assert state["transitionAlerts"] == []
+    assert "FILING:ANET:2026-12-07:8-K" in (gh_out / "transition_comment.md").read_text()
+    assert risk_alerts.main(args) == 0
+    assert not json.loads((gh_out / "state.json").read_text())["shouldComment"]
+
 
 def _build_weekday_prices(returns: list[float], start_price: float = 100.0) -> dict[str, float]:
     out: dict[str, float] = {}
