@@ -16,6 +16,12 @@ describe('dataLoader basic history loaders', () => {
     let ensurePerformanceSeries;
     let loadHistoricalPrices;
     let ensureFilteredPricesLoaded;
+    const liveQuote = {
+        price: 105,
+        prevClose: 100,
+        date: '2024-12-04',
+        marketTime: Date.parse('2024-12-04T10:00:00-05:00') / 1000,
+    };
     let mockFetch;
 
     beforeEach(() => {
@@ -578,12 +584,8 @@ describe('dataLoader basic history loaders', () => {
                 resolveRealtime = resolve;
             });
             const live = await import('../../../js/transactions/realtimeData.js');
-            const service = await import('../../../js/services/dataService.js');
             jest.spyOn(live, 'fetchRealTimeData').mockReturnValueOnce(pending);
             jest.spyOn(live, 'fetchRealtimeBenchmarks').mockResolvedValueOnce(null);
-            jest.spyOn(service, 'fetchBenchmarkQuotes').mockResolvedValueOnce({
-                AAPL: { price: 105, prevClose: 100, date: '2024-12-04', marketTime: null },
-            });
             mockFetch.mockResolvedValueOnce(
                 createMockResponse({
                     '^LZ': [
@@ -613,6 +615,7 @@ describe('dataLoader basic history loaders', () => {
 
                 resolveRealtime({
                     date: '2024-12-04',
+                    quotes: { AAPL: liveQuote },
                     balance: 21000,
                     holdings: { AAPL: { shares: 1 } },
                     prices: { AAPL: 105 },
@@ -674,38 +677,83 @@ describe('dataLoader basic history loaders', () => {
         beforeEach(async () => {
             const mod = await import('../../../js/transactions/dataLoader.js');
             _estimateRealtimePerformance = mod._estimateRealtimePerformance;
-            const service = await import('../../../js/services/dataService.js');
-            jest.spyOn(service, 'fetchBenchmarkQuotes').mockResolvedValue({
-                AAPL: { price: 105, prevClose: 100, date: '2024-12-04', marketTime: null },
-            });
         });
 
-        it('updates series if fetch succeeds and dates do not match', async () => {
-            const seriesMap = {
-                '^LZ': [
-                    {
-                        date: '2024-12-03',
-                        value: 1.0,
-                        closingPrices: { AAPL: 100 },
-                        closingWeights: { AAPL: 1 },
-                    },
-                ],
+        it.each([
+            ['2026-01-04T20:59:59-05:00', '2026-01-02', '2026-01-05', false],
+            ['2026-01-04T21:00:00-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-04T23:59:59-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-05T00:00:00-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-05T07:30:00-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-05T10:30:00-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-05T18:30:00-05:00', '2026-01-02', '2026-01-05', true],
+            ['2026-01-05T21:00:00-05:00', '2026-01-02', '2026-01-05', false],
+            ['2026-01-05T21:00:00-05:00', '2026-01-05', '2026-01-06', true],
+            ['2025-07-10T21:00:00-04:00', '2025-07-10', '2025-07-11', true],
+            ['2026-01-18T21:00:00-05:00', '2026-01-16', '2026-01-19', false],
+        ])('checks quote %s after close %s for session %s', async (stamp, prior, date, valid) => {
+            const base = {
+                date: prior,
+                value: 1,
+                closingPrices: { AAPL: 100 },
+                closingWeights: { AAPL: 1 },
             };
-            const realtime = {
+            const seriesMap = { '^LZ': [base] };
+            const quotes = {
+                AAPL: {
+                    price: 105,
+                    prevClose: 100,
+                    date: String(stamp).slice(0, 10),
+                    marketTime: Date.parse(String(stamp)) / 1000,
+                },
+            };
+            mockFetch.mockResolvedValueOnce(createMockResponse([{ date: prior, value: 100 }]));
+            await _estimateRealtimePerformance(seriesMap, {
+                date,
+                quotes,
                 balance: 105,
-                date: '2024-12-04',
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
-            };
-
-            mockFetch.mockResolvedValueOnce(
-                createMockResponse([{ date: '2024-12-03', value: 100 }])
+            });
+            expect(seriesMap['^LZ']).toEqual(
+                valid ? [base, { date, value: 1.05, provisional: true }] : [base]
             );
+        });
 
-            await _estimateRealtimePerformance(seriesMap, realtime);
-
-            expect(seriesMap['^LZ']).toHaveLength(2);
-            expect(seriesMap['^LZ'][1].value).toBe(1.05);
+        it('uses one basket across Eastern midnight without refetching holdings quotes', async () => {
+            const base = {
+                date: '2026-01-02',
+                value: 1,
+                closingPrices: { AAPL: 100, MSFT: 300 },
+                closingWeights: { AAPL: 0.25, MSFT: 0.75 },
+            };
+            const seriesMap = { '^LZ': [base] };
+            mockFetch.mockResolvedValueOnce(createMockResponse([{ date: base.date, value: 400 }]));
+            await _estimateRealtimePerformance(seriesMap, {
+                date: '2026-01-05',
+                balance: 404,
+                holdings: { AAPL: { shares: 1 }, MSFT: { shares: 1 } },
+                prices: { AAPL: 105, MSFT: 299 },
+                quotes: {
+                    AAPL: {
+                        price: 105,
+                        prevClose: 100,
+                        date: '2026-01-04',
+                        marketTime: Date.parse('2026-01-04T23:59:59-05:00') / 1000,
+                    },
+                    MSFT: {
+                        price: 299,
+                        prevClose: 300,
+                        date: '2026-01-05',
+                        marketTime: Date.parse('2026-01-05T00:00:01-05:00') / 1000,
+                    },
+                },
+            });
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+            expect(seriesMap['^LZ']).toEqual([
+                base,
+                { date: '2026-01-05', value: 1.01, provisional: true },
+            ]);
         });
 
         it('does not append if dates match', async () => {
@@ -713,6 +761,7 @@ describe('dataLoader basic history loaders', () => {
             const realtime = {
                 balance: 105,
                 date: '2024-12-04',
+                quotes: { AAPL: liveQuote },
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
             };
@@ -740,6 +789,7 @@ describe('dataLoader basic history loaders', () => {
             const realtime = {
                 balance: 105,
                 date: '2024-12-04',
+                quotes: { AAPL: liveQuote },
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
             };
@@ -768,6 +818,7 @@ describe('dataLoader basic history loaders', () => {
             const realtime = {
                 balance: 105,
                 date: '2024-12-04',
+                quotes: { AAPL: liveQuote },
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
             };
@@ -785,12 +836,13 @@ describe('dataLoader basic history loaders', () => {
         it.each([
             [{ AAPL: { shares: 2 } }, { AAPL: 105 }],
             [{ AAPL: { shares: 1 } }, {}],
+            [{ AAPL: { shares: 1 } }, { AAPL: 104 }],
             [
                 { AAPL: { shares: 1 }, XYZ: { shares: 1 } },
                 { AAPL: 105, XYZ: 10 },
             ],
         ])(
-            'withholds a live return for changed shares or missing quotes',
+            'withholds a live return for changed shares or inconsistent prices',
             async (holdings, prices) => {
                 const seriesMap = {
                     '^LZ': [
@@ -808,6 +860,7 @@ describe('dataLoader basic history loaders', () => {
                 await _estimateRealtimePerformance(seriesMap, {
                     date: '2024-12-04',
                     balance: 210,
+                    quotes: { AAPL: liveQuote },
                     holdings,
                     prices,
                 });
@@ -831,6 +884,7 @@ describe('dataLoader basic history loaders', () => {
             );
             await _estimateRealtimePerformance(seriesMap, {
                 date: '2024-12-04',
+                quotes: { AAPL: liveQuote },
                 holdings: { AAPL: { shares: 1 } },
                 prices: { AAPL: 105 },
             });
@@ -845,10 +899,7 @@ describe('dataLoader basic history loaders', () => {
         ])(
             'ignores stale and split quotes at %s quoted on %s against %s',
             async (date, quoted, prevClose) => {
-                const service = await import('../../../js/services/dataService.js');
-                jest.mocked(service.fetchBenchmarkQuotes).mockResolvedValueOnce({
-                    AAPL: { price: 105, prevClose, date: quoted, marketTime: null },
-                });
+                const marketTime = Date.parse(quoted + 'T10:00:00-05:00') / 1000;
                 const seriesMap = {
                     '^LZ': [
                         {
@@ -864,6 +915,7 @@ describe('dataLoader basic history loaders', () => {
                 );
                 await _estimateRealtimePerformance(seriesMap, {
                     date,
+                    quotes: { AAPL: { price: 105, prevClose, date: quoted, marketTime } },
                     holdings: { AAPL: { shares: 1 } },
                     prices: { AAPL: 105 },
                 });
@@ -872,12 +924,7 @@ describe('dataLoader basic history loaders', () => {
         );
 
         it('withholds the estimate after a value-neutral rebalance', async () => {
-            const service = await import('../../../js/services/dataService.js');
             const date = '2024-12-04';
-            jest.mocked(service.fetchBenchmarkQuotes).mockResolvedValueOnce({
-                AAPL: { price: 105, prevClose: 100, date, marketTime: null },
-                XYZ: { price: 90, prevClose: 100, date, marketTime: null },
-            });
             const seriesMap = {
                 '^LZ': [
                     {
@@ -893,6 +940,7 @@ describe('dataLoader basic history loaders', () => {
             );
             await _estimateRealtimePerformance(seriesMap, {
                 date,
+                quotes: { AAPL: liveQuote, XYZ: { ...liveQuote, price: 90 } },
                 holdings: { AAPL: { shares: 1.5 }, XYZ: { shares: 0.5 } },
                 prices: { AAPL: 105, XYZ: 90 },
             });

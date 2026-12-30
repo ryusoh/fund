@@ -92,7 +92,7 @@ export async function fetchBenchmarkQuotes(symbols = BENCHMARK_SYMBOLS) {
 
 // Worker dates are exchange-local calendar dates. The US overnight session
 // starts at 21:00 ET on the preceding calendar day.
-function matchesLiveSession(quote, liveDate) {
+export function matchesLiveSession(quote, liveDate) {
     const seconds = quote?.marketTime;
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > Date.now()) {
         return false;
