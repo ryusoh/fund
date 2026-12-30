@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-30T02:50:00.704848+00:00",
+  "generatedAt": "2026-12-30T03:50:11.621129+00:00",
   "asOf": "2026-12-30",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "7fbd3e18094822a085c0e66e44362757b6f3e275a3df0a5b113a736d6c73be72",
-  "dependencyDigest": "911e4823fc9e5c41bfa18b545ea96c6ad779dbec234529fe42f9e486a9b27bd6",
+  "valuationDigest": "463f23233a199c739f2dff3d9a9d83762d44f87d630afa18b2235991cd9263ad",
+  "dependencyDigest": "54ebebdcd5aeb72af229d65b5448c4b8ccf84108c9ced3ad8d1f516acf33f78a",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -277,6 +277,176 @@
       "ticker": "TSM",
       "title": "TSM automatic valuation · odds",
       "detail": "Scenario weight gap 2.0%"
+    },
+    {
+      "id": "RESEARCH:AEHR",
+      "severity": "WARN",
+      "category": "research",
+      "ticker": "AEHR",
+      "title": "AEHR research review",
+      "detail": "PENDING FY27 reported FCF positive · PENDING FY27 owner FCF positive · PENDING volume order · PENDING paid repeat order · UNKNOWN independent underwriting · Recheck by 2027-01-29",
+      "research": {
+        "checks": {
+          "FY27 reported FCF positive": {
+            "status": "PENDING",
+            "prediction": "aehr-fy27-cash",
+            "due": "2027-09-30",
+            "version": "cefde6973170cbd8aaa0cc0d4628309fb30afbe81f4eaa95dd19dec1ad3042e9"
+          },
+          "FY27 owner FCF positive": {
+            "status": "PENDING",
+            "prediction": "aehr-fy27-owner-cash",
+            "due": "2027-09-30",
+            "version": "84a0312a091206882bab823ce8f91a027fc470545f7008bd2c54d68834509dda"
+          },
+          "volume order": {
+            "status": "PENDING",
+            "prediction": "aehr-ai-volume-order",
+            "due": "2028-06-30",
+            "version": "e386511657eb8e9fa103bbaa14356bf2a244b58505f388ff39a3e63a6f2cfcaf"
+          },
+          "paid repeat order": {
+            "status": "PENDING",
+            "prediction": "aehr-ai-reorder",
+            "due": "2029-06-30",
+            "version": "41c8202cc8c2ee1d5942e96ff67eb0983aa7e38da5a45629bb4bd0479587882f"
+          },
+          "independent underwriting": {
+            "status": "UNKNOWN"
+          }
+        },
+        "revision": "89a4895debd7b2f4fd29292a6207a9a034eb2299b058047181315790e3c1259a",
+        "cycleStart": "2026-12-30"
+      }
+    },
+    {
+      "id": "RESEARCH:CBRS",
+      "severity": "WARN",
+      "category": "research",
+      "ticker": "CBRS",
+      "title": "CBRS retired review",
+      "detail": "PENDING 2026 capacity delivered · PENDING FY27 conversion · PENDING durable cash generation · UNKNOWN financing · UNKNOWN customer acceptance · UNKNOWN deployment costs · Recheck by 2027-01-29",
+      "research": {
+        "checks": {
+          "2026 capacity delivered": {
+            "status": "PENDING",
+            "prediction": "cbrs-ye2026-250mw-delivery",
+            "due": "2027-03-31",
+            "version": "4f1d07779c75086ee2a4f275c1924b2f9e0516049e9e82e8878089e64481350b"
+          },
+          "FY27 conversion": {
+            "status": "PENDING",
+            "prediction": "cbrs-fy27-conversion",
+            "due": "2028-03-31",
+            "version": "dde85765f861091434563797ac9660cb53fb50d9a0d6f05688ecd55723cf126f"
+          },
+          "durable cash generation": {
+            "status": "PENDING",
+            "prediction": "cbrs-durable-cash",
+            "due": "2032-03-31",
+            "version": "1a1c241f575358b078d2aa13dc4301a948a5408b874df705d02ba57ab217bf61"
+          },
+          "financing": {
+            "status": "UNKNOWN"
+          },
+          "customer acceptance": {
+            "status": "UNKNOWN"
+          },
+          "deployment costs": {
+            "status": "UNKNOWN"
+          }
+        },
+        "revision": "8e90fec5de63220cfe97c9aca67134bde801d3be6b7ced6d81761eecf977fc83",
+        "cycleStart": "2026-12-30"
+      }
+    },
+    {
+      "id": "RESEARCH:MRVL",
+      "severity": "WARN",
+      "category": "research",
+      "ticker": "MRVL",
+      "title": "MRVL event review",
+      "detail": "PENDING Q4 guidance met · PENDING Q4 cash target · PENDING Lumentum close by 2027 · UNKNOWN branch odds · UNKNOWN ownership and dilution · UNKNOWN distributions · UNKNOWN exit values · Recheck by 2027-01-29",
+      "research": {
+        "checks": {
+          "Q4 guidance met": {
+            "status": "PENDING",
+            "prediction": "mrvl-q4-fy27-guidance",
+            "due": "2027-03-15",
+            "version": "fc7150b5454445b1a06ccc6f1b34313e02ee4d6ae2c8248bd32f78457b0caf4f"
+          },
+          "Q4 cash target": {
+            "status": "PENDING",
+            "prediction": "mrvl-q4-cash",
+            "due": "2027-03-31",
+            "version": "de5745f914c2e093c54bb44495b1ec69de3a1b6a1d94d0b352a3ebc434f39150"
+          },
+          "Lumentum close by 2027": {
+            "status": "PENDING",
+            "prediction": "mrvl-lumentum-close-2027",
+            "due": "2027-12-31",
+            "version": "efe4066378d5fb7f52f81c48682d60e1b2652d3aabc5b0e428b390b4a52d3226"
+          },
+          "branch odds": {
+            "status": "UNKNOWN"
+          },
+          "ownership and dilution": {
+            "status": "UNKNOWN"
+          },
+          "distributions": {
+            "status": "UNKNOWN"
+          },
+          "exit values": {
+            "status": "UNKNOWN"
+          }
+        },
+        "revision": "44fa40a275db1439633f511973459b660498982b30b4e51baedbcaf17711cc1a",
+        "cycleStart": "2026-12-30"
+      }
+    },
+    {
+      "id": "RESEARCH:PLAB",
+      "severity": "WARN",
+      "category": "research",
+      "ticker": "PLAB",
+      "title": "PLAB research review",
+      "detail": "PENDING Q1 cash outside JVs · PENDING FY27 capex range · PENDING FY27 consolidated FCF positive · UNKNOWN capacity utilization · UNKNOWN parent cash after investment · UNKNOWN JV distributions · UNKNOWN independent underwriting · Recheck by 2027-01-29",
+      "research": {
+        "checks": {
+          "Q1 cash outside JVs": {
+            "status": "PENDING",
+            "prediction": "plab-q1fy27-outside-jv",
+            "due": "2027-03-15",
+            "version": "f0e8fac2c84eccb37661be4141676b3c67dd42b449959c98025e746952024014"
+          },
+          "FY27 capex range": {
+            "status": "PENDING",
+            "prediction": "plab-fy27-capex-range",
+            "due": "2027-12-31",
+            "version": "84df6dfa3741fd238334d9ab240abf4031ea80bb18dc8e60acc2794af1aee7ac"
+          },
+          "FY27 consolidated FCF positive": {
+            "status": "PENDING",
+            "prediction": "plab-fy27-ocf-exceeds-capex",
+            "due": "2027-12-31",
+            "version": "6b6222ef3f8bde6034ea57a6176f1026a730aba12f1886bcb9130f5d17845d0b"
+          },
+          "capacity utilization": {
+            "status": "UNKNOWN"
+          },
+          "parent cash after investment": {
+            "status": "UNKNOWN"
+          },
+          "JV distributions": {
+            "status": "UNKNOWN"
+          },
+          "independent underwriting": {
+            "status": "UNKNOWN"
+          }
+        },
+        "revision": "9e33df2e8fc00fe742989142c35e9b71ab714ebfddf68b96975733ec061ef790",
+        "cycleStart": "2026-12-30"
+      }
     },
     {
       "id": "INSIDER_CLUSTER:TSM",
