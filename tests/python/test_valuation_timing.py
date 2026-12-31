@@ -287,8 +287,10 @@ def test_verified_history_learned_registration_and_legacy_rollover(tmp_path, uni
     path = tmp_path / STATE / "plans" / f"{ENTRY}_{ENTRY}.json"
     legacy = read_plan(tmp_path)
     del legacy["posterior"]
+    del legacy["statePosterior"], legacy["evaluation"]
     for lane in books.RATES:
         del legacy["schedules"][lane + "E"]
+        del legacy["schedules"][lane + "F"]
     timing._save(path, legacy, replace=True)
     assert not timing.run(tmp_path, lambda: NOW, prices)["learning"]["registered"]
     assert report["learning"]["registered"]
@@ -306,42 +308,81 @@ def test_verified_history_learned_registration_and_legacy_rollover(tmp_path, uni
     assert upgraded["learning"]["missingTechnicals"] == []
     assert "baseE" not in read_score(tmp_path)["books"]
     assert "adaptive" not in upgraded["summary"]["base"]
+    assert "predictive" not in upgraded["summary"]["base"]
     plan = read_plan(tmp_path, day)
     assert plan["signals"]["AAA"]["technicals"]["daily"]["rsi"] == 100
     assert plan["signals"]["AAA"]["adaptive"]["base"]["action"] is None
     assert "trial" not in plan
     assert plan["schedules"]["baseE"]["pending"]["AAA"]["parent"] == f"{ENTRY}/AAA/baseC"
+    assert plan["schedules"]["baseF"]["pending"] == plan["schedules"]["baseE"]["pending"]
+    assert not plan["evaluation"]["decisions"]
     settled = timing.run(tmp_path, lambda: NOW + 2 * timing.DAY, prices)
     assert settled["summary"]["base"]["adaptive"]["since"] == str(day)
     assert settled["summary"]["base"]["adaptive"]["incrementBps"]["E-C"] == pytest.approx(0)
+    assert settled["summary"]["base"]["predictive"]["incrementBps"]["F-E"] == pytest.approx(0)
     h.write_text("{}")
     with pytest.raises(ValueError, match="History changed"):
         timing._universe(folder)
 
 
-def test_trial_flows_from_frozen_features_to_settled_scores(tmp_path, universe, monkeypatch):
-    universe(config("AAA"))
+@pytest.mark.parametrize("legacy", [True, False])
+def test_trial_flows_from_frozen_features_to_settled_scores(
+    tmp_path, universe, monkeypatch, legacy
+):
+    universe(config("AAA"), config("VT", 1.0))
     folder = tmp_path / "data/analysis"
-    bars = [
-        {"d": str(d), "c": 100 + i, "weekEnd": d.weekday() == 4}
-        for i, d in enumerate(timing._sessions(date(2025, 6, 1), ENTRY - timing.DAY))
-    ]
-    history = {"daily": {"bars": bars, "openAt": str(ENTRY)}}
-    (folder / "AAA.history.json").write_text(json.dumps(history))
     record = timing.snapshot.read_manifest(folder)
-    record["tickers"]["AAA"]["history"] = timing.snapshot.digest(history)
+    for symbol in ("AAA", "VT"):
+        bars = []
+        for i, d in enumerate(timing._sessions(date(2025, 4, 1), ENTRY - timing.DAY)):
+            price = 100 + i if symbol == "AAA" else 100
+            bars.append(
+                dict(d=str(d), c=price, o=price, h=price + 1, l=price - 1, weekEnd=d.weekday() == 4)
+            )
+        history = {"symbol": symbol, "daily": {"bars": bars, "openAt": str(ENTRY)}}
+        (folder / f"{symbol}.history.json").write_text(json.dumps(history))
+        record["tickers"][symbol]["history"] = timing.snapshot.digest(history)
     monkeypatch.setattr(timing.snapshot, "read_manifest", lambda _: record)
     days = timing._sessions(ENTRY, date(2026, 1, 20))
     for day in days:
         result = timing.run(tmp_path, lambda d=day: NOW.replace(day=d.day), prices)
         assert result["learning"]["trialDue"] == "2026-01-20"
         assert result["learning"]["posterior"]["trials"] == 0
+        if day == ENTRY:
+            frozen = read_plan(tmp_path)
+            assert frozen["signals"]["AAA"]["state"]["through"] == "2026-01-09"
+            assert len(frozen["trial"]["statePrediction"]["x"]) == 12
+            if legacy:
+                del (
+                    frozen["statePosterior"],
+                    frozen["evaluation"],
+                    frozen["trial"]["statePrediction"],
+                )
+                for lane in books.RATES:
+                    del frozen["schedules"][lane + "F"]
+                for signal in frozen["signals"].values():
+                    signal.pop("state", None)
+                    signal.pop("predictive", None)
+                timing._save(
+                    tmp_path / STATE / "plans" / f"{ENTRY}_{ENTRY}.json", frozen, replace=True
+                )
         if day == days[1]:
+            assert ("baseF" in read_score(tmp_path)["books"]) is not legacy
+            assert "AAA" in result["learning"]["missingState"]
+            assert result["learning"]["statePosterior"]["trials"] == 0
             midday = timing.run(tmp_path, lambda: NOW.replace(day=13, hour=18), prices)
             assert midday["learning"]["trialDue"] == str(days[-1])
     close = NOW.replace(day=20, hour=23)
     settled = timing.run(tmp_path, lambda: close, prices)
     assert settled["learning"]["posterior"]["trials"] == 1
+    assert settled["learning"]["statePosterior"]["trials"] == (0 if legacy else 1)
+    for lane in books.RATES:
+        f = settled["summary"][lane]["predictive"]
+        assert f["incrementBps"]["F-E"] == pytest.approx(0)
+        assert f["since"] == str(days[int(legacy)])
+        assert f["decisions"]["eligible"] == (0 if legacy else 1)
+        assert f["decisions"]["overrides"] == 0
+    assert not settled["livePromotion"] and settled["researchOnly"]
     assert settled["summary"]["base"]["adaptive"]["incrementBps"]["E-C"] == 0
     assert read_score(tmp_path, days[-1])["completedTrial"]["trained"]
     replay = timing.run(tmp_path, lambda: close, prices)

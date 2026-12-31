@@ -28,7 +28,11 @@ def initial() -> Row:
 
 def _stage(key: str, decision: Row, signal: Row) -> bool:
     arm = key[-1]
-    if arm == "E":
+    if arm == "F":
+        action = signal.get("predictive", {}).get(key[:-1], {}).get("action")
+        if action:
+            return bool(action == "split")
+    if arm in ("E", "F"):
         action = signal.get("adaptive", {}).get(key[:-1], {}).get("action")
         return action == "split" if action else signal.get("weak") is True
     return (
@@ -71,6 +75,27 @@ def schedule(key: str, book: Row, rows: Row, signals: Row, entry: date) -> Row:
             pending[symbol] = {"parent": parent, "due": str(due), "remaining": amount}
         orders[symbol] = {"parent": parent, "amount": amount, "target": target, "code": code}
     return {"orders": orders, "pending": pending, "cancelled": cancelled}
+
+
+def matched_schedules(
+    positions: Row,
+    rows: Row,
+    signals: Row,
+    entry: date,
+    symbol: str,
+    opening: bool,
+    source: str | None = None,
+) -> Row:
+    """Keep mandatory sales and revalidate only the assigned purchase in each clone."""
+    schedules = {}
+    for key, book in positions.items():
+        allowed = {}
+        for s, ds in rows.items():
+            decision = ds[source or key]
+            if decision["code"] in SELLS or (s == symbol and (opening or s in book["pending"])):
+                allowed[s] = {key: decision}
+        schedules[key] = schedule(key, book, allowed, signals, entry)
+    return schedules
 
 
 def _fills(
@@ -164,6 +189,44 @@ def _alpha(scores: list[Row], lane: str) -> Row | None:
     return result
 
 
+def _learned(scores: list[Row], lane: str, arm: str, control: str) -> Row:
+    """Rebase all controls at the new book's inception, including inherited holdings."""
+    key = lane + arm
+    start = next(i for i, row in enumerate(scores) if key in row["books"])
+    active = scores[start:]
+    before = scores[start - 1]["books"] if start else {}
+    origins = {}
+    growth = {}
+    peers = (*ARMS, "E") if arm == "F" else ARMS
+    for name in (*peers, arm):
+        origin = before.get(lane + name, before.get(lane + control, before.get(lane + "C")))
+        origins[name] = origin["nav"] if origin else 1.0
+        growth[name] = active[-1]["books"][lane + name]["nav"] / origins[name]
+    year_ends = {row["session"][:4]: row["books"] for row in active}
+    yearly = {}
+    for year, end in year_ends.items():
+        net = end[key]["nav"] / origins[arm] - 1
+        baseline = end[lane + control]["nav"] / origins[control] - 1
+        yearly[year] = {
+            "netReturn": net,
+            "controlReturn": baseline,
+            "incrementBps": (net - baseline) * 10000,
+        }
+        for name in (arm, control):
+            origins[name] = end[lane + name]["nav"]
+    return {
+        "since": active[0]["session"],
+        "netReturn": growth[arm] - 1,
+        "byYear": yearly,
+        "incrementBps": {arm + "-" + name: (growth[arm] - growth[name]) * 10000 for name in peers},
+        "cost": math.fsum(r["books"][key]["cost"] for r in active),
+        "traded": math.fsum(r["books"][key]["traded"] for r in active),
+        "differentDays": sum(
+            r["books"][key]["fills"] != r["books"][lane + control]["fills"] for r in active
+        ),
+    }
+
+
 def summary(scores: list[Row]) -> Row:
     if not scores:
         return {}
@@ -192,28 +255,9 @@ def summary(scores: list[Row]) -> Row:
                 for a, b in (("C", "A"), ("C", "B"), ("C", "D"), ("B", "A"), ("D", "A"))
             },
         }
-        # E starts with C's book at the first adaptive registration, never before.
-        adaptive = [row for row in scores if lane + "E" in row["books"]]
-        if adaptive:
-            start = len(scores) - len(adaptive)
-            before = scores[start - 1]["books"] if start else {}
-
-            growth = {}
-            for arm in (*ARMS, "E"):
-                key = lane + arm
-                origin = lane + "C" if arm == "E" else key
-                growth[arm] = (
-                    scores[-1]["books"][key]["nav"] / before.get(origin, {"nav": 1.0})["nav"]
-                )
-            result[lane]["adaptive"] = {
-                "since": adaptive[0]["session"],
-                "netReturn": growth["E"] - 1,
-                "incrementBps": {"E-" + arm: (growth["E"] - growth[arm]) * 10000 for arm in ARMS},
-                "cost": math.fsum(r["books"][lane + "E"]["cost"] for r in adaptive),
-                "differentDays": sum(
-                    r["books"][lane + "E"]["fills"] != r["books"][lane + "C"]["fills"]
-                    for r in adaptive
-                ),
-            }
+        if lane + "E" in scores[-1]["books"]:
+            result[lane]["adaptive"] = _learned(scores, lane, "E", "C")
+        if lane + "F" in scores[-1]["books"]:
+            result[lane]["predictive"] = _learned(scores, lane, "F", "E")
     result["vtReturn"] = math.prod(r["benchmark"] for r in scores) - 1
     return result

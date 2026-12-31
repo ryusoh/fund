@@ -8,6 +8,7 @@ from datetime import date
 import numpy as np
 
 from scripts.analysis import timing_books as books
+from scripts.analysis import timing_forecast as state
 from scripts.analysis.valuation_learning import Row
 
 VERSION = "paired-ridge-1"
@@ -26,6 +27,8 @@ MIN_TRIALS = 12
 NOISE_BPS = 400
 PRIOR = 12
 PAIRS = ("trialA", "trialB", "trialStressA", "trialStressB")
+STATE_FEATURES = (*FEATURES, *state.TARGETS)
+STATE_VERSION = VERSION + "/" + state.VERSION
 
 
 def _vector(signal: Row, decision: Row) -> list[float]:
@@ -47,11 +50,12 @@ def _vector(signal: Row, decision: Row) -> list[float]:
     ]
 
 
-def initial() -> Row:
-    size = len(FEATURES)
+def initial(*, predictive: bool = False) -> Row:
+    features = STATE_FEATURES if predictive else FEATURES
+    size = len(features)
     return {
-        "version": VERSION,
-        "features": list(FEATURES),
+        "version": STATE_VERSION if predictive else VERSION,
+        "features": list(features),
         "trials": 0,
         "precision": (PRIOR * np.eye(size)).tolist(),
         "rhs": {lane: [0.0] * size for lane in books.RATES},
@@ -72,10 +76,12 @@ def forecast(model: Row, x: list[float]) -> Row:
     return {"x": x, "netSplitBps": means, "posteriorSdBps": uncertainty, "action": action}
 
 
-def positions(prior: Row | None) -> Row:
+def positions(prior: Row | None, *, predictive: bool = True) -> Row:
     current = dict(prior["books"] if prior else books.initial())
     for lane in books.RATES:
         current.setdefault(lane + "E", current[lane + "C"])
+        if predictive:
+            current.setdefault(lane + "F", current[lane + "E"])
     return current
 
 
@@ -86,18 +92,29 @@ def paired_books(prior: Row | None, current: Row) -> Row:
     return {key: {**current["baseE"], "pending": {}} for key in PAIRS}
 
 
-def _new_trial(entry: date, rows: Row, signals: Row, book: Row) -> Row | None:
+def _new_trial(
+    entry: date, rows: Row, signals: Row, book: Row, model: Row, predictive: Row
+) -> Row | None:
     eligible = []
     for s, signal in signals.items():
         if not signal.get("technicals") or "weak" not in signal:
             continue
         for lane in books.RATES:
             d = rows[s][lane + "E"]
-            if d["code"] not in books.BUYS:
+            f = rows[s][lane + "F"]
+            buying = d["code"] in books.BUYS
+            if not buying and f["code"] not in books.BUYS:
                 continue
-            result = signal.setdefault("adaptive", {})
-            result[lane] = _vector(signal, d)
-            if lane == "base" and s not in book["pending"]:
+            # The valuation zone is price-based. Score E's rule even for an F-only purchase.
+            x = _vector(signal, d if buying else f)
+            signal.setdefault("adaptive", {})[lane] = forecast(model, x)
+            if signal.get("state"):
+                extra = [
+                    float(np.clip(signal["state"][name] / scale, -1, 1))
+                    for name, scale in zip(state.TARGETS, (0.05, 0.10, 0.20), strict=True)
+                ]
+                signal.setdefault("predictive", {})[lane] = forecast(predictive, x + extra)
+            if buying and lane == "base" and s not in book["pending"]:
                 gap = book["nav"] * d["target"] - book["assets"].get(s, 0)
                 eligible.append((gap, s))
     if not eligible:
@@ -110,31 +127,24 @@ def register(
     prior: Row | None, entry: date, rows: Row, signals: Row, current: Row, pairs: Row
 ) -> Row:
     model = (prior or {}).get("posterior") or initial()
+    predictive = (prior or {}).get("statePosterior", initial(predictive=True))
     if model["version"] != VERSION or model["features"] != list(FEATURES):
         raise ValueError("Incompatible timing posterior")
-    candidate = _new_trial(entry, rows, signals, current["baseE"])
-    for signal in signals.values():
-        for lane, x in signal.get("adaptive", {}).items():
-            signal["adaptive"][lane] = forecast(model, x)
+    if predictive["version"] != STATE_VERSION or predictive["features"] != list(STATE_FEATURES):
+        raise ValueError("Incompatible predictive timing posterior")
+    candidate = _new_trial(entry, rows, signals, current["baseE"], model, predictive)
 
     trial = (prior or {}).get("trial") or candidate
-    result: Row = {"posterior": model}
+    result: Row = {"posterior": model, "statePosterior": predictive}
     if not trial:
         return result
     symbol = trial["symbol"]
     opening = trial["entry"] == str(entry)
-    schedules = {}
-    for key, book in pairs.items():
-        # Recheck all required sales. Only the assigned parent can add to exposure.
-        allowed = {
-            s: ds
-            for s, ds in rows.items()
-            if ds[key]["code"] in books.SELLS or (s == symbol and (opening or s in book["pending"]))
-        }
-        schedules[key] = books.schedule(key, book, allowed, signals, entry)
+    schedules = books.matched_schedules(pairs, rows, signals, entry, symbol, opening)
     if opening:
         trial["due"] = schedules["trialB"]["pending"][symbol]["due"]
         trial["prediction"] = signals[symbol]["adaptive"]["base"]
+        trial["statePrediction"] = signals[symbol].get("predictive", {}).get("base")
     result["trial"] = {**trial, "books": pairs, "schedules": schedules}
     return result
 
@@ -157,6 +167,11 @@ def settle(day: date, prior: Row | None, plan: Row, ratios: Row) -> Row:
     if "posterior" in plan and plan["posterior"] != model:
         raise ValueError("Timing forecast does not match prior settlement")
     result: Row = {"posterior": model}
+    if "statePosterior" in plan or "statePosterior" in (prior or {}):
+        predictive = (prior or {}).get("statePosterior", initial(predictive=True))
+        if plan and plan.get("statePosterior") != predictive:
+            raise ValueError("Predictive timing forecast does not match prior settlement")
+        result["statePosterior"] = predictive
     trial = plan.get("trial") or (prior or {}).get("trial")
     if not trial:
         return result
@@ -188,5 +203,11 @@ def settle(day: date, prior: Row | None, plan: Row, ratios: Row) -> Row:
     trained = trial["different"] and not trial.get("unplanned")
     if trained:
         result["posterior"] = _update(model, trial["prediction"]["x"], delta)
+        result["posterior"]["trainedThrough"] = str(day)
+        if trial.get("statePrediction"):
+            result["statePosterior"] = _update(
+                result["statePosterior"], trial["statePrediction"]["x"], delta
+            )
+            result["statePosterior"]["trainedThrough"] = str(day)
     result["completedTrial"] = {**trial, "netSplitBps": delta, "trained": trained}
     return result
