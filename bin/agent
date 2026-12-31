@@ -1,4 +1,19 @@
 #!/bin/sh
 set -eu
-cd "$(git rev-parse --show-toplevel)"
-exec python3 -m scripts.agents.task_harness "$@"
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+PY="$ROOT/venv/bin/python"
+if [ ! -x "$PY" ]; then
+  COMMON="$(git rev-parse --git-common-dir)"
+  case "$COMMON" in
+    /*) ;;
+    *) COMMON="$ROOT/$COMMON" ;;
+  esac
+  COMMON_ROOT="$(dirname "$COMMON")"
+  if [ -x "$COMMON_ROOT/venv/bin/python" ]; then
+    PY="$COMMON_ROOT/venv/bin/python"
+  else
+    PY="python3"
+  fi
+fi
+exec "$PY" -m scripts.agents.task_harness "$@"

@@ -345,3 +345,60 @@ def test_assigned_reviewer_and_grouped_work_block_retirement(worker):
     with pytest.raises(ValueError, match="grouped"):
         cleanup.retire(repo, gate, gate.base, None, True, "sample", gate.base)
     assert tree.exists()
+
+
+def test_bin_agent_prefers_repo_and_common_venv(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    script_src = Path(__file__).resolve().parents[2] / "bin" / "agent"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    wt.git(repo, "init", "-q", "-b", "main")
+    wt.git(repo, "config", "user.name", "Fixture")
+    wt.git(repo, "config", "user.email", "fixture@example.invalid")
+    wt.git(repo, "commit", "--allow-empty", "-qm", "initial")
+
+    bin_dir = repo / "bin"
+    bin_dir.mkdir()
+    agent_bin = bin_dir / "agent"
+    shutil.copy2(script_src, agent_bin)
+    agent_bin.chmod(0o755)
+
+    def make_stub(path: Path, label: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f'#!/bin/sh\nprintf "{label}:%s\\n" "$*"\n')
+        path.chmod(0o755)
+
+    fallback_dir = tmp_path / "fallback"
+    make_stub(fallback_dir / "python3", "fallback")
+    env = {**os.environ, "PATH": f"{fallback_dir}:{os.environ['PATH']}"}
+
+    def run(cwd: Path) -> str:
+        res = subprocess.run(
+            [str(agent_bin), "status"], cwd=cwd, env=env, text=True, capture_output=True, check=True
+        )
+        return res.stdout.strip()
+
+    assert run(repo) == "fallback:-m scripts.agents.task_harness status"
+
+    make_stub(repo / "venv" / "bin" / "python", "common-venv")
+    assert run(repo) == "common-venv:-m scripts.agents.task_harness status"
+
+    linked = tmp_path / "linked"
+    wt.git(repo, "worktree", "add", "-q", "-b", "linked", str(linked))
+    linked_bin = linked / "bin" / "agent"
+    linked_bin.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(script_src, linked_bin)
+    linked_bin.chmod(0o755)
+    res = subprocess.run(
+        [str(linked_bin), "status"], cwd=linked, env=env, text=True, capture_output=True, check=True
+    )
+    assert res.stdout.strip() == "common-venv:-m scripts.agents.task_harness status"
+
+    make_stub(linked / "venv" / "bin" / "python", "local-venv")
+    res = subprocess.run(
+        [str(linked_bin), "status"], cwd=linked, env=env, text=True, capture_output=True, check=True
+    )
+    assert res.stdout.strip() == "local-venv:-m scripts.agents.task_harness status"

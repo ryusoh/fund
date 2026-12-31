@@ -8,6 +8,8 @@ Restore handoff.patch in a fresh checkout of the base in restore.json with
 git apply --index. Compare git write-tree with the recorded draft tree.
 """
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
