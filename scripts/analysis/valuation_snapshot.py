@@ -70,6 +70,7 @@ def inputs(folder: Path) -> Row:
         )
     )
     paths.extend(valuation_dir(folder).glob("events/*.json"))
+    paths.extend(valuation_dir(folder).glob("exit-pe/*.json"))
     paths.extend(evidence_dir(folder).glob("*.jsonl"))
     sources = source_path(folder / "index.json").parent
     if sources != folder:
@@ -135,7 +136,14 @@ def _dashboard_inputs(values: Row) -> Row:
     return {
         k: v
         for k, v in values.items()
-        if k.startswith(("valuation/assumptions/", "valuation/events/", "valuation/evidence/"))
+        if k.startswith(
+            (
+                "valuation/assumptions/",
+                "valuation/events/",
+                "valuation/evidence/",
+                "valuation/exit-pe/",
+            )
+        )
         or k
         in (
             "engine",

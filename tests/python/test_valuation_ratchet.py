@@ -23,6 +23,7 @@ def trial(tmp_path, monkeypatch):
     (study / "design.md").write_text("frozen")
     files = {
         "predictions": "kind,id,prediction",
+        "incumbent": "kind,id,signal,incumbent,source,revision",
         "independent": "kind,id,symbol,signal,target,sector,weekly,spot,shadow",
         "outcomes": "kind,id,actual,date,gap",
     }
@@ -38,18 +39,20 @@ def trial(tmp_path, monkeypatch):
         ]:
             core += f"{s}-2016-12-5,{s},{sector},{p},10,15,12,11,13\n"
             files["predictions"] += f"\n{kind},{s}-2016-12-5,10"
+            files["incumbent"] += f"\n{kind},{s}-2016-12-5,2016-12-14,11,archive,{'a'*40}"
         (bank / f"{kind}-benchmark.csv").write_text(core)
         for s in ("N", "W"):
             key = f"{kind},{s}-2017-12-5"
             files["independent"] += f"\n{key},{s},2017-12-14,{target},energy,15,12,11"
             files["predictions"] += f"\n{key},10"
+            files["incumbent"] += f"\n{key},2017-12-14,11,production_replay,{'b'*40}"
             files["outcomes"] += f"\n{key},10,{label},"
     for k, v in files.items():
         (study / f"{k}.csv").write_text(v)
     before = {k: 0 for k in BURDENS}
     before.update(feeds=4)
     card = dict(
-        shadow=before,
+        incumbent=before,
         candidate=dict(before, feeds=3),
         evidence="audit",
         maintenance="same",
@@ -73,7 +76,8 @@ def change(path: Path, old, new):
 def test_both_targets(trial, capsys):
     bank, study = trial
     gate.main([])
-    assert "price" in capsys.readouterr().out
+    policy = json.loads(capsys.readouterr().out)
+    assert policy["version"] == 2 and "incumbent" in policy["accuracy"]
     with pytest.raises(SystemExit):
         gate.main(["score"])
     with pytest.raises(ValueError, match="unregistered"):
@@ -91,6 +95,8 @@ def test_both_targets(trial, capsys):
     for x in first["results"].values():
         assert x["accuracy"] and not x["simplification"]
         assert x["proxy"]["n"] == 3
+        assert x["incumbent_sources"] == {"archive": 3, "production_replay": 2}
+        assert x["comparisons"]["incumbent"]["tracked"]["changed"] == 2
         assert x["comparisons"]["spot"]["tracked"]["changed"] == 2
     change(study / "outcomes.csv", ",10,", ",11,")
     with pytest.raises(ValueError, match="changed settlement"):
@@ -135,6 +141,17 @@ def test_incomplete_target_blocks_review(trial):
         ("issuers.json", "4", "false"),
         ("issuers.json", "4", '4,"Q":4'),
         ("operations.json", "audit", " "),
+        ("operations.json", "incumbent", "shadow"),
+        ("incumbent.csv", "price,T", "price,Q"),
+        ("incumbent.csv", "price,T", "price,D"),
+        ("incumbent.csv", "2016-12-14", "2015-12-14"),
+        ("incumbent.csv", "2016-12-14", "2016-12-15"),
+        ("incumbent.csv", "2017-12-14", "2017-12-13"),
+        ("incumbent.csv", ",11,", ",0,"),
+        ("incumbent.csv", ",11,", ",nan,"),
+        ("incumbent.csv", "archive", "proxy"),
+        ("incumbent.csv", "production_replay", "shadow"),
+        ("incumbent.csv", "a" * 40, "head"),
         ("predictions.csv", ",10", ",nan"),
         ("predictions.csv", ",10", ",0"),
         ("predictions.csv", "price,T", "price,D"),
@@ -211,3 +228,76 @@ def test_weighting_and_change_threshold():
     assert score["changed"] == 2 and score["changed_issuers"] == 2
     assert score["candidate"]["pooled"] > score["candidate"]["issuer"]
     assert score["reference"]["pooled"] < score["reference"]["issuer"]
+
+
+def test_only_incumbent_drives_review(trial):
+    _, study = trial
+    # Candidate loses to every research control, but beats the production forecast.
+    change(study / "predictions.csv", ",10", ",16")
+    change(study / "incumbent.csv", ",11,", ",18,")
+    gate.run("register", *trial)
+    result = gate.run("score", *trial)
+    assert result["eligible"]
+    for target in result["results"].values():
+        assert target["accuracy"]
+        for c in gate.CONTROLS:
+            assert not target["comparisons"][c]["all"]["accuracy"]
+    change(study / "incumbent.csv", ",18,", ",17,")
+    with pytest.raises(ValueError, match="changed submission"):
+        gate.run("check", *trial)
+
+
+def test_research_win_is_insufficient(trial):
+    _, study = trial
+    change(study / "predictions.csv", ",10", ",10.5")
+    change(study / "incumbent.csv", ",11,", ",10,")
+    gate.run("register", *trial)
+    result = gate.run("score", *trial)
+    assert not result["eligible"]
+    for target in result["results"].values():
+        assert not target["accuracy"]
+        assert all(target["comparisons"][c]["all"]["accuracy"] for c in gate.CONTROLS)
+
+
+@pytest.mark.parametrize(("ratio", "passes"), [("11.01", True), ("11.02", False)])
+def test_simplification_budget_applies_against_production(trial, ratio, passes):
+    _, study = trial
+    # A 1% relative increase over log(11/10) allows a level just above 11.01.
+    p = study / "predictions.csv"
+    change(p, ",10", "," + ratio)
+    (study / "rerun.csv").write_bytes(p.read_bytes())
+    gate.run("register", *trial)
+    result = gate.run("score", *trial)
+    assert result["eligible"] is passes
+    for target in result["results"].values():
+        assert target["simplification"] is passes
+        assert not target["accuracy"]
+
+
+def test_legacy_replay_requires_existing_receipt(trial):
+    bank, study = trial
+    change(study / "operations.json", "incumbent", "shadow")
+    (study / "incumbent.csv").unlink()
+    with pytest.raises(ValueError, match="missing incumbent"):
+        gate.run("register", *trial)
+    # Preserve the original format and the old veto by any control.
+    change(study / "predictions.csv", ",10", ",11")
+    files = ("design.md", "issuers.json", "independent.csv", "predictions.csv", "operations.json")
+    hashes = {f: gate._digest(study / f) for f in files}
+    receipt = dict(
+        version=1,
+        kinds=["pe", "price"],
+        issuers={"N": 4},
+        operations=dict(automated=True, no_increase=True, simpler=True, identical=False),
+        hashes=hashes,
+    )
+    path = bank / "ledger.json"
+    path.write_text(json.dumps({hashes["predictions.csv"]: dict(receipt=receipt)}))
+    result = gate.run("score", *trial)
+    assert not result["eligible"]
+    for target in result["results"].values():
+        assert "incumbent_sources" not in target
+        assert set(target["comparisons"]) == set(gate.CONTROLS)
+    saved = path.read_bytes()
+    assert gate.run("check", *trial) == result
+    assert saved == path.read_bytes()

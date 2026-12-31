@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "NVDA",
+        "observed": "2026-12-31",
+        "years": 5,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-12-09",
+        "reportedEps": 9.31,
+        "price": 136.67,
+        "bandPrice": 447.9514,
+        "unit": "USD/share",
+        "method": "partial",
+        "issuers": 74,
+        "closure": 0.8936170212765957,
+        "spot": 14.679914070891513,
+        "weekly": 48.1150805585392,
+        "defaultPe": 42.406717
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/NVDA.md#L286",
+        "locator": "NVDA terminal valuation, line 286",
+        "reason": "The historical multiple exceeds bull. On operating earnings, discount ten years at 10.5% with 8.66% growth and 95% conversion.",
+        "falsifier": "Reprice if durable conversion falls materially below 95% or growth stalls.",
+        "defaultPe": 42.406717,
+        "selectedPe": 20.0,
+        "effects": [
+            {
+                "driver": "First ten years of operating cash flow per terminal earnings",
+                "turns": -33.734714
+            },
+            {
+                "driver": "Perpetuity at 3% growth with 95% conversion",
+                "turns": 11.029957
+            },
+            {
+                "driver": "Round operating cash flow support to the thesis multiple",
+                "turns": 0.29804
+            }
+        ]
+    }
+}

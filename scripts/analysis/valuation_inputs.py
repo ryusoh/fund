@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from scripts.analysis import annual_plan, burn_in
+from scripts.analysis import annual_plan, burn_in, exit_pe_policy
 from scripts.utils import strict_json
 
 Row = dict[str, Any]
@@ -151,6 +152,7 @@ def compose(path: Path, previous: Row) -> Row:
             raise ValueError("Operating model outputs cannot be supplied as assumptions")
         burn_in.rebuild(result)
     annual_plan.project(result)
+    exit_pe_policy.project(result, path, datetime.now(timezone.utc).date(), previous)
     if previous.get('model', {}).get('preferences', {}).get('annualPlan') or (
         'annualPlan' in result['model']['preferences'] and previous.get('scenarios')
     ):

@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "GOOG",
+        "observed": "2026-12-31",
+        "years": 5,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-10-29",
+        "reportedEps": 19.15,
+        "price": 278.39,
+        "bandPrice": 454.7702,
+        "unit": "USD/share",
+        "method": "partial",
+        "issuers": 74,
+        "closure": 0.8936170212765957,
+        "spot": 14.53733681462141,
+        "weekly": 23.747791122715405,
+        "defaultPe": 22.539741
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/GOOG.md#L223",
+        "locator": "GOOG terminal valuation, line 223",
+        "reason": "The 9.25% WACC cash-flow model prices nonoperating assets separately and converts total equity back to a normalized multiple.",
+        "falsifier": "Recompute if operating WACC or the modeled asset distributions change.",
+        "defaultPe": 22.539741,
+        "selectedPe": 18.99249,
+        "effects": [
+            {
+                "driver": "Core and residual value, (194.56 + 151.49) / 23.40",
+                "turns": -7.751279
+            },
+            {
+                "driver": "Liquidity, stakes and Waymo net of Bets, (57.55 + 30.98 + 9.76) / 23.40",
+                "turns": 4.200427
+            },
+            {
+                "driver": "Reconcile rounded thesis cash and earnings to the full precision model",
+                "turns": 0.003601
+            }
+        ]
+    }
+}

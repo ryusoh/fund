@@ -270,9 +270,12 @@ gated for parity within `1e-4` on `expectedMultiple`, `expectedCagr`,
 - Use a discrete scenario set (typically Bull / Base / Bear with
   $\sum_i p_i = 1$). Include an explicit bear / left-tail state so tail metrics
   and Kelly feasibility bounds remain well-posed.
-- Anchor `exitPe` to the asset's historical multiple distribution or a
-  fundamentals-implied terminal multiple and document the anchor in scenario
-  notes.
+- For eligible base cases, freeze partial P/E reversion at underwriting
+  in `valuation/exit-pe/<SYM>.json`. Document departures with a sourced
+  numerical reconciliation. See the [calculation and evidence rules](operations/valuation-research.md#base-exit-pe-in-production).
+  Review bear and bull by preserving their prior percentage distances
+  around the new base. Review crossings without clipping the base. Verify
+  each scenario’s operating economics and reconcile final ordering.
 - Scenario returns are total return: reinvested dividends/distributions over
   horizon $T$ compound alongside terminal price appreciation.
 

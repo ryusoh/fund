@@ -19,7 +19,7 @@ from scripts.utils.market_sessions import session_on_or_before
 
 def binding(forecast: Row, current: Row, evidence: Row) -> Row:
     """Bind the score to both immutable vintages and the reviewed evidence."""
-    if any(
+    if any(forecast.get(k) != current.get(k) for k in ("baseExit", "exitRange")) or any(
         forecast[k] != current[k]
         for k in (
             "observed",
@@ -303,6 +303,7 @@ def _exit(
             reviewed=decision["reportedEquityPe"],
             blind=blind["requiresEvidence"]["case.base.exit"]["reportedEquityPe"],
             history=decision["historicalMedian"],
+            baseExit=current.get("baseExit", {}).get("defaultPe"),
         )
 
 

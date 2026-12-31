@@ -362,6 +362,23 @@ fundamental overrides, guidance and calibrated `growthComparison` ranges
 in shadow. Preserve independent bull and bear plans and the private
 archive for first-filing scoring.
 
+Run `venv/bin/python -m scripts.analysis.exit_pe_policy` and inspect the
+prepared `baseExit`. Freeze that reference for each eligible decision in
+`valuation/exit-pe/<SYM>.json` after the independent proposal. Use partial
+reversion by default. Match the authored base check total. Explain every
+departure with dated evidence, a falsifier and signed P/E effects that
+reconcile the full difference in both the file and the `baseExit` review.
+After blind registration, start with `exitRange.recentered` for comparable
+multiples. Preserve the prior bear/base and bull/base ratios. Show prior,
+recentered and selected exits, the raw base and gaps. Check each earnings
+basis and cash treatment. Keep `exitRange.shadow` out of valuation.
+Review any `exitRange.crossing` without clipping the base. If accepting it,
+supply `rangeCrossing` evidence with the exact `crossing` object, a dated
+source, locator, reason and falsifier. A signed base override covers the
+crossing otherwise. Reconcile final ordering before sync. Follow the
+base exit P/E section of
+`docs/operations/valuation-research.md` for units and fallback rules.
+
 **Required exit P/E table in every final answer, including gap and offline
 reviews.** After freezing, run the targeted verifier below. Repeat after sync
 on the selected model. Read `tickers[0].exitPeAudit` even on PASS. Show:

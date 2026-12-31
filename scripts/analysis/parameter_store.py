@@ -8,10 +8,12 @@ import json
 import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from scripts.analysis import exit_pe_policy
 from scripts.analysis.parameter_schema import digest, snapshot
 from scripts.analysis.valuation_consensus import Row
 from scripts.utils import strict_json
@@ -120,6 +122,16 @@ def commit(
             "preferences", {}
         ):
             raise ValueError("Update operating inputs to change projected parameters")
+        if config.parent.name == "assumptions" and "model" in proposed:
+            output = config.parents[2] / "data" / "analysis" / config.name
+            published = strict_json.loads(output.read_text()) if output.is_file() else {}
+            context = {k: published[k] for k in ("market", "refresh") if k in published}
+            exit_pe_policy.project(
+                deepcopy(proposed) | context,
+                output,
+                datetime.now(timezone.utc).date(),
+                previous | context,
+            )
         before = [raw]
         after = [json.dumps(proposed, allow_nan=False, ensure_ascii=False, indent=4) + "\n"]
         if stamped is not None:
