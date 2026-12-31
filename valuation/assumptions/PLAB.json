@@ -45,7 +45,27 @@
             "overrides": {
                 "eps": 1.75,
                 "epsAsOf": "2026-12-28",
-                "epsBasis": "operatingExInterest"
+                "epsBasis": "operatingExInterest",
+                "epsBridge": [
+                    {
+                        "delta": 0.00305063,
+                        "source": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm",
+                        "basis": "FY2026 diluted EPS rounding. Use attributable income of $122.703M divided by 58.624M diluted shares before adjustments.",
+                        "available": "2026-12-17"
+                    },
+                    {
+                        "delta": -0.01640968,
+                        "source": "https://github.com/ryusoh/fund/blob/66e173e44127607cc267cc6781546ddec1171a41/docs/thesis/PLAB.md",
+                        "basis": "Apply the existing 21% tax and 31% noncontrolling share assumptions to $223.337M of pretax income in place of reported tax and noncontrolling income.",
+                        "available": "2026-12-28"
+                    },
+                    {
+                        "delta": -0.32846961,
+                        "source": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm",
+                        "basis": "Exclude all $35.326M of net other income, including FX and interest, at the same 79% after-tax and 69% parent shares. Keep operating expenses and dilution.",
+                        "available": "2026-12-28"
+                    }
+                ]
             }
         }
     },
