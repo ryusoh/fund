@@ -297,3 +297,41 @@ def test_photronics_operating_bridge_excludes_nonoperating_income_once():
     entries.append(entries[-1])
     with pytest.raises(ValueError, match="mismatch"):
         model.bridge(cfg, day)
+
+
+def test_fy26_broadcom_and_trailing_marvell_eps_reconcile_once():
+    day = datetime(2026, 12, 31, tzinfo=timezone.utc).date()
+    cases = [
+        (
+            9.31,
+            10.33,
+            (54.742 + 7.948 - 2.656) * 0.84 / 4.883,
+            "FY26 10-K and December 25 model tax",
+            [0.00107925, 1.89965185, 1.08375998, -1.96711857],
+        ),
+        (
+            3.07 - 2.61 + 1.14,
+            3.65,
+            2.84 - 2.05 + 2.86,
+            "FY26 and Q3 FY27 earnings releases",
+            [-1.60, 3.65],
+        ),
+    ]
+    for reported, target, expected, source, deltas in cases:
+        entries = [
+            dict(delta=d, basis="diluted EPS", source=source, available="2026-12-25")
+            for d in deltas
+        ]
+        overrides = dict(eps=target, epsBridge=entries)
+        cfg = dict(
+            market=dict(eps=round(reported, 2)), model=dict(preferences=dict(overrides=overrides))
+        )
+        result = model.bridge(cfg, day)
+        assert result["status"] == "reconciled"
+        assert result["base"] == pytest.approx(expected, abs=0.005)
+        assert reported + math.fsum(r["delta"] for r in result["entries"]) == pytest.approx(
+            expected, abs=1e-7
+        )
+        cfg["market"]["eps"] += 0.01
+        with pytest.raises(ValueError, match="mismatch"):
+            model.bridge(cfg, day)
