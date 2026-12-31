@@ -1301,6 +1301,25 @@ venv/bin/python -m scripts.diagnostics.probability_shadow
 venv/bin/python -m scripts.diagnostics.probability_shadow --replay
 ```
 
+The monthly command also freezes a separate price-only control pair in
+`.agents/state/probability_shadow/fixed-price-v1/` and prints it under
+`priceBenchmarks`. Read that directory's `latest.json` for the comparison.
+Both controls use all eligible stocks as price donors, with VT alone.
+They share the same centered quarterly log price draws and issuer volatility
+scaling. The annual rates `price065` (6.5%) and `price12` (12%) set mean
+terminal wealth to the annual gross factor raised to the horizon in years.
+These are total-return assumptions with no extra dividend or cash component.
+They leave the ticker's scenario probabilities, benchmark and target intact.
+
+The control ledger uses the same monthly cutoff and exact adjusted USD
+settlement rules. The two ledgers register independently. An existing paired
+plan stays frozen if the control starts later in the month. Do not assume
+their entry dates or publications match. Compare the two controls on common
+observations using CRPS, loss Brier, observed versus predicted losses,
+central 80% coverage and interval score (width plus ten times the distance
+outside the interval). Inspect `meanWealthRatio` for Monte Carlo drift.
+The Git replay below continues to reconstruct the original scenario study.
+
 Read `latest.json` for prospective results and `replay.json` for reconstructions.
 The [runner](../../scripts/diagnostics/probability_shadow.py) matches each
 config and history to the published manifest. It records exclusions,

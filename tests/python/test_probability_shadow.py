@@ -316,8 +316,84 @@ def test_holiday_shared_entry_counts_first_forecast_per_issuer():
 @pytest.mark.parametrize("args", [[], ["--replay"]])
 def test_private_cli(args, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(shadow, "STATE", tmp_path)
-    monkeypatch.setattr(shadow, "run", lambda *args: {"researchOnly": True})
+    monkeypatch.setattr(shadow, "run", lambda *args, **kwargs: {"researchOnly": True})
     monkeypatch.setattr(shadow, "replay", lambda today: {"researchOnly": True})
     monkeypatch.setattr(sys, "argv", ["shadow", *args])
     shadow.main()
-    assert json.loads(capsys.readouterr().out) == {"researchOnly": True}
+    result = json.loads(capsys.readouterr().out)
+    assert result["researchOnly"]
+    assert ("priceBenchmarks" in result) == (not args)
+
+
+def test_price_controls_change_only_mean_wealth():
+    panel = {s: model.prepare(s, config(s), history(s), {}, NOW) for s in ("ABC", "DEF", "VT")}
+    panel["DEF"]["source"] = "price only"
+    panel["DEF"]["family"] = "other"
+    result = model.price_forecast("ABC", panel)
+    assert result["peers"] == ["DEF"] and result["ownWeight"] == pytest.approx(2 / 3)
+    assert model.price_forecast("VT", panel)["peers"] == []
+    assert result["months"] == 54
+    assert result["meanWealthRatio"] == pytest.approx(1, abs=0.025)
+    a, b = result["benchmarks"].values()
+    assert a["annualRate"] == 0.065 and b["annualRate"] == 0.12
+    for case in (a, b):
+        assert case["expectedWealth"] == pytest.approx((1 + case["annualRate"]) ** 4.5)
+    for field in ("q10", "median", "q90"):
+        assert (1 + b[field]) / (1 + a[field]) == pytest.approx(1.12 / 1.065)
+    assert b["pLoss"] <= a["pLoss"]
+    for row in panel.values():
+        row.update(
+            states=[-0.5, 0.5, 2.0],
+            cashShare=0.8,
+            dividend=0.12,
+            agent=[0, 0, 1],
+            earnings=row["moves"] * 5,
+        )
+    assert model.price_forecast("ABC", panel) == result
+
+
+def test_common_price_paths_and_frozen_settlement(tmp_path, monkeypatch):
+    folder = tmp_path / "data/analysis"
+    publish(folder, config(), history())
+    state = tmp_path / "shadow" / model.PRICE_VERSION
+
+    def forbidden(*args):
+        pytest.fail("Unexpected quote request")
+
+    def execute(day, provider=forbidden):
+        return shadow.run(folder, state, lambda: day, provider, price_only=True)
+
+    report = execute(NOW)
+    item = report["plans"][0]["rows"]["ABC"]
+    assert item["status"] == "pending" and "priceFactors" not in item
+    path = state / "plans/2026-06.json"
+    snapshot = path.read_bytes()
+    frozen = shadow._read(path)["snapshot"]
+    assert frozen["version"] == model.PRICE_VERSION
+    draws = np.array(frozen["rows"]["ABC"]["priceFactors"])
+    q = np.random.default_rng(model.SEED).integers(8, size=(18, model.PATHS))
+    changes = np.diff(np.log([b["c"] for b in history()["daily"]["bars"]]))
+    expected = np.sort(np.prod(np.exp(changes[q]) / np.exp(changes).mean(), axis=0) ** (1 / 4.5))
+    assert np.allclose(draws, expected)
+    with pytest.raises(ValueError, match="registration"):
+        shadow.run(folder, state, lambda: NOW, forbidden)
+    monkeypatch.setattr(model, "PRICE_RATES", {"different": 0.8})
+    future = NOW.replace(year=2032)
+    publish(folder, dict(config(), refresh={"eventHold": True}), history())
+    assert execute(future, lambda *_: {})["summary"]["54"]["gaps"] == 1
+    settled = execute(future, lambda s, a, b: {a: 100, b: 0})
+    assert settled == execute(future)
+    assert snapshot == path.read_bytes()
+    scores = settled["summary"]["54"]["disjointMean"]
+    assert set(scores) == {"price065", "price12"}
+    for k, rate in (("price065", 0.065), ("price12", 0.12)):
+        xs = draws * (1 + rate) - 1
+        loss = float(np.mean(xs < 0))
+        assert scores[k]["lossBrier"] == pytest.approx((1 - loss) ** 2)
+        assert scores[k]["loss"] == 1 and scores[k]["coverage"] == 0
+        # At a total loss, empirical CRPS equals the mean minimum of two gross draws.
+        weights = 2 * (len(xs) - np.arange(len(xs))) - 1
+        assert scores[k]["crps"] == pytest.approx(float((weights @ (xs + 1)) / len(xs) ** 2))
+        assert scores[k]["intervalScore"] == pytest.approx(
+            xs[9000] - xs[1000] + 10 * (1 + xs[1000])
+        )

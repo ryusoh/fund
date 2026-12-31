@@ -25,6 +25,8 @@ PATHS = 10_000
 SEED = 20261231
 PRIOR = 4
 VERSION = "paired-quarters-v1"
+PRICE_VERSION = "fixed-price-v1"
+PRICE_RATES = {"price065": 0.065, "price12": 0.12}
 
 
 def dates(day: date) -> list[date]:
@@ -237,6 +239,67 @@ def forecast(symbol: str, panel: Row, *, proxy: bool = False) -> Row:
     )
 
 
+def price_forecast(symbol: str, panel: Row) -> Row:
+    """Hold the price shocks fixed and change only annualized expected terminal wealth."""
+    row = panel[symbol]
+    months = row["months"]
+    peers = sorted(k for k in panel if k not in (symbol, "VT")) if symbol != "VT" else []
+    names = [symbol, *peers]
+    prices = {}
+    for name in names:
+        moves = panel[name]["moves"]
+        prices[name] = dict(moves=moves, earnings=moves, revaluation=np.zeros_like(moves))
+    quarters = np.random.default_rng(SEED).integers(QUARTERS, size=(months // 3, PATHS)).T
+    factors, own = _shocks(prices, names, quarters)
+    unit = np.sort(factors ** (12 / months))
+    return dict(
+        months=months,
+        configDigest=row["configDigest"],
+        quoteAt=row["quoteAt"],
+        peers=peers,
+        ownWeight=own,
+        priceFactors=unit.tolist(),
+        meanWealthRatio=float(factors.mean()),
+        benchmarks={
+            key: dict(
+                annualRate=rate,
+                expectedWealth=(1 + rate) ** (months / 12),
+                q10=float(unit[PATHS // 10] * (1 + rate) - 1),
+                median=float(unit[PATHS // 2] * (1 + rate) - 1),
+                q90=float(unit[9 * PATHS // 10] * (1 + rate) - 1),
+                pLoss=float(np.mean(unit * (1 + rate) < 1)),
+            )
+            for key, rate in PRICE_RATES.items()
+        },
+    )
+
+
+def _continuous(xs: np.ndarray, p_loss: float, realized: float) -> Row:
+    """Empirical CRPS in linear time for sorted samples."""
+    spread = np.sum((2 * np.arange(xs.size) + 1 - xs.size) * xs) / xs.size**2
+    return dict(
+        crps=float(np.mean(abs(xs - realized)) - spread),
+        lossBrier=(p_loss - (realized < 0)) ** 2,
+    )
+
+
+def price_score(row: Row, realized: float) -> Row:
+    """Use the frozen rates and common annualized factors for both scores."""
+    unit = np.asarray(row["priceFactors"])
+    scores = {}
+    for key, case in row["benchmarks"].items():
+        xs = unit * (1 + case["annualRate"]) - 1
+        lo, hi = case["q10"], case["q90"]
+        scores[key] = dict(
+            **_continuous(xs, case["pLoss"], realized),
+            pLoss=case["pLoss"],
+            loss=int(realized < 0),
+            coverage=int(lo <= realized <= hi),
+            intervalScore=hi - lo + 10 * max(0, lo - realized, realized - hi),
+        )
+    return dict(realized=realized, scores=scores)
+
+
 def score(row: Row, realized: float) -> Row:
     """Compare mass alone on identical supports, and the full simulated CDF separately."""
     lo, hi = row["boundaries"]
@@ -250,14 +313,9 @@ def score(row: Row, realized: float) -> Row:
             lossBrier=(loss - (realized < 0)) ** 2,
         )
     xs = np.asarray(row["returns"])
-    # Sorted empirical CRPS evaluates the pairwise absolute-distance term in linear time.
-    spread = np.sum((2 * np.arange(xs.size) + 1 - xs.size) * xs) / xs.size**2
     return dict(
         outcome=CASES[actual],
         realized=realized,
         scores=results,
-        continuous=dict(
-            crps=float(np.mean(abs(xs - realized)) - spread),
-            lossBrier=(row["distribution"]["pLoss"] - (realized < 0)) ** 2,
-        ),
+        continuous=_continuous(xs, row["distribution"]["pLoss"], realized),
     )
