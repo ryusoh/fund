@@ -19558,9 +19558,17 @@
   },
   {
     "date": "2026-12-30",
-    "forward_yield": 0.5276,
+    "forward_yield": 0.5314,
     "ttm_income": 7205.36,
-    "market_value": 1473270.82,
+    "market_value": 1462929.66,
+    "daily_dividend": 0.0,
+    "daily_dividends_by_ticker": {}
+  },
+  {
+    "date": "2026-12-31",
+    "forward_yield": 0.5363,
+    "ttm_income": 7205.36,
+    "market_value": 1460360.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
   }

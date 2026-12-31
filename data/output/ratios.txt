@@ -4,16 +4,16 @@
 +--------+--------+---------+---------+------+---------+------------+
 | Series | Sharpe | Sortino | PSR(>0) | Beta |   Alpha | Info Ratio |
 +========+========+=========+=========+======+=========+============+
-| ^LZ    |  0.883 |   1.294 |   98.8% | 1.07 |  +4.74% |      0.513 |
-| ^DJI   |  0.555 |   0.796 |   92.1% | 0.80 |  -2.20% |     -0.676 |
-| ^GSPC  |  0.697 |   0.995 |   96.2% | 0.99 |  -1.25% |     -1.463 |
-| ^HSI   | -0.139 |  -0.202 |   36.8% | 0.16 |  -5.37% |     -0.618 |
-| ^IXIC  |  0.594 |   0.846 |   93.5% | 1.27 |  -3.15% |      0.044 |
-| ^N225  |  0.549 |   0.779 |   90.5% | 0.19 | +10.28% |      0.035 |
-| ^SSEC  |  0.030 |   0.043 |   52.9% | 0.10 |  -0.90% |     -0.592 |
+| ^LZ    |  0.876 |   1.283 |   98.7% | 1.07 |  +4.74% |      0.513 |
+| ^DJI   |  0.545 |   0.782 |   91.8% | 0.80 |  -2.23% |     -0.676 |
+| ^GSPC  |  0.688 |   0.982 |   96.0% | 0.99 |  -1.26% |     -1.471 |
+| ^HSI   | -0.132 |  -0.192 |   37.4% | 0.16 |  -5.16% |     -0.606 |
+| ^IXIC  |  0.587 |   0.836 |   93.3% | 1.27 |  -3.13% |      0.042 |
+| ^N225  |  0.552 |   0.784 |   90.6% | 0.19 | +10.39% |      0.044 |
+| ^SSEC  |  0.036 |   0.052 |   53.5% | 0.10 |  -0.78% |     -0.580 |
 +--------+--------+---------+---------+------+---------+------------+
 
-  Note: US equity sessions, historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg 3.02%, latest 4.30%), SPY benchmark.
+  Note: US equity sessions, historical ^IRX risk-free rate, prior 7 days or 4% fallback (avg 3.02%, latest 4.31%), SPY benchmark.
   Historical returns estimate equity performance with gross distributions,
   inferred funding and incomplete fees. Verify archive units before attribution.
   Beta, alpha and information ratio use paired closes against SPY.
@@ -25,10 +25,10 @@
   - Beta & Alpha: CAPM slope and annualized excess alpha vs. SPY
   - Info Ratio: Annualized active return vs. SPY / Tracking Error
 
-CAPM on 1636 matched returns from 2020-06-26 through 2026-12-30.
+CAPM on 1637 matched returns from 2020-06-26 through 2026-12-31.
 Annual portfolio alpha with approximate 95% Newey-West intervals (21 lags).
-SPY (adjusted ETF)   +4.74% [-2.89%, +12.36%]
-IVV (adjusted ETF)   +4.55% [-3.06%, +12.16%]
-VOO (adjusted ETF)   +4.50% [-3.11%, +12.12%]
-^GSPC (price index)  +6.11% [-1.53%, +13.74%]
+SPY (adjusted ETF)   +4.74% [-2.88%, +12.36%]
+IVV (adjusted ETF)   +4.56% [-3.05%, +12.17%]
+VOO (adjusted ETF)   +4.51% [-3.09%, +12.12%]
+^GSPC (price index)  +6.12% [-1.51%, +13.75%]
 All four intervals include zero.

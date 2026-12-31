@@ -1,22 +1,22 @@
 {
     "VT": {
         "shares": "2601.000",
-        "average_price": "95.650000"
+        "average_price": "95.650000000000"
     },
     "ANET": {
-        "shares": "2000.3604",
-        "average_price": "57.230000"
+        "shares": "1956.0234",
+        "average_price": "57.230000000000"
     },
     "GOOG": {
         "shares": "943.303",
-        "average_price": "197.850000"
+        "average_price": "197.850000000000"
     },
     "PDD": {
         "shares": "3000.4802",
-        "average_price": "105.870000"
+        "average_price": "105.870000000000"
     },
     "NVDA": {
-        "shares": "720.7313",
-        "average_price": "125.063322"
+        "shares": "797.2853",
+        "average_price": "126.171061459905"
     }
 }
