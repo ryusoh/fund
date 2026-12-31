@@ -74,7 +74,7 @@
         "checked": "2026-12-31",
         "blocker": "FORECAST_ORIGIN",
         "next": "2027-01-01",
-        "fingerprint": "24756d10724cde3785369d01629926755ea0b791d3617e54cd246cabccbc0754"
+        "fingerprint": "12b87a48c61eedf34568c31ed160ccc0653fce11179768ea258edf4319a5d88a"
     },
     "INPUT_REVIEW:MRVL": {
         "status": "WAITING_FOR_EVIDENCE",
@@ -102,7 +102,7 @@
         "checked": "2026-12-31",
         "blocker": "FORECAST_ORIGIN",
         "next": "2027-01-01",
-        "fingerprint": "87455a77899f282b9ff90a8c4e3456075b3b15acf539e03daf1e613b0d203a90"
+        "fingerprint": "cef961f774feb4cb4b838b8ef6911ebc9c344b4bd80fc5a117ab5e28b89a4fec"
     },
     "INPUT_REVIEW:TSM": {
         "status": "WAITING_FOR_EVIDENCE",
@@ -252,11 +252,11 @@
         "fingerprint": "8162b6e26a91d8d02a728a8fe0174748157b241770cb3614ff8272458ee36946"
     },
     "RESEARCH:MRVL": {
-        "status": "PR_OPEN",
+        "status": "WAITING_FOR_EVIDENCE",
         "checked": "2026-12-31",
         "blocker": "UNDERWRITING",
         "next": "2027-01-01",
-        "fingerprint": "bdc8bc84a8474bbba41075fb72124263e8356d32c431d55f0b689e4568b0bfc1"
+        "fingerprint": "6fced3227a47cd78c80a830043d8d258cf21961aa7c27a28d74a08d7967fe139"
     },
     "RESEARCH:PLAB": {
         "status": "WAITING_FOR_EVIDENCE",
