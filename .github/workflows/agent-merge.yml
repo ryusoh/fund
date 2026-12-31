@@ -102,9 +102,17 @@ jobs:
                   ref: refs/heads/main
                   persist-credentials: false
             - name: Recheck main, enrollment, review, checks and tested head
+              id: merge
               env:
                   GH_TOKEN: ${{ github.token }}
                   TESTED_BASE: ${{ needs.select.outputs.base }}
                   TESTED_HEAD: ${{ needs.select.outputs.head }}
                   TESTED_NUMBER: ${{ needs.select.outputs.number }}
               run: python3 -m scripts.agents.merge_sweep
+
+            # Token-authored pushes do not start the ordinary analysis push workflow.
+            - name: Request analysis sync for merged inputs
+              if: steps.merge.outputs.sync_analysis == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=analysis-inputs-merged

@@ -3,9 +3,41 @@
 import json
 import os
 import subprocess
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from scripts.agents import auto_merge
+
+# Keep the exact paths and recursive directory filters in analysis-sync.yml in sync.
+ANALYSIS_PATHS = (
+    'data/analysis/**',
+    'valuation/assumptions/**',
+    'valuation/evidence/**',
+    'valuation/exit-pe/**',
+    'valuation/events/**',
+    'valuation/replay_policy.json',
+    'valuation/lessons.jsonl',
+    'valuation/monitor_reviews.json',
+    'data/checkpoints/fetched_eps_cache.json',
+    'data/holdings_details.json',
+    'data/fund_data.json',
+    'data/fund_sector_allocations.json',
+    'data/ticker_metadata.json',
+    'data/historical_prices.json',
+    'data/fx_data.json',
+    'data/output/performance_series.json',
+    'scripts/analysis/**',
+    '.github/workflows/analysis-sync.yml',
+)
+
+
+def request_sync(repo: str, number: int) -> None:
+    # Selection and the final recheck both limit the diff to 100 files.
+    files = auto_merge.gh("api", f"repos/{repo}/pulls/{number}/files?per_page=100")
+    names = {name for f in files for name in (f["filename"], f.get("previous_filename")) if name}
+    if any(fnmatchcase(name, pattern) for name in names for pattern in ANALYSIS_PATHS):
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+            print("sync_analysis=true", file=output)
 
 
 def main_ready(repo: str, base: str) -> bool:
@@ -55,9 +87,9 @@ def main() -> None:
         return
     if os.environ.get("TESTED_BASE"):
         if os.environ["TESTED_BASE"] == base:
-            auto_merge.attempt(
-                repo, int(os.environ["TESTED_NUMBER"]), base, os.environ["TESTED_HEAD"]
-            )
+            number = int(os.environ["TESTED_NUMBER"])
+            if auto_merge.attempt(repo, number, base, os.environ["TESTED_HEAD"]):
+                request_sync(repo, number)
     else:
         select(repo, base)
 

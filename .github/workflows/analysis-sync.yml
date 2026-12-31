@@ -2,6 +2,8 @@ name: Sync Analysis Configs
 
 on:
     workflow_dispatch:
+    repository_dispatch:
+        types: [analysis-inputs-merged]
     push:
         branches: [main]
         paths:
@@ -12,6 +14,7 @@ on:
             - 'valuation/events/**'
             - 'valuation/replay_policy.json'
             - 'valuation/lessons.jsonl'
+            - 'valuation/monitor_reviews.json'
             - 'data/checkpoints/fetched_eps_cache.json'
             - 'data/holdings_details.json'
             - 'data/fund_data.json'
