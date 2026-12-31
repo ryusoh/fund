@@ -50,6 +50,7 @@ def capture(symbol: str) -> Row:
             symbol=symbol,
             asOf=datetime.now(timezone.utc).isoformat(),
             module=MODULE,
+            quarter=_period(trend, table, "0q"),
             fy0=_period(trend, table, "0y"),
             fy1=_period(trend, table, "+1y"),
         )
@@ -115,7 +116,17 @@ def _matches(label: date, end: date, base: date, horizon: int, rule: str) -> boo
 def verify(
     feed: Row, symbol: str, base: Row, ends: list[str], horizon: int, today: date, rule: str
 ) -> str | None:
-    """Check the prior reported diluted per-share amount and the forward-year chain."""
+    """Only still-open fiscal years may become forward benchmarks."""
+    issue = chain_issue(feed, symbol, base, ends, horizon, rule)
+    if not issue and date.fromisoformat(ends[0]) <= today:
+        return "unmatched forward GAAP fiscal end"
+    return issue
+
+
+def chain_issue(
+    feed: Row, symbol: str, base: Row, ends: list[str], horizon: int, rule: str
+) -> str | None:
+    """Check the annual series against the filing, independent of forecast eligibility."""
     if "gap" in feed:
         return str(feed["gap"])
     if feed.get("symbol") != symbol or feed.get("module") != MODULE:
@@ -141,7 +152,6 @@ def verify(
             end = date.fromisoformat(ends[i])
             if (
                 not _matches(label, end, origin, i + 1, rule)
-                or end <= today
                 or not 350 <= (end - previous).days <= 380
             ):
                 return "unmatched forward GAAP fiscal end"
@@ -159,3 +169,21 @@ def verify(
     except (ValueError, TypeError, KeyError, AttributeError, IndexError):
         return "incomplete GAAP evidence"
     return None
+
+
+def calendar(filings: list[Row]) -> list[str]:
+    """Project the private monitor calendar only from recurring filed ends."""
+    dates = [date.fromisoformat(r["end"]) for r in filings[-4:]]
+    last = dates[-1]
+    rule = calendar_rule(filings)
+    if rule != "exact":
+        anchor = last - timedelta(days=last.day) if last.day <= 3 else last
+        return [
+            str(_weekly(_month_end(anchor.year + i, anchor.month), last.weekday(), rule))
+            for i in range(1, 6)
+        ]
+    if len(dates) < 2 or any(
+        d != _month_end(last.year - i, last.month) for i, d in enumerate(reversed(dates))
+    ):
+        raise ValueError("unconfirmed recurring fiscal calendar")
+    return [str(_month_end(last.year + i, last.month)) for i in range(1, 6)]

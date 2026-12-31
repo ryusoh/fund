@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from scripts.analysis import eps_gaap, eps_shadow, parameter_scores
+from scripts.analysis import eps_coverage, eps_gaap, eps_shadow, parameter_scores
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import valuation_international as international
@@ -559,11 +559,45 @@ async def _failure(symbol: str, error: Exception, today: date, waiting: set[str]
     return result
 
 
+async def _coverage(
+    root: Path, symbol: str, issuer: Row, facts: Row, today: date
+) -> tuple[Row, Row]:
+    rows = issuer.get("statements", [])
+    if today != datetime.now(timezone.utc).date() or (
+        issuer["status"] == "stale" and symbol not in sec.ADS_RATIOS
+    ):
+        gap = {"gap": "no current GAAP observation"}
+        return gap, gap
+    if symbol in sec.ADS_RATIOS:
+        feed = await asyncio.to_thread(eps_gaap.capture, symbol)
+        report = eps_coverage.ads_check(symbol, feed, facts, today)
+        return dict(feed, gap=report["gap"]), report
+    if not rows:
+        gap = {"gap": "no diluted GAAP filing"}
+        if facts.get("cik"):
+            return dict(gap, candidate=await asyncio.to_thread(eps_gaap.capture, symbol)), gap
+        return gap, gap
+    feed = await asyncio.to_thread(eps_gaap.capture, symbol)
+    if extra := eps_coverage.alternative(root, symbol):
+        feed = dict(feed, alternative=extra)
+    try:
+        config = json.loads((root / "data/analysis" / f"{symbol}.json").read_text())
+        report = await eps_coverage.monitor(symbol, feed, rows, facts, today, config)
+    except ValueError as exc:
+        report = {"gap": str(exc)}
+    except Exception as error:
+        report = {"gap": f"EPS monitor unavailable ({type(error).__name__})"}
+    return feed, report
+
+
 async def collect(root: Path, today: date) -> Row:
     if not os.environ.get(sec.SEC_USER_AGENT_ENV, "").strip():
         raise ValueError("SEC_USER_AGENT required")
     tickers = json.loads((root / "data/analysis/index.json").read_text())["tickers"]
     results = {}
+    gaap: Row = {}
+    coverage: Row = {}
+    tracked = {item["symbol"] for item in tickers}
     symbols, digest = _universe(root, today, [item["symbol"] for item in tickers])
     waiting = forward.outstanding(root / ".agents/state/valuation_forward")
     foreign: Row = {}
@@ -585,23 +619,23 @@ async def collect(root: Path, today: date) -> Row:
             results[symbol] = await _failure(symbol, error, today, waiting)
             continue
         results[symbol] = research(symbol, facts, today)
+        if symbol in tracked:
+            gaap[symbol], coverage[symbol] = await _coverage(
+                root, symbol, results[symbol], facts, today
+            )
         rows = international.statements(facts, today)
         if rows:
             foreign[symbol] = international.replay(rows)
     primary = {k: v for k, v in results.items() if k not in followup}
-    # Private observations for the tracked universe only. Never backdate a live quote.
-    gaap = {}
-    for item in tickers:
-        symbol = item["symbol"]
-        if symbol in sec.EDGAR_SKIP_TICKERS:
-            gaap[symbol] = {"gap": "not an operating company"}
-        elif not results.get(symbol, {}).get("statements"):
-            gaap[symbol] = {"gap": "no diluted GAAP filing"}
-        elif today != datetime.now(timezone.utc).date() or results[symbol]["status"] == "stale":
-            gaap[symbol] = {"gap": "no current GAAP observation"}
-        else:
-            gaap[symbol] = await asyncio.to_thread(eps_gaap.capture, symbol)
+    for symbol in sorted(tracked - gaap.keys()):
+        reason = (
+            "not an operating company"
+            if symbol in sec.EDGAR_SKIP_TICKERS
+            else "no diluted GAAP filing"
+        )
+        gaap[symbol] = coverage[symbol] = {"gap": reason}
     return {
+        "epsCoverage": coverage,
         "gaapConsensus": gaap,
         "asOf": today.isoformat(),
         **failures,
