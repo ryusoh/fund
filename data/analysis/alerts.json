@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T09:43:48.451347+00:00",
+  "generatedAt": "2026-12-31T09:57:36.077307+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "31eb655a4c3341f73a754c252832176bea6f4018a335438e0d059e9ff2317b9a",
-  "dependencyDigest": "d24ebde500962ac0ff5070400792de79f74a3afd366d7a3f8c359921bf622d96",
+  "valuationDigest": "55a333c5ec00b472ac4d98c669e1a4460ff140efccff214626621ad837d4e4db",
+  "dependencyDigest": "2544e3572e5c0c68292bd8d087df5dce988bfb214e173352404c74034eb32206",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -29,22 +29,6 @@
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
       "detail": "bear NAV hit 13.2893% (25.00% x -53.1573%) > 12.0000% by 128.93 bp; at current weight 17.8247%, bear NAV hit 9.4751%"
-    },
-    {
-      "id": "FILING:GOOG:2026-12-29:8-K",
-      "severity": "WARN",
-      "category": "event",
-      "ticker": "GOOG",
-      "title": "GOOG unreviewed 8-K (2026-12-29)",
-      "detail": "8-K filed 2026-12-29: https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm"
-    },
-    {
-      "id": "FILING:PLAB:2026-12-28:8-K",
-      "severity": "WARN",
-      "category": "event",
-      "ticker": "PLAB",
-      "title": "PLAB unreviewed 8-K (2026-12-28)",
-      "detail": "8-K filed 2026-12-28: https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -92,7 +76,7 @@
       "category": "valuation",
       "ticker": "GOOG",
       "title": "GOOG valuation input review",
-      "detail": "review new corporate filing · forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:MRVL",
@@ -124,7 +108,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:TSM",

@@ -1,20 +1,6 @@
 {
-  "generatedAt": "2026-12-31T09:38:06.143034+00:00",
+  "generatedAt": "2026-12-31T09:51:54.043224+00:00",
   "flags": [
-    {
-      "ticker": "GOOG",
-      "kind": "filing",
-      "form": "8-K",
-      "date": "2026-12-29",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm"
-    },
-    {
-      "ticker": "PLAB",
-      "kind": "filing",
-      "form": "8-K",
-      "date": "2026-12-28",
-      "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm"
-    },
     {
       "ticker": "TSM",
       "kind": "earnings_upcoming",
