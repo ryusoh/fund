@@ -6,6 +6,8 @@ import logging
 import sys
 from pathlib import Path
 
+ACTIONS = ["buy", "sell", "list", "pending", "apply"]
+
 
 def _run(args: argparse.Namespace) -> None:
     cmd_args = ["manage_holdings.py"]
@@ -19,14 +21,17 @@ def _run(args: argparse.Namespace) -> None:
         if not all([args.ticker, args.shares, args.price]):
             raise SystemExit(f"{args.action} requires ticker, shares, and price")
         cmd_args.extend([args.ticker, args.shares, args.price])
-        for flag in ("decision_id", "fee"):
-            value = getattr(args, flag, None)
-            if value is not None:
-                cmd_args.extend(["--" + flag.replace("_", "-"), value])
         if getattr(args, "extend_ledger", False):
             cmd_args.append("--extend-ledger")
         if args.action == "buy" and getattr(args, "init", False):
             cmd_args.append("--init")
+    elif any(isinstance(getattr(args, name, None), str) for name in ("ticker", "shares", "price")):
+        raise SystemExit(f"{args.action} takes no trade arguments")
+
+    for flag in ("decision_id", "fee", "cashflow_type", "date", "allocations"):
+        value = getattr(args, flag, None)
+        if isinstance(value, str):
+            cmd_args.extend(["--" + flag.replace("_", "-"), value])
 
     original_argv = sys.argv
     sys.argv = cmd_args
@@ -42,7 +47,9 @@ def _run(args: argparse.Namespace) -> None:
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "holdings",
-        help="Manage portfolio holdings (buy, sell, list)",
+        help="Record fills, preview holdings and apply logged trades",
+        description="Buy and sell queue fills. List includes pending trades. "
+        "Commit trades/pending.csv for the nightly refresh or 'apply' locally after the close.",
     )
     parser.add_argument(
         "--file",
@@ -54,7 +61,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     parser.add_argument(
         "action",
-        choices=["buy", "sell", "list"],
+        choices=ACTIONS,
         help="Action to perform",
     )
     parser.add_argument("ticker", nargs="?", help="Stock ticker symbol")
@@ -66,7 +73,22 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="On buy: run post-initiation graduation (watchlist, sync, checkpoints, baseline, alerts)",
     )
     parser.add_argument("--decision-id", help="Prior journal ID matching this ticker and direction")
-    parser.add_argument("--fee", help="Nonnegative execution fee")
+    parser.add_argument(
+        "--date", "--trade-date", help="Broker trade date YYYY-MM-DD (default New York today)"
+    )
+    parser.add_argument(
+        "--fee", help="Optional fee. Blank means unknown, zero means reported free."
+    )
+    parser.add_argument(
+        "--cashflow-type",
+        choices=["External", "Internal"],
+        type=str.title,
+        help="Optional funding classification (default External)",
+    )
+    parser.add_argument(
+        "--allocations",
+        help="Sell lots as '1:5;2:3', 'lot_id:quantity' or 'prompt' for interactive selection",
+    )
     parser.add_argument(
         "--extend-ledger",
         action="store_true",

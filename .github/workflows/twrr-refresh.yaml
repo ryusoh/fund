@@ -50,8 +50,8 @@ jobs:
             # hit a stale yfinance daily bar (2026-12-16 incident). A matching
             # bot data commit since the most recent 16:00 ET market close means
             # tonight's data already landed (validate gates commits, so a landed
-            # commit implies valid data); manual workflow_dispatch runs always
-            # execute.
+            # commit implies valid data). New fills after that commit still
+            # need a refresh. Manual workflow_dispatch runs always execute.
             - name: Skip if tonight's data is already committed
               id: precheck
               run: |
@@ -65,7 +65,8 @@ jobs:
                       cutoff_date=$(TZ=America/New_York date -d yesterday +%Y-%m-%d)
                     fi
                     cutoff_iso=$(TZ=America/New_York date -d "$cutoff_date 16:00:00" --iso-8601=seconds)
-                    if git log --since="$cutoff_iso" --grep="TWRRとファンドデータを自動更新" -1 --format=%H | grep -q .; then
+                    if git log --since="$cutoff_iso" --grep="TWRRとファンドデータを自動更新" -1 --format=%H | grep -q . &&
+                       python3 -m scripts.portfolio.pending_trades; then
                       echo "Data commit found since $cutoff_iso; skipping redundant run."
                       echo 'skip=true' >> "$GITHUB_OUTPUT"
                     else
@@ -88,6 +89,10 @@ jobs:
               run: |
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt jsonschema
+
+            - name: Apply logged fills after their closing session
+              if: steps.precheck.outputs.skip != 'true'
+              run: python -m scripts.portfolio.pending_trades --apply-pending
 
             - name: Update fund price data
               if: steps.precheck.outputs.skip != 'true'
@@ -126,6 +131,7 @@ jobs:
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add -- trades/pending.csv data/transactions.csv data/holdings_details.json data/holdings_baseline.json
                   git add data/fund_data.json data/fund_data.sources.json data/checkpoints data/daily_cash_flow.parquet data/daily_market_value.parquet data/historical_portfolio_values.csv data/historical_prices.parquet data/historical_prices.json data/historical_prices_overrides.parquet data/output data/twrr_series.parquet data/ticker_metadata.json data/yield_data.json data/benchmark_history.json data/market_caps.json data/rf_daily_rates.csv
                   if git diff --cached --quiet; then
                     echo 'No changes to commit.'

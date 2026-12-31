@@ -15,13 +15,46 @@ The `fund` CLI (`scripts/cli.py`) auto-discovers subcommands from
 | `npm run fund:<task>`                   | NPM wrappers (`holdings`, `forex`, `data`, `pnl`, `history`, `update-all`) |
 | `./scripts/dev/setup-aliases.sh`        | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)         |
 
-Holdings (`scripts/portfolio/manage_holdings.py`, `--file` / `--transactions`
-optional) persist `shares` and `average_price` as `Decimal`-encoded strings in
-`data/holdings_details.json` and append rows to `data/transactions.csv` on
-`buy` / `sell` / `list`.
-
 The `fund` console script is defined in `pyproject.toml` (`scripts.cli:main`).
 Install locally with `pip install -e .`.
+
+## Record trades
+
+Use the usual commands for each fill, including partial fills. Review the
+projected holdings with `list`. Commit `trades/pending.csv` with your changes.
+
+```sh
+fund holdings buy ABC 10 150.50
+fund holdings sell ABC 2.5 152
+fund holdings list
+```
+
+The default date is today in New York. Use `--date YYYY-MM-DD` for another
+broker session. The CLI can identify the lots for a single-lot sale or a
+full exit. Partial sales of reviewed legacy positions use a pro-rata
+estimate. Other multi-lot sales require a lot choice to preserve the cost
+checks. Use `--allocations prompt` or supply a known
+allocation such as `--allocations '1:2.5'`. Use `fund holdings pending` to
+review the queue.
+
+Fees and funding are optional. A blank fee stays unknown and calculations
+use zero. Pass `--fee 0` only for a reported zero. Untagged fills use the
+external cash-flow convention. Pass `--cashflow-type Internal` for internal
+settlement. See [cash timing and reinvestment evidence](../data/twrr-data-pipeline.md#equity-returns-and-the-valuation-clock).
+
+Once the log reaches main, the [nightly refresh](../data/twrr-data-pipeline.md#closed-calendar-controls-and-recovery)
+applies the fills after the last trade closes. The Position page updates
+after validation, analysis sync and Pages deployment. Pull the latest main
+before logging more trades. If the refresh fails, the fills stay queued.
+Do not enter them again.
+
+The example assumes ABC is registered. The nightly path requires the set
+of tracked symbols (holdings plus watchlist) to stay the same. For a new
+registration, a removal or `buy --init`, use `fund holdings apply` locally
+after the close, then `fund update-all` and `make twrr-validate`. Reconcile
+analysis registration and run `make ticker-coverage` before committing.
+For a separate ledger, supply both `--file` and `--transactions` to write
+that pair directly.
 
 ## Sibling checkouts
 

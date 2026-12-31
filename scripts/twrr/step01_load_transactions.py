@@ -16,7 +16,8 @@ sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from utils import append_changelog_entry
 
-from scripts.portfolio.reconcile_holdings import parse_reinvestment
+from scripts.portfolio import financial_quality
+from scripts.portfolio.reconcile_holdings import hash_data_row_prefix, parse_reinvestment
 
 # Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -61,6 +62,17 @@ def load_transactions() -> pd.DataFrame:
         if column in header.columns:
             dtype_spec[column] = 'string'  # type: ignore
     df = pd.read_csv(RAW_TRANSACTIONS_PATH, dtype=dtype_spec)  # type: ignore
+    # Archive evidence pins the original date sort, including its same-day ties.
+    # Sorting the reviewed prefix independently keeps appends from permuting it.
+    count = financial_quality.LEGACY_ROWS
+    if (
+        len(df) >= count
+        and hash_data_row_prefix(RAW_TRANSACTIONS_PATH, count) == financial_quality.TRADE_PREFIX
+    ):
+        reviewed = df.iloc[:count].sort_values(
+            "Trade Date", kind="quicksort", key=lambda s: pd.to_datetime(s, format="%m/%d/%Y")
+        )
+        return pd.concat([reviewed, df.iloc[count:]], ignore_index=True)
     return df
 
 
@@ -128,7 +140,7 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
         )
         print(zero_rows[['trade_date', 'security', 'quantity', 'executed_price']])
 
-    df = df.sort_values('trade_date').reset_index(drop=True)
+    df = df.sort_values('trade_date', kind='stable', ignore_index=True)
     return df
 
 

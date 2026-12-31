@@ -17,6 +17,8 @@ import pandas as pd
 
 from scripts.pnl.update_daily_pnl import CURRENCIES, DATA, from_ledger
 from scripts.portfolio import financial_quality as quality
+from scripts.portfolio import manual_fills
+from scripts.portfolio.pending_trades import require_empty
 from scripts.portfolio.reconcile_holdings import ACTIVE_SHARE_TOLERANCE
 from scripts.twrr import step01_load_transactions as trades
 from scripts.twrr import step02_apply_splits as splits
@@ -89,6 +91,13 @@ def compare(actual: Any, expected: Any, name: str) -> None:
 
 def replay(days: pd.DatetimeIndex) -> dict[str, Any]:
     clean = trades.clean_transactions(trades.load_transactions())
+    latest = clean.trade_date.max()
+    if latest > days[-1]:
+        raise ValueError(
+            f"Trade dated {latest.date()} exceeds the ledger through {days[-1].date()}. "
+            "Check the broker date and rebuild after the close. "
+            "Use 'fund holdings pending' to review queued trades."
+        )
     adjusted = splits.apply_split_adjustments(clean, splits.load_split_history())
     holdings = positions.build_holdings(adjusted, days.rename(None))
     flows = compute_flow_legs(clean, diagnostics=True)
@@ -263,6 +272,8 @@ def release(*, live: bool = False) -> dict[str, Any]:
             f"Compressed copy differs for {name}",
         )
     inputs = {k: digest(DATA / k) for k in INPUTS}
+    if (DATA / manual_fills.FILE).exists():
+        inputs[manual_fills.FILE] = digest(DATA / manual_fills.FILE)
     inputs["fx_daily_rates.csv@through"] = hashlib.sha256(rates.to_csv().encode()).hexdigest()
     outputs = {
         k: digest(DATA / k) for k in (*OUTPUTS, *COMPRESSED, *(name + ".gz" for name in COMPRESSED))
@@ -272,6 +283,7 @@ def release(*, live: bool = False) -> dict[str, Any]:
         for name in (
             "portfolio/equity_ledger.py",
             "portfolio/financial_quality.py",
+            "portfolio/manual_fills.py",
             "portfolio/nominal_history.py",
             "portfolio/archive_units.py",
             "portfolio/reconcile_holdings.py",
@@ -308,6 +320,8 @@ def release(*, live: bool = False) -> dict[str, Any]:
 
 
 def run(*, write: bool = False, live: bool = False) -> None:
+    if write or live:
+        require_empty(DATA.parent)
     record = release(live=live)
     as_of = datetime.fromisoformat(record["through"]).date()
     if live or write:

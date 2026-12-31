@@ -239,3 +239,24 @@ def test_linked_trade_preserves_broker_debit_and_original_price():
 def test_invalid_linked_reinvestment_is_rejected(bad):
     with pytest.raises(ValueError, match='[Rr]einvestment'):
         step01.clean_transactions(_reinvest(**bad))
+
+
+def test_appends_preserve_reviewed_date_ties_and_identical_day_fill_order(tmp_path, monkeypatch):
+    path = tmp_path / "transactions.csv"
+    path.write_text(
+        ",".join(BASE_COLUMNS)
+        + "\n"
+        + "".join(f"01/0{2+i%3}/2024,Buy,ABC,{i+1},10\n" for i in range(100))
+    )
+    monkeypatch.setattr(step01, "RAW_TRANSACTIONS_PATH", path)
+    monkeypatch.setattr(step01.financial_quality, "LEGACY_ROWS", 100)
+    monkeypatch.setattr(
+        step01.financial_quality, "TRADE_PREFIX", step01.hash_data_row_prefix(path, 100)
+    )
+    reviewed = step01.clean_transactions(step01.load_transactions())
+    with path.open("a") as stream:
+        stream.write("01/05/2024,Buy,ABC,101,10\n01/05/2024,Sell,ABC,102,11\n")
+    combined = step01.clean_transactions(step01.load_transactions())
+    pd.testing.assert_frame_equal(combined.iloc[:100], reviewed)
+    assert combined.quantity.tail(2).tolist() == [101, 102]
+    assert combined.order_type.tail(2).tolist() == ["Buy", "Sell"]

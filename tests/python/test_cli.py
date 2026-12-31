@@ -227,7 +227,8 @@ import sys  # noqa: E402
 from scripts.commands import update_all  # noqa: E402
 
 
-def test_update_all_success():
+def test_update_all_success(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_all, "ROOT", tmp_path)
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers()
     update_all.add_parser(subparsers)
@@ -247,7 +248,7 @@ def test_update_all_success():
         args.func(args)
         mock_forex.assert_called_once()
         mock_fund.assert_called_once()
-        refresh.assert_called_once_with(["make", "twrr-refresh"], cwd=PROJECT_ROOT, check=True)
+        refresh.assert_called_once_with(["make", "twrr-refresh"], cwd=tmp_path, check=True)
         verify.assert_called_once_with(live=True)
         mock_screener.assert_called_once()
 
@@ -258,7 +259,8 @@ def test_update_all_success():
         mock_print.assert_any_call("All updates completed.")
 
 
-def test_update_all_failures():
+def test_update_all_failures(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_all, "ROOT", tmp_path)
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers()
     update_all.add_parser(subparsers)

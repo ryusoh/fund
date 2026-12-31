@@ -69,7 +69,8 @@ def test_update_all_rebuilds_lagging_ledger_before_success(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("failure", ["refresh", "verify"])
-def test_update_all_refuses_incomplete_release(failure, capsys):
+def test_update_all_refuses_incomplete_release(failure, capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(update_all, "ROOT", tmp_path)
     with (
         patch("scripts.data.fetch_forex.fetch_forex_data", return_value=True),
         patch("scripts.data.update_fund_data.main"),

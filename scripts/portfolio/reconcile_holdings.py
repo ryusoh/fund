@@ -474,7 +474,8 @@ def _consume_legacy_pool(
             cost = removed_cost - cost_removed_so_far
         else:
             quantity = transaction.quantity * lot.quantity / available
-            cost = removed_cost * lot.quantity / available
+            # A pro-rata sale removes the same fraction of each lot's shares and cost.
+            cost = transaction.quantity * lot.total_cost / available
         lot.quantity -= quantity
         lot.total_cost -= cost
         removed_so_far += quantity

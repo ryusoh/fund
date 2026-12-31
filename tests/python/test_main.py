@@ -81,27 +81,20 @@ class TestFundScripts(unittest.TestCase):
         self.assertEqual(written_data["rates"]["JPY"], 145.0)
         self.assertEqual(written_data["rates"]["KRW"], 1300.0)
 
-    # Test for manage_holdings.py
-    @patch("scripts.portfolio.manage_holdings.record_transaction")
-    @patch("scripts.portfolio.manage_holdings.save_holdings")
-    @patch("scripts.portfolio.manage_holdings.load_holdings")
-    def test_manage_holdings_add(
-        self, mock_load_holdings, mock_save_holdings, mock_record_transaction
-    ) -> None:
-        # Mock the loaded holdings to be empty
-        mock_load_holdings.return_value = {}
-
-        # Mock sys.argv to simulate command line arguments for a buy command
-        with patch("sys.argv", ["manage_holdings.py", "buy", "AAPL", "100", "150.0"]):
-            main()
-
-        # Assert that save_holdings was called with the correct data
-        expected_holdings = {"AAPL": {"shares": Decimal("100"), "average_price": Decimal("150.0")}}
-        mock_save_holdings.assert_called_once()
-        # The first argument to save_holdings is the filepath, the second is the data.
-        called_args, _ = mock_save_holdings.call_args
-        self.assertEqual(called_args[1], expected_holdings)
-        mock_record_transaction.assert_called_once()
+    def test_manage_holdings_add(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            book = Path(directory) / "book.json"
+            ledger = Path(directory) / "ledger.csv"
+            main(
+                ["--file", str(book), "--transactions", str(ledger), "buy", "AAPL", "100", "150.0"]
+            )
+            self.assertEqual(
+                json.loads(book.read_text()),
+                {"AAPL": {"shares": "100", "average_price": "150.000000"}},
+            )
+            with ledger.open(newline="") as stream:
+                _, row = csv.reader(stream)
+            self.assertEqual(row[1:5], ["Buy", "AAPL", "100", "150"])
 
     @patch("scripts.pnl.update_daily_pnl.from_ledger", side_effect=ValueError("missing ledger"))
     def test_update_daily_pnl_aborts_without_essential_data(self, load) -> None:

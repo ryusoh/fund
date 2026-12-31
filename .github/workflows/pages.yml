@@ -27,9 +27,14 @@ jobs:
               run: pip install requests beautifulsoup4 httpx
             - id: snapshot
               name: Check dashboard files against the last valuation publication
-              run: python3 -m scripts.analysis.valuation_snapshot --pages >> "$GITHUB_OUTPUT"
+              run: |
+                  if python3 -m scripts.portfolio.pending_trades; then
+                    python3 -m scripts.analysis.valuation_snapshot --pages >> "$GITHUB_OUTPUT"
+                  else
+                    echo "ready=false" >> "$GITHUB_OUTPUT"
+                  fi
             - if: steps.snapshot.outputs.ready != 'true'
-              run: echo "Deferring publication until analysis-sync dispatches the complete snapshot."
+              run: echo "Deferring publication until trades and analysis are reconciled."
 
     deploy:
         needs: valuation

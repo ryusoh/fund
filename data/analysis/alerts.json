@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T15:52:41.120330+00:00",
+  "generatedAt": "2026-12-31T16:00:41.981814+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "7d886b7298acd702ff81e98e36b4e960185a9a9a98e6e75f8f168d118e811db1",
-  "dependencyDigest": "899b78b396f3862ab7c9e78e814689639823e847ff5469c7a2ccb8bbfcc9443e",
+  "valuationDigest": "e7525c47440ae3ba5b8fd5f673de68a449557f36c845ce0918289a82864fb26b",
+  "dependencyDigest": "f3e873818357def2da5d0e766d42551fa2482d6472ab86add7b6f5ee3221b9fe",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -11,8 +11,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 30.7% breaches cap (FAIR)",
-      "detail": "weight 30.7% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.4% breaches cap (FAIR)",
+      "detail": "weight 31.4% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.1862% (25.00% x -52.7448%) > 12.0000% by 118.62 bp; at current weight 17.8267%, bear NAV hit 9.4026%"
+      "detail": "bear NAV hit 13.1980% (25.00% x -52.7918%) > 12.0000% by 119.80 bp; at current weight 17.8325%, bear NAV hit 9.4141%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -446,7 +446,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS entered DEEP_VALUE zone",
-      "detail": "weight 0.0%, E[CAGR] 17.5%, Geo 13.3%"
+      "detail": "weight 0.0%, E[CAGR] 17.4%, Geo 13.2%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -454,7 +454,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 7.4%, E[CAGR] 26.4%, Geo 22.4%"
+      "detail": "weight 6.7%, E[CAGR] 26.4%, Geo 22.3%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",

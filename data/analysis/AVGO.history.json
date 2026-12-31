@@ -1,6 +1,6 @@
 {
     "symbol": "AVGO",
-    "asOf": "2026-12-31T15:48:49.043501+00:00",
+    "asOf": "2026-12-31T15:56:15.774387+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 387.77
+            "c": 387.71
         }
     ],
     "eps": [
