@@ -1066,16 +1066,29 @@ describe('decisionChart (WO4)', () => {
             })
         );
 
-        const untrackedPastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
+        // Keep optional signals deterministic as the GOOG history rolls forward.
+        const untrackedPastHit = {
+            ...resolveCrosshairHit(geo.plotLeft + 25, geo),
+            study: null,
+        };
         const untrackedPastSnap = buildValuationCrosshairSnapshot(untrackedPastHit, geo, goog, {});
         expect(untrackedPastSnap.chartKey).toBe('valuation');
         const expectedUntrackedLabels = untrackedPastHit.peRef ? ['GOOG', 'Hist P/E'] : ['GOOG'];
         expect(untrackedPastSnap.series.map((s) => s.label)).toEqual(expectedUntrackedLabels);
 
-        const trackedPastHit = resolveCrosshairHit(geo.xToday - 15, geo);
+        const hit = resolveCrosshairHit(geo.xToday - 15, geo);
+        const trackedPastHit = {
+            ...hit,
+            study: {
+                bands: hit.study.bands,
+                rsi: hit.study.rsi,
+                structure: { side: 'Top', price: hit.close },
+            },
+        };
         const trackedPastSnap = buildValuationCrosshairSnapshot(trackedPastHit, geo, goog, {});
         expect(trackedPastSnap.series.map((s) => s.label)).toEqual([
             'GOOG',
+            'Top',
             'QSTDD 52W',
             'BB 20W',
             'RSI 14',
@@ -1088,7 +1101,7 @@ describe('decisionChart (WO4)', () => {
 
         expect(
             trackedPastSnap.series.filter((s) => s.group === 'Technical').map((s) => s.key)
-        ).toEqual(['price', 'log', 'bands', 'rsi']);
+        ).toEqual(['price', 'structure', 'log', 'bands', 'rsi']);
         expect(
             trackedPastSnap.series.filter((s) => s.group === 'Valuation').map((s) => s.key)
         ).toEqual(['zone', 'sell', 'rich', 'buy', 'deep']);
