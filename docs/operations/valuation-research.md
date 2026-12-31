@@ -1213,6 +1213,82 @@ return. Compare squared errors for annualized expected wealth and expected
 annualized return over the same original horizon. Keep previously settled
 periods without these diagnostics explicitly unmeasured.
 
+### Scenario probability shadow
+
+Run this standalone study from the repository root. Keep the private
+`.agents/state/probability_shadow/paired-quarters-v1/` directory across runs.
+The first command registers the first usable publication of each UTC month
+and settles earlier forecasts. The second command needs full Git history.
+Neither command writes valuations, orders or Kelly inputs.
+
+```sh
+venv/bin/python -m scripts.diagnostics.probability_shadow
+venv/bin/python -m scripts.diagnostics.probability_shadow --replay
+```
+
+Read `latest.json` for prospective results and `replay.json` for reconstructions.
+The [runner](../../scripts/diagnostics/probability_shadow.py) matches each
+config and history to the published manifest. It records exclusions,
+including event holds and retired scenarios. It freezes predictions before
+the next scheduled session and preserves every first settlement. Missing
+adjusted USD closes leave gaps. Later runs can retry them. Use the actual
+model horizon from the entry close to the first session on or after its
+anniversary. The observed return includes reinvested dividends.
+
+**Compare weights on identical payoffs.** The
+[model](../../scripts/diagnostics/probability_model.py) takes the reviewed
+bear, base and bull annualized total returns, including cash, dividends
+and dilution. Cut at the geometric midpoints of adjacent gross returns.
+Ties belong to base. This assigns every realized return to the closest
+case in log wealth, including outcomes beyond the three cases. The
+authored scenario weights, fixed 25/55/20 weights, empirical bootstrap
+and shadow probabilities share those boundaries and payoffs. Estimate
+the new probabilities without using the authored weights. These odds
+still depend on the assumed payoffs.
+
+- Take eight non-overlapping three-month changes ending at the last
+  completed month. For positive certified trailing reported EPS available
+  before each endpoint and no more than 150 days old, pair the log change
+  with the change in log price less that EPS change. Persist earnings
+  surprises and halve the impact of reratings each year. Use direct price
+  changes for other earnings bases, incomplete earnings histories, loss
+  periods and VT. Before daily bars existed, use archived adjusted levels.
+  Reject missing endpoints. The empirical control compounds sampled
+  issuer changes without centering, adding the frozen yield only to
+  price-only levels.
+- Draw 10,000 paths with a common sequence of economic quarters across
+  issuers. Center each shock series. The issuer contributes eight quarters
+  and the peer prior contributes four. Sample paired shocks from one donor
+  per quarter. Use equal-weight same-source peers in the same macro
+  family when available, otherwise all other same-source stocks. Match
+  their log price volatility to the subject. VT draws only its own history.
+- Scale shocks to mean one using the discrete distribution for each
+  remaining duration. Apply them to base wealth excluding separately
+  credited cash, then restore that cash. The resulting mean is anchored
+  to the reviewed base case by design. Compare it with the simulated
+  mean to spot unstable tails. Record the fraction of paths in each
+  bucket, the chance of losing money or at least half the initial capital,
+  and the chance of clearing each configured hurdle. This short sample
+  cannot establish permanent impairment or default rates.
+
+**Read the comparisons separately.** Lower multiclass Brier, return CRPS
+and loss Brier are better. The continuous distribution has its own CRPS
+and loss Brier. For repeated entries on the same session, count only the first forecast
+per issuer and duration. Inspect `disjointMean` by duration, equally weighting
+issuers within each complete window and then non-overlapping windows.
+Inspect `laterStarts` for sensitivity to the starting month and `byIssuer`
+for concentration. The latter and `allPairs` include overlapping windows.
+
+Git replay uses the last first-parent analysis tree of each completed
+UTC month, with that month's closing cutoff and universe. Only settlement
+uses later adjusted levels. These are reconstructions under today's
+math. The separate three-month diagnostic projects the original annualized
+returns and weights onto a quarter, simulates one quarter, then annualizes
+the realized return. It cannot validate multi-year weights or the
+persistence assumptions. Require prospective same-horizon improvement
+against the controls across issuers and windows, including downside
+calibration, before independent review. There is no promotion path here.
+
 ## How a forecast earns weight
 
 The [inference module](../../scripts/analysis/valuation_inference.py)
