@@ -606,7 +606,13 @@ positions, sizing, permissions or public UI through this route.
    one kind of evidence plus its Python regression. Allow one filing receipt
    per issuer with mirrored data and related thesis facts, a first mirrored
    EPS reconciliation, one neutral ownership observation expiring within
-   30 days or a new annual P/E archive. The
+   30 days, a new annual P/E archive or guidance citation corrections.
+   For citations, change only existing source URLs on the same guidance
+   rows in both projections. Check each corrected release, period, currency
+   and page against the original source. Verify calibration with raised
+   guidance both included and excluded. Require an appended regression in
+   `tests/python/test_guidance_calibration.py` and the same private
+   clearance, independent review and decision replay as other evidence. The
    [tree validator](../../scripts/agents/financial_review.py) checks the
    original and integrated deltas. Read the entire test and prose for scope.
    Repair missing tests under the usual ownership and lease rules.
@@ -692,18 +698,29 @@ human approval. After verification the owner coordinator adds a standalone
 `<!-- data-logic: independently-verified HEAD_SHA -->` alongside enrollment.
 Mixed Python work also requires its own regressions.
 
-Only the current-day rollover of already due, non-decision records in
-`valuation/monitor_reviews.json` can qualify alone. Verify the investigation
-and each fingerprint against the current publication following the
-[monitor procedure](../agentic-harness-architecture.md#publishing-review-progress).
-Run the monitor review and warnings tests. Require independent Codex review,
+For a PR changing only `valuation/monitor_reviews.json`, the maintenance
+coordinator handles the following updates autonomously. Verify the
+investigation, current publication digest, exact changed records and
+fingerprints per the [monitor procedure](../agentic-harness-architecture.md#publishing-review-progress).
+Keep research receipts private. Use a single direct child of current main.
+Run the monitor review and warning tests. Require independent Codex review,
 then add `<!-- monitor-progress: evidence-independently-verified HEAD_SHA -->`
 on its own line alongside enrollment. Use full head IDs for all markers.
-The trusted check compares a single commit directly against current main.
-Only checked dates and the next day can change. New, removed, resolved,
-owner decision, policy, status, blocker and fingerprint changes stay manual.
-Never advance dates without current evidence. Keep these extra attestations
-owner-edited and withdraw them when any evidence changes.
+Retain owner editorship. Withdraw stale attestations and repeat verification
+on drift. Never advance dates without current evidence.
+
+- Roll already due non-decision records to today and tomorrow with the same
+  fingerprint, blocker and status.
+- For a warning in today's publication, refresh the fingerprint of an open
+  input review waiting for forecast origins or underwriting. For cap breaches or cap policy
+  drift, preserve HUMAN_DECISION and POLICY, including on due date rollovers.
+- After verifying the linked PR merged and the subsequent sync matches the
+  issue, allow a changed research warning to move from PR_OPEN to
+  WAITING_FOR_EVIDENCE only with a passing check, remaining unknown or
+  pending checks, no failed checks and the same underwriting blocker.
+
+Keep new and deleted records, resolutions, policy changes, investment decisions,
+other status transitions and unverified evidence outside this workflow.
 
 Routine skill instructions in
 `.agents/skills/<name>/SKILL.md`, Markdown directly in their `references/`

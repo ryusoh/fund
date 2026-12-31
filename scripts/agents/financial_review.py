@@ -11,11 +11,12 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from scripts.agents.outcome_review import TICKER, paths, primary_source
+from scripts.agents.outcome_review import ISSUERS, TICKER, paths, primary_source
 from scripts.utils import strict_json
 
 Row = dict[str, Any]
 TESTS = {
+    "guidance": "tests/python/test_guidance_calibration.py",
     "filing": "tests/python/test_event_scanner.py",
     "bridge": "tests/python/test_valuation_inference.py",
     "ownership": "tests/python/test_research_monitor.py",
@@ -37,9 +38,34 @@ def filing(symbol: str, url: str) -> bool:
     return url.startswith("https://www.sec.gov/") and primary_source(symbol, url)
 
 
+def guidance_links(symbol: str, before: Row, after: Row) -> list[tuple[int, str, str]]:
+    """Verify exact citation substitutions. Retain the prior URL and row for mirror checks."""
+    changed = []
+    original, proposed = before["guidance_history"], after["guidance_history"]
+    require(isinstance(original, list) and isinstance(proposed, list))
+    for index, (old, new) in enumerate(zip(original, proposed, strict=True)):
+        prior, replacement = old.get("sourceUrl"), new.get("sourceUrl")
+        if prior == replacement:
+            continue
+        require(isinstance(prior, str) and prior and isinstance(replacement, str))
+        url, fragment, page = replacement.partition("#")
+        require(not fragment or re.fullmatch(r"page=[1-9][0-9]{0,3}", page))
+        require(
+            primary_source(symbol, url)
+            and (url.split("/")[2] in ISSUERS[symbol] or filing(symbol, url))
+        )
+        changed.append((index, prior, replacement))
+        new["sourceUrl"] = prior
+    require(changed and json.dumps(before, sort_keys=True) == json.dumps(after, sort_keys=True))
+    return changed
+
+
 def projection(symbol: str, kind: str, old: str, new: str, today: date) -> str:
     before, after = strict_json.loads(old), strict_json.loads(new)
     require(after["symbol"] == symbol)
+    if kind == "guidance":
+        links = guidance_links(symbol, before, after)
+        return json.dumps([links, before["guidance_history"]], sort_keys=True)
     if kind == "filing":
         item = after["reviewed_filings"].pop()
         require(set(item) == {"url", "reviewed_date", "note"} and prose(item["note"]))
@@ -207,7 +233,7 @@ def validate(before: str, after: str, expected: set[str], today: date) -> set[st
     allowed = {test}
     regression(kind, git("show", f"{before}:{test}"), git("show", f"{after}:{test}"))
     for symbol in symbols:
-        if kind in ("filing", "bridge"):
+        if kind in ("filing", "bridge", "guidance"):
             pair = paths(symbol)
             allowed.update(pair)
             orig, copy = [

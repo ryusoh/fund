@@ -303,3 +303,47 @@ def test_distinct_sources_and_repeated_actions_fetch(draft, monkeypatch):
     gate.preview(base, head, changed)
     gate.preview(base, head, changed)
     assert len(calls) == 2 and "--unshallow" in calls[0] and "--unshallow" not in calls[1]
+
+
+def test_guidance_citations_require_identical_projected_deltas(draft):
+    base, _, _ = draft
+    cfg = dict(CFG, guidance_history=[dict(period="Q", low=10, high=11, sourceUrl=URL)])
+    for path in gate.paths("PLAB"):
+        write(path, json.dumps(cfg))
+    base = commit()
+    gate.git("switch", "-qc", "citations")
+    corrected = URL.replace("3626000013", "3626000014")
+    assert corrected != URL
+    updated = deepcopy(cfg)
+    updated["guidance_history"][0]["sourceUrl"] = corrected
+    for path in gate.paths("PLAB"):
+        write(path, json.dumps(updated))
+    test = "tests/python/test_guidance_calibration.py"
+    write(test, "import json\n\ndef test_links():\n    assert 1\n")
+    head = commit()
+    gate.git("switch", "-q", "main")
+    changed = set(gate.paths("PLAB")) | {test}
+    tree = gate.preview(base, head, changed)
+    assert local.sources(base, tree, "PLAB", changed) == [corrected]
+    for patch in [
+        dict(low=9),
+        dict(sourceUrl=URL),
+        dict(sourceUrl="https://example.org"),
+        dict(sourceUrl="https://www.bls.gov/news.release/archives/test_01012026.htm"),
+        dict(sourceUrl=corrected + "#page=0"),
+        dict(sourceUrl=corrected.replace("810136/", "1045810/")),
+    ]:
+        bad = deepcopy(updated)
+        bad["guidance_history"][0].update(patch)
+        with pytest.raises(ValueError):
+            gate.projection("PLAB", "guidance", json.dumps(cfg), json.dumps(bad), DAY)
+
+
+def test_guidance_page_fragments_are_limited_to_primary_documents():
+    before = dict(symbol="TSM", guidance_history=[dict(sourceUrl="old")])
+    link = "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/TSMC%203Q26%20Transcript.pdf#page=4"
+    after = dict(symbol="TSM", guidance_history=[dict(sourceUrl=link)])
+    assert gate.guidance_links("TSM", before, after) == [(0, "old", link)]
+    assert after == before
+    with pytest.raises(ValueError):
+        gate.guidance_links("TSM", before, dict(symbol="TSM", guidance_history=[]))

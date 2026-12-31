@@ -6,7 +6,16 @@ import re
 from copy import deepcopy
 from pathlib import Path
 
-from scripts.agents.financial_review import PREFIX, TESTS, Row, git, preview, prose, require
+from scripts.agents.financial_review import (
+    PREFIX,
+    TESTS,
+    Row,
+    git,
+    guidance_links,
+    preview,
+    prose,
+    require,
+)
 from scripts.agents.research_handoff import replay
 from scripts.diagnostics.model_report import capture, differences, evaluate
 from scripts.utils import strict_json
@@ -38,7 +47,11 @@ def sources(base: str, tree: str, symbol: str, changed: set[str]) -> list[str]:
         data: Row = strict_json.loads(git("show", f"{tree}:valuation/{folder}/{symbol}.json"))
         return data
 
-    if TESTS["history"] in changed:
+    if TESTS["guidance"] in changed:
+        original = strict_json.loads(git("show", f"{base}:valuation/assumptions/{symbol}.json"))
+        links = guidance_links(symbol, original, read("assumptions"))
+        urls = {url for _, _, url in links}
+    elif TESTS["history"] in changed:
         archive = read("pe-history")
         urls = {archive["ipoSource"], archive["prices"], *(r["filing"] for r in archive["annual"])}
     elif TESTS["ownership"] in changed:

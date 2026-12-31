@@ -32,7 +32,7 @@ def test_only_due_progress_dates(monkeypatch, capsys):
 
     assert check(blob(old), blob(new))
     release.report([PATH], "head", None, "base")
-    assert "Monitor dates" in capsys.readouterr().out
+    assert "Monitor progress changes" in capsys.readouterr().out
     for changes in [
         dict(checked=str(today)),
         dict(next=str(today + timedelta(days=2))),
@@ -84,3 +84,102 @@ def test_data_logic_requires_current_evidence_and_js_tests(loader):
         assert evidence.regression_hold({loader}, files, "base", "head", body)
     assert evidence.regression_hold({loader}, [test], "base", "head", marker) is None
     assert evidence.regression_hold({loader, "scripts/finance.py"}, [test], "base", "head", marker)
+
+
+def test_live_monitor_refresh_preserves_policy_and_requires_partial_evidence(monkeypatch):
+    import hashlib
+
+    today = datetime.now(timezone.utc).date()
+    yesterday = str(today - timedelta(days=1))
+    tomorrow = str(today + timedelta(days=1))
+    alerts = [
+        dict(id="CAP_POLICY_DRIFT:XYZ", severity="WARN", detail="policy gap"),
+        dict(id="INPUT_REVIEW:XYZ", severity="WARN", detail="unsigned forecasts"),
+        dict(
+            id="RESEARCH:XYZ",
+            severity="WARN",
+            research=dict(
+                checks={"ownership": dict(status="PASS"), "cash": dict(status="PENDING")}
+            ),
+        ),
+    ]
+    old = {}
+    new = {}
+    for alert, state, blocker in zip(
+        alerts,
+        ["HUMAN_DECISION", "WAITING_FOR_EVIDENCE", "PR_OPEN"],
+        ["POLICY", "FORECAST_ORIGIN", "UNDERWRITING"],
+        strict=True,
+    ):
+        key = alert["id"]
+        raw = json.dumps(alert, sort_keys=True, separators=(",", ":"))
+        old[key] = dict(
+            status=state, blocker=blocker, checked=yesterday, next=str(today), fingerprint="a" * 64
+        )
+        new[key] = dict(
+            old[key],
+            checked=str(today),
+            next=tomorrow,
+            fingerprint=hashlib.sha256(raw.encode()).hexdigest(),
+        )
+    owner, inputs, hold = old
+    new[hold]["status"] = "WAITING_FOR_EVIDENCE"
+
+    def verify(proposed, day=str(today), live=None):
+        def blob(rows):
+            return {PATH: json.dumps(rows).encode()}
+
+        monkeypatch.setattr(
+            evidence, "changed_blobs", Mock(return_value=(blob(old), blob(proposed)))
+        )
+        report = json.dumps(dict(asOf=day, alerts=alerts if live is None else live))
+        show = Mock(return_value=report.encode())
+        monkeypatch.setattr(evidence.subprocess, "check_output", show)
+        valid = evidence.progress_only({PATH}, "b" * 40, "c" * 40)
+        if valid:
+            assert show.call_args.args[0][-1] == "b" * 40 + ":data/analysis/alerts.json"
+        return valid
+
+    assert verify(new)
+    # A due date edit in a mixed refresh must still match the current publication.
+    with monkeypatch.context() as context:
+        context.setitem(old, inputs, old[inputs] | dict(fingerprint=new[inputs]["fingerprint"]))
+        assert verify(new)
+        context.setitem(old, inputs, old[inputs] | dict(fingerprint="c" * 64))
+        assert not verify(new | {inputs: new[inputs] | dict(fingerprint="c" * 64)})
+    old[inputs].update(checked=str(today), next=tomorrow)
+    for row in (old, new):
+        row[inputs]["blocker"] = "UNDERWRITING"
+    assert verify(new)
+    for key, patch in [
+        (owner, dict(status="WAITING_FOR_EVIDENCE")),
+        (owner, dict(blocker="NONE")),
+        (inputs, dict(status="VERIFIED_FIXED")),
+        (inputs, dict(fingerprint="c" * 64)),
+        (inputs, dict(next=str(today))),
+        (inputs, dict(secret="x")),
+        (hold, dict(status="RESEARCHED_NO_CHANGE")),
+        (hold, dict(blocker="NONE")),
+    ]:
+        assert not verify(new | {key: new[key] | patch})
+    for patch in [
+        dict(extra=True),
+        dict(checked=tomorrow),
+        dict(fingerprint="invalid"),
+        dict(fingerprint=new[inputs]["fingerprint"], next=str(today)),
+    ]:
+        with monkeypatch.context() as context:
+            context.setitem(old, inputs, old[inputs] | patch)
+            assert not verify(new)
+    with monkeypatch.context() as context:
+        context.setitem(old, hold, old[hold] | dict(blocker="REVIEW"))
+        assert not verify(new | {hold: new[hold] | dict(blocker="REVIEW")})
+    assert not verify(new, day=yesterday)
+    assert not verify(new, live=alerts[:2])
+    assert not verify(new, live=alerts + alerts)
+    assert not verify(new, live=[alerts[0] | dict(severity="CRITICAL"), *alerts[1:]])
+    for status in ("PASS", "PENDING", "FAIL"):
+        alerts[2]["research"]["checks"] = {"cash": dict(status=status)}
+        raw = json.dumps(alerts[2], sort_keys=True, separators=(",", ":"))
+        new[hold]["fingerprint"] = hashlib.sha256(raw.encode()).hexdigest()
+        assert not verify(new)
