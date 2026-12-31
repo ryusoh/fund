@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T16:40:19.273266+00:00",
+        "asOf": "2026-12-31T21:41:43.930889+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,13 +41,13 @@
         }
     },
     "market": {
-        "pe": 14.6428,
+        "pe": 14.6939,
         "dividendYield": 1.6,
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-31T16:40:18.681088+00:00",
-        "price": 147.665,
+        "marketDataUpdatedAt": "2026-12-31T21:41:43.110099+00:00",
+        "price": 148.18,
         "eps": 10.0845,
         "fiftyDayAverage": 151.5582,
         "twoHundredDayAverage": 153.8498,
@@ -118,41 +118,41 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.069,
-        "expectedMultiple": 1.9491,
+        "expectedCagr": 0.0686,
+        "expectedMultiple": 1.9423,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.8008,
-            "scaledKelly": 0.2803
+            "fullKelly": 0.7859,
+            "scaledKelly": 0.2751
         },
         "fundamental": {
             "fair": 176.69,
-            "cagr": 0.069013,
-            "kelly": 0.280281
+            "cagr": 0.068641,
+            "kelly": 0.275053
         },
         "marketAdjusted": {
             "fair": 176.69,
-            "cagr": 0.069013,
-            "kelly": 0.216186
+            "cagr": 0.068641,
+            "kelly": 0.210971
         },
         "rateSensitivity": {
             "asOf": "2026-12-31",
             "maxAgeDays": 4,
             "rates": {
-                "date": "2026-12-30",
+                "date": "2026-12-31",
                 "cash": 0.0446,
-                "ten": 0.0506,
-                "twenty": 0.055,
+                "ten": 0.0521,
+                "twenty": 0.0562,
                 "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
-                "previousDate": "2026-12-29",
+                "previousDate": "2026-12-30",
                 "changeBp": {
-                    "cash": -1.0,
-                    "ten": -1.0,
-                    "twenty": 1.0
+                    "cash": 0.0,
+                    "ten": 15.0,
+                    "twenty": 12.0
                 }
             },
             "held": true,
-            "price": 147.665,
+            "price": 148.18,
             "priceDate": "2026-12-31",
             "horizon": 10.0,
             "cash": 0.04,
@@ -185,8 +185,8 @@
             ],
             "ratesOnly": {
                 "fair": 176.69,
-                "cagr": 0.069013,
-                "kelly": 0.216186
+                "cagr": 0.068641,
+                "kelly": 0.210971
             },
             "auto": {
                 "alerts": {},
@@ -309,19 +309,19 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T16:40:19.078947+00:00",
+        "observedAt": "2026-12-31T21:41:43.507052+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T16:40:19.078947+00:00",
-            "averageVolume": "2026-12-31T16:40:19.078947+00:00",
-            "currency": "2026-12-31T16:40:19.078947+00:00",
-            "dividendYield": "2026-12-31T16:40:19.078947+00:00",
-            "fiftyDayAverage": "2026-12-31T16:40:19.078947+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T16:40:19.078947+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T16:40:19.078947+00:00",
-            "pe": "2026-12-31T16:40:19.078947+00:00",
-            "price": "2026-12-31T16:40:19.078947+00:00",
-            "twoHundredDayAverage": "2026-12-31T16:40:19.078947+00:00",
-            "quote": "2026-12-31T16:40:11+00:00",
+            "averageDailyVolume10Day": "2026-12-31T21:41:43.507052+00:00",
+            "averageVolume": "2026-12-31T21:41:43.507052+00:00",
+            "currency": "2026-12-31T21:41:43.507052+00:00",
+            "dividendYield": "2026-12-31T21:41:43.507052+00:00",
+            "fiftyDayAverage": "2026-12-31T21:41:43.507052+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T21:41:43.507052+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T21:41:43.507052+00:00",
+            "pe": "2026-12-31T21:41:43.507052+00:00",
+            "price": "2026-12-31T21:41:43.507052+00:00",
+            "twoHundredDayAverage": "2026-12-31T21:41:43.507052+00:00",
+            "quote": "2026-12-31T21:00:00+00:00",
             "volatility": "2026-12-31"
         },
         "issues": [
@@ -404,11 +404,11 @@
             },
             "exCash": null,
             "drivers": {
-                "point": 0.06901290473418298,
+                "point": 0.06864078664803808,
                 "values": [
-                    0.1193471371822672,
-                    0.06696133937655224,
-                    -0.012194389940459738
+                    0.11895749799963862,
+                    0.06658993543012537,
+                    -0.012538240170396842
                 ],
                 "mass": [
                     0.25,
@@ -455,11 +455,11 @@
                 ]
             },
             "history": {
-                "point": 0.06901290473418298,
+                "point": 0.06864078664803808,
                 "values": [
-                    0.1193471371822672,
-                    0.06696133937655224,
-                    -0.012194389940459738
+                    0.11895749799963862,
+                    0.06658993543012537,
+                    -0.012538240170396842
                 ],
                 "mass": [
                     0.25,

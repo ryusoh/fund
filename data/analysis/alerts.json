@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T16:40:21.761378+00:00",
+  "generatedAt": "2026-12-31T21:41:46.322933+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "07ead40524ddba14c8021b366ccd11b13d57f88236d6110a073f35bbc23122ef",
-  "dependencyDigest": "c753b31125839fde2478cec10ebb53e4fd851206358e1415c1e423c21d05d804",
+  "valuationDigest": "944261d4faa1f9a8a6302f92a907f651b244c0fd2420c6387bf822f10c13e85d",
+  "dependencyDigest": "ec350d53d337075c84f2b32e7dfadb961b6218cada113cbaba864723640ac940",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -11,8 +11,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 31.3% breaches cap (FAIR)",
-      "detail": "weight 31.3% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.2% breaches cap (FAIR)",
+      "detail": "weight 31.2% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.1570% (25.00% x -52.6281%) > 12.0000% by 115.70 bp; at current weight 17.8328%, bear NAV hit 9.3850%"
+      "detail": "bear NAV hit 13.2594% (25.00% x -53.0375%) > 12.0000% by 125.94 bp; at current weight 17.9390%, bear NAV hit 9.5144%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -116,7 +116,7 @@
       "category": "valuation",
       "ticker": "TSM",
       "title": "TSM valuation input review",
-      "detail": "forecasts need review (0 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+      "detail": "enterprise value or currency unverified · forecasts need review (0 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:VT",
@@ -446,7 +446,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS entered DEEP_VALUE zone",
-      "detail": "weight 0.0%, E[CAGR] 17.6%, Geo 13.4%"
+      "detail": "weight 0.0%, E[CAGR] 17.2%, Geo 13.1%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -454,7 +454,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.7%, E[CAGR] 26.4%, Geo 22.4%"
+      "detail": "weight 6.7%, E[CAGR] 26.5%, Geo 22.4%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
@@ -462,7 +462,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 17.8%, E[CAGR] 21.7%, Geo 18.8%"
+      "detail": "weight 17.8%, E[CAGR] 21.6%, Geo 18.7%"
     }
   ]
 }
