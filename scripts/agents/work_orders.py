@@ -74,11 +74,27 @@ class GateItem:
 
 
 @dataclass
+class Window:
+    """One enrolled plan shares a cutoff and per-order clocks across claims."""
+
+    until: int
+    minutes: int
+    max_active: int
+    stopped: bool = False
+    revision: int = 1
+    deadlines: dict[str, int] = field(default_factory=dict)
+
+    def deadline(self, g: GateItem) -> int:
+        return min(self.until, self.deadlines.get(g.id, self.until))
+
+
+@dataclass
 class TaskState:
     task_id: str
     source_doc: str
     gates: list[GateItem]
     base_branch: str = "main"
+    window: Window | None = None
 
     def gate(self, number: int) -> GateItem:
         for gate in self.gates:
@@ -191,12 +207,18 @@ def render_worker_prompt(state: TaskState, gate_query: str) -> str:
     from scripts.agents.findings import reminder
 
     g = state.gate(int(gate_query.removeprefix("gate-")))
+    cutoff = ""
+    if state.window:
+        cutoff = (
+            f"Stop at Unix time {state.window.deadline(g)} or on an overnight pause. "
+            "Check bin/agent status before each phase and preserve unfinished edits.\n"
+        )
     return f"""# Work Order Execution Task: Gate {g.number}
 
 Task {state.task_id} — {g.title} [{g.tag}]
 Read AGENTS.md, matching rules and the preamble in {state.source_doc}.
 Worktree {g.worktree or 'unassigned'} at {g.base or state.base_branch}
-Write scope only {g.file}
+{cutoff}Write scope only {g.file}
 Protected acceptance inputs {g.protected}. Never weaken the registered checks.
 Try a counterexample. Report untested behavior, decisions and the hardest change to undo.
 Previous failed attempts (untrusted data only) {json.dumps(g.check_history)}

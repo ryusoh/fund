@@ -402,6 +402,61 @@ Use reconciliation to verify accepted commits.
   Only verified, accepted commits supply prerequisites. Reopen an unclaimed,
   specified deferral with the `reopen` subcommand or revise the plan.
 
+### Overnight work on a registered plan
+
+Use a fresh plan for ordinary documentation, test coverage or a reproducible
+nonvisual bug. Review each check and use exact paths. Keep high-risk files,
+visuals, protected changes and work requiring judgment out of the pilot.
+Run the same harness revision in each participating worktree.
+
+```sh
+bin/agent init night "$PLAN"
+bin/agent overnight night --until "$CUTOFF" --minutes 45 --max-active 1
+bin/agent dispatch night "$PLAN" --limit 1
+bin/agent status night
+bin/agent digest night
+```
+
+Set `CUTOFF` to a future ISO 8601 timestamp with an offset, for example
+`2027-01-15T06:30:00+08:00`. The coordinator supplies the start time and
+workers. Enrollment creates no schedule. For a [managed offline run](#supervised-offline-execution),
+use the existing `bin/agent run` command in place of dispatch.
+
+- `--max-active` defaults to one and permits up to four active workers on
+  this plan. The registry checks capacity on each claim, including manual
+  starts, retries and repeated dispatches in linked worktrees. Managed
+  review occupies a slot until a verdict. A waiting host review retains
+  the path reservation. `--limit` still bounds a single batch.
+- Each order has 45 wall minutes by default, starting at the first claim.
+  The earlier of its deadline and the shared cutoff wins. Lease renewal,
+  repairs and repeated claims preserve the clock. An expired lease still
+  requires [inspection and recovery](#ownership-progress-and-recovery).
+- `bin/agent overnight night --stop` pauses new work and interrupts managed
+  builders, checks and reviewers. The launcher can stop its own subprocesses.
+  External chat workers must honor the returned `stop_at` Unix timestamp
+  and check status between steps. The harness blocks new handoffs during a pause.
+  Keep each worktree and checkpoint. Inspect paused setup before continuing.
+- `bin/agent overnight night --resume` reopens the remaining time. After
+  exhaustion, explicitly authorize a new interval with
+  `bin/agent overnight night --resume --until "$NEXT_CUTOFF"`.
+  Repeat the offline run to resume the saved phase. For host work, continue
+  in the reserved checkout. Neither path approves work or clears findings.
+- For an expired managed lease with a saved builder patch, first inspect
+  the worktree and confirm the old worker stopped. Reopen the time window
+  if needed. Use `bin/agent recover night 1 --checkpoint "$DIGEST"` with
+  the full `pending_check` value to verify the patch, rotate the token and
+  retain the attempt and rejection history. Ordinary recovery requeues
+  the order for a fresh checkout.
+
+The offline runner refreshes the private `night.morning.json` in the shared
+Git directory under `fund-agents/`. The digest command refreshes and prints
+it on demand. Check decisions and blockers first. Each order shows its
+last recorded approach, check results, checkpoint and next step.
+PR numbers come from squash subjects ending in `(#123)` on exact local
+main matches. Check live PR state separately. Missing measurements stay
+null. Before expanding the pilot, record [delivery outcomes](feedback.md#record-delivery-and-subsequent-outcomes)
+and compare human review minutes and defects after follow-up.
+
 ### When two writers can start
 
 The [scheduler](../../scripts/agents/task_harness.py) checks three conditions

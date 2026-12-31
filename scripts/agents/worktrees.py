@@ -5,16 +5,82 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import signal
 import subprocess
 import tempfile
-from collections.abc import Iterator
-from contextlib import contextmanager
+import time
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Any
 
 from scripts.agents.work_orders import GateItem
 
 DIFF = ("--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textconv")
+
+
+class Paused(subprocess.SubprocessError):
+    """An enrolled operation reached a stop condition."""
+
+
+_REMAINING: ContextVar[Callable[[], float] | None] = ContextVar("remaining", default=None)
+
+
+@contextmanager
+def monitor(remaining: Callable[[], float]) -> Iterator[None]:
+    token = _REMAINING.set(remaining)
+    try:
+        remaining()
+        yield
+        remaining()
+    finally:
+        _REMAINING.reset(token)
+
+
+def run_checked(
+    command: list[str],
+    *,
+    input: bytes | None = None,
+    timeout: int | None = None,
+    check: bool = True,
+    **kwargs: Any,
+) -> subprocess.CompletedProcess[bytes]:
+    """Stop only this command's process group when a monitored order is paused."""
+    remaining = _REMAINING.get()
+    if remaining is None:
+        return subprocess.run(command, input=input, timeout=timeout, check=check, **kwargs)
+    remaining()
+    end = time.monotonic() + timeout if timeout else float("inf")
+    with ExitStack() as stack:
+        # Input remains readable across polls even if the adapter starts slowly.
+        stream = None
+        if input is not None:
+            stream = stack.enter_context(tempfile.TemporaryFile())
+            stream.write(input)
+            stream.seek(0)
+        child = stack.enter_context(
+            subprocess.Popen(command, stdin=stream, start_new_session=True, **kwargs)
+        )
+        try:
+            while True:
+                delay = min(0.5, remaining(), end - time.monotonic())
+                if delay <= 0:
+                    raise subprocess.TimeoutExpired(command, timeout or 0)
+                try:
+                    out, err = child.communicate(timeout=delay)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        except BaseException:
+            with suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGKILL)
+            raise
+        remaining()
+        result = subprocess.CompletedProcess(command, child.returncode, out, err)
+        if check:
+            result.check_returncode()
+        return result
 
 
 def git(repo: Path, *args: str, index: Path | None = None, patch: bytes | None = None) -> bytes:
@@ -24,11 +90,12 @@ def git(repo: Path, *args: str, index: Path | None = None, patch: bytes | None =
     env = os.environ.copy()
     if index:
         env["GIT_INDEX_FILE"] = str(index)
-    result = subprocess.run(
+    result = run_checked(
         ["git", "--literal-pathspecs", *args],
         cwd=repo,
         env=env,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         input=patch,
         check=False,
     )
@@ -96,10 +163,9 @@ def provision(repo: Path, gate: GateItem, node: bool) -> list[str]:
             missing.append("Create a private venv and install requirements-dev.txt")
     if (tree / "package-lock.json").exists():
         if node:
-            subprocess.run(
+            run_checked(
                 ["npm", "ci", "--prefer-offline", "--no-audit", "--no-fund"],
                 cwd=tree,
-                check=True,
                 stdout=subprocess.DEVNULL,
                 timeout=300,
             )
@@ -116,7 +182,7 @@ def ensure_worker(g: GateItem) -> Path:
     return tree
 
 
-def snapshot(g: GateItem) -> bytes:
+def snapshot(g: GateItem, *, exact: bool = False) -> bytes:
     """Include untracked files without changing the worker's real Git index."""
     tree = ensure_worker(g)
     with tempfile.TemporaryDirectory() as tmp:
@@ -133,7 +199,7 @@ def snapshot(g: GateItem) -> bytes:
         if not patch or len(fields) % 2:
             raise ValueError("Malformed handoff diff")
         for path in fields[1::2]:
-            if not any(matches(path, root) for root in g.files):
+            if (exact and path not in g.files) or not any(matches(path, root) for root in g.files):
                 raise ValueError(f"Outside write scope: {path}")
         return patch
 
