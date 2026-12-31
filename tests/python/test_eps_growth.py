@@ -7,6 +7,7 @@ import pytest
 from scripts.analysis import eps_growth as growth
 from scripts.analysis import eps_shadow as shadow
 from scripts.analysis import valuation_anchors as anchors
+from scripts.analysis.eps_reinvestment import blend
 from scripts.analysis.valuation_drivers import _capital
 from scripts.analysis.valuation_scorecard import freeze
 from tests.python.test_eps_shadow import DAY, setup_case, statements
@@ -108,6 +109,11 @@ def test_dated_calibration_settlement_and_splits(tmp_path, monkeypatch):
     stats = shadow.advance(tmp_path, panel, day)
     y3 = stats["results"]["Y3.gaap"]
     assert y3["fundamental"]["pairs"] == 1
+    assert y3["reinvestment"]["pairs"] == 1
+    assert row["reinvestment"] == record["epsPolicy"][2]["defaultEps"]
+    assert y3["reinvestment"]["reinvestment"]["mae"] == pytest.approx(
+        abs(row["reinvestment"] - 2.5)
+    )
     assert y3["interval"] == dict(pairs=1, above=0, below=0, covered=1)
     assert stats["results"]["Y5.gaap"]["interval"] == {"pairs": 0}
     assert shadow.residuals(tmp_path, "XYZ", day)["3"] == []
@@ -116,3 +122,58 @@ def test_dated_calibration_settlement_and_splits(tmp_path, monkeypatch):
         [(2.5 - row["benchmark"]) / 2.1]
     )
     assert not shadow.outstanding(tmp_path)
+
+
+def test_funded_growth_and_per_share_bridge():
+    # Flat margins, 10% share issuance and capped funding support. The median
+    # sales input lies between recent growth and long-run growth.
+    rows = [
+        dict(
+            end=str(i),
+            revenue=sales,
+            operatingIncome=sales / 5,
+            shares=110,
+            priorShares=100,
+            investedCapital=50 + i * 5,
+        )
+        for i, sales in enumerate([100, 130, 156, 171.6])
+    ]
+    result = blend(0.3, rows)
+    capacity = 15 / (0.79 * (20 + 26 + 31.2)) * 0.6
+    assert result["funding"]["capacity"] == pytest.approx(capacity)
+    assert result["supportedSales"] == pytest.approx((171.6 / 130) ** 0.5 - 1)
+    assert result["dilution"] == pytest.approx(0.1)
+    assert result["shareYears"] == 3 and result["incrementalMargin"] == pytest.approx(0.2)
+    expected = (1.3 * (171.6 / 130) ** 0.5 / 1.1) ** 0.5
+    assert result["factors"] == pytest.approx([expected**j for j in (1, 2, 3)])
+    assert blend(0.3, rows, capital=rows[:-1])["funding"] == {}
+    rows[1]["operatingIncome"] = -1
+    assert blend(0.3, rows)["funding"] == {}
+    rows[-1]["investedCapital"] = 0
+    assert blend(0.3, rows)["funding"] == {}
+
+
+def test_financial_and_short_history_fallback_and_legacy_targets():
+    settings, cfg, proposal = setup_case()
+    for exception in (dict(financial=True), dict(sector="Financial Services"), dict(sic=6798)):
+        ref = anchors.prepare(cfg, settings | exception, statements(), DAY)
+        record = anchors.audit(ref, cfg, proposal)
+        assert ref["epsGrowth"]["reinvestment"]["gap"] == "financial issuer"
+        assert [p["source"] for p in record["epsPolicy"][2:]] == ["bounded"] * 3
+        assert "epsTarget.5" in anchors.review(record, {}, DAY)
+    quote = dict(benchmark=2, provider="same", asOf="2025-03-01")
+    plan = growth.policy([quote, dict(quote, benchmark=3)], [dict(revenue=1)])
+    assert plan["source"] == "bounded" and plan["reinvestment"]["gap"] == "short history"
+    assert growth.default(plan, 5)[0] == pytest.approx(6.591)
+    assert growth.default(dict(anchor=3, growth=0.3), 5) == growth.default(plan, 5)
+
+
+def test_operating_conversion_uses_fy2_as_origin_and_limits_margin():
+    rows = [dict(revenue=100, operatingMargin=0.01), dict(revenue=120, operatingMargin=0.10)]
+    result = blend(-0.15, rows)
+    assert result["funding"] == {} and result["shareYears"] == 0
+    assert result["incrementalMargin"] == pytest.approx(0.325)
+    # The margin cap binds in both FY2 and FY3, so growth is sales growth.
+    assert result["operatingFactors"] == pytest.approx([1.2**j for j in (1, 2, 3)])
+    assert result["factors"][0] == pytest.approx((0.85 * 1.2) ** 0.5)
+    assert blend(0.3, [dict(revenue=500), *rows])["supportedSales"] == -0.15

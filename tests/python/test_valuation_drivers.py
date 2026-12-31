@@ -334,3 +334,15 @@ def test_amazon_split_preserves_prior_forecast_and_comparable_shares():
     assert outcome["basisBreaks"] == []
     assert len(outcome["resolved"]) == 3
     assert outcome["pending"]["trainingCount"] == 3
+
+
+def test_dilution_comparative_uses_same_filing_and_split_basis():
+    raw = facts()
+    shares = raw["facts"]["us-gaap"][vd.CONCEPTS["shares"][0]]["units"]["shares"]
+    comparison = dict(shares[0], filed=shares[1]["filed"], accn=shares[1]["accn"])
+    shares.append(comparison)
+    rows = vd.statements(raw, date(2022, 1, 1), [(date(2020, 1, 1), 2)])
+    assert rows[1]["priorShares"] == rows[1]["shares"] == 20
+    assert rows[2]["priorShares"] is None
+    shares.append(dict(comparison, val=25))
+    assert vd.statements(raw, date(2022, 1, 1), [])[1]["priorShares"] is None

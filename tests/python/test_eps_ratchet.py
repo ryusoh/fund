@@ -25,6 +25,7 @@ def row(panel, i, h):
         fy2="2020-12-31",
         quote="2019-05-30",
         bounded=100,
+        reinvestment=100,
         cap30=100 * 1.01 ** (h - 2),
         cik=i,
     )
@@ -55,6 +56,7 @@ def study(tmp_path, monkeypatch):
     counts = dict.fromkeys(gate.BURDENS, 0)
     card = dict(
         bounded=dict(counts, tuned_parameters=2),
+        reinvestment=dict(counts, tuned_parameters=2),
         candidate=dict(counts, tuned_parameters=1),
         maintenance="one limit",
         onboarding="one feed",
@@ -62,6 +64,10 @@ def study(tmp_path, monkeypatch):
         failure_modes="missing estimates",
     )
     (tmp_path / "operations.json").write_text(json.dumps(card))
+    (tmp_path / "model.py").write_text("frozen model")
+    manifest = dict(files=gate.PIN, model="original")
+    (bank / "continuation.json").write_text(json.dumps(manifest))
+    monkeypatch.setattr(gate, "CONTINUATION", gate._sha(bank / "continuation.json"))
     return bank, tmp_path
 
 
@@ -69,7 +75,7 @@ def test_register_score_replay_and_close(study, capsys):
     bank, path = study
     args = ["--bank", str(bank), "--study", str(path)]
     gate.main([])
-    assert json.loads(capsys.readouterr().out)["version"] == 4
+    assert json.loads(capsys.readouterr().out)["version"] == 5
     with pytest.raises(SystemExit):
         gate.main(["register"])
     with pytest.raises(FileNotFoundError):
@@ -173,6 +179,8 @@ def simplified(study, prediction=99.75):
                 r["prediction"] = prediction
         write(file, rows)
     gate.PIN["core.csv"] = gate._sha(bank / "core.csv")
+    (bank / "continuation.json").write_text(json.dumps(dict(files=gate.PIN, model="original")))
+    gate.CONTINUATION = gate._sha(bank / "continuation.json")
     (path / "rerun.csv").write_bytes((path / "predictions.csv").read_bytes())
 
 
@@ -184,7 +192,7 @@ def test_simpler_noninferiority(study, prediction, eligible):
     report = gate.run("score", bank, path)
     assert report["routes"] == dict(accuracy=False, simplification=eligible)
     assert (report["decision"] == "eligible for independent review") is eligible
-    assert report["version"] == 4 and not report["tests"]["material"]
+    assert report["version"] == 5 and not report["tests"]["material"]
     assert gate.run("score", bank, path) == report
 
 
@@ -267,6 +275,156 @@ def test_v4_diagnostics_do_not_veto_and_v3_replay(study):
         "accuracy"
     ]
     receipt = bank / "receipts" / (data["predictions"] + ".json")
-    del data["version"]
+    for k in ("version", "identity", "previous"):
+        del data[k]
+    data["operations"] = gate._operations(path, data["predictions"])
+    (bank / "registrations" / receipt.name).unlink()
     receipt.write_text(json.dumps(data))
     assert gate.run("score", bank, path)["version"] == 3
+
+
+def next_wave(path, first, actual, prediction=120):
+    wave = path / str(first)
+    wave.mkdir()
+    for name in ("operations.json", "model.py"):
+        (wave / name).write_bytes((path / name).read_bytes())
+    core = list(gate._rows(path / "bank" / "core.csv").values())
+    extra = [row("independent", i, h) for i in range(first, first + 20) for h in (3, 4, 5)]
+    write(wave / "independent.csv", extra)
+    write(wave / "predictions.csv", [dict(r, prediction=prediction) for r in core + extra])
+    write(
+        wave / "outcomes.csv",
+        [dict(r, provider=actual, label_date=f"{2019+int(r['h'])}-04-01") for r in extra],
+    )
+    return wave
+
+
+def test_cumulative_waves_immutable_model_scoped_and_each_counts_once(study):
+    bank, path = study
+    gate.run("register", bank, path)
+    second = next_wave(path, 31, 109)
+    with pytest.raises(ValueError, match="settle earlier"):
+        gate.run("register", bank, second)
+    initial = gate.run("score", bank, path)
+    gate.run("register", bank, second)
+    report = gate.run("score", bank, second)
+    assert report["latest"]["bounded"]["gain"] == -2
+    assert report["panels"]["independent"]["bounded"]["gain"] == 9
+    assert report["routes"]["accuracy"] and report["wave_count"] == 2
+    assert report["panels"]["tracked"]["bounded"]["n"] == 30
+    assert gate.run("score", bank, path) == initial
+    third = next_wave(path, 51, 120)
+    gate.run("register", bank, third)
+    three = gate.run("score", bank, third)
+    assert three["wave_count"] == 3 and three["panels"]["independent"]["bounded"]["n"] == 180
+    for first, prediction in ((71, 119), (91, 120)):
+        changed = next_wave(path, first, 100, prediction)
+        if first == 91:
+            (changed / "model.py").write_text("new implementation")
+        assert gate.run("register", bank, changed)["previous"] == {}
+        assert not gate.run("score", bank, changed)["routes"]["accuracy"]
+    (bank / "scores" / (initial["registration"]["predictions"] + ".json")).write_text("{}")
+    with pytest.raises(ValueError, match="changed prior score"):
+        gate.run("score", bank, second)
+
+
+def test_baseline_reconstruction_and_continuation(study, capsys):
+    bank, path = study
+    earlier = next_wave(path, 50, 125)
+    data = [dict(r, wave="original") for r in gate._rows(earlier / "outcomes.csv").values()]
+    write(bank / "evidence.csv", data)
+    ops = gate._operations(path, gate._sha(path / "predictions.csv"))
+    manifest = dict(
+        files=dict(gate.PIN, **{"evidence.csv": gate._sha(bank / "evidence.csv")}),
+        operations=ops,
+        model=gate._sha(path / "model.py"),
+        provenance="test archives",
+        locks={"original": "hash"},
+    )
+    (bank / "continuation.json").write_text(json.dumps(manifest))
+    gate.CONTINUATION = gate._sha(bank / "continuation.json")
+    gate.main(["baseline", "--bank", str(bank)])
+    baseline = json.loads(capsys.readouterr().out)
+    assert baseline["waves"]["original"]["bounded"]["n"] == 60
+    assert not (bank / "receipts").exists()
+    with pytest.raises(ValueError, match="inconsistent incumbent"):
+        gate.run("register", bank, path)
+    new = next_wave(path, 100, 135, 100)
+    gate.run("register", bank, new)
+    result = gate.run("score", bank, new)
+    assert result["wave_count"] == 2 and result["panels"]["independent"]["bounded"]["n"] == 120
+    (bank / "continuation.json").write_text("{}")
+    with pytest.raises(ValueError, match="changed continuation"):
+        gate.baseline(bank)
+
+
+def test_legacy_v4_receipt_replays_without_migration(study):
+    bank, path = study
+    (bank / "continuation.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        gate.run("register", bank, path)
+    key = gate._sha(path / "predictions.csv")
+    old = dict(
+        gate._cohort(gate._rows(path / "independent.csv")),
+        version=4,
+        reference=gate._sha(path / "independent.csv"),
+        predictions=key,
+        operations=gate._operations(path, key),
+    )
+    gate._freeze(bank / "receipts" / (key + ".json"), old)
+    result = gate.run("score", bank, path)
+    assert result["version"] == 4 and "wave" not in result
+
+
+def test_new_challenger_has_to_beat_blend(study):
+    bank, path = study
+    fresh = list(gate._rows(path / "independent.csv").values())
+    write(path / "independent.csv", [dict(r, reinvestment=135) for r in fresh])
+    gate.run("register", bank, path)
+    result = gate.run("score", bank, path)
+    assert all(result["tests"].values())
+    assert not result["incumbent"]["tests"]["independent"]
+    assert result["decision"] == "retain reinvestment"
+
+
+def test_altered_wave_rejected_before_next_registration(study):
+    bank, path = study
+    record = gate.run("register", bank, path)
+    score = gate.run("score", bank, path)
+    name = record["predictions"] + ".json"
+    score["wave"].append(score["wave"][0])
+    (bank / "scores" / name).write_text(json.dumps(score))
+    second = next_wave(path, 50, 135)
+    with pytest.raises(ValueError, match="changed prior score"):
+        gate.run("register", bank, second)
+    (bank / "receipts" / name).unlink()
+    with pytest.raises(ValueError, match="missing earlier registration"):
+        gate.run("register", bank, second)
+
+
+def test_late_replay_cannot_qualify_earlier_unverified_wave(study):
+    bank, path = study
+    simplified(study, 100)
+    (path / "rerun.csv").unlink()
+    gate.run("register", bank, path)
+    gate.run("score", bank, path)
+    second = next_wave(path, 50, 135, 100)
+    (second / "rerun.csv").write_bytes((second / "predictions.csv").read_bytes())
+    assert gate.run("register", bank, second)["operations"]["identical_replay"]
+    result = gate.run("score", bank, second)
+    assert not result["operational_tests"]["identical_replay"]
+    assert not result["routes"]["simplification"]
+
+
+def test_cannot_remove_predecessors_from_receipt(study):
+    bank, path = study
+    gate.run("register", bank, path)
+    gate.run("score", bank, path)
+    second = next_wave(path, 31, 135)
+    record = gate.run("register", bank, second)
+    assert record["previous"]
+    record["previous"] = {}
+    receipt = bank / "receipts" / (record["predictions"] + ".json")
+    receipt.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="changed registration"):
+        gate.run("score", bank, second)

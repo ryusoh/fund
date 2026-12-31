@@ -65,7 +65,7 @@ def _annual(fact: Row, through: date, *, comparative: bool = False) -> bool:
 
 
 def _comparatives(gaap: Row) -> dict[tuple[str, str, str, str], set[float]]:
-    """Prior-period shares as shown in the later filing, used only to detect basis changes."""
+    """Prior-period shares as shown in the later filing, on the same basis as current shares."""
     result: dict[tuple[str, str, str, str], set[float]] = {}
     for fact in sec._concept_unit_entries(gaap, CONCEPTS["shares"][0], ("shares",)):
         value = sec._to_finite(fact.get("val"))
@@ -180,6 +180,11 @@ def statements(
             dict(
                 **_capital(gaap, end, filed, accession),
                 comparativeMismatch=inconsistent,
+                priorShares=(
+                    next(iter(comparative)) * factor
+                    if len(comparative) == 1 and not inconsistent
+                    else None
+                ),
                 start=start,
                 end=end,
                 filed=filed,

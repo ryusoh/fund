@@ -259,7 +259,14 @@ def prepare(
             raise ValueError("invalid normalized EPS reconciliation")
     quotes = eps_shadow.benchmarks(symbol, market, consensus, settings, today)
     return dict(
-        epsGrowth=eps_growth.policy(quotes, _window(statements, today)[::-1]),
+        epsGrowth=eps_growth.policy(
+            quotes,
+            _window(statements, today)[::-1],
+            financial=settings.get("financial") is True
+            or str(settings.get("sector", config.get("sector", ""))).casefold()
+            in {"finance", "financial", "financials", "financial services", "reit"}
+            or str(settings.get("sic")) == "6798",
+        ),
         scenarioControls=scenario_research.controls(config, settings, today),
         epsBenchmarks=quotes,
         symbol=symbol,
@@ -580,7 +587,7 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
     unresolved.extend(
         f"epsTarget.{r['horizon']}"
         for r in record["epsPolicy"][2:]
-        if r["source"] == "bounded" and r["requiredOverride"]
+        if r["source"] in ("bounded", "reinvestment") and r["requiredOverride"]
     )
     residuals = {
         f"parameters.{name}": row["residual"]
@@ -659,7 +666,8 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         freeze(forecast, result)
         return result
     original = _read(forecast)
-    if "epsPolicy" not in original or "epsGrowth" not in original:
+    policy = original.get("epsGrowth", {})
+    if "epsPolicy" not in original or not ("gap" in policy or "reinvestment" in policy):
         raise ValueError("legacy forecast lacks EPS policy, prepare a new blind registration")
     if args.action == "parameters":
         if "underwriting" not in original:
