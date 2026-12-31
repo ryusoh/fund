@@ -1,5 +1,12 @@
 /* global HTMLCanvasElement, __dirname */
 import { TableGlassEffect } from '@ui/tableGlassEffect.js';
+import { TableGlassWebGL } from '@ui/tableGlassWebGL.js';
+import { TABLE_GLASS_EFFECT } from '@js/config.js';
+
+function showSpotlight(effect) {
+    effect.state.hoveredRowIndex = 0;
+    effect.draw();
+}
 
 describe('TableGlassEffect', () => {
     let container;
@@ -736,10 +743,76 @@ describe('TableGlassEffect', () => {
     });
 
     describe('WebGL Boundary and Regression Constraints', () => {
+        it('paints static glass once, then sleeps between spotlight, resize and restore events', () => {
+            const frames = [];
+            window.requestAnimationFrame = jest.fn((callback) => {
+                frames.push(callback);
+                return frames.length;
+            });
+            const effect = new TableGlassEffect('.table-responsive-container', TABLE_GLASS_EFFECT);
+            const draw = jest.spyOn(effect, 'draw');
+            let time = 1000;
+            function settle() {
+                for (let i = 0; i < 200 && frames.length; i++) {
+                    frames.shift()((time += 32));
+                }
+                expect(frames).toHaveLength(0);
+                expect(effect.animationFrame).toBeNull();
+            }
+            settle();
+            expect(draw).toHaveBeenCalledTimes(1);
+            expect(effect.webglLayer).toBeUndefined();
+            expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalledWith(
+                'webgl',
+                expect.anything()
+            );
+
+            const row = container.querySelector('tr');
+            const move = (x) =>
+                effect.handleMouseMove({
+                    type: 'mousemove',
+                    target: row,
+                    clientX: x,
+                    clientY: 125,
+                });
+            move(150);
+            move(200);
+            expect(frames).toHaveLength(1);
+            settle();
+            const layer = effect.webglLayer;
+            expect(layer).toBeDefined();
+            expect(effect.state.spotlightAlpha).toBeGreaterThanOrEqual(0.999);
+            move(320);
+            settle();
+            expect(effect.state.pointerSmoothed.x).toBeCloseTo(effect.state.pointer.x, 3);
+            effect.handleMouseLeave();
+            settle();
+            expect(effect.state.spotlightAlpha).toBeLessThan(0.001);
+            expect(effect.webglLayer).toBe(layer);
+            expect(
+                jest
+                    .mocked(HTMLCanvasElement.prototype.getContext)
+                    .mock.calls.filter(([type]) => type === 'webgl')
+            ).toHaveLength(1);
+
+            draw.mockClear();
+            effect.resize();
+            settle();
+            effect.canvas.dispatchEvent(new Event('contextrestored'));
+            settle();
+            document.dispatchEvent(new Event('visibilitychange'));
+            settle();
+            expect(draw).toHaveBeenCalledTimes(3);
+            effect.dispose();
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(frames).toHaveLength(0);
+        });
+
         it('should pass exact physical bounding box coordinates to WebGL to prevent outward bleeding', () => {
             const effect = new TableGlassEffect('.table-responsive-container', {
                 rowHoverEffect: { enabled: true },
             });
+            showSpotlight(effect);
 
             // Mock a WebGL context to capture the uniform assignments
             const mockUniform1f = jest.fn();
@@ -793,6 +866,7 @@ describe('TableGlassEffect', () => {
             const effect = new TableGlassEffect('.table-responsive-container', {
                 rowHoverEffect: { enabled: true },
             });
+            showSpotlight(effect);
             effect.webglLayer.dispose();
             effect.webglLayer = null;
 
@@ -806,6 +880,7 @@ describe('TableGlassEffect', () => {
                 rowHoverEffect: { enabled: true },
             });
 
+            showSpotlight(effect);
             const mockClear = jest.fn();
             const mockDrawArrays = jest.fn();
             const mockUseProgram = jest.fn();
@@ -956,6 +1031,7 @@ describe('TableGlassEffect', () => {
                 },
             });
 
+            showSpotlight(effect);
             const mockUniform1f = jest.fn();
             effect.webglLayer.gl = /** @type {any} */ ({
                 clearColor: jest.fn(),
@@ -998,6 +1074,7 @@ describe('TableGlassEffect', () => {
         });
 
         it('should compile fragment shader with native iridescence boost and no separate spotlight beam layer', () => {
+            jest.spyOn(TableGlassWebGL.prototype, 'draw').mockImplementationOnce(() => {});
             const mockCreateShader = jest.fn(() => ({}));
             const mockShaderSource = jest.fn();
             const mockCompileShader = jest.fn();
@@ -1039,6 +1116,7 @@ describe('TableGlassEffect', () => {
             const effect = new TableGlassEffect('.table-responsive-container', {
                 rowHoverEffect: { enabled: true },
             });
+            showSpotlight(effect);
 
             HTMLCanvasElement.prototype.getContext = originalGetContext;
 
@@ -1213,6 +1291,7 @@ describe('TableGlassEffect', () => {
         });
 
         it('should style WebGL canvas with display: block and z-index: 2 above sticky first-column', () => {
+            jest.spyOn(TableGlassWebGL.prototype, 'draw').mockImplementationOnce(() => {});
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
             // Mock getContext('webgl') to return a minimal valid WebGL context so initialization succeeds and canvas is appended
             HTMLCanvasElement.prototype.getContext = jest.fn(function (type, attrs) {
@@ -1242,7 +1321,9 @@ describe('TableGlassEffect', () => {
                 return originalGetContext.call(this, type, attrs);
             });
 
-            const effect = new TableGlassEffect('.table-responsive-container');
+            const effect = new TableGlassEffect('.table-responsive-container', TABLE_GLASS_EFFECT);
+            expect(container.querySelector('.table-glass-webgl')).toBeNull();
+            showSpotlight(effect);
             const webglCanvas = container.querySelector('.table-glass-webgl');
             expect(webglCanvas).toBeTruthy();
             expect(webglCanvas.style.display).toBe('block');
@@ -1568,18 +1649,22 @@ describe('TableGlassEffect', () => {
 
         it('should survive full hide → show → hide → show cycle', () => {
             const effect = new TableGlassEffect('.table-responsive-container');
+            expect(effect.animationFrame).toBeNull();
 
             // First show
             contentBlock.classList.remove('hidden');
             triggerMutationObservers();
             const showWidth = effect.width;
             expect(showWidth).toBeGreaterThanOrEqual(800);
+            expect(effect.animationFrame).not.toBeNull();
 
             // First hide
             contentBlock.classList.add('hidden');
             triggerMutationObservers();
             // Width should NOT have been reset to 0
             expect(effect.width).toBe(showWidth);
+            effect.draw();
+            expect(effect.ctx.clearRect).not.toHaveBeenCalled();
 
             // Second show
             contentBlock.classList.remove('hidden');
@@ -1680,11 +1765,6 @@ describe('TableGlassEffect', () => {
         const drawSpy = jest.spyOn(TableGlassEffect.prototype, 'draw').mockImplementation(() => {});
 
         const effect = new TableGlassEffect('.table-responsive-container');
-        effect.dispose();
-        jest.clearAllTimers();
-        updateSpy.mockClear();
-        drawSpy.mockClear();
-
         effect.startLoop();
         jest.runOnlyPendingTimers();
 
@@ -1707,11 +1787,6 @@ describe('TableGlassEffect', () => {
 
         const effect = new TableGlassEffect('.table-responsive-container');
         effect.state.lastTime = 1234;
-        effect.dispose();
-        jest.clearAllTimers();
-        updateSpy.mockClear();
-        drawSpy.mockClear();
-
         effect.startLoop();
         jest.runOnlyPendingTimers();
 

@@ -1,5 +1,7 @@
 import { UI_BREAKPOINTS } from '@js/config.js';
 
+const IDLE_TIMEOUT_MS = 30_000;
+
 const DEFAULT_OPTIONS = {
     enabled: true,
     depth: { desktop: 22, mobile: 12 },
@@ -154,6 +156,45 @@ function resolveOptions(pluginOptions) {
     return deepMerge(deepMerge(DEFAULT_OPTIONS, globalConfig), pluginOptions || {});
 }
 
+function startAnimation(chart, state) {
+    const controller = new window.AbortController();
+    state.controller = controller;
+    let lastActivity;
+    const pause = () => {
+        if (state.animationFrame !== null) {
+            window.cancelAnimationFrame(state.animationFrame);
+            state.animationFrame = null;
+        }
+        state.lastTime = null;
+        state.paused = true;
+    };
+    const tick = (time) => {
+        if (document.hidden || time - lastActivity >= IDLE_TIMEOUT_MS) {
+            pause();
+            return;
+        }
+        chart.draw();
+        state.animationFrame = window.requestAnimationFrame(tick);
+    };
+    const resume = () => {
+        if (document.hidden) {
+            pause();
+            return;
+        }
+        lastActivity = window.performance.now();
+        if (state.animationFrame === null) {
+            state.paused = false;
+            state.animationFrame = window.requestAnimationFrame(tick);
+        }
+    };
+    const listener = { passive: true, signal: controller.signal };
+    for (const event of ['pointermove', 'pointerdown', 'keydown', 'scroll', 'resize']) {
+        window.addEventListener(event, resume, listener);
+    }
+    document.addEventListener('visibilitychange', resume, listener);
+    resume();
+}
+
 function ensureState(chart, options) {
     if (!chart.$glass3d) {
         // Check if there's a previous state to preserve continuity
@@ -174,19 +215,7 @@ function ensureState(chart, options) {
             continuousPhase: existingContinuousPhase,
         };
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-            const tick = () => {
-                const state = chart.$glass3d;
-                if (!state) {
-                    return;
-                }
-                if (typeof document !== 'undefined' && document.hidden) {
-                    state.lastTime = null;
-                } else {
-                    chart.draw();
-                }
-                state.animationFrame = window.requestAnimationFrame(tick);
-            };
-            chart.$glass3d.animationFrame = window.requestAnimationFrame(tick);
+            startAnimation(chart, chart.$glass3d);
         }
     }
     if (!chart.glassPointerTarget) {
@@ -1120,7 +1149,8 @@ function drawAmbientGlow(ctx, centerX, centerY, outerRadius, innerRadius, option
 
 export const glass3dPlugin = {
     afterDestroy(chart) {
-        if (chart.$glass3d && chart.$glass3d.animationFrame) {
+        chart.$glass3d?.controller?.abort();
+        if (chart.$glass3d?.animationFrame != null) {
             cancelAnimationFrame(chart.$glass3d.animationFrame);
             chart.$glass3d.animationFrame = null;
         }

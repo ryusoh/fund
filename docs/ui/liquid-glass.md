@@ -41,8 +41,10 @@ eye test — see `docs/ui/calendar-renderer-migration.md`.)
 | Decorative overlay (electric trails, particles, reflection sweep, ambient glow, row hover spotlight) | `js/ui/tableGlassEffect.js`                          | Canvas 2D                                                           | all                                                        |
 | Static rim/top-light (bevel highlight, occlusion edges, slab depth)                                  | `css/terminal/{terminal,table,chart}.css` box-shadow | CSS                                                                 | all                                                        |
 
-`TableGlassEffect` (`tableGlassEffect.js`) is the orchestrator: it owns the Canvas
-2D layer and instantiates the WebGL overlay and the refraction lens.
+`TableGlassEffect` owns the Canvas 2D layer and the refraction lens. It creates
+the WebGL overlay on the first row highlight. Panes without data rows never
+allocate one. Static glass repaints on resize, input and context restoration,
+then stops once the spotlight settles or fades.
 
 ## Config knobs
 
@@ -106,14 +108,17 @@ borderWidth: 0` (`updateTableAndPrepareChartData` in `dataService.js`) and style
 8. **Every WebGL surface must handle context loss/restoration and pause while hidden.**
    Backgrounded Chrome tabs evict WebGL contexts (`CONTEXT_LOST_WEBGL`). Every
    non-vendor module creating a WebGL context (`thinFilmPlugin.js`,
-   `tableGlassWebGL.js`, `quantum_shader.js`) must listen for `webglcontextlost`
+   `tableGlassWebGL.js`, `quantum_renderer.js`) must listen for `webglcontextlost`
    with `event.preventDefault()`, rebuild or resize on `webglcontextrestored`,
    guard draws/resizes with `isContextLost()`, never throw out of a Chart.js
    hook on shader/program failure, and remove listeners before calling
    `WEBGL_lose_context.loseContext()` during teardown. Continuous `rAF` loops
    (`TableGlassEffect.startLoop`, `glass3dPlugin`, `waveAnimationPlugin`,
    `quantum_shader`) must skip work and reset `lastTime` while `document.hidden`
-   is true.
+   is true. The position donut creates its overlay on the first slice
+   highlight and clears it once at the end of the fade. Its glass and wave
+   animations pause after 30 seconds without input and resume on interaction
+   or tab return. Scheduled data refreshes still update the chart while idle.
    Pinned by: `tests/js/ui/webglContextGuard.test.js` plus the context-loss
    tests in `thinFilmPlugin.test.js`, `tableGlassWebGL.test.js`,
    `tableGlassEffect.test.js`, and `quantum_shader.test.js`.

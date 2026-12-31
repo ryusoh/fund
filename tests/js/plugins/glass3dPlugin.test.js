@@ -64,7 +64,7 @@ describe('glass3dPlugin', () => {
             getDatasetMeta: jest.fn(() => ({ data: arcs })),
             chartArea: { top: 0, bottom: 200, left: 0, right: 200 },
         };
-        global.performance = { now: jest.fn(() => 1000) };
+        jest.spyOn(global.performance, 'now').mockReturnValue(1000);
         window.pieChartGlassEffect = {
             threeD: /** @type {{ enabled?: boolean; seamOffsetRad?: number; }} */ ({
                 depth: { desktop: 18, mobile: 10 },
@@ -72,6 +72,11 @@ describe('glass3dPlugin', () => {
                 parallax: { maxOffsetPx: 6, damping: 0.2 },
             }),
         };
+    });
+
+    afterEach(() => {
+        glass3dPlugin.afterDestroy(chart);
+        jest.restoreAllMocks();
     });
 
     it('should render side walls, shadow, and rim highlight without throwing', () => {
@@ -119,6 +124,7 @@ describe('glass3dPlugin', () => {
         ).not.toThrow();
         // Additional coverage for drawing hole geometry
         expect(ctx.fill).toHaveBeenCalled();
+        glass3dPlugin.afterDestroy(doughnutChart);
     });
 
     it('should render contact-hardening shadow with two passes (sharp + soft)', () => {
@@ -516,7 +522,16 @@ describe('glass3dPlugin', () => {
             ctx,
             chartArea: { top: 0, bottom: 100, left: 0, right: 100 },
             getDatasetMeta: () => ({
-                data: [createArc(0, Math.PI, 10, { backgroundColor: '#00ff00', bevel: {} })],
+                data: [
+                    createArc({
+                        x: 50,
+                        y: 50,
+                        startAngle: 0,
+                        endAngle: Math.PI,
+                        innerRadius: 5,
+                        outerRadius: 10,
+                    }),
+                ],
             }),
             config: {
                 options: {
@@ -567,6 +582,7 @@ describe('glass3dPlugin', () => {
         ).not.toThrow();
 
         jest.mocked(Math.pow).mockRestore();
+        glass3dPlugin.afterDestroy(minimalChart);
     });
 
     it('should handle edge cases in electric trails (wrap-around reflection, low alpha skipping, default fallbacks)', () => {
@@ -575,7 +591,16 @@ describe('glass3dPlugin', () => {
             ctx,
             chartArea: { top: 0, bottom: 100, left: 0, right: 100 },
             getDatasetMeta: () => ({
-                data: [createArc(0, Math.PI, 10, { backgroundColor: '#00ff00', bevel: {} })],
+                data: [
+                    createArc({
+                        x: 50,
+                        y: 50,
+                        startAngle: 0,
+                        endAngle: Math.PI,
+                        innerRadius: 5,
+                        outerRadius: 10,
+                    }),
+                ],
             }),
             config: {
                 options: {
@@ -623,6 +648,7 @@ describe('glass3dPlugin', () => {
         ).not.toThrow();
 
         jest.mocked(Math.pow).mockRestore();
+        glass3dPlugin.afterDestroy(minimalChart);
     });
 });
 
@@ -649,6 +675,60 @@ describe('afterDestroy hook', () => {
 });
 
 describe('long-running stability guards', () => {
+    it('parks idle draws, wakes once on activity or tab return, and unbinds on destroy', () => {
+        const frames = [];
+        const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            frames.push(cb);
+            return frames.length;
+        });
+        const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+        const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+        const now = jest.spyOn(window.performance, 'now').mockReturnValue(100);
+        const arc = createArc({
+            x: 50,
+            y: 50,
+            innerRadius: 10,
+            outerRadius: 25,
+            startAngle: 0,
+            endAngle: Math.PI,
+        });
+        const chart = {
+            ctx: createMockCtx(),
+            getDatasetMeta: () => ({ data: [arc] }),
+            draw: jest.fn(),
+        };
+        try {
+            glass3dPlugin.beforeDatasetsDraw(chart, {}, {});
+            frames[0](200);
+            expect(chart.draw).toHaveBeenCalledTimes(1);
+            frames[1](30100);
+            expect(chart.draw).toHaveBeenCalledTimes(1);
+            expect(chart.$glass3d.paused).toBe(true);
+            // Scheduled data refreshes still draw without restarting the idle loop.
+            glass3dPlugin.beforeDatasetsDraw(chart, {}, {});
+            expect(raf).toHaveBeenCalledTimes(2);
+            now.mockReturnValue(40000);
+            window.dispatchEvent(new Event('pointermove'));
+            window.dispatchEvent(new Event('keydown'));
+            expect(raf).toHaveBeenCalledTimes(3);
+            frames[2](40010);
+            expect(chart.draw).toHaveBeenCalledTimes(2);
+            hidden.mockReturnValue(true);
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(cancel).toHaveBeenCalledWith(4);
+            hidden.mockReturnValue(false);
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(chart.$glass3d.paused).toBe(false);
+            expect(raf).toHaveBeenCalledTimes(5);
+            glass3dPlugin.afterDestroy(chart);
+            window.dispatchEvent(new Event('pointerdown'));
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(raf).toHaveBeenCalledTimes(5);
+        } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
     it('keeps ctx.save and ctx.restore balanced when Fresnel alpha drops below threshold', () => {
         const ctx = createMockCtx();
         const arcs = [
@@ -733,7 +813,7 @@ describe('long-running stability guards', () => {
             if (hiddenDescriptor) {
                 Object.defineProperty(document, 'hidden', hiddenDescriptor);
             } else {
-                delete document.hidden;
+                Reflect.deleteProperty(document, 'hidden');
             }
             window.requestAnimationFrame = origRaf;
             window.cancelAnimationFrame = origCancel;

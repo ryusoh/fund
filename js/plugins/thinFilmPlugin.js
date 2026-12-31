@@ -515,6 +515,8 @@ function ensureOverlay(chart) {
     }
     if (!glState) {
         parent.removeChild(overlay);
+        // A failed context or shader must not be recreated on every chart frame.
+        chart._thinFilmUnavailable = true;
         logger.warn('Thin-film plugin: WebGL not available');
         return null;
     }
@@ -556,6 +558,9 @@ function ensureOverlay(chart) {
         } catch (error) {
             logger.warn('Thin-film plugin: failed to restore WebGL context', error);
             state.contextLost = true;
+        }
+        if (!state.contextLost && chart.$glass3d?.paused && !document.hidden) {
+            chart.draw();
         }
     };
     state.onContextLost = onContextLost;
@@ -749,11 +754,21 @@ export const thinFilmPlugin = {
     id: 'thinFilmPlugin',
 
     afterDatasetsDraw(chart) {
-        if (typeof window === 'undefined') {
+        if (typeof window === 'undefined' || document.hidden || chart._thinFilmUnavailable) {
             return;
         }
         const meta = chart.getDatasetMeta(0);
         if (!meta || meta.data.length === 0) {
+            return;
+        }
+
+        // Keep the overlay alive through the fade, then leave its cleared surface alone.
+        const previous = chart._thinFilmState;
+        if (
+            !meta.data[chart.hoveredSliceIndex] &&
+            !previous?.wasHovered &&
+            !previous?.currentOpacity
+        ) {
             return;
         }
 
@@ -835,6 +850,7 @@ export const thinFilmPlugin = {
     },
 
     afterDestroy(chart) {
+        delete chart._thinFilmUnavailable;
         if (chart._thinFilmState) {
             const state = chart._thinFilmState;
             const { gl, overlay, onContextLost, onContextRestored } = state;

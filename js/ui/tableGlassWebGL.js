@@ -290,11 +290,17 @@ export class TableGlassWebGL {
         // Handle sticky positioning
         this.syncPositionStyle();
 
-        this.gl = this.canvas.getContext('webgl', {
-            alpha: true,
-            premultipliedAlpha: false,
-            antialias: false, // We do soft distance-based AA in shader
-        });
+        try {
+            this.gl = this.canvas.getContext('webgl', {
+                alpha: true,
+                premultipliedAlpha: false,
+                antialias: false, // We do soft distance-based AA in shader
+            });
+        } catch (error) {
+            logger.warn('WebGL context creation failed, row spotlight disabled.', error);
+            this.gl = null;
+            return;
+        }
 
         if (!this.gl || typeof this.gl.createShader !== 'function') {
             logger.warn('WebGL not supported, fluid caustic grid disabled.');
@@ -321,6 +327,7 @@ export class TableGlassWebGL {
                 this._contextLost = false;
                 if (this.parent?.width && this.parent?.height && this.parent?.dpr) {
                     this.resize(this.parent.width, this.parent.height, this.parent.dpr);
+                    this.parent.startLoop?.();
                 }
             }
         };

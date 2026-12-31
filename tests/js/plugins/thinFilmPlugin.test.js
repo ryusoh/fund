@@ -109,10 +109,54 @@ describe('thinFilmPlugin', () => {
         expect(thinFilmPlugin.id).toBe('thinFilmPlugin');
     });
 
-    it('should not render when no slice is hovered', () => {
-        chart.hoveredSliceIndex = undefined;
+    it('leaves WebGL unallocated until a valid slice is hovered in a visible tab', () => {
+        for (const index of [undefined, 99]) {
+            chart.hoveredSliceIndex = index;
+            thinFilmPlugin.afterDatasetsDraw(chart);
+        }
+        chart.hoveredSliceIndex = 0;
+        jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
         thinFilmPlugin.afterDatasetsDraw(chart);
+        expect(document.createElement).not.toHaveBeenCalled();
         expect(mockGL.drawArrays).not.toHaveBeenCalled();
+    });
+
+    it('clears the final fade frame once and reuses the context on the next hover', () => {
+        let time = 1000;
+        jest.spyOn(window.performance, 'now').mockImplementation(() => time);
+        const frame = () => {
+            time += 100;
+            thinFilmPlugin.afterDatasetsDraw(chart);
+        };
+        chart.hoveredSliceIndex = 0;
+        frame();
+        frame();
+        chart.hoveredSliceIndex = undefined;
+        frame();
+        expect(chart._thinFilmState.currentOpacity).toBeGreaterThan(0);
+        for (let i = 0; i < 5; i++) {
+            frame();
+        }
+        expect(chart._thinFilmState.currentOpacity).toBe(0);
+        mockGL.clear.mockClear();
+        frame();
+        expect(mockGL.clear).not.toHaveBeenCalled();
+        chart.hoveredSliceIndex = 0;
+        frame();
+        expect(mockGL.clear).toHaveBeenCalledTimes(1);
+        expect(mockOverlay.getContext).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry failed WebGL allocation on every animation frame', () => {
+        chart.hoveredSliceIndex = 0;
+        mockOverlay.getContext.mockReturnValue(null);
+        for (let i = 0; i < 100; i++) {
+            thinFilmPlugin.afterDatasetsDraw(chart);
+        }
+        expect(mockOverlay.getContext).toHaveBeenCalledTimes(1);
+        expect(chart.canvas.parentElement.removeChild).toHaveBeenCalledTimes(1);
+        thinFilmPlugin.afterDestroy(chart);
+        expect(chart._thinFilmUnavailable).toBeUndefined();
     });
 
     it('should create WebGL overlay and render when slice is hovered', () => {
@@ -650,7 +694,10 @@ describe('thinFilmPlugin', () => {
             thinFilmPlugin.afterDatasetsDraw(chart);
             expect(mockGL.drawArrays).not.toHaveBeenCalled();
 
+            chart.$glass3d = { paused: true };
+            chart.draw = jest.fn();
             restoredCall[1]();
+            expect(chart.draw).toHaveBeenCalledTimes(1);
             thinFilmPlugin.afterDatasetsDraw(chart);
             expect(mockGL.drawArrays).toHaveBeenCalledTimes(1);
         });
