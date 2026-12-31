@@ -267,3 +267,24 @@ def test_robustness_drops_single_winner():
     assert model.weights(periods)["history"] == 0
     assert model.uncertainty(periods) == {}
     assert model.uncertainty(periods * 2)["authored"] == pytest.approx(math.sqrt(0.11))
+
+
+def test_photronics_operating_bridge_excludes_nonoperating_income_once():
+    day = datetime(2026, 12, 31, tzinfo=timezone.utc).date()
+    reported = 122.703 / 58.624
+    normalized = 223.337 * 0.79 * 0.69 / 58.624
+    excluded = 35.326 * 0.79 * 0.69 / 58.624
+    entries = [
+        dict(source="FY26 10-K", basis=basis, delta=round(delta, 8), available="2026-12-28")
+        for basis, delta in [
+            ("rounding", reported - 2.09),
+            ("tax and minority interests", normalized - reported),
+            ("net other income", -excluded),
+        ]
+    ]
+    overrides = dict(eps=1.75, epsBridge=entries)
+    cfg = dict(market=dict(eps=2.09), model=dict(preferences=dict(overrides=overrides)))
+    assert model.bridge(cfg, day)["status"] == "reconciled"
+    entries.append(entries[-1])
+    with pytest.raises(ValueError, match="mismatch"):
+        model.bridge(cfg, day)
