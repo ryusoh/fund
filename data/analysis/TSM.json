@@ -3,7 +3,7 @@
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T21:41:42.919730+00:00",
+        "asOf": "2026-12-31T21:48:49.058336+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -32,7 +32,7 @@
     },
     "market": {
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-31T21:40:36.537345+00:00",
+        "marketDataUpdatedAt": "2026-12-31T21:47:42.695550+00:00",
         "price": 339.09,
         "eps": 15.43,
         "forwardEps": 23.4245,
@@ -94,7 +94,7 @@
                 "median": 560.0,
                 "high": 1000.0
             },
-            "asOf": "2026-12-31T21:40:36.958780+00:00"
+            "asOf": "2026-12-31T21:47:43.092746+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-31",
@@ -113,7 +113,19 @@
             "form144Shares365d": 0.0,
             "form144Value365d": 0.0,
             "complete": true
-        }
+        },
+        "enterpriseValue": 1669702860547.46,
+        "ebitda": 108693004578.88,
+        "enterpriseFx": {
+            "date": "2026-12-31",
+            "symbol": "TWD=X",
+            "twdPerUsd": 33.12300109863281,
+            "quarterEnd": "2026-09-30",
+            "cashTwd": 4016968302592.0,
+            "debtTwd": 1069741834240.0,
+            "ebitdaTwd": 3600238510080.0
+        },
+        "evToEbitda": 15.3616
     },
     "risk": {
         "volatility": 0.472,
@@ -751,34 +763,33 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T21:40:36.958780+00:00",
+        "observedAt": "2026-12-31T21:47:43.092746+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T21:40:36.958780+00:00",
-            "averageVolume": "2026-12-31T21:40:36.958780+00:00",
-            "beta": "2026-12-31T21:40:36.958780+00:00",
-            "consensus": "2026-12-31T21:40:36.958780+00:00",
-            "currency": "2026-12-31T21:40:36.958780+00:00",
-            "dividendYield": "2026-12-31T21:40:36.958780+00:00",
-            "eps": "2026-12-31T21:40:36.958780+00:00",
-            "fiftyDayAverage": "2026-12-31T21:40:36.958780+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T21:40:36.958780+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T21:40:36.958780+00:00",
-            "forwardEps": "2026-12-31T21:40:36.958780+00:00",
-            "forwardPe": "2026-12-31T21:40:36.958780+00:00",
-            "marketCap": "2026-12-31T21:40:36.958780+00:00",
-            "pe": "2026-12-31T21:40:36.958780+00:00",
-            "pegRatio": "2026-12-31T21:40:36.958780+00:00",
-            "price": "2026-12-31T21:40:36.958780+00:00",
-            "twoHundredDayAverage": "2026-12-31T21:40:36.958780+00:00",
+            "averageDailyVolume10Day": "2026-12-31T21:47:43.092746+00:00",
+            "averageVolume": "2026-12-31T21:47:43.092746+00:00",
+            "beta": "2026-12-31T21:47:43.092746+00:00",
+            "consensus": "2026-12-31T21:47:43.092746+00:00",
+            "currency": "2026-12-31T21:47:43.092746+00:00",
+            "dividendYield": "2026-12-31T21:47:43.092746+00:00",
+            "eps": "2026-12-31T21:47:43.092746+00:00",
+            "fiftyDayAverage": "2026-12-31T21:47:43.092746+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T21:47:43.092746+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T21:47:43.092746+00:00",
+            "forwardEps": "2026-12-31T21:47:43.092746+00:00",
+            "forwardPe": "2026-12-31T21:47:43.092746+00:00",
+            "marketCap": "2026-12-31T21:47:43.092746+00:00",
+            "pe": "2026-12-31T21:47:43.092746+00:00",
+            "pegRatio": "2026-12-31T21:47:43.092746+00:00",
+            "price": "2026-12-31T21:47:43.092746+00:00",
+            "twoHundredDayAverage": "2026-12-31T21:47:43.092746+00:00",
             "quote": "2026-12-31T21:00:02+00:00",
             "volatility": "2026-12-31",
-            "insiderActivity": "2026-12-31T21:40:36.958780+00:00",
-            "ebitda": "2026-12-31T16:39:11.910739+00:00",
-            "enterpriseFx": "2026-12-31T16:39:11.910739+00:00",
-            "enterpriseValue": "2026-12-31T16:39:11.910739+00:00"
+            "insiderActivity": "2026-12-31T21:47:43.092746+00:00",
+            "ebitda": "2026-12-31T21:47:43.092746+00:00",
+            "enterpriseFx": "2026-12-31T21:47:43.092746+00:00",
+            "enterpriseValue": "2026-12-31T21:47:43.092746+00:00"
         },
         "issues": [
-            "enterprise value or currency unverified",
             "forecasts need review (0 unscorable, 9 unsigned)",
             "review normalized EPS basis and adjustments",
             "filing period or share basis unavailable (no comparable trailing USD EPS)",
