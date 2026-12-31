@@ -698,9 +698,13 @@ def evaluate_event_and_edgar_alerts(
         if kind == "filing":
             form = str(flag.get("form") or "FILING")
             url = str(flag.get("url") or "")
+            # Preserve original IDs. Multiple amendments on one day need distinct slash-free keys.
+            filing_key = form
+            if form in ("8-K/A", "6-K/A"):
+                filing_key = f"{form[:-2]}-A:{hashlib.sha256(url.encode()).hexdigest()[:16]}"
             alerts.append(
                 _make_alert(
-                    f"FILING:{ticker}:{date_str}:{form}",
+                    f"FILING:{ticker}:{date_str}:{filing_key}",
                     "WARN",
                     "event",
                     ticker,
