@@ -1,0 +1,38 @@
+{
+  "VFFSX": {
+    "anchor_factor": 0.83147085,
+    "basis": "total_return_scaled_from_mutual_fund_proxy",
+    "dividend_dates_retained": [
+      "2024-06-28",
+      "2024-09-27"
+    ],
+    "dividend_dates_scaled": [
+      "2024-12-23"
+    ],
+    "inputs": "ef986e74b453ddb5d2db667c7ad2a1d8ed449dda9b35264d78dd0dd2dfe0206c",
+    "max_residual": 0.02,
+    "note": "ESTIMATED total-return proxy scaled from VFFSX mutual fund closes because 401(k)/unitized plan statements are unavailable. Jun/Sep 2024 distributions are retained in unit NAV (ex-date cash zeroed); Dec 2024 distribution is scaled by the unit factor to match the 2024-12-23 reinvestment buy. Replace with plan NAV statements if recovered.",
+    "status": "ESTIMATED",
+    "window": [
+      "2024-04-12",
+      "2025-03-17"
+    ]
+  },
+  "VIEIX": {
+    "anchor_factor": 0.13324499,
+    "basis": "total_return_scaled_from_mutual_fund_proxy",
+    "dividend_dates_retained": [
+      "2024-06-28",
+      "2024-09-27"
+    ],
+    "dividend_dates_scaled": [],
+    "inputs": "9d0f82ee6b384f8fa6581dc4ad1246b3dff751ff17db5682b414f384e6ef12dd",
+    "max_residual": 0.02,
+    "note": "ESTIMATED total-return proxy scaled from VIEIX mutual fund closes because 401(k)/unitized plan statements are unavailable. Jun/Sep 2024 distributions are retained in unit NAV (ex-date cash zeroed). Replace with plan NAV statements if recovered.",
+    "status": "ESTIMATED",
+    "window": [
+      "2024-04-26",
+      "2024-12-18"
+    ]
+  }
+}

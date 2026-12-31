@@ -13,7 +13,7 @@ import pandas as pd
 
 from scripts.portfolio import nominal_history
 from scripts.portfolio import reconcile_holdings as lots
-from scripts.portfolio.archive_units import pending_reviews
+from scripts.portfolio.archive_units import PROXY_CHECKPOINT, pending_reviews, proxy_records
 from scripts.utils.market_sessions import sessions
 
 # Limits apply only to the reviewed source rows. A routine refresh cannot renew them.
@@ -21,6 +21,9 @@ REVIEW_BY = date(2027, 1, 28)
 LEGACY_ROWS = 2722
 TRADE_PREFIX = "c5ac6d504af4f9415c5ab92ba47194120636d98887204d460ab4676d6ce4deb2"
 NOMINAL_DIGEST = "700c97a741bd7a6cab3d4c3ca8bc75e8f12b43c140cdc8ea006ea1a9b8b5a4d1"
+PROXY_DIGEST = "8bd861502bda6a5801bd654e85a01a68a85beac959e1878e83b90f1c9538d936"
+ACCEPTED_LEGACY_ARCHIVE_UNITS = frozenset({"HHH", "LH", "VMVAX", "VSIAX", "VTPSX"})
+PROXY_ARCHIVE_UNITS = frozenset({"VFFSX", "VIEIX"})
 COUNTS = {"missing_fees": 2722, "assumed_funding": 2695, "off_session": 28}
 COST_LIMITS = {
     "ANET": "23696.711318",
@@ -133,9 +136,28 @@ def archive_exceptions(folder: Path) -> dict[str, str]:
     if hashlib.sha256((folder / nominal_history.FILE).read_bytes()).hexdigest() != NOMINAL_DIGEST:
         raise ValueError("Unreviewed nominal close evidence")
     reviews = pending_reviews(folder)
-    if set(reviews) != {"HHH", "LH", "VFFSX", "VIEIX", "VMVAX", "VSIAX", "VTPSX"}:
+    if set(reviews) != (ACCEPTED_LEGACY_ARCHIVE_UNITS | PROXY_ARCHIVE_UNITS):
         raise ValueError("Archive exceptions changed. Verify the share-unit evidence.")
     return reviews
+
+
+def proxy_exceptions(folder: Path) -> dict[str, dict[str, Any]]:
+    path = folder / PROXY_CHECKPOINT
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != PROXY_DIGEST:
+        raise ValueError("Unreviewed proxy valuation evidence")
+    records = proxy_records(folder)
+    if set(records) != PROXY_ARCHIVE_UNITS:
+        raise ValueError("Proxy exceptions changed. Verify the proxy valuation evidence.")
+    return {
+        name: {
+            "status": row["status"],
+            "basis": row["basis"],
+            "window": row["window"],
+            "anchorFactor": row["anchor_factor"],
+            "maxResidual": row["max_residual"],
+        }
+        for name, row in sorted(records.items())
+    }
 
 
 def check_deadline(as_of: date) -> None:
