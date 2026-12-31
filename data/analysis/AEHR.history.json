@@ -1,6 +1,6 @@
 {
     "symbol": "AEHR",
-    "asOf": "2026-12-31T14:40:20.014298+00:00",
+    "asOf": "2026-12-31T15:20:28.309457+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 44.67
+            "c": 44.28
         }
     ],
     "eps": [

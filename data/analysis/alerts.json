@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T14:45:19.466798+00:00",
+  "generatedAt": "2026-12-31T15:25:59.592004+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "22284dc77a961ea858d4cfb27ce6d899008d8617f4af327913375f58183055f1",
-  "dependencyDigest": "4374fe7e96ef0ff61485fd3eaa17cf47c0733c2d1feb0838378a926bb7f0e9f2",
+  "valuationDigest": "4f059deb160a5e840ffc23d721265ab9f6f9587c5b14736d49a36cb254dfe32f",
+  "dependencyDigest": "4c50821c1c55a0ce296c7c21c6ec6e47be5851fc3d0c989150c79d03c2ed0a0e",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.2520% (25.00% x -53.0079%) > 12.0000% by 125.20 bp; at current weight 17.8609%, bear NAV hit 9.4677%"
+      "detail": "bear NAV hit 13.2354% (25.00% x -52.9418%) > 12.0000% by 123.54 bp; at current weight 17.8377%, bear NAV hit 9.4436%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -446,7 +446,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS entered DEEP_VALUE zone",
-      "detail": "weight 0.0%, E[CAGR] 17.4%, Geo 13.2%"
+      "detail": "weight 0.0%, E[CAGR] 17.2%, Geo 13.0%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -454,7 +454,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 7.4%, E[CAGR] 26.2%, Geo 22.2%"
+      "detail": "weight 7.4%, E[CAGR] 26.3%, Geo 22.3%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
@@ -462,7 +462,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 17.7%, E[CAGR] 21.7%, Geo 18.8%"
+      "detail": "weight 17.7%, E[CAGR] 21.6%, Geo 18.7%"
     }
   ]
 }

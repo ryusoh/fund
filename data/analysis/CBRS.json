@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T14:41:47.632326+00:00",
+        "asOf": "2026-12-31T15:22:14.285871+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -40,13 +40,13 @@
         }
     },
     "market": {
-        "price": 110.6401,
+        "price": 110.4276,
         "eps": -5.17,
         "forwardEps": 1.8745,
-        "forwardPe": 59.0247,
-        "marketCap": 26885916672.0,
+        "forwardPe": 58.9114,
+        "marketCap": 26834284544.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-31T14:41:27.312718+00:00",
+        "marketDataUpdatedAt": "2026-12-31T15:21:42.678872+00:00",
         "enterpriseValue": 21835567104.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
@@ -103,7 +103,7 @@
                 "median": 197.5,
                 "high": 280.0
             },
-            "asOf": "2026-12-31T14:41:27.503621+00:00"
+            "asOf": "2026-12-31T15:21:42.954279+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-31",
@@ -125,7 +125,7 @@
         }
     },
     "risk": {
-        "volatility": 1.1811,
+        "volatility": 1.1812,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -498,27 +498,27 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T14:41:27.503621+00:00",
+        "observedAt": "2026-12-31T15:21:42.954279+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T14:41:27.503621+00:00",
-            "averageVolume": "2026-12-31T14:41:27.503621+00:00",
-            "consensus": "2026-12-31T14:41:27.503621+00:00",
-            "currency": "2026-12-31T14:41:27.503621+00:00",
-            "dividendYield": "2026-12-31T14:41:27.503621+00:00",
-            "ebitda": "2026-12-31T14:41:27.503621+00:00",
-            "enterpriseValue": "2026-12-31T14:41:27.503621+00:00",
-            "eps": "2026-12-31T14:41:27.503621+00:00",
-            "fiftyDayAverage": "2026-12-31T14:41:27.503621+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T14:41:27.503621+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T14:41:27.503621+00:00",
-            "forwardEps": "2026-12-31T14:41:27.503621+00:00",
-            "forwardPe": "2026-12-31T14:41:27.503621+00:00",
-            "marketCap": "2026-12-31T14:41:27.503621+00:00",
-            "price": "2026-12-31T14:41:27.503621+00:00",
-            "twoHundredDayAverage": "2026-12-31T14:41:27.503621+00:00",
-            "quote": "2026-12-31T14:41:25+00:00",
+            "averageDailyVolume10Day": "2026-12-31T15:21:42.954279+00:00",
+            "averageVolume": "2026-12-31T15:21:42.954279+00:00",
+            "consensus": "2026-12-31T15:21:42.954279+00:00",
+            "currency": "2026-12-31T15:21:42.954279+00:00",
+            "dividendYield": "2026-12-31T15:21:42.954279+00:00",
+            "ebitda": "2026-12-31T15:21:42.954279+00:00",
+            "enterpriseValue": "2026-12-31T15:21:42.954279+00:00",
+            "eps": "2026-12-31T15:21:42.954279+00:00",
+            "fiftyDayAverage": "2026-12-31T15:21:42.954279+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T15:21:42.954279+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T15:21:42.954279+00:00",
+            "forwardEps": "2026-12-31T15:21:42.954279+00:00",
+            "forwardPe": "2026-12-31T15:21:42.954279+00:00",
+            "marketCap": "2026-12-31T15:21:42.954279+00:00",
+            "price": "2026-12-31T15:21:42.954279+00:00",
+            "twoHundredDayAverage": "2026-12-31T15:21:42.954279+00:00",
+            "quote": "2026-12-31T15:21:41+00:00",
             "volatility": "2026-12-31",
-            "insiderActivity": "2026-12-31T14:41:27.503621+00:00"
+            "insiderActivity": "2026-12-31T15:21:42.954279+00:00"
         },
         "issues": [
             "forecasts need review (2 unscorable, 8 unsigned)",
@@ -557,6 +557,37 @@
                 "groups": 0,
                 "shrunkBrier": 0.25,
                 "weight": 0.0
+            },
+            "postExitGrowth": {
+                "advisory": true,
+                "assumptions": {
+                    "years": 10,
+                    "requiredReturn": 0.105,
+                    "cashConversion": 0.9,
+                    "perpetualGrowth": 0.03,
+                    "highGrowth": 0.15,
+                    "contextMinimum": 0.1,
+                    "spread": 0.05
+                },
+                "anchors": {},
+                "scenarios": {
+                    "bear": {
+                        "statedPe": 18.0,
+                        "rawGrowth": 0.08164512299774873,
+                        "gap": "retired scenario"
+                    },
+                    "base": {
+                        "statedPe": 30.0,
+                        "rawGrowth": 0.15134154038411707,
+                        "gap": "retired scenario"
+                    },
+                    "bull": {
+                        "statedPe": 40.0,
+                        "rawGrowth": 0.19079015503214103,
+                        "gap": "retired scenario"
+                    }
+                },
+                "mechanicalUnadjusted": {}
             }
         }
     },

@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T14:45:17.032963+00:00",
+        "asOf": "2026-12-31T15:25:57.146369+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,13 +41,13 @@
         }
     },
     "market": {
-        "pe": 14.7137,
+        "pe": 14.7018,
         "dividendYield": 1.6,
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-31T14:45:16.431295+00:00",
-        "price": 148.3797,
+        "marketDataUpdatedAt": "2026-12-31T15:25:56.435481+00:00",
+        "price": 148.26,
         "eps": 10.0845,
         "fiftyDayAverage": 151.5582,
         "twoHundredDayAverage": 153.8498,
@@ -118,22 +118,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0685,
-        "expectedMultiple": 1.9397,
+        "expectedCagr": 0.0686,
+        "expectedMultiple": 1.9413,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.7819,
-            "scaledKelly": 0.2737
+            "fullKelly": 0.7854,
+            "scaledKelly": 0.2749
         },
         "fundamental": {
             "fair": 176.69,
-            "cagr": 0.068497,
-            "kelly": 0.27368
+            "cagr": 0.068583,
+            "kelly": 0.274894
         },
         "marketAdjusted": {
             "fair": 176.69,
-            "cagr": 0.068497,
-            "kelly": 0.209455
+            "cagr": 0.068583,
+            "kelly": 0.210666
         },
         "rateSensitivity": {
             "asOf": "2026-12-31",
@@ -152,7 +152,7 @@
                 }
             },
             "held": true,
-            "price": 148.3797,
+            "price": 148.26,
             "priceDate": "2026-12-31",
             "horizon": 10.0,
             "cash": 0.04,
@@ -185,8 +185,8 @@
             ],
             "ratesOnly": {
                 "fair": 176.69,
-                "cagr": 0.068497,
-                "kelly": 0.209455
+                "cagr": 0.068583,
+                "kelly": 0.210666
             },
             "auto": {
                 "alerts": {},
@@ -309,19 +309,19 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T14:45:16.792364+00:00",
+        "observedAt": "2026-12-31T15:25:56.858366+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T14:45:16.792364+00:00",
-            "averageVolume": "2026-12-31T14:45:16.792364+00:00",
-            "currency": "2026-12-31T14:45:16.792364+00:00",
-            "dividendYield": "2026-12-31T14:45:16.792364+00:00",
-            "fiftyDayAverage": "2026-12-31T14:45:16.792364+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T14:45:16.792364+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T14:45:16.792364+00:00",
-            "pe": "2026-12-31T14:45:16.792364+00:00",
-            "price": "2026-12-31T14:45:16.792364+00:00",
-            "twoHundredDayAverage": "2026-12-31T14:45:16.792364+00:00",
-            "quote": "2026-12-31T14:45:10+00:00",
+            "averageDailyVolume10Day": "2026-12-31T15:25:56.858366+00:00",
+            "averageVolume": "2026-12-31T15:25:56.858366+00:00",
+            "currency": "2026-12-31T15:25:56.858366+00:00",
+            "dividendYield": "2026-12-31T15:25:56.858366+00:00",
+            "fiftyDayAverage": "2026-12-31T15:25:56.858366+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T15:25:56.858366+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T15:25:56.858366+00:00",
+            "pe": "2026-12-31T15:25:56.858366+00:00",
+            "price": "2026-12-31T15:25:56.858366+00:00",
+            "twoHundredDayAverage": "2026-12-31T15:25:56.858366+00:00",
+            "quote": "2026-12-31T15:25:44+00:00",
             "volatility": "2026-12-31"
         },
         "issues": [
@@ -371,13 +371,44 @@
                     "gap": "fund or operating model"
                 }
             },
+            "postExitGrowth": {
+                "advisory": true,
+                "assumptions": {
+                    "years": 10,
+                    "requiredReturn": 0.105,
+                    "cashConversion": 0.9,
+                    "perpetualGrowth": 0.03,
+                    "highGrowth": 0.15,
+                    "contextMinimum": 0.1,
+                    "spread": 0.05
+                },
+                "anchors": {},
+                "scenarios": {
+                    "bear": {
+                        "statedPe": 13.26,
+                        "rawGrowth": 0.039715237536975256,
+                        "gap": "fund multiple"
+                    },
+                    "base": {
+                        "statedPe": 18.36,
+                        "rawGrowth": 0.0843500705174337,
+                        "gap": "fund multiple"
+                    },
+                    "bull": {
+                        "statedPe": 23.46,
+                        "rawGrowth": 0.11778535268367596,
+                        "gap": "fund multiple"
+                    }
+                },
+                "mechanicalUnadjusted": {}
+            },
             "exCash": null,
             "drivers": {
-                "point": 0.06849687415597439,
+                "point": 0.06858310957483371,
                 "values": [
-                    0.11880680942021837,
-                    0.06644629912358013,
-                    -0.01267122038643409
+                    0.11889710521440056,
+                    0.06653236904621651,
+                    -0.012591535819336808
                 ],
                 "mass": [
                     0.25,
@@ -424,11 +455,11 @@
                 ]
             },
             "history": {
-                "point": 0.06849687415597439,
+                "point": 0.06858310957483371,
                 "values": [
-                    0.11880680942021837,
-                    0.06644629912358013,
-                    -0.01267122038643409
+                    0.11889710521440056,
+                    0.06653236904621651,
+                    -0.012591535819336808
                 ],
                 "mass": [
                     0.25,
