@@ -1797,12 +1797,42 @@ live growth parameter through the existing case worksheet. Publication
 remains a separate decision. A rolling growth curve need not reproduce
 each fiscal point exactly.
 
-Match each of the first two fiscal ends exactly. Give the validated
-GAAP export priority under its 45-day rule. Otherwise use the unique
-matching Yahoo annual estimate observed within seven UTC calendar days.
-Require five analysts. A split from the quote date through registration
-blocks comparison until a fresh quote is available. Never relabel a closed year, infer a year from a
-rolling horizon or project EPS from a growth rate. For normalized Yahoo
+Match each of the first two fiscal ends exactly. A validated GAAP export
+with adequate coverage retains priority under its 45-day rule. Existing
+direct GAAP quotes and explicitly registered bridges remain available.
+Otherwise the daily private driver report supplies `gaapConsensus` for
+every tracked issuer, including explicit gaps. For older reports without a
+snapshot, live `prepare` requests one. Registration, review and settlement
+only use the frozen reference. Keep the benchmark closed while underwriting.
+
+The collector requests `get_earnings_estimate(methodology="gaap")` once per
+eligible issuer. It checks the annual table against the raw
+`earningsTrendGaap` module. The default module may still be normalized.
+These analyst populations can differ. Never apply their spread as an
+accounting adjustment or replace the published normalized series.
+
+- Require USD amounts, at least five analysts per eligible estimate,
+  a consistent range and a unique annual observation at most seven UTC
+  calendar days old. The clock is the observation time. A split from that
+  date through registration blocks comparison until a fresh quote arrives.
+- Match the first provider prior to the latest available filed diluted EPS
+  within half a cent. Require positive diluted shares and an accession.
+  Match the second prior to the first estimate from the same observation.
+  Missing evidence, a changed share basis and unexplained currencies stay
+  out. A failed source does not prevent the existing fallbacks.
+- Some 52/53-week issuers have month-end provider labels. Keep both dates.
+  Accept that label only when four consecutive filed ends 364 or 371 days
+  apart uniquely support a last or nearest weekday rule and the exact
+  registered fiscal end follows it. Check the actual calendar in the
+  issuer filing. Never round a forecast or settlement to the closest date.
+  All other labels must equal the registered dates. Never relabel a closed
+  year, infer a year from a rolling horizon or project EPS from a growth rate.
+
+Inspect `epsBenchmarks[].reconciliation` for the accession, prior values,
+calendar, provider date and source. `directGaapGap` records why an automatic
+quote could not be used. A mixed pair cannot anchor the blend.
+
+For normalized Yahoo
 EPS the coordinator may pre-register `settings.epsToGaap` keyed by exact
 end, before opening the analyst path. Record a signed `adjustment` to add
 to normalized EPS with the same source, reason and driver arithmetic
