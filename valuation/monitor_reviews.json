@@ -1,24 +1,24 @@
 {
     "CAP_BREACH:ANET": {
         "status": "HUMAN_DECISION",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "POLICY",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "097d7756a1b8116c57f68d04399122264ca5b595ffc2e9a59a1d9d31cd97a832"
     },
     "CAP_BREACH:PDD": {
         "status": "HUMAN_DECISION",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "POLICY",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "804bdd97d5d4468e78686cfdf9151dec06ac41c40c4046f185cb774142e1871b"
     },
     "CAP_POLICY_DRIFT:GOOG": {
         "status": "HUMAN_DECISION",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "POLICY",
-        "next": "2026-12-31",
-        "fingerprint": "8f790c6eb55bb430db8b930a9858fbe6dae2d05da26f1c6c9ed4e4c475dacc45"
+        "next": "2027-01-01",
+        "fingerprint": "90e847d61f52354086f72ce44f97f616c503c33e5363262527f151bcaf5f26e5"
     },
     "FILING:GOOG:2026-12-29:8-K": {
         "status": "PR_OPEN",
@@ -53,7 +53,7 @@
         "checked": "2026-12-31",
         "blocker": "FORECAST_ORIGIN",
         "next": "2027-01-01",
-        "fingerprint": "2c36db0d7e22ff9cbea2daa4b3701daee5c3153501da15c23fdd0f4fade9fddd"
+        "fingerprint": "7b31db7d93e5f0a46257f1886df0f936ac4c1ec456d96ec5860ae74c6509f9b1"
     },
     "INPUT_REVIEW:CBRS": {
         "status": "WAITING_FOR_EVIDENCE",
@@ -81,7 +81,7 @@
         "checked": "2026-12-31",
         "blocker": "UNDERWRITING",
         "next": "2027-01-01",
-        "fingerprint": "753893dd8fef9c678b27eb76410ec5b8af6fe250d18d88da878b12f5f0aa492c"
+        "fingerprint": "d18ce911d7d526fc1d70dcf6532918b621ac09fbadb6982b37e2c2b4debf27fe"
     },
     "INPUT_REVIEW:NVDA": {
         "status": "WAITING_FOR_EVIDENCE",
@@ -120,37 +120,37 @@
     },
     "MACRO_STATE_PROB_DRIFT:ai_capex_boom": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "7999aa8441fce671eea9f4b8c1eb1ba2a9be5c4576f5d8f1f1074ba762502eee"
     },
     "MACRO_STATE_PROB_DRIFT:ai_capex_bust": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "db338d6177df9a05f34e3747730cce2ac083e478986bc6a57ec63a0e7c2fe823"
     },
     "MACRO_STATE_PROB_DRIFT:ai_capex_normal": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "07d8870eec790d53f20faf1584e860cdf47987bccf7cd7f5fbd9c9b1f2bb33b2"
     },
     "MACRO_STATE_PROB_DRIFT:global_expansion": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "4bdf1e2950f91de6cd69626c8f8befec1cb623b30ddfef8732898d627aa91695"
     },
     "MACRO_STATE_PROB_DRIFT:global_normal": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "726ad6a9a0df9cf25237a6578c4643f2b6324d6a8af52456e7bf8f0d636d1cf3"
     },
     "REFERENCE:AEHR:basis": {
@@ -176,9 +176,9 @@
     },
     "REFERENCE:AVGO:odds": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "5f32f4fedb67777717e5abd246be676ffd65c1b50e30ca1922e3cef019eb2937"
     },
     "REFERENCE:CLS:basis": {
@@ -190,9 +190,9 @@
     },
     "REFERENCE:CLS:odds": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "12b2f6aabe59738a049c235ec114c0cf6526c1da2e243f722ffe31ac5806c957"
     },
     "REFERENCE:GOOG:basis": {
@@ -232,9 +232,9 @@
     },
     "REFERENCE:TSM:odds": {
         "status": "RESEARCHED_NO_CHANGE",
-        "checked": "2026-12-30",
+        "checked": "2026-12-31",
         "blocker": "MODEL",
-        "next": "2026-12-31",
+        "next": "2027-01-01",
         "fingerprint": "5c55d05fd3b22351cd4892c9eb7c7b01c9555d17928fb1900c1b7b26ee206046"
     },
     "RESEARCH:AEHR": {
