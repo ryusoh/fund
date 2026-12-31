@@ -12,7 +12,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from scripts.analysis import burn_in, exit_pe_policy
+from scripts.analysis import burn_in, exit_growth, exit_pe_policy
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis import valuation_inference as inference
 from scripts.analysis.calibration_report import (
@@ -22,6 +22,7 @@ from scripts.analysis.calibration_report import (
 )
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.kelly_math import is_finite_number as finite
+from scripts.analysis.valuation_anchors import exit_growth_context
 from scripts.analysis.valuation_inputs import valuation_dir
 from scripts.analysis.valuation_snapshot import Stages
 from scripts.analysis.verify_thesis import check_eps_adjustments
@@ -329,14 +330,21 @@ def estimate(
         estimate["reportedPe"] = {k: pe[k] for k in ("peP25", "peMedian", "peP75")}
     if m.get("netShareChange3y") is not None:
         estimate["netIssuance"] = m["netShareChange3y"]
-    if not clocks.permitted(
+    permitted = clocks.permitted(
         cfg, "valuation", datetime.fromisoformat(state["observedAt"])
-    ) or state.get("eventHold"):
+    ) and not state.get("eventHold")
+    if permitted and directory is not None:
+        estimate["baseExit"] = exit_pe_policy.monitor(cfg, history, today, valuation_dir(directory))
+    estimate["postExitGrowth"] = exit_growth.report(
+        cfg,
+        today,
+        estimate.get("baseExit", {}).get("exitRange", {}),
+        exit_growth_context(cfg, annual or [], today),
+    )
+    if not permitted:
         return
     from scripts.analysis.belief_gap import _compute_ex_cash_sotp
 
-    if directory is not None:
-        estimate["baseExit"] = exit_pe_policy.monitor(cfg, history, today, valuation_dir(directory))
     estimate["exCash"] = _compute_ex_cash_sotp(cfg, m["price"])
     street = fiscal_anchor(cfg, today)
     if not street and m.get("consensus") and cfg["symbol"] != "VT":
@@ -477,6 +485,7 @@ def filing_review(cfg: Row, directory: Path, today: date) -> None:
 
 
 def review_summary(directory: Path) -> str:
+    growth = []
     lines = [
         "### Valuation inputs",
         "",
@@ -491,7 +500,22 @@ def review_summary(directory: Path) -> str:
         state = cfg["refresh"]
         due = (cfg.get("decision_journal") or [{}])[-1].get("review_date", "missing")
         n = state["estimates"]["annual"].get("n", 0)
+        if report := state["estimates"].get("postExitGrowth"):
+            growth.append(exit_growth.summary(sym, report))
         lines.append(
             f"| {sym} | {due} | {len(state['drivers'])} | {n} | {' · '.join(dict.fromkeys(state['issues'])) or 'scheduled review'} |"
+        )
+    if growth:
+        lines.extend(
+            [
+                "",
+                "### Implied annual EPS growth for ten years after exit (advisory)",
+                "",
+                "Arrows show the effect of removing identified embedded assets. Mechanical warnings use unadjusted P/Es.",
+                "",
+                "| Ticker | Bear | Base | Bull | Mechanical warnings |",
+                "|---|---:|---:|---:|---|",
+                *growth,
+            ]
         )
     return "\n".join(lines)

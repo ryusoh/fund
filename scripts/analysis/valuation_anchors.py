@@ -11,8 +11,10 @@ from urllib.parse import urlparse
 from scripts.analysis import (
     eps_gaap,
     eps_growth,
+    eps_reinvestment,
     eps_shadow,
     exit_expansion,
+    exit_growth,
     exit_pe_policy,
     parameter_scores,
     scenario_research,
@@ -202,6 +204,28 @@ def financial(config: Row, settings: Row) -> bool:
     )
 
 
+def exit_growth_context(
+    config: Row, annual: list[Row], today: date, settings: Row | None = None
+) -> Row:
+    """Use the same contiguous, first-filed accounts as the underwriting model."""
+
+    try:
+        rows = _window(annual, today)[::-1]
+        steps = min(3, len(rows) - 1)
+        if not steps:
+            return {}
+        last = rows[-1]
+        sales = (last["revenue"] / rows[-steps - 1]["revenue"]) ** (1 / steps) - 1
+        inputs: Row = dict(filed=last["filed"], salesYears=steps, salesGrowth=sales)
+        if not financial(config, settings or {}):
+            funding = eps_reinvestment._funding(rows, last["end"])
+            if funding:
+                inputs["capacity"] = funding["capacity"]
+        return inputs
+    except (KeyError, ValueError, TypeError, ArithmeticError):
+        return {}
+
+
 def prepare(
     config: Row,
     settings: Row,
@@ -290,6 +314,7 @@ def prepare(
         ),
         baseExit=base_exit,
         exitRange=exit_pe_policy.range_review(config, base_exit),
+        exitGrowthContext=exit_growth_context(config, statements, today, settings),
         scenarioControls=scenario_research.controls(config, settings, today),
         epsBenchmarks=quotes,
         symbol=symbol,
@@ -788,6 +813,12 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             reviewed=parameter_bridge(current),
             baseExit=current.get("baseExit"),
             jointExpansion=current.get("jointExpansion"),
+            postExitGrowth=exit_growth.report(
+                config,
+                date.fromisoformat(current["observed"]),
+                current.get("exitRange", {}),
+                current.get("exitGrowthContext", {}),
+            ),
             exitRange=current.get("exitRange"),
             baseExitOverride=current["requiresEvidence"].get("baseExit"),
             scenarioControls=current.get("scenarioControls"),
