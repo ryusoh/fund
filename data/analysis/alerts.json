@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T16:00:41.981814+00:00",
+  "generatedAt": "2026-12-31T16:18:12.437390+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "e7525c47440ae3ba5b8fd5f673de68a449557f36c845ce0918289a82864fb26b",
-  "dependencyDigest": "f3e873818357def2da5d0e766d42551fa2482d6472ab86add7b6f5ee3221b9fe",
+  "valuationDigest": "c8eaf2d8d31372b8d6a049cc8723b58a03e0b4bff8b8ef9bd7e9197c50f3df15",
+  "dependencyDigest": "fceba8ae39787884e04aa6cc368e6d6dc823b3fed3affb634d51cab8a92f4357",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.1980% (25.00% x -52.7918%) > 12.0000% by 119.80 bp; at current weight 17.8325%, bear NAV hit 9.4141%"
+      "detail": "bear NAV hit 13.1693% (25.00% x -52.6771%) > 12.0000% by 116.93 bp; at current weight 17.8244%, bear NAV hit 9.3894%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -454,7 +454,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.7%, E[CAGR] 26.4%, Geo 22.3%"
+      "detail": "weight 6.7%, E[CAGR] 26.4%, Geo 22.4%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",

@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T15:58:01.449129+00:00",
+        "asOf": "2026-12-31T16:15:47.803375+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -55,20 +55,20 @@
     },
     "market": {
         "forwardEps": 15.4664,
-        "pe": 14.4248,
-        "forwardPe": 17.8603,
+        "pe": 14.3898,
+        "forwardPe": 17.817,
         "beta": 1.197,
-        "marketCap": 3396032790528.0,
+        "marketCap": 3387795963904.0,
         "enterpriseValue": 3325782654976.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.32,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 255.825,
-        "marketDataUpdatedAt": "2026-12-31T15:57:07.239372+00:00",
+        "marketDataUpdatedAt": "2026-12-31T16:15:00.395104+00:00",
         "evToEbitda": 17.9272,
         "eps": 19.15,
-        "price": 276.235,
+        "price": 275.565,
         "fiftyDayAverage": 286.052,
         "twoHundredDayAverage": 331.0161,
         "averageVolume": 22619073.0,
@@ -134,7 +134,7 @@
                 "median": 380.0,
                 "high": 460.0
             },
-            "asOf": "2026-12-31T15:57:07.612866+00:00"
+            "asOf": "2026-12-31T16:15:00.646014+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-31",
@@ -369,22 +369,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1054,
-        "expectedMultiple": 1.6506,
+        "expectedCagr": 0.106,
+        "expectedMultiple": 1.6546,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.371,
-            "scaledKelly": 0.1299
+            "fullKelly": 0.3765,
+            "scaledKelly": 0.1318
         },
         "fundamental": {
             "fair": 332.78,
-            "cagr": 0.105416,
-            "kelly": 0.129862
+            "cagr": 0.105953,
+            "kelly": 0.131768
         },
         "marketAdjusted": {
             "fair": 332.78,
-            "cagr": 0.105416,
-            "kelly": 0.113694
+            "cagr": 0.105953,
+            "kelly": 0.115581
         },
         "rateSensitivity": {
             "asOf": "2026-12-31",
@@ -403,7 +403,7 @@
                 }
             },
             "held": true,
-            "price": 276.235,
+            "price": 275.565,
             "priceDate": "2026-12-31",
             "horizon": 5.0,
             "cash": 0.04,
@@ -436,8 +436,8 @@
             ],
             "ratesOnly": {
                 "fair": 332.78,
-                "cagr": 0.105416,
-                "kelly": 0.113694
+                "cagr": 0.105953,
+                "kelly": 0.115581
             },
             "auto": {
                 "alerts": {
@@ -1490,36 +1490,36 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T15:57:07.612866+00:00",
+        "observedAt": "2026-12-31T16:15:00.646014+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T15:57:07.612866+00:00",
-            "averageVolume": "2026-12-31T15:57:07.612866+00:00",
-            "beta": "2026-12-31T15:57:07.612866+00:00",
-            "consensus": "2026-12-31T15:57:07.612866+00:00",
-            "currency": "2026-12-31T15:57:07.612866+00:00",
-            "dividendYield": "2026-12-31T15:57:07.612866+00:00",
-            "ebitda": "2026-12-31T15:57:07.612866+00:00",
-            "enterpriseValue": "2026-12-31T15:57:07.612866+00:00",
-            "eps": "2026-12-31T15:57:07.612866+00:00",
-            "fiftyDayAverage": "2026-12-31T15:57:07.612866+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T15:57:07.612866+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T15:57:07.612866+00:00",
-            "forwardEps": "2026-12-31T15:57:07.612866+00:00",
-            "forwardPe": "2026-12-31T15:57:07.612866+00:00",
-            "marketCap": "2026-12-31T15:57:07.612866+00:00",
-            "pe": "2026-12-31T15:57:07.612866+00:00",
-            "pegRatio": "2026-12-31T15:57:07.612866+00:00",
-            "price": "2026-12-31T15:57:07.612866+00:00",
-            "twoHundredDayAverage": "2026-12-31T15:57:07.612866+00:00",
-            "quote": "2026-12-31T15:57:06+00:00",
+            "averageDailyVolume10Day": "2026-12-31T16:15:00.646014+00:00",
+            "averageVolume": "2026-12-31T16:15:00.646014+00:00",
+            "beta": "2026-12-31T16:15:00.646014+00:00",
+            "consensus": "2026-12-31T16:15:00.646014+00:00",
+            "currency": "2026-12-31T16:15:00.646014+00:00",
+            "dividendYield": "2026-12-31T16:15:00.646014+00:00",
+            "ebitda": "2026-12-31T16:15:00.646014+00:00",
+            "enterpriseValue": "2026-12-31T16:15:00.646014+00:00",
+            "eps": "2026-12-31T16:15:00.646014+00:00",
+            "fiftyDayAverage": "2026-12-31T16:15:00.646014+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T16:15:00.646014+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T16:15:00.646014+00:00",
+            "forwardEps": "2026-12-31T16:15:00.646014+00:00",
+            "forwardPe": "2026-12-31T16:15:00.646014+00:00",
+            "marketCap": "2026-12-31T16:15:00.646014+00:00",
+            "pe": "2026-12-31T16:15:00.646014+00:00",
+            "pegRatio": "2026-12-31T16:15:00.646014+00:00",
+            "price": "2026-12-31T16:15:00.646014+00:00",
+            "twoHundredDayAverage": "2026-12-31T16:15:00.646014+00:00",
+            "quote": "2026-12-31T16:14:58+00:00",
             "volatility": "2026-12-31",
-            "fcfPerShare": "2026-12-31T15:57:07.612866+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-31T15:57:07.612866+00:00",
-            "fcfConversion": "2026-12-31T15:57:07.612866+00:00",
-            "netShareChange3y": "2026-12-31T15:57:07.612866+00:00",
-            "fundamentalStability": "2026-12-31T15:57:07.612866+00:00",
-            "historicalMultiples": "2026-12-31T15:57:07.612866+00:00",
-            "insiderActivity": "2026-12-31T15:57:07.612866+00:00"
+            "fcfPerShare": "2026-12-31T16:15:00.646014+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-31T16:15:00.646014+00:00",
+            "fcfConversion": "2026-12-31T16:15:00.646014+00:00",
+            "netShareChange3y": "2026-12-31T16:15:00.646014+00:00",
+            "fundamentalStability": "2026-12-31T16:15:00.646014+00:00",
+            "historicalMultiples": "2026-12-31T16:15:00.646014+00:00",
+            "insiderActivity": "2026-12-31T16:15:00.646014+00:00"
         },
         "issues": [
             "forecasts need review (1 unscorable, 21 unsigned)",
@@ -1593,16 +1593,16 @@
                 "bandDate": "2026-12-28",
                 "epsDate": "2026-10-29",
                 "reportedEps": 19.15,
-                "price": 276.235,
+                "price": 275.565,
                 "bandPrice": 454.7702,
                 "unit": "USD/share",
                 "marketEps": 19.15,
                 "method": "partial",
                 "issuers": 74,
                 "closure": 0.8936170212765957,
-                "spot": 14.424804177545694,
+                "spot": 14.38981723237598,
                 "weekly": 23.747791122715405,
-                "defaultPe": 22.521115,
+                "defaultPe": 22.515298,
                 "exitRange": {
                     "prior": {
                         "bull": 25.562477,
@@ -1610,15 +1610,15 @@
                         "bear": 15.182924
                     },
                     "recentered": {
-                        "bull": 30.311743,
-                        "base": 22.521115,
-                        "bear": 18.003768
+                        "bull": 30.303914,
+                        "base": 22.515298,
+                        "bear": 17.999117
                     },
                     "crossing": {},
                     "shadow": {
-                        "bear": 10.343012,
-                        "base": 22.521115,
-                        "bull": 50.691949
+                        "bear": 10.340341,
+                        "base": 22.515298,
+                        "bull": 50.678855
                     }
                 },
                 "jointExpansion": {
@@ -1628,14 +1628,14 @@
                     "reportedEps": 19.15,
                     "terminalEps": 23.395410172282805,
                     "epsFactor": 1.2216924371949247,
-                    "spotPe": 14.424804177545694,
-                    "unchangedPePrice": 337.47421038854003,
-                    "defaultPe": 22.521115,
-                    "defaultPeFactor": 1.5612770005611163,
-                    "defaultPrice": 526.8907229621509,
+                    "spotPe": 14.38981723237598,
+                    "unchangedPePrice": 336.6556764556194,
+                    "defaultPe": 22.515298,
+                    "defaultPeFactor": 1.5646687957469199,
+                    "defaultPrice": 526.7546318611787,
                     "defaultFlag": false,
                     "selectedPe": 18.99249,
-                    "selectedPeFactor": 1.316654962260394,
+                    "selectedPeFactor": 1.319856235370965,
                     "selectedPrice": 444.33709374297945,
                     "selectedFlag": false
                 },
@@ -1668,10 +1668,10 @@
                         "terminalEps": 8.452840849912118,
                         "assetsPerShare": {
                             "liquidity": 23.14987569002636,
-                            "stakes": 13.323517958432383,
-                            "waymo": 8.230597231993485
+                            "stakes": 13.323517958432385,
+                            "waymo": 8.230597231993487
                         },
-                        "assetTurns": 5.288635107913691,
+                        "assetTurns": 5.2886351079136915,
                         "operatingPe": 9.894288892086308,
                         "lateEpsGrowth": -0.04746039999999996,
                         "impliedGrowth": -0.0010338108954076053,
@@ -1687,7 +1687,7 @@
                         "epsAsOf": "2026-12-25",
                         "terminalEps": 23.395410172282805,
                         "assetsPerShare": {
-                            "liquidity": 57.54740527040997,
+                            "liquidity": 57.54740527040996,
                             "stakes": 30.975078856039577,
                             "waymo": 9.759100171056195
                         },
@@ -1711,7 +1711,7 @@
                             "stakes": 37.29883843655973,
                             "waymo": 11.185120987838449
                         },
-                        "assetTurns": 3.71283097013797,
+                        "assetTurns": 3.7128309701379694,
                         "operatingPe": 21.849646029862033,
                         "lateEpsGrowth": 0.16951340000000004,
                         "impliedGrowth": 0.10809026802008248,
@@ -1723,8 +1723,8 @@
                 },
                 "mechanicalUnadjusted": {
                     "bear": {
-                        "pe": 18.003768,
-                        "impliedGrowth": 0.08167371895497422,
+                        "pe": 17.999117,
+                        "impliedGrowth": 0.08163842088727458,
                         "highGrowth": false,
                         "above": [
                             "lateEpsGrowth"
@@ -1733,16 +1733,16 @@
                         "flag": false
                     },
                     "base": {
-                        "pe": 22.521115,
-                        "impliedGrowth": 0.1122169924038493,
+                        "pe": 22.515298,
+                        "impliedGrowth": 0.11218177411501695,
                         "highGrowth": false,
                         "above": [],
                         "contextFlag": false,
                         "flag": false
                     },
                     "bull": {
-                        "pe": 30.311743,
-                        "impliedGrowth": 0.15275459265604796,
+                        "pe": 30.303914,
+                        "impliedGrowth": 0.15271928080877928,
                         "highGrowth": true,
                         "above": [],
                         "contextFlag": false,
@@ -1753,11 +1753,11 @@
             "exCash": null,
             "pairedVendorGrowth": 0.226289,
             "drivers": {
-                "point": 0.11273618943136854,
+                "point": 0.11327675825288708,
                 "values": [
-                    0.26742308430275674,
-                    0.10325091850162771,
-                    -0.13939591212846147
+                    0.2680388002375438,
+                    0.10378687936505449,
+                    -0.13897782944004589
                 ],
                 "mass": [
                     0.2,
@@ -1813,11 +1813,11 @@
                 ]
             },
             "history": {
-                "point": 0.11523871765858074,
+                "point": 0.1157805022118672,
                 "values": [
-                    0.2514990063710021,
-                    0.11803390128386382,
-                    -0.14939851112702596
+                    0.25210698636610895,
+                    0.11857704374132605,
+                    -0.14898528771541297
                 ],
                 "mass": [
                     0.2,
