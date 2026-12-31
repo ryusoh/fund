@@ -266,7 +266,7 @@ class TestCIParity:
         )
 
     def test_pages_installs_valuation_import_dependencies(self) -> None:
-        """The Pages readiness check imports the valuation consensus dependencies."""
+        """The Pages readiness check imports valuation consensus and SEC downloader dependencies."""
         workflow = Path(".github/workflows/pages.yml")
         content = workflow.read_text(encoding="utf-8")
         valuation_job = content.split("    deploy:", 1)[0]
@@ -276,10 +276,10 @@ class TestCIParity:
             re.MULTILINE,
         )
         assert match is not None, "Pages valuation must declare its pip dependencies"
-        for package in ("requests", "beautifulsoup4"):
+        for package in ("requests", "beautifulsoup4", "httpx"):
             assert re.search(
                 rf"\b{package}\b", match.group(1)
-            ), f"Pages valuation imports {package} through valuation_consensus"
+            ), f"Pages valuation imports {package} through valuation_snapshot"
 
     def test_non_ci_workflows_do_not_duplicate_npm_test(self) -> None:
         """Auxiliary workflows must not duplicate the full Jest suite already run in CI."""
