@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T06:27:11.527439+00:00",
+        "asOf": "2026-12-31T08:11:26.789482+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,7 +41,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 238.2799,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-31T06:26:25.620715+00:00",
+        "marketDataUpdatedAt": "2026-12-31T08:10:41.418230+00:00",
         "evToEbitda": 52.8481,
         "eps": 3.73,
         "price": 233.24,
@@ -111,7 +111,7 @@
                 "median": 245.0,
                 "high": 305.0
             },
-            "asOf": "2026-12-31T06:26:25.783973+00:00"
+            "asOf": "2026-12-31T08:10:41.613698+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-31",
@@ -1187,36 +1187,36 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T06:26:25.783973+00:00",
+        "observedAt": "2026-12-31T08:10:41.613698+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T06:26:25.783973+00:00",
-            "averageVolume": "2026-12-31T06:26:25.783973+00:00",
-            "beta": "2026-12-31T06:26:25.783973+00:00",
-            "consensus": "2026-12-31T06:26:25.783973+00:00",
-            "currency": "2026-12-31T06:26:25.783973+00:00",
-            "dividendYield": "2026-12-31T06:26:25.783973+00:00",
-            "ebitda": "2026-12-31T06:26:25.783973+00:00",
-            "enterpriseValue": "2026-12-31T06:26:25.783973+00:00",
-            "eps": "2026-12-31T06:26:25.783973+00:00",
-            "fiftyDayAverage": "2026-12-31T06:26:25.783973+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T06:26:25.783973+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T06:26:25.783973+00:00",
-            "forwardEps": "2026-12-31T06:26:25.783973+00:00",
-            "forwardPe": "2026-12-31T06:26:25.783973+00:00",
-            "marketCap": "2026-12-31T06:26:25.783973+00:00",
-            "pe": "2026-12-31T06:26:25.783973+00:00",
-            "pegRatio": "2026-12-31T06:26:25.783973+00:00",
-            "price": "2026-12-31T06:26:25.783973+00:00",
-            "twoHundredDayAverage": "2026-12-31T06:26:25.783973+00:00",
+            "averageDailyVolume10Day": "2026-12-31T08:10:41.613698+00:00",
+            "averageVolume": "2026-12-31T08:10:41.613698+00:00",
+            "beta": "2026-12-31T08:10:41.613698+00:00",
+            "consensus": "2026-12-31T08:10:41.613698+00:00",
+            "currency": "2026-12-31T08:10:41.613698+00:00",
+            "dividendYield": "2026-12-31T08:10:41.613698+00:00",
+            "ebitda": "2026-12-31T08:10:41.613698+00:00",
+            "enterpriseValue": "2026-12-31T08:10:41.613698+00:00",
+            "eps": "2026-12-31T08:10:41.613698+00:00",
+            "fiftyDayAverage": "2026-12-31T08:10:41.613698+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T08:10:41.613698+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T08:10:41.613698+00:00",
+            "forwardEps": "2026-12-31T08:10:41.613698+00:00",
+            "forwardPe": "2026-12-31T08:10:41.613698+00:00",
+            "marketCap": "2026-12-31T08:10:41.613698+00:00",
+            "pe": "2026-12-31T08:10:41.613698+00:00",
+            "pegRatio": "2026-12-31T08:10:41.613698+00:00",
+            "price": "2026-12-31T08:10:41.613698+00:00",
+            "twoHundredDayAverage": "2026-12-31T08:10:41.613698+00:00",
             "quote": "2026-12-30T21:00:02+00:00",
             "volatility": "2026-12-30",
-            "fcfPerShare": "2026-12-31T06:26:25.783973+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-31T06:26:25.783973+00:00",
-            "fcfConversion": "2026-12-31T06:26:25.783973+00:00",
-            "netShareChange3y": "2026-12-31T06:26:25.783973+00:00",
-            "fundamentalStability": "2026-12-31T06:26:25.783973+00:00",
-            "historicalMultiples": "2026-12-31T06:26:25.783973+00:00",
-            "insiderActivity": "2026-12-31T06:26:25.783973+00:00"
+            "fcfPerShare": "2026-12-31T08:10:41.613698+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-31T08:10:41.613698+00:00",
+            "fcfConversion": "2026-12-31T08:10:41.613698+00:00",
+            "netShareChange3y": "2026-12-31T08:10:41.613698+00:00",
+            "fundamentalStability": "2026-12-31T08:10:41.613698+00:00",
+            "historicalMultiples": "2026-12-31T08:10:41.613698+00:00",
+            "insiderActivity": "2026-12-31T08:10:41.613698+00:00"
         },
         "issues": [
             "forecasts need review (3 unscorable, 17 unsigned)",
@@ -1310,6 +1310,49 @@
                 "peP75": 57.94
             },
             "netIssuance": 0.0026,
+            "baseExit": {
+                "symbol": "ANET",
+                "observed": "2026-12-31",
+                "years": 7,
+                "bandDate": "2026-12-28",
+                "epsDate": "2026-11-04",
+                "reportedEps": 3.73,
+                "price": 233.24,
+                "bandPrice": 175.9026,
+                "unit": "USD/share",
+                "method": "partial",
+                "issuers": 72,
+                "closure": 0.28267829664829464,
+                "spot": 62.530831099195716,
+                "weekly": 47.15887399463807,
+                "defaultPe": 57.737425,
+                "exitRange": {
+                    "prior": {
+                        "bull": 32.24734,
+                        "base": 27.63532,
+                        "bear": 21.91299
+                    },
+                    "recentered": {
+                        "bull": 67.373143,
+                        "base": 57.737425,
+                        "bear": 45.781978
+                    },
+                    "crossing": {
+                        "boundary": "bull",
+                        "priorPe": 32.24734,
+                        "defaultPe": 57.737425,
+                        "turns": 25.490085
+                    },
+                    "shadow": {
+                        "bear": 30.649498,
+                        "base": 57.737425,
+                        "bull": 139.556585
+                    }
+                },
+                "reviewedOn": "2026-12-31",
+                "reviewedDefault": 57.737425,
+                "overridden": true
+            },
             "exCash": null,
             "pairedVendorGrowth": 0.386002,
             "drivers": {

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T06:31:28.319317+00:00",
+  "generatedAt": "2026-12-31T08:15:52.803898+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "20df25dc2fbe4118231d1a6a622b3d48de189fd90ac81b2ec84146add128f64d",
-  "dependencyDigest": "a3a2cedb2856a90670c5672089a7e5d35585845d93ea781c3e946ee46beb73a1",
+  "valuationDigest": "5aaf3487a81a4834241a148fecd2b703224971133cdbe2fb0cf8651403900acd",
+  "dependencyDigest": "855dd50ab6c15a52e2f29e692ac08462b7abfa85d1e3b5279bfafaa765ddfa34",
   "priceBasis": "snapshot",
   "alerts": [
     {
