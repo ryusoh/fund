@@ -9,7 +9,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from scripts.analysis import annual_plan, burn_in, exit_pe_policy
 from scripts.utils import strict_json
 
 Row = dict[str, Any]
@@ -109,6 +108,8 @@ def _strip_projection(scenario: Row) -> None:
 
 
 def authored(cfg: Row) -> Row:
+    from scripts.analysis import annual_plan
+
     result = {k: deepcopy(v) for k, v in cfg.items() if k in FIELDS}
     result["position"] = {k: v for k, v in cfg["position"].items() if k != "shares"}
     result["fairValueRange"] = cfg["derived"].get("fairValueRange")
@@ -121,6 +122,9 @@ def authored(cfg: Row) -> Row:
 
 def compose(path: Path, previous: Row) -> Row:
     """Replace whole authored sections so removing an override actually clears it."""
+    # The Pages snapshot check imports path helpers without the forecasting dependencies.
+    from scripts.analysis import annual_plan, burn_in, exit_pe_policy
+
     source = source_path(path)
     if path == source:
         return previous

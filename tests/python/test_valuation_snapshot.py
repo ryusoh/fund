@@ -1,6 +1,7 @@
 """Offline publication, transition and incremental rebuild regression checks."""
 
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -489,3 +490,16 @@ def test_forecast_registration_cannot_duplicate_or_postdate_observation():
         with pytest.raises(ValueError, match="forecast"):
             register(dict(predictions=invalid), NOW.date())
     assert snapshot.engine_files()["utils/market_sessions.py"]
+
+
+def test_pages_cli_checks_the_same_snapshot_without_site_packages():
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [sys.executable, "-E", "-S", "-m", "scripts.analysis.valuation_snapshot", "--pages"],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    expected = snapshot.pages_ready(root / "data/analysis")
+    assert result.stdout.strip() == f"ready={str(expected).lower()}"
