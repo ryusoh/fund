@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T15:25:59.592004+00:00",
+  "generatedAt": "2026-12-31T15:52:41.120330+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "4f059deb160a5e840ffc23d721265ab9f6f9587c5b14736d49a36cb254dfe32f",
-  "dependencyDigest": "4c50821c1c55a0ce296c7c21c6ec6e47be5851fc3d0c989150c79d03c2ed0a0e",
+  "valuationDigest": "7d886b7298acd702ff81e98e36b4e960185a9a9a98e6e75f8f168d118e811db1",
+  "dependencyDigest": "899b78b396f3862ab7c9e78e814689639823e847ff5469c7a2ccb8bbfcc9443e",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -11,16 +11,16 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 30.8% breaches cap (FAIR)",
-      "detail": "weight 30.8% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 30.7% breaches cap (FAIR)",
+      "detail": "weight 30.7% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
       "severity": "WARN",
       "category": "sizing",
       "ticker": "PDD",
-      "title": "PDD weight 17.7% breaches cap (DEEP_VALUE)",
-      "detail": "weight 17.7% exceeds cap 15% + deadband 1.5% (zone: DEEP_VALUE)"
+      "title": "PDD weight 17.8% breaches cap (DEEP_VALUE)",
+      "detail": "weight 17.8% exceeds cap 15% + deadband 1.5% (zone: DEEP_VALUE)"
     },
     {
       "id": "CAP_POLICY_DRIFT:GOOG",
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.2354% (25.00% x -52.9418%) > 12.0000% by 123.54 bp; at current weight 17.8377%, bear NAV hit 9.4436%"
+      "detail": "bear NAV hit 13.1862% (25.00% x -52.7448%) > 12.0000% by 118.62 bp; at current weight 17.8267%, bear NAV hit 9.4026%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -446,7 +446,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS entered DEEP_VALUE zone",
-      "detail": "weight 0.0%, E[CAGR] 17.2%, Geo 13.0%"
+      "detail": "weight 0.0%, E[CAGR] 17.5%, Geo 13.3%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -454,7 +454,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 7.4%, E[CAGR] 26.3%, Geo 22.3%"
+      "detail": "weight 7.4%, E[CAGR] 26.4%, Geo 22.4%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
@@ -462,7 +462,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 17.7%, E[CAGR] 21.6%, Geo 18.7%"
+      "detail": "weight 17.8%, E[CAGR] 21.6%, Geo 18.7%"
     }
   ]
 }
