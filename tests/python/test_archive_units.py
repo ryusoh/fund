@@ -234,3 +234,120 @@ def test_restore_observed_closes_without_inventing_a_conversion(archive):
     with pytest.raises(ValueError, match="incomplete"):
         observed.capture(folder, {"ETF": source}, cash)
     assert (folder / observed.FILE).read_bytes() == original
+
+
+def test_estimated_proxy_scales_closes_and_handles_dividends_fail_closed(tmp_path, caplog):
+    from scripts.portfolio import archive_units as units
+
+    days = pd.date_range("2024-06-03", periods=4)
+    trades = pd.DataFrame(
+        {
+            "security": ["FUND", "FUND"],
+            "trade_date": days[[0, 3]],
+            "trade_value": [50.0, 52.0],
+            "adjusted_quantity": [1.0, 1.0],
+            "order_type": ["Buy", "Sell"],
+            "split_adjustment_factor": [1.0, 1.0],
+        }
+    )
+    trades.to_parquet(tmp_path / "transactions_with_splits.parquet")
+    marks = pd.DataFrame({"FUND": [100.0, 99.0, 101.0, 102.0]}, index=days)
+    cash = pd.DataFrame({"FUND": [0.0, 1.0, 0.5, 0.0]}, index=days)
+    # Retained div on day 1: mult = 1 + 1/99. Day 2 scaled div: 0.5 * anchor * mult.
+    anchor = 0.5
+    spec = {
+        "status": "ESTIMATED",
+        "basis": units.PROXY_BASIS,
+        "window": [str(days[0].date()), str(days[3].date())],
+        "dividend_dates_retained": [str(days[1].date())],
+        "dividend_dates_scaled": [str(days[2].date())],
+        "anchor_factor": anchor,
+        "max_residual": 1.0,
+    }
+    spec["inputs"] = units.proxy_inputs(trades, marks["FUND"], cash["FUND"], spec)
+    proxy_path = tmp_path / units.PROXY_CHECKPOINT
+    proxy_path.write_text(json.dumps({"FUND": spec}))
+    (tmp_path / units.CHECKPOINT).write_text(json.dumps({"FUND": {"review": "outside range"}}))
+
+    caplog.clear()
+    out_marks, out_cash = align_archives(tmp_path, marks, cash)
+    mult = 1.0 + 1.0 / 99.0
+    assert out_marks.loc[days[0], "FUND"] == pytest.approx(50.0)
+    assert out_marks.loc[days[1], "FUND"] == pytest.approx(99.0 * mult * anchor)
+    assert out_marks.loc[days[3], "FUND"] == pytest.approx(102.0 * mult * anchor)
+    assert out_cash.loc[days[1], "FUND"] == 0.0
+    assert out_cash.loc[days[2], "FUND"] == pytest.approx(0.5 * anchor * mult)
+    assert "Estimated proxy for FUND" in caplog.text
+    assert "No conversion for FUND" not in caplog.text
+
+    # Conflict with verified archive conversion fails closed.
+    (tmp_path / units.CHECKPOINT).write_text(json.dumps({"FUND": {"events": {"2024-07-01": 2.0}}}))
+    with pytest.raises(ValueError, match="conflicting"):
+        align_archives(tmp_path, marks, cash)
+    (tmp_path / units.CHECKPOINT).write_text(json.dumps({"FUND": {"review": "outside range"}}))
+
+    # Tampered inputs or invalid metadata fail closed.
+    with pytest.raises(ValueError, match="changed"):
+        units.verified_proxy("FUND", spec, trades, marks["FUND"] * 1.1, cash["FUND"])
+    with pytest.raises(ValueError, match="ESTIMATED"):
+        units.verified_proxy(
+            "FUND", {**spec, "status": "VERIFIED"}, trades, marks["FUND"], cash["FUND"]
+        )
+    with pytest.raises(ValueError, match="window"):
+        units.verified_proxy(
+            "FUND", {**spec, "window": ["2024-06-03"]}, trades, marks["FUND"], cash["FUND"]
+        )
+    with pytest.raises(ValueError, match="parameters"):
+        units.verified_proxy(
+            "FUND", {**spec, "anchor_factor": 0.0}, trades, marks["FUND"], cash["FUND"]
+        )
+
+    # Unclosed position or unmatched trade window fails closed.
+    with pytest.raises(ValueError, match="closed"):
+        units.verified_proxy(
+            "FUND", spec, trades.assign(adjusted_quantity=[2.0, 1.0]), marks["FUND"], cash["FUND"]
+        )
+    with pytest.raises(ValueError, match="unmatched"):
+        units.verified_proxy(
+            "FUND",
+            spec,
+            trades.assign(split_adjustment_factor=[2.0, 1.0]),
+            marks["FUND"],
+            cash["FUND"],
+        )
+
+    # Overlapping or unclassified ex-dates fail closed.
+    overlap = {
+        **spec,
+        "dividend_dates_retained": [str(days[1].date())],
+        "dividend_dates_scaled": [str(days[1].date()), str(days[2].date())],
+    }
+    overlap["inputs"] = units.proxy_inputs(trades, marks["FUND"], cash["FUND"], overlap)
+    with pytest.raises(ValueError, match="overlapping"):
+        units.verified_proxy("FUND", overlap, trades, marks["FUND"], cash["FUND"])
+
+    missing_div = {**spec, "dividend_dates_scaled": []}
+    missing_div["inputs"] = units.proxy_inputs(trades, marks["FUND"], cash["FUND"], missing_div)
+    with pytest.raises(ValueError, match="unclassified"):
+        units.verified_proxy("FUND", missing_div, trades, marks["FUND"], cash["FUND"])
+
+    # Residual exceeded fails closed.
+    tight = {**spec, "max_residual": 0.01}
+    tight["inputs"] = units.proxy_inputs(trades, marks["FUND"], cash["FUND"], tight)
+    with pytest.raises(ValueError, match="residual"):
+        units.verified_proxy("FUND", tight, trades, marks["FUND"], cash["FUND"])
+
+    # No paid fills fails closed.
+    zero_val = trades.assign(trade_value=[0.0, 0.0])
+    zero_spec = {**spec}
+    zero_spec["inputs"] = units.proxy_inputs(zero_val, marks["FUND"], cash["FUND"], zero_spec)
+    with pytest.raises(ValueError, match="paid fills"):
+        units.verified_proxy("FUND", zero_spec, zero_val, marks["FUND"], cash["FUND"])
+
+    # Invalid prices in window fail closed.
+    bad_marks = marks["FUND"].copy()
+    bad_marks.iloc[1] = 0.0
+    bad_spec = {**spec}
+    bad_spec["inputs"] = units.proxy_inputs(trades, bad_marks, cash["FUND"], bad_spec)
+    with pytest.raises(ValueError, match="invalid prices"):
+        units.verified_proxy("FUND", bad_spec, trades, bad_marks, cash["FUND"])

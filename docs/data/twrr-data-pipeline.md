@@ -235,6 +235,28 @@ in the certified window interrupts replay. Never estimate a conversion by
 dividing a fill by the closing price. Ordinary offline runs reuse the
 checkpoint without downloading evidence.
 
+**Accepted legacy and disclosed proxy exceptions (closed positions only).**
+For the seven legacy positions lacking recoverable broker statements, the
+portfolio maintainer approved a hybrid disposition on 2026-12-30:
+
+- **`VFFSX` and `VIEIX`** (which otherwise create −\$5.7k and −\$22.1k exit-day
+  valuation artifacts and distort Dec 2024 and Mar 2025 monthly returns) use a
+  pinned, explicitly labeled `ESTIMATED` total-return proxy in
+  `data/checkpoints/proxy_units.json` (SHA-256 pinned in
+  `scripts/portfolio/financial_quality.py` and tracked in
+  `financial_release.json` under `proxyEstimatedArchiveUnits`). Retained
+  quarterly distributions are folded into the unit NAV (ex-date cash zeroed),
+  while `VFFSX`'s `2024-12-23` distribution is scaled to match its
+  reinvestment fill. Every paid fill is checked against the pinned proxy within
+  \$0.02/share (actual max residuals: \$0.0073 `VFFSX`, \$0.0056 `VIEIX`).
+- **`HHH`, `LH`, `VMVAX`, `VSIAX`, and `VTPSX`** (< 0.01 pp combined cumulative
+  TWRR impact) stay at their raw observed prices and trades with no estimated
+  conversion, listed under `acceptedLegacyArchiveUnits` and `archiveEvidence`
+  in `financial_release.json`.
+- Do not add new symbols to `proxy_units.json` without explicit maintainer
+  sign-off; replace these entries immediately if original plan/broker
+  statements are recovered.
+
 To check a new archive, retain the source outside Git. Use a sorted Parquet
 table with a two-level index named `security` and `date`. Use the ledger
 symbol and the exchange-local date with no timezone. For each closed name,

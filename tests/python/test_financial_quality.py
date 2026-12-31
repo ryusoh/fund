@@ -42,6 +42,52 @@ def test_pinned_observations_and_review_set(tmp_path, monkeypatch):
         quality.archive_exceptions(tmp_path)
 
 
+def test_pinned_proxy_evidence_and_set(tmp_path, monkeypatch):
+    import json
+
+    path = tmp_path / quality.PROXY_CHECKPOINT
+    with pytest.raises(ValueError, match="proxy"):
+        quality.proxy_exceptions(tmp_path)
+    payload = json.dumps(
+        {
+            "VFFSX": {
+                "status": "ESTIMATED",
+                "basis": "total_return_scaled_from_mutual_fund_proxy",
+                "window": ["2024-04-12", "2025-03-17"],
+                "anchor_factor": 0.83147085,
+                "max_residual": 0.02,
+            }
+        }
+    ).encode()
+    path.write_bytes(payload)
+    monkeypatch.setattr(quality, "PROXY_DIGEST", quality.hashlib.sha256(payload).hexdigest())
+    with pytest.raises(ValueError, match="Proxy exceptions"):
+        quality.proxy_exceptions(tmp_path)
+    payload2 = json.dumps(
+        {
+            "VFFSX": {
+                "status": "ESTIMATED",
+                "basis": "total_return_scaled_from_mutual_fund_proxy",
+                "window": ["2024-04-12", "2025-03-17"],
+                "anchor_factor": 0.83147085,
+                "max_residual": 0.02,
+            },
+            "VIEIX": {
+                "status": "ESTIMATED",
+                "basis": "total_return_scaled_from_mutual_fund_proxy",
+                "window": ["2024-04-26", "2024-12-18"],
+                "anchor_factor": 0.13324499,
+                "max_residual": 0.02,
+            },
+        }
+    ).encode()
+    path.write_bytes(payload2)
+    monkeypatch.setattr(quality, "PROXY_DIGEST", quality.hashlib.sha256(payload2).hexdigest())
+    result = quality.proxy_exceptions(tmp_path)
+    assert set(result) == {"VFFSX", "VIEIX"}
+    assert result["VIEIX"]["status"] == "ESTIMATED"
+
+
 def test_session_marks_include_sale_date_and_skip_weekend():
     days = pd.date_range("2024-02-02", periods=4)
     held = pd.DataFrame({"F": [1, 1, 1, 0]}, index=days)

@@ -21,6 +21,8 @@ from scripts.portfolio import nominal_history
 from scripts.utils.market_sessions import sessions
 
 CHECKPOINT = "archive_units.json"
+PROXY_CHECKPOINT = "proxy_units.json"
+PROXY_BASIS = "total_return_scaled_from_mutual_fund_proxy"
 Record = dict[str, Any]
 
 
@@ -169,6 +171,90 @@ def _records(folder: Path) -> dict[str, Record]:
     return json.loads(path.read_text()) if path.is_file() else {}
 
 
+def proxy_records(folder: Path) -> dict[str, Record]:
+    path = folder / PROXY_CHECKPOINT
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def proxy_inputs(
+    trades: pd.DataFrame, prices: pd.Series, dividends: pd.Series, spec: Record
+) -> str:
+    """Hash closed-window observations and proxy parameters so any drift fails closed."""
+    token = {
+        "anchor_factor": spec["anchor_factor"],
+        "basis": spec["basis"],
+        "dividend_dates_retained": spec["dividend_dates_retained"],
+        "dividend_dates_scaled": spec["dividend_dates_scaled"],
+        "max_residual": spec["max_residual"],
+        "window": spec["window"],
+    }
+    return _inputs(trades, prices, dividends, token)
+
+
+def verified_proxy(
+    name: str, spec: Record, trades: pd.DataFrame, prices: pd.Series, dividends: pd.Series
+) -> tuple[pd.Series, pd.Series]:
+    """Build a pinned ESTIMATED total-return proxy series for a closed legacy position."""
+    if spec.get("status") != "ESTIMATED" or spec.get("basis") != PROXY_BASIS:
+        raise ValueError(f"{name}: proxy must be explicitly labeled ESTIMATED")
+    window = spec.get("window")
+    if not isinstance(window, list) or len(window) != 2:
+        raise ValueError(f"{name}: invalid proxy window")
+    start, end = pd.Timestamp(window[0]), pd.Timestamp(window[1])
+    rows = trades[(trades.security == name) & (trades.trade_date <= end)]
+    if (
+        rows.empty
+        or rows.trade_date.min() != start
+        or rows.trade_date.max() != end
+        or not rows.split_adjustment_factor.eq(1).all()
+    ):
+        raise ValueError(f"{name}: unmatched proxy trade window")
+    net = rows.adjusted_quantity.where(rows.order_type == "Buy", -rows.adjusted_quantity)
+    if abs(net.sum()) > 0.01 or net.cumsum().min() < -0.01:
+        raise ValueError(f"{name}: proxy requires a closed long position")
+    anchor = float(spec["anchor_factor"])
+    max_residual = float(spec["max_residual"])
+    if not (
+        math.isfinite(anchor) and anchor > 0 and math.isfinite(max_residual) and max_residual > 0
+    ):
+        raise ValueError(f"{name}: invalid proxy parameters")
+    if proxy_inputs(rows, prices, dividends, spec) != spec.get("inputs"):
+        raise ValueError(f"{name}: proxy inputs changed. Reconcile before refreshing.")
+    window_marks = prices.loc[start:end]
+    if (
+        window_marks.empty
+        or not np.isfinite(window_marks.to_numpy()).all()
+        or (window_marks <= 0).any()
+    ):
+        raise ValueError(f"{name}: invalid prices in proxy window")
+    retained = {pd.Timestamp(d) for d in spec["dividend_dates_retained"]}
+    scaled = {pd.Timestamp(d) for d in spec["dividend_dates_scaled"]}
+    if retained & scaled:
+        raise ValueError(f"{name}: overlapping retained and scaled dividend dates")
+    window_divs = dividends.loc[start:end]
+    observed_divs = set(window_divs[window_divs.ne(0)].index)
+    if observed_divs != (retained | scaled):
+        raise ValueError(f"{name}: unclassified dividend ex-dates in proxy window")
+    retained_series = window_divs.reindex(window_marks.index, fill_value=0.0)
+    retained_series = retained_series.where(retained_series.index.isin(retained), 0.0)
+    multiplier = (1.0 + retained_series / window_marks).cumprod()
+    proxy_close = window_marks * multiplier * anchor
+    paid = rows[rows.trade_value > 0]
+    if paid.empty:
+        raise ValueError(f"{name}: proxy requires paid fills")
+    per_share = (paid.trade_value / paid.adjusted_quantity).to_numpy()
+    fitted = proxy_close.reindex(paid.trade_date).to_numpy()
+    if not np.isfinite(fitted).all() or (np.abs(per_share - fitted) > max_residual).any():
+        raise ValueError(f"{name}: fill outside proxy residual tolerance")
+    adjusted_divs = window_divs.copy()
+    for day in adjusted_divs.index:
+        if day in retained:
+            adjusted_divs.loc[day] = 0.0
+        elif day in scaled:
+            adjusted_divs.loc[day] = adjusted_divs.loc[day] * anchor * multiplier.loc[day]
+    return proxy_close, adjusted_divs
+
+
 def read_factors(folder: Path) -> dict[str, float]:
     """Scale per-share earnings into the same units as exported holding prices."""
     return {
@@ -193,7 +279,8 @@ def align_archives(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Replay only on the same observations and trades as the original verification."""
     path = folder / CHECKPOINT
-    if source is None and not path.is_file():
+    proxies = proxy_records(folder)
+    if source is None and not path.is_file() and not proxies:
         return marks, payments
     trades = pd.read_parquet(folder / "transactions_with_splits.parquet")
     records = _records(folder)
@@ -210,9 +297,20 @@ def align_archives(
         close = nominal_history.verified_closes(name, evidence, trades, payments[name])
         window = marks.loc[close.index[0] : close.index[-1]].index
         nominal.loc[window, name] = close.reindex(window, method="ffill")
+    for name, spec in proxies.items():
+        if name in observed or "events" in records.get(name, {}):
+            raise ValueError(f"{name}: conflicting proxy and verified prices")
+        proxy_close, adjusted_divs = verified_proxy(name, spec, trades, marks[name], payments[name])
+        nominal.loc[proxy_close.index, name] = proxy_close
+        cash.loc[adjusted_divs.index, name] = adjusted_divs
+        logging.warning(
+            "Estimated proxy for %s (unverified; max residual <= $%.2f)",
+            name,
+            float(spec["max_residual"]),
+        )
     for name, row in records.items():
         if "review" in row:
-            if name not in observed:
+            if name not in observed and name not in proxies:
                 logging.warning("No conversion for %s: %s", name, row["review"])
             continue
         rows = trades[trades.security == name]

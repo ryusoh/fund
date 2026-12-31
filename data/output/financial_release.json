@@ -2,9 +2,9 @@
   "engine": {
     "figures/generate_yield_data.py": "a8ded322b953f595853023f9bfd1df5e7c46cdf15017beec91755dcf4b50dd20",
     "pnl/update_daily_pnl.py": "8aab5e2f61aed95d6affff87294493f07215f484705bac0dd6cf2105ad17dc46",
-    "portfolio/archive_units.py": "20c23242a4046183ebd16d7004719b8a98a808224b0a35e63c30393eb0b224e1",
+    "portfolio/archive_units.py": "7e1d7a401bea43fbfb0536f42e4097b07d56a1dbe94fb3aa83f6be7cc4dd371e",
     "portfolio/equity_ledger.py": "4cd9d58e2781b02c6ecd732249f89f63a684c18fca9dbf1a1d61389cf76b86bb",
-    "portfolio/financial_quality.py": "e63cfbad9f9745a10dc78ea256610d147f847fa36758ecebf334ff7d98a6d2d7",
+    "portfolio/financial_quality.py": "166ee76d12ec8da2adf34d2e44d9565e3375d9fa627bccb81fa836e9daff720d",
     "portfolio/nominal_history.py": "3a4991bba51dcb5256a41138787962bc7158a71152e74717ea9dae12f24c792d",
     "portfolio/reconcile_holdings.py": "593761db5b60aa61e420993cc6cf8b3a0f67196fa6f511be9787a296af80ef7e",
     "ratios/calculate_ratios.py": "56c960c76a932126041870c97926c8d73679938ba63e7a81e1db546fdceca0e0",
@@ -17,6 +17,13 @@
     "utils/market_sessions.py": "96bef30b4105a17853422f03d7b4bfe32270eb9ddf6a57e231a2b80f1070b8f3"
   },
   "exceptions": {
+    "acceptedLegacyArchiveUnits": [
+      "HHH",
+      "LH",
+      "VMVAX",
+      "VSIAX",
+      "VTPSX"
+    ],
     "archiveEvidence": {
       "HHH": "Invalid archived share conversion",
       "LH": "In-position corporate action differs from the split ledger",
@@ -26,15 +33,7 @@
       "VSIAX": "All comparable fills outside the daily range",
       "VTPSX": "All comparable fills outside the daily range"
     },
-    "archiveUnits": [
-      "HHH",
-      "LH",
-      "VFFSX",
-      "VIEIX",
-      "VMVAX",
-      "VSIAX",
-      "VTPSX"
-    ],
+    "archiveUnits": [],
     "assumed_funding": 2695,
     "costDifferenceUSD": {
       "ANET": "23696.711318",
@@ -59,6 +58,28 @@
       "P3": [
         "unmatchedSales"
       ]
+    },
+    "proxyEstimatedArchiveUnits": {
+      "VFFSX": {
+        "anchorFactor": 0.83147085,
+        "basis": "total_return_scaled_from_mutual_fund_proxy",
+        "maxResidual": 0.02,
+        "status": "ESTIMATED",
+        "window": [
+          "2024-04-12",
+          "2025-03-17"
+        ]
+      },
+      "VIEIX": {
+        "anchorFactor": 0.13324499,
+        "basis": "total_return_scaled_from_mutual_fund_proxy",
+        "maxResidual": 0.02,
+        "status": "ESTIMATED",
+        "window": [
+          "2024-04-26",
+          "2024-12-18"
+        ]
+      }
     },
     "reviewBy": "2027-01-28",
     "unmatchedDustSales": 5,
@@ -107,6 +128,7 @@
     "checkpoints/archive_units.json": "e4635b9047656544679c8aaca5556863cfa4983f981192bf8a43a0cf34a22f25",
     "checkpoints/dividend_cache.json": "b70b35d633fa1cce5f38ae1983acfd08564e54e21ae65c1d46362a00816207a6",
     "checkpoints/nominal_history.json": "700c97a741bd7a6cab3d4c3ca8bc75e8f12b43c140cdc8ea006ea1a9b8b5a4d1",
+    "checkpoints/proxy_units.json": "8bd861502bda6a5801bd654e85a01a68a85beac959e1878e83b90f1c9538d936",
     "checkpoints/quoted_closes.parquet": "ef19aa43fe510c18a1ff26a29b7885e24e243fc5dbf884bdf630a957c0fc91b6",
     "delisted_tickers.csv": "bcbba52ade6ff714affa3323e3356f9bbde48b975c209176732ee596aa7cc09d",
     "fund_data.json": "e065e7c42a69c281dfea67b25597fb12190758186a732fba0aa0061e947e306a",
@@ -121,29 +143,29 @@
     "transactions.csv": "f068308cd5ea609d5e5f50ce58d621028c22979caad0ec39d5927e247d2cf99f"
   },
   "outputs": {
-    "checkpoints/holding_closes.json": "d6968790bfab133283a663d58ec317ac3956a78e5b91de739448879c2d69d46d",
+    "checkpoints/holding_closes.json": "96af5844e5ec5f3cdcc0d416174343263d0ba1dd0f4b2088c1fee51f80df7e96",
     "checkpoints/holdings_daily.parquet": "d0e4d5b6323aa89952471c38b57b1f7cf11ade152c04095bb9d9601055b08430",
     "checkpoints/transactions_clean.parquet": "754e266807386ef70d61cbadb283b742dda29ca894ee316975ae161b1023438c",
     "checkpoints/transactions_with_splits.parquet": "52418606df71c71e3c80aff837e4b283695fcc6331c9e084ef1b81eb4caae348",
     "daily_cash_flow.parquet": "caa33931f414e72e5c74caf950b12457708be0f59154bd98b9d6ea57db092279",
-    "daily_market_value.parquet": "82f2484d31a06fb9d2193c7ea6d286b7446fe725e76ef7c7352a4c1bc641c44b",
-    "historical_portfolio_values.csv": "028dd6a3906f4a6cd7fbfd19225edd25d8a4ee70aa3c06a637f661af9eafdeef",
-    "output/balance_series.json": "67be2927b31be8cd0a47ebf3ba905152d40734537e50f700a07b7486246bdba0",
+    "daily_market_value.parquet": "6249f6a4570ae7491110b07c9e7a9c370980b33fbfcb355f0747d91e08e53952",
+    "historical_portfolio_values.csv": "128a80e3b1723e5fa3a3617576e9ff241b198835fd4f9690d96013837576caf6",
+    "output/balance_series.json": "73fd0d2e505edfc9de5f323a1cd6f3d8a9d8bd199b8f85ec8a582ce0041b3588",
     "output/contribution_series.json": "042a644cd80007c4641ec3508ac19f9972547cbae0be5a2b1641dc312863935f",
     "output/fx_daily_rates.json": "452eea79af57d8962b9ed23d79c9b74b39d0b38c31f1642eeb6fae0809b1ff4c",
     "output/fx_daily_rates.json.gz": "b81e6e14d6c5a82deae39b0fdf42575cdbe223679d987e42ae96eae56f196331",
     "output/holdings.json": "2ca4ebefc122c4d473f125148cbb99ba418acdb1f262cd92a250e10f26ba5cfd",
     "output/holdings.txt": "5aff8a779f000d77dfe77fce3a2901d7f177c2f4d1009784fa131dce9584ab76",
-    "output/performance_series.json": "ba83ca0ecca67a38431cdb13e736dd20f17e1b989a7265ba26bc24ee166341fc",
-    "output/performance_series.json.gz": "85e4a0861408bd331a48e71fce46236cc664872b97e5295cab91db02a6af1642",
-    "output/series/balance_series-CNY.json": "7631d2bede4d91e3e25e5c9ed7204abf7e29577de00068f199a308f506a04319",
-    "output/series/balance_series-CNY.json.gz": "16f6313097f60403022fc7569d546bfbb9f2c86f67294ba4c3c7b9dd88ad70cc",
-    "output/series/balance_series-JPY.json": "12e7053aaf963be6a516c41e8619b1c66cdfa8806190d20aa6ceabbc523c1e9f",
-    "output/series/balance_series-JPY.json.gz": "1d39224f5cc1a8d53b2a3dbbe0d9f5c1d869476f94696d8c4ffa41bafcc0d98b",
-    "output/series/balance_series-KRW.json": "844fd629539e1499864499cd17e3f5d9bd46be91b025b94d18f91d1267c4f0a2",
-    "output/series/balance_series-KRW.json.gz": "bfc45d7444f112999da8f6c9bfe3e24f3d4ae02b62ad957aefc9a8e535ffedf7",
-    "output/series/balance_series-USD.json": "81c99d1ec54f94f0c0f53a69ff70c5d28633ec9bec0f22b8aa7570955f233045",
-    "output/series/balance_series-USD.json.gz": "ff75c84516b96389a09e9aa82e69c1c47ec71ce77d3f717dd43cad57127fa7cf",
+    "output/performance_series.json": "c2ae67c2e9c4d0afebdf5b44154fbd96f57f54fdc26a669f3210d9d65412fae9",
+    "output/performance_series.json.gz": "5df72eb2f0fa19969eec86df5389ffa02d520a0a65bfd61bf9791b03fe84c27b",
+    "output/series/balance_series-CNY.json": "4240ed071eba0fdc5b04ee5f07be964d91fac5f5b3967515d3d93c095ec77d08",
+    "output/series/balance_series-CNY.json.gz": "5d98d9c3eb632621d2ae5912df5e8eb3775d9a8394c48cb7ba3e54054673420c",
+    "output/series/balance_series-JPY.json": "23e2b83f62aef139a520bcc912b4f7bfb466c65873a94ed35029892d9c087542",
+    "output/series/balance_series-JPY.json.gz": "c850f78064a4b1e90152a09d390137a99af512e9999148d5b96613682e521420",
+    "output/series/balance_series-KRW.json": "03e8f20b305d153552f9cc040b321c4c41f4035e21a8ad47982eea6ad884e943",
+    "output/series/balance_series-KRW.json.gz": "799587dd2336e64b530758d92f6cfa5e67fcf0996511881b9351ce312bc81a57",
+    "output/series/balance_series-USD.json": "fb659003ad7d437e771b7bd22e18e4ee20373263455c8a75ac44cab538e03629",
+    "output/series/balance_series-USD.json.gz": "67bf4f73ee6ec39e88c72e577cceebc8a64ec7349fdf6de783dd9073e7ac2e0a",
     "output/series/contribution_series-CNY.json": "cdb3640ce4e3d18a491e2c4d6e80c783ef297c43cc73ee7525e12d0b625ff98d",
     "output/series/contribution_series-CNY.json.gz": "bfacaf0f3d3c278594cd3b3531375cded901478187423ab4c4bb38f36b0b5770",
     "output/series/contribution_series-JPY.json": "27eb31190ebd93fcc82c49c774be261db3db11776555c814bdc8f47705247584",
@@ -154,8 +176,8 @@
     "output/series/contribution_series-USD.json.gz": "1db4dc7d65959b6355368f3890c4b7bb3992e6ec8b19a5e46019e3a1169e40b9",
     "output/transaction_stats.json": "4858f4d228dda6c54633fb0100cab3aaca7c4813952f67d6f28b7f1e663b6722",
     "output/transaction_stats.txt": "0b56e9e50634f7fa8b40b1f366f1404c4c3ed2cbf3e0eef456127c31649bd8c2",
-    "twrr_series.parquet": "18e5a2eb1b09cca8bbe1da46506cc893cfeed3a46058226f3578bc684f67cda8",
-    "yield_data.json": "50bbff3048ac60b0764ed6db6ca6fc6b9454da4b750553b01f5e7a0e082c4b67"
+    "twrr_series.parquet": "b084a47289743273bcca5430175c4c3612629e7669e0ead72acb8dd282be8fd7",
+    "yield_data.json": "77da262e1294e03d6086a5a0b2bf3b48c6bc422475247b76db83a1f975cd765d"
   },
   "session": "2026-12-30",
   "through": "2026-12-30",

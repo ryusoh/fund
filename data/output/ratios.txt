@@ -4,7 +4,7 @@
 +--------+--------+---------+---------+------+---------+------------+
 | Series | Sharpe | Sortino | PSR(>0) | Beta |   Alpha | Info Ratio |
 +========+========+=========+=========+======+=========+============+
-| ^LZ    |  0.882 |   1.289 |   98.7% | 1.08 |  +4.73% |      0.516 |
+| ^LZ    |  0.883 |   1.294 |   98.8% | 1.07 |  +4.74% |      0.513 |
 | ^DJI   |  0.555 |   0.796 |   92.1% | 0.80 |  -2.20% |     -0.676 |
 | ^GSPC  |  0.697 |   0.995 |   96.2% | 0.99 |  -1.25% |     -1.463 |
 | ^HSI   | -0.139 |  -0.202 |   36.8% | 0.16 |  -5.37% |     -0.618 |
@@ -27,8 +27,8 @@
 
 CAPM on 1636 matched returns from 2020-06-26 through 2026-12-30.
 Annual portfolio alpha with approximate 95% Newey-West intervals (21 lags).
-SPY (adjusted ETF)   +4.73% [-2.88%, +12.34%]
-IVV (adjusted ETF)   +4.54% [-3.05%, +12.14%]
-VOO (adjusted ETF)   +4.50% [-3.10%, +12.10%]
-^GSPC (price index)  +6.11% [-1.51%, +13.73%]
+SPY (adjusted ETF)   +4.74% [-2.89%, +12.36%]
+IVV (adjusted ETF)   +4.55% [-3.06%, +12.16%]
+VOO (adjusted ETF)   +4.50% [-3.11%, +12.12%]
+^GSPC (price index)  +6.11% [-1.53%, +13.74%]
 All four intervals include zero.

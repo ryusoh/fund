@@ -40,6 +40,7 @@ INPUTS = (
     "delisted_tickers.csv",
     "checkpoints/dividend_cache.json",
     "checkpoints/archive_units.json",
+    "checkpoints/proxy_units.json",
     "checkpoints/quoted_closes.parquet",
 )
 OUTPUTS = (
@@ -236,7 +237,10 @@ def release(*, live: bool = False) -> dict[str, Any]:
     check_series(report, rates)
     warnings = replay(days)
     reviews = quality.archive_exceptions(DATA / "checkpoints")
-    warnings["archiveUnits"] = sorted(reviews)
+    proxies = quality.proxy_exceptions(DATA / "checkpoints")
+    warnings["archiveUnits"] = []
+    warnings["acceptedLegacyArchiveUnits"] = sorted(quality.ACCEPTED_LEGACY_ARCHIVE_UNITS)
+    warnings["proxyEstimatedArchiveUnits"] = proxies
     warnings["archiveEvidence"] = reviews
     accounting = read("output/transaction_stats.json")["accounting"]
     require(accounting["missingFees"] == warnings["missing_fees"], "Incomplete fee disclosure")
