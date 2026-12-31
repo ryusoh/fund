@@ -160,6 +160,29 @@ and retain dated observations. Escalate competing assumptions. The task
 cannot grant merge approval. Its schedule lives in Codex and must be
 managed there independently of GitHub Actions.
 
+For each `research_handoff: true` draft on every maintenance pass, check
+the current base and head against the last private handoff. When either
+changes or the handoff is incomplete, verify ownership and fetch the exact
+PR ref without checking it out. On clean trusted main run
+`python3 -m scripts.agents.research_handoff BASE_SHA HEAD_SHA` with both full
+commit IDs. Recheck the live pins afterward. Keep the result private.
+The command replays issuer data and thesis documents only. A zero exit
+means the diagnostic ran. Inspect failures and request IDs even with green
+CI. Preserve holds on conflict, unsupported paths or incomplete results.
+Review mixed changes, missing or truncated paths (a null handoff) and
+multi-commit branches separately.
+
+Route failures to repair and group outstanding requests by issuer and
+publication for the existing research coordinator. Preserve each PR, base,
+head and request ID. Resume the
+[private research run](../operations/valuation-research.md#resume-a-private-research-run)
+with the actual pre-edit baseline. Keep blind workers separate from these
+diagnostics. Reconcile every request with the targeted underwriting verifier.
+Record the remaining evidence and next check in the private handoff. The
+originating coordinator retains the decision on any explicit draft hold.
+The inventory and diagnostics cannot release research or sizing holds,
+approve, enroll or merge a PR.
+
 The local coordinator checks open PRs in `ryusoh/fund`, including drafts.
 Apply the same ownership checks locally. Exclude dependency bots.
 Treat review comments as findings to verify against the current head.
