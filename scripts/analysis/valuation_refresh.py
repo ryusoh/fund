@@ -151,6 +151,12 @@ def _review_drivers(cfg: Row, today: date) -> None:
         if str(s.get("name", "")).upper().startswith("RETIRED"):
             continue
         operating = "burnIn" in cfg["model"]
+        overrides = cfg["model"].get("preferences", {}).get("overrides") or {}
+        # A dated balance replaces market cash when operating EPS excludes interest.
+        scenario_cash = overrides.get("epsBasis") in (
+            "operatingExInterest",
+            "taxedOperating",
+        ) and finite(s["valuation"].get("exitCashPerShare"))
         if (
             set(s) - {"id", "name", "notes", "macroState", "prob", "growth", "valuation", "drivers"}
             or set(s["growth"])
@@ -165,7 +171,7 @@ def _review_drivers(cfg: Row, today: date) -> None:
             )
             or set(s["valuation"])
             - {"exitPe", "exitPeSigma"}
-            - ({"exitCashPerShare"} if operating else set())
+            - ({"exitCashPerShare"} if operating or scenario_cash else set())
         ):
             state["issues"].append("unclassified scenario fields")
         d = s.get("drivers")
