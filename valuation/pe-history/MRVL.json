@@ -1,0 +1,224 @@
+{
+    "symbol": "MRVL",
+    "ipoYear": 2000,
+    "ipoDate": "2000-06-27",
+    "ipoSource": "https://www.sec.gov/Archives/edgar/data/1835632/000183563222000016/mrvl-20220129.htm",
+    "fiscalEndMonth": 1,
+    "source": "Marvell Forms 10-K and annual US GAAP EarningsPerShareDiluted facts. Each USD close is the last trading close before the Saturday fiscal end, adjusted for splits only. The FY2022 Form 10-K Item 5 identifies the original listing and the April 2021 change of parent under the same ticker.",
+    "prices": "https://query1.finance.yahoo.com/v8/finance/chart/MRVL?interval=1d&period1=962236800&period2=1796083200&events=splits",
+    "notes": [
+        "FY2001 and FY2002 use the diluted losses as filed in the FY2003 Form 10-K, $3.55 and $3.63 per share divided by four for the two subsequent splits. These are historical reported figures. The FY2007 Form 10-K p. 62 records additional charges of $18.707M and $33.059M. Both years remain losses and contribute no P/E. No reconstructed restated EPS enters the series.",
+        "FY2003 through FY2007 use diluted net results in FY2007 Item 6 on the current share basis. FY2003 and FY2004 are unaudited restatements. FY2005 and FY2006 reflect the restatement. FY2007 includes the accounting change. Note 1 records the two 2-for-1 stock dividends paid in June 2004 and July 2006.",
+        "FY2008 onward use annual diluted EPS for the matching fiscal end from the linked filings. The FY2021 close and earnings belong to the predecessor. The FY2022 consolidated results reflect the Inphi acquisition."
+    ],
+    "annual": [
+        {
+            "year": 2001,
+            "fiscalEnd": "2001-01-27",
+            "closeDate": "2001-01-26",
+            "close": 8.765625,
+            "dilutedEps": -0.8875,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000089161803002249/f89607e10vk.htm"
+        },
+        {
+            "year": 2002,
+            "fiscalEnd": "2002-02-02",
+            "closeDate": "2002-02-01",
+            "close": 10.05,
+            "dilutedEps": -0.9075,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000089161803002249/f89607e10vk.htm"
+        },
+        {
+            "year": 2003,
+            "fiscalEnd": "2003-02-01",
+            "closeDate": "2003-01-31",
+            "close": 4.5675,
+            "dilutedEps": -0.23,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000110465907051778/a07-17355_110k.htm"
+        },
+        {
+            "year": 2004,
+            "fiscalEnd": "2004-01-31",
+            "closeDate": "2004-01-30",
+            "close": 10.4,
+            "dilutedEps": -0.04,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000110465907051778/a07-17355_110k.htm"
+        },
+        {
+            "year": 2005,
+            "fiscalEnd": "2005-01-29",
+            "closeDate": "2005-01-28",
+            "close": 16.365,
+            "dilutedEps": 0.11,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000110465907051778/a07-17355_110k.htm"
+        },
+        {
+            "year": 2006,
+            "fiscalEnd": "2006-01-28",
+            "closeDate": "2006-01-27",
+            "close": 35.32,
+            "dilutedEps": 0.32,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000110465907051778/a07-17355_110k.htm"
+        },
+        {
+            "year": 2007,
+            "fiscalEnd": "2007-01-27",
+            "closeDate": "2007-01-26",
+            "close": 19.02,
+            "dilutedEps": -0.02,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000110465907051778/a07-17355_110k.htm"
+        },
+        {
+            "year": 2008,
+            "fiscalEnd": "2008-02-02",
+            "closeDate": "2008-02-01",
+            "close": 12.76,
+            "dilutedEps": -0.19,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312510073247/d10k.htm"
+        },
+        {
+            "year": 2009,
+            "fiscalEnd": "2009-01-31",
+            "closeDate": "2009-01-30",
+            "close": 7.29,
+            "dilutedEps": 0.23,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312510073247/d10k.htm"
+        },
+        {
+            "year": 2010,
+            "fiscalEnd": "2010-01-30",
+            "closeDate": "2010-01-29",
+            "close": 17.43,
+            "dilutedEps": 0.54,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312510073247/d10k.htm"
+        },
+        {
+            "year": 2011,
+            "fiscalEnd": "2011-01-29",
+            "closeDate": "2011-01-28",
+            "close": 19.16,
+            "dilutedEps": 1.34,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312511078410/d10k.htm"
+        },
+        {
+            "year": 2012,
+            "fiscalEnd": "2012-01-28",
+            "closeDate": "2012-01-27",
+            "close": 15.79,
+            "dilutedEps": 0.99,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312512134488/d281265d10k.htm"
+        },
+        {
+            "year": 2013,
+            "fiscalEnd": "2013-02-02",
+            "closeDate": "2013-02-01",
+            "close": 9.51,
+            "dilutedEps": 0.54,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312513134707/d469362d10k.htm"
+        },
+        {
+            "year": 2014,
+            "fiscalEnd": "2014-02-01",
+            "closeDate": "2014-01-31",
+            "close": 14.93,
+            "dilutedEps": 0.63,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312514118715/d658295d10k.htm"
+        },
+        {
+            "year": 2015,
+            "fiscalEnd": "2015-01-31",
+            "closeDate": "2015-01-30",
+            "close": 15.49,
+            "dilutedEps": 0.84,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312515107187/d849642d10k.htm"
+        },
+        {
+            "year": 2016,
+            "fiscalEnd": "2016-01-30",
+            "closeDate": "2016-01-29",
+            "close": 8.85,
+            "dilutedEps": -1.59,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000119312516653778/d164959d10k.htm"
+        },
+        {
+            "year": 2017,
+            "fiscalEnd": "2017-01-28",
+            "closeDate": "2017-01-27",
+            "close": 15.09,
+            "dilutedEps": 0.04,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000162828017002968/mrvl-1282017x10k.htm"
+        },
+        {
+            "year": 2018,
+            "fiscalEnd": "2018-02-03",
+            "closeDate": "2018-02-02",
+            "close": 22.43,
+            "dilutedEps": 1.02,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000105805718000009/mrvl-2032018x10k.htm"
+        },
+        {
+            "year": 2019,
+            "fiscalEnd": "2019-02-02",
+            "closeDate": "2019-02-01",
+            "close": 18.41,
+            "dilutedEps": -0.3,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000105805719000010/mrvl-2022019x10k.htm"
+        },
+        {
+            "year": 2020,
+            "fiscalEnd": "2020-02-01",
+            "closeDate": "2020-01-31",
+            "close": 24.04,
+            "dilutedEps": 2.34,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000105805720000014/mrvl-20200201.htm"
+        },
+        {
+            "year": 2021,
+            "fiscalEnd": "2021-01-30",
+            "closeDate": "2021-01-29",
+            "close": 51.46,
+            "dilutedEps": -0.41,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1058057/000105805721000009/mrvl-20210130.htm"
+        },
+        {
+            "year": 2022,
+            "fiscalEnd": "2022-01-29",
+            "closeDate": "2022-01-28",
+            "close": 66.32,
+            "dilutedEps": -0.53,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1835632/000183563222000016/mrvl-20220129.htm"
+        },
+        {
+            "year": 2023,
+            "fiscalEnd": "2023-01-28",
+            "closeDate": "2023-01-27",
+            "close": 44.25,
+            "dilutedEps": -0.19,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1835632/000183563223000013/mrvl-20230128.htm"
+        },
+        {
+            "year": 2024,
+            "fiscalEnd": "2024-02-03",
+            "closeDate": "2024-02-02",
+            "close": 67.53,
+            "dilutedEps": -1.08,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1835632/000183563224000009/mrvl-20240203.htm"
+        },
+        {
+            "year": 2025,
+            "fiscalEnd": "2025-02-01",
+            "closeDate": "2025-01-31",
+            "close": 112.86,
+            "dilutedEps": -1.02,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000057/mrvl-20250201.htm"
+        },
+        {
+            "year": 2026,
+            "fiscalEnd": "2026-01-31",
+            "closeDate": "2026-01-30",
+            "close": 78.92,
+            "dilutedEps": 3.07,
+            "filing": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm"
+        }
+    ]
+}

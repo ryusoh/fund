@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -247,3 +248,30 @@ def test_pre_edgar_legacy_and_cyclical_caveats_do_not_block_holds(tmp_path):
         verify_thesis.check_exit_pe_range(cyc, annual=True, sample=cyc_audit["annual"])["status"]
         == "WARN"
     )
+
+
+def test_marvell_traded_years_and_reported_loss_exclusion(tmp_path):
+    folder = Path(__file__).resolve().parents[2] / "valuation/pe-history"
+    cfg = company()
+    cfg.pop("exitPeHistory", None)
+    cfg["symbol"] = "MRVL"
+    archive = json.loads((folder / "MRVL.json").read_text())
+    rows = {row["year"]: row for row in archive["annual"]}
+    assert rows[2005]["dilutedEps"] == 0.11
+    assert rows[2006]["dilutedEps"] == 0.32
+    assert rows[2024]["closeDate"] == "2024-02-02"
+    assert rows[2026]["close"] == 78.92
+    archive["annual"] = [rows[y] for y in range(2001, 2027)]
+    local = tmp_path / "MRVL.json"
+    local.write_text(json.dumps(archive))
+    result = history.audit(cfg, "MRVL", tmp_path)
+    assert not result["holds"]
+    annual = result["annual"]
+    losses = [2001, 2002, 2003, 2004, 2007, 2008, 2016, 2019, 2021, 2022, 2023, 2024, 2025]
+    assert annual["firstTradedFiscalYear"] == 2001
+    assert not annual["missingYears"]
+    assert annual["nonpositiveYears"] == losses
+    assert annual["count"] == 13 and annual["minimum"] == pytest.approx(24.04 / 2.34)
+    archive["annual"].pop(0)
+    local.write_text(json.dumps(archive))
+    assert "missing traded fiscal years" in history.audit(cfg, "MRVL", tmp_path)["holds"]
