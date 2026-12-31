@@ -2,27 +2,27 @@
     "base": "USD",
     "rates": {
         "USD": 1.0,
-        "CNY": 6.6519,
-        "JPY": 162.494,
-        "KRW": 1332.28
+        "CNY": 6.6527,
+        "JPY": 162.542,
+        "KRW": 1329.71
     },
-    "last_updated": "2026-12-30T12:24:46.804495+00:00",
-    "retrievedAt": "2026-12-30T12:24:46.804495+00:00",
+    "last_updated": "2026-12-31T12:47:37.505995+00:00",
+    "retrievedAt": "2026-12-31T12:47:37.505995+00:00",
     "observations": {
         "CNY": {
-            "date": "2026-12-30",
+            "date": "2026-12-31",
             "provider": "Yahoo",
             "carried": false,
             "reason": null
         },
         "JPY": {
-            "date": "2026-12-30",
+            "date": "2026-12-31",
             "provider": "Yahoo",
             "carried": false,
             "reason": null
         },
         "KRW": {
-            "date": "2026-12-30",
+            "date": "2026-12-31",
             "provider": "Yahoo",
             "carried": false,
             "reason": null
