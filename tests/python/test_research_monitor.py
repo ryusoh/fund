@@ -396,3 +396,23 @@ def test_registered_watches_reference_existing_predictions() -> None:
         assert set(watch.predictions) <= targets.keys(), path
         for period in watch.periods:
             assert all(targets[key] >= period.end for key in period.metrics.values()), path
+
+
+def test_conditional_ownership_does_not_release_marvell_hold(tmp_path: Path) -> None:
+    cfg = issuer("MRVL")
+    cfg["model"]["preferences"].clear()
+    label = "ownership and dilution"
+    cfg["model"]["researchMonitor"]["reviews"].append(label)
+    cfg["refresh"]["eventHold"] = True
+    source = Path(__file__).resolve().parents[2] / "valuation/evidence/MRVL.jsonl"
+    rows = [json.loads(line) for line in source.read_text().splitlines()]
+    (record,) = [r for r in rows if r.get("researchCheck") == label and r["date"] == "2026-12-31"]
+    assert record["direction"] == "neutral" and record["strength"] == 0
+    evidence = tmp_path / "evidence/MRVL.jsonl"
+    evidence.parent.mkdir()
+    evidence.write_text(json.dumps(record))
+    before = copy.deepcopy(cfg)
+    current = readings(cfg, tmp_path, date(2027, 1, 29))
+    assert current[label] == "PASS" and current["branch odds"] == "UNKNOWN"
+    assert readings(cfg, tmp_path, date(2027, 1, 30))[label] == "UNKNOWN"
+    assert cfg == before
