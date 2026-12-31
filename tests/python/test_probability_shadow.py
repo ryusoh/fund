@@ -16,16 +16,16 @@ from scripts.diagnostics import probability_shadow as shadow
 NOW = datetime(2026, 6, 30, 22, tzinfo=timezone.utc)
 
 
-def config(symbol="ABC"):
+def config(symbol="ABC", now=NOW):
     return {
         "symbol": symbol,
-        "meta": {"asOf": NOW.isoformat()},
+        "meta": {"asOf": now.isoformat()},
         "market": {
             "currency": "USD",
             "price": 100,
             "eps": 5,
             "dividendYield": 2,
-            "marketDataUpdatedAt": NOW.isoformat(),
+            "marketDataUpdatedAt": now.isoformat(),
         },
         "model": {
             "preferences": {"horizon": 4.5, "targetCagr": 0.12, "benchmark": {"value": 0.065}}
@@ -48,11 +48,11 @@ def config(symbol="ABC"):
     }
 
 
-def history(symbol="ABC"):
-    ends = model.dates(NOW.date())
+def history(symbol="ABC", now=NOW):
+    ends = model.dates(now.date())
     return {
         "symbol": symbol,
-        "asOf": NOW.isoformat(),
+        "asOf": now.isoformat(),
         "priceBasis": "rawClose",
         "priceBasisVerified": True,
         "epsPointInTimeCertified": True,
@@ -323,6 +323,10 @@ def test_private_cli(args, monkeypatch, tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["researchOnly"]
     assert ("priceBenchmarks" in result) == (not args)
+    if args:
+        assert "volatilityTail" not in result
+    else:
+        assert set(result["volatilityTail"]) == {"60", "72", "84"}
 
 
 def test_price_controls_change_only_mean_wealth():
@@ -397,3 +401,100 @@ def test_common_price_paths_and_frozen_settlement(tmp_path, monkeypatch):
         assert scores[k]["intervalScore"] == pytest.approx(
             xs[9000] - xs[1000] + 10 * (1 + xs[1000])
         )
+
+
+@pytest.mark.parametrize("months", [60, 72, 84])
+def test_tail_by_volatility_uses_matched_controls_and_preserves_wealth(months):
+    panel = {}
+    for s, scale in [("ABC", 0.5), ("DEF", 1), ("GHI", 2)]:
+        panel[s] = model.prepare(s, config(s), history(s), {}, NOW)
+        panel[s]["moves"] *= scale
+    for group, s in enumerate(panel, 1):
+        row = model.price_forecast(s, panel, tail_months=months)
+        native = model.price_forecast(s, {**panel, s: dict(panel[s], months=months)})
+        assert row["priceFactors"] == native["priceFactors"]
+        assert row["months"] == months and panel[s]["months"] == 54
+        meta = row["calibration"]
+        assert meta["configuredMonths"] == 54 and meta["tercile"] == group
+        stretch = model.TAIL_SCALES[months][group - 1]
+        assert meta["scale"] == stretch
+        for key, control in native["benchmarks"].items():
+            assert row["benchmarks"][key].items() >= control.items()
+        x = 1.12 * np.array(row["priceFactors"])
+        y = np.array(row["tailGross"])
+        assert np.all(np.diff(y) >= 0)
+        assert np.array_equal(y[2500:7500], x[2500:7500])
+        assert y[1000] == pytest.approx(x[2500] * (x[1000] / x[2500]) ** stretch)
+        assert y[0] / x[0] == pytest.approx(y[1000] / x[1000])
+        assert (y ** (months / 12)).mean() == pytest.approx((x ** (months / 12)).mean(), rel=1e-12)
+        if stretch == 1:
+            assert np.array_equal(y, x)
+        else:
+            assert y[1000] < x[1000] and y[-1] > x[-1]
+    panel["ABC"]["moves"] = panel["DEF"]["moves"]
+    tied = model.price_forecast("DEF", panel, tail_months=months)
+    assert tied["calibration"]["rank"] == 1.5 and tied["calibration"]["tercile"] == 2
+
+
+def test_tail_cutoff_horizon_and_degenerate_upside():
+    with pytest.raises(ValueError, match="dispersion"):
+        model._stretch(np.minimum(np.arange(1.0, 41.0), 25.0), 5, 2)
+    with pytest.raises(ValueError, match="prospective"):
+        shadow._build({}, {}, {}, NOW, "old", tail_months=60)
+    with pytest.raises(ValueError, match="horizon"):
+        shadow._build({}, {}, {}, NOW, "old", tail_months=48)
+
+
+def test_tail_registration_scores_frozen_draws_together(tmp_path, monkeypatch):
+    now = NOW.replace(month=12, day=31)
+    folder, state = tmp_path / "publication", tmp_path / "study"
+    publish(folder, config(now=now), history(now=now))
+
+    def execute(day, provider=None):
+        return shadow.run(folder, state, lambda: day, provider, tail_months=60)
+
+    report = execute(now)
+    item = report["plans"][0]["rows"]["ABC"]
+    assert (
+        item["status"] == "pending"
+        and item["start"] == "2027-01-04"
+        and item["end"] == "2032-01-05"
+    )
+    assert item["scoredMonths"] == 60 and "tailGross" not in item and "priceFactors" not in item
+    assert set(item["benchmarks"]) == {"price065", "price12", "volTail"}
+    plan = state / "plans/2026-12.json"
+    original = plan.read_bytes()
+    frozen = json.loads(original)["snapshot"]["rows"]["ABC"]
+    assert execute(now) == report
+    with pytest.raises(ValueError, match="registration"):
+        shadow.run(folder, state, lambda: now, tail_months=84)
+    publish(folder, dict(config(), refresh={"eventHold": True}), history(now=now))
+    future = now.replace(year=2032)
+    monkeypatch.setattr(model, "TAIL_SCALES", {60: (1, 1, 1)})
+    monkeypatch.setattr(model, "PRICE_RATES", {"price12": 0.9})
+    assert execute(future, lambda s, a, b: {a: 100})["summary"]["60"]["gaps"] == 1
+    calls = []
+
+    def quote(s, a, b):
+        calls.append((s, str(a), str(b)))
+        return {a: 100, b: 0}
+
+    settled = execute(future, quote)
+    assert calls == [("ABC", item["start"], item["end"])]
+    assert settled == execute(future) and plan.read_bytes() == original
+    scores = settled["summary"]["60"]["disjointMean"]
+    for key, case in item["benchmarks"].items():
+        gross = (
+            np.array(frozen["tailGross"])
+            if key == "volTail"
+            else np.array(frozen["priceFactors"]) * (1 + case["annualRate"])
+        )
+        n = len(gross)
+        weights = 2 * (n - np.arange(n)) - 1
+        score = scores[key]
+        assert score["crps"] == pytest.approx(float(weights @ gross) / n**2)
+        assert score["breach"] == score["severe"] == 1
+        assert score["pin10"] == pytest.approx(0.9 * gross[n // 10])
+        assert score["pSevere"] == pytest.approx(np.mean(gross <= 0.2**0.2))
+        assert score["severeBrier"] == pytest.approx((1 - score["pSevere"]) ** 2)
+        assert score["lossBrier"] == pytest.approx((1 - np.mean(gross < 1)) ** 2)

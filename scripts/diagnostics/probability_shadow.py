@@ -51,6 +51,14 @@ def _publication(folder: Path) -> tuple[Row, Row, str]:
     return configs, histories, digest(record)
 
 
+def _version(price_only: bool, tail_months: int | None) -> str:
+    if tail_months is None:
+        return model.PRICE_VERSION if price_only else model.VERSION
+    if tail_months not in model.TAIL_SCALES:
+        raise ValueError("Unsupported volatility-tail horizon")
+    return f"{model.TAIL_VERSION}-{tail_months}"
+
+
 def _build(
     configs: Row,
     histories: Row,
@@ -60,7 +68,11 @@ def _build(
     *,
     proxy: bool = False,
     price_only: bool = False,
+    tail_months: int | None = None,
 ) -> Row:
+    version = _version(price_only, tail_months)
+    if tail_months is not None and (proxy or now.date() <= model.TAIL_AS_OF):
+        raise ValueError("Volatility-tail forecasts require a prospective origin")
     panel, excluded = {}, {}
     for symbol, cfg in configs.items():
         try:
@@ -73,15 +85,15 @@ def _build(
     rows = {}
     for symbol in panel:
         row = (
-            model.price_forecast(symbol, panel)
-            if price_only
+            model.price_forecast(symbol, panel, tail_months=tail_months)
+            if price_only or tail_months is not None
             else model.forecast(symbol, panel, proxy=proxy)
         )
         months = 3 if proxy else row["months"]
         end = market._session(market.anniversary(start, months))
         rows[symbol] = dict(**row, start=str(start), end=str(end), scoredMonths=months)
     return dict(
-        version=model.PRICE_VERSION if price_only else model.VERSION,
+        version=version,
         origin=origin,
         asOf=now.isoformat(),
         proxy=proxy,
@@ -131,7 +143,9 @@ def _evaluate(plan: Row, today: date, settle: Callable[[str, Row], Row]) -> Row:
     report = {k: v for k, v in plan.items() if k != "rows"}
     rows = {}
     for symbol, row in plan["rows"].items():
-        item = rows[symbol] = {k: v for k, v in row.items() if k not in ("returns", "priceFactors")}
+        item = rows[symbol] = {
+            k: v for k, v in row.items() if k not in ("returns", "priceFactors", "tailGross")
+        }
         if row["end"] >= str(today):
             item["status"] = "pending"
             continue
@@ -287,13 +301,16 @@ def run(
     provider: market.Provider = market.adjusted,
     *,
     price_only: bool = False,
+    tail_months: int | None = None,
 ) -> Row:
     now = _utc(clock)
     path = state / "plans" / f"{now:%Y-%m}.json"
     excluded = {}
     if not path.exists():
         configs, histories, revision = _publication(folder)
-        snapshot = _build(configs, histories, {}, now, revision, price_only=price_only)
+        snapshot = _build(
+            configs, histories, {}, now, revision, price_only=price_only, tail_months=tail_months
+        )
         excluded = snapshot["excluded"]
         registered = _utc(clock)
         if registered.date() != now.date():
@@ -308,7 +325,7 @@ def run(
         if (
             stamp > clock()
             or stamp.strftime("%Y-%m") != file.stem
-            or frozen["version"] != (model.PRICE_VERSION if price_only else model.VERSION)
+            or frozen["version"] != _version(price_only, tail_months)
             or frozen["proxy"]
         ):
             raise ValueError("Invalid probability registration")
@@ -347,6 +364,15 @@ def main() -> None:
             lambda: datetime.now(timezone.utc),
             price_only=True,
         )
+        report["volatilityTail"] = {
+            str(months): run(
+                folder,
+                STATE.parent / model.TAIL_VERSION / str(months),
+                lambda: datetime.now(timezone.utc),
+                tail_months=months,
+            )
+            for months in model.TAIL_SCALES
+        }
     print(json.dumps(report, indent=2, allow_nan=False))
 
 
