@@ -537,7 +537,7 @@
             "initialGuideGrowth": 0.3,
             "actualGrowth": 0.44,
             "status": "raised_guide",
-            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm",
+            "sourceUrl": "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf#page=4",
             "notes": "Jan 15, 2026 call USD guide ~30%, successively raised to ~44%; weight 0.5 until FY2026 20-F actual."
         }
     ],
