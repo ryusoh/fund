@@ -40,12 +40,15 @@ def test_update_all_rebuilds_lagging_ledger_before_success(tmp_path, monkeypatch
     expected = gate.read(gate.MANIFEST)
     session = expected["session"]
     prices = gate.read("fund_data.json")
+    evidence = gate.read(gate.SOURCES)
+    # The price writer timestamps the whole batch once. A fixed evening time
+    # can be in the future when CI replays a release just after market close.
+    observed = datetime.fromisoformat(next(iter(evidence.values()))["retrievedAt"])
     monkeypatch.setattr(fund, "DEFAULT_OUTPUT_PATH", data / "fund_data.json")
-    close = datetime.fromisoformat(session + "T20:00:00").replace(tzinfo=fund.ET_TZ)
     monkeypatch.setattr(fund, "completed_session", lambda now: session)
 
     def fetch(tickers, *, sources):
-        sources.update(dict.fromkeys(tickers, "Yahoo"))
+        sources.update({ticker: evidence[ticker]["provider"] for ticker in tickers})
         return prices
 
     monkeypatch.setattr(fund, "get_prices", fetch)
@@ -59,10 +62,11 @@ def test_update_all_rebuilds_lagging_ledger_before_success(tmp_path, monkeypatch
     (data / gate.MANIFEST).unlink()
 
     with patch.object(fund, "datetime") as clock:
-        clock.now.return_value = close
+        clock.now.return_value = observed
         update_all._run(argparse.Namespace())
 
     assert pd.read_csv(calendar).date.iloc[-1] == expected["through"]
+    assert gate.read(gate.SOURCES) == evidence
     assert gate.read(gate.MANIFEST)["session"] == session
     assert gate.SOURCES in gate.read(gate.MANIFEST)["inputs"]
     assert "All updates completed." in capsys.readouterr().out
