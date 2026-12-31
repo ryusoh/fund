@@ -11,6 +11,8 @@ from pathlib import Path
 
 from scripts.analysis import daily_bars
 from scripts.analysis import timing_books as books
+from scripts.analysis import timing_evaluation as evaluation
+from scripts.analysis import timing_forecast as state
 from scripts.analysis import timing_learning as learning
 from scripts.analysis import valuation_outcomes as market
 from scripts.analysis import valuation_snapshot as snapshot
@@ -162,19 +164,26 @@ def _register(
     prior = previous["snapshot"] if previous else None
     positions = learning.positions(prior)
     pairs = learning.paired_books(prior, positions)
-    rows = _decisions(configs, positions | pairs, source["flags"], decision)
+    rows = _decisions(
+        configs, positions | pairs | evaluation.positions(prior), source["flags"], decision
+    )
     for symbol, decisions in rows.items():
         if not _available(configs[symbol], decision, entry):
             for d in decisions.values():
                 if d["code"] != "EXIT_BROKEN":
                     d["code"] = "BLOCKED"
-    signals = _signals(rows, proxies, entry, provider)
+    active_rows = {s: {key: ds[key] for key in positions} for s, ds in rows.items()}
+    signals = _signals(active_rows, proxies, entry, provider)
     for symbol, signal in signals.items():
         signal["technicals"] = daily_bars.features(source["histories"].get(symbol, {}), entry)
+        if signal["technicals"] and "weak" in signal:
+            signal["state"] = state.predict(source["histories"], symbol, entry)
     experiment = learning.register(prior, entry, rows, signals, positions, pairs)
     schedules = {
         key: books.schedule(key, book, rows, signals, entry) for key, book in positions.items()
     }
+    plan = {"decisions": rows, "signals": signals, "schedules": schedules, **experiment}
+    audit = evaluation.register(entry, prior, positions, plan)
     stamp = _utc(clock)
     if _entry(stamp) != entry or stamp.date() != now.date() or stamp < decision:
         raise ValueError("Timing cutoff changed during registration")
@@ -190,10 +199,8 @@ def _register(
         ),
         "clusters": source["clusters"],
         "rates": books.RATES,
-        "decisions": rows,
-        "signals": signals,
-        "schedules": schedules,
-        **experiment,
+        **plan,
+        "evaluation": audit,
     }
 
 
@@ -202,11 +209,14 @@ def _settle(day: date, previous: Row | None, plan: Row | None, provider: market.
     positions = prior["books"] if prior else books.initial()
     orders = plan["snapshot"] if plan else {}
     if "posterior" in orders:
-        positions = learning.positions(prior)
+        positions = learning.positions(prior, predictive="statePosterior" in orders)
     trial = orders.get("trial") or (prior or {}).get("trial", {})
     names = {s for b in (positions | trial.get("books", {})).values() for s in b["assets"]}
     names.update(s for t in trial.get("schedules", {}).values() for s in t["orders"])
     names.update(s for t in orders.get("schedules", {}).values() for s in t["orders"])
+    for case in orders.get("evaluation", {}).get("comparisons", {}).values():
+        names.update(s for b in case["books"].values() for s in b["assets"])
+        names.update(s for t in case["schedules"].values() for s in t["orders"])
     start = date.fromisoformat(prior["session"]) if prior else day
     ratios = _ratios(names | {"VT"}, [start, day], provider)
     updated = {}
@@ -219,6 +229,9 @@ def _settle(day: date, previous: Row | None, plan: Row | None, provider: market.
         updated[key] = books.execute(
             book, scheduled, ratios, books.RATES[key[:-1]] / 10000, orders.get("clusters", [])
         )
+    audit = {}
+    if "evaluation" in orders or "timingDecisions" in (prior or {}):
+        audit = evaluation.settle(day, prior, orders, ratios)
     return {
         "version": VERSION,
         "session": str(day),
@@ -228,6 +241,7 @@ def _settle(day: date, previous: Row | None, plan: Row | None, provider: market.
         "ratios": ratios,
         "books": updated,
         **learning.settle(day, prior, orders, ratios),
+        **audit,
     }
 
 
@@ -239,9 +253,13 @@ def _plans(state: Path, now: datetime) -> dict[date, Row]:
         stamp = datetime.fromisoformat(p["registeredAt"])
         decision = datetime.fromisoformat(p["decisionAt"])
         day = date.fromisoformat(p["entry"])
+        predictive = "statePosterior" in p
         if (
             p["version"] != VERSION
             or p["rates"] != books.RATES
+            or predictive != ("evaluation" in p)
+            or (predictive and "posterior" not in p)
+            or any((lane + "F" in p["schedules"]) != predictive for lane in books.RATES)
             or not decision <= stamp <= now
             or _entry(decision) != day
             or _entry(stamp) != day
@@ -346,11 +364,17 @@ def run(root: Path, clock: Clock, provider: market.Provider = market.adjusted) -
         "sessions": len(scores),
         "unplanned": [r["session"] for r in scores if not r["plan"]],
         "through": scores[-1]["session"] if scores else None,
-        "summary": books.summary(scores),
+        "summary": evaluation.summarize(scores),
         "learning": {
             "posterior": (previous or {}).get("snapshot", {}).get("posterior")
             or learning.initial(),
             "registered": "posterior" in current,
+            "statePosterior": (previous or {}).get("snapshot", {}).get("statePosterior")
+            or current.get("statePosterior"),
+            "predictiveRegistered": "statePosterior" in current,
+            "missingState": sorted(
+                s for s, v in current.get("signals", {}).items() if not v.get("state")
+            ),
             "trialDue": active.get("due"),
             "missingTechnicals": sorted(
                 s for s, v in current.get("signals", {}).items() if not v.get("technicals")

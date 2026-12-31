@@ -1026,6 +1026,7 @@ time. A broken thesis exits even if sizing is unavailable.
 | C · Relative strength | Use B if the stock trailed its sector over the preceding 20 sessions. Otherwise use A. |
 | D · Valuation         | Use B in BUY and A in DEEP_VALUE.                                                      |
 | E · Adaptive          | Start from C. Use a learned schedule only if both cost assumptions agree.              |
+| F · Predictive        | Start from E. Test whether forecasts of next week's market conditions improve timing.  |
 
 C uses 21 consecutive adjusted closes ending before the entry session. The
 sector comes from ticker metadata and the fixed ETF mapping in the runner.
@@ -1131,6 +1132,72 @@ only affects a subsequent new purchase. Inspect `learning`, the frozen
 `signals` and `completedTrial` records. Compare E against all four controls
 in each lane's `adaptive` summary from their common start, including days
 with different fills. There is no automatic change to trading policy.
+
+#### Predictive timing
+
+F tests an idea from [Learning to Trade Efficiently with Financial World Models](https://arxiv.org/html/2612.41421v1).
+Learn market conditions on ordinary trading days, freeze the forecast and
+use separate evidence to decide whether to stage a purchase. This experiment
+uses daily observations and the existing five-session purchase horizon.
+F inherits E's holdings, cash and pending orders at its first registration.
+Earlier plans and their outcomes stay frozen. The local chart continues to use C.
+
+The [first regression](../../scripts/analysis/timing_forecast.py) needs the
+stock and VT histories from the same verified publication, each ending on the
+session before entry. On their shared dates, take blocks of six sessions working
+backward from the latest close. The first close represents entry. Predict three
+quantities over the following five sessions.
+
+- Sample standard deviation of the five daily price returns.
+- Stock price return from entry minus VT's return over the same interval.
+- Highest high divided by lowest low minus one, excluding the entry session.
+
+Use the same three measures over the five and twenty sessions ending **before**
+each historical entry. Fit each stock separately with at least twenty disjoint
+outcome blocks. Standardize the inputs on those blocks, leave the intercept
+unpenalized and use a ridge penalty of 12. Floor predicted volatility and range
+at zero. These split-adjusted price signals omit dividends. Portfolio settlement
+continues to use adjusted total returns.
+
+Inspect the frozen `signals` entry's `state` and `predictive` fields.
+Divide the three forecasts by 5%, 10% and 20% respectively and bound each
+result to ±1. Append them to E's nine inputs. The separate `statePosterior`
+starts with no observations. Only an accepted E trial with a forecast at
+entry can train it. It uses the same two costs, prior, clipping, minimum of
+12 informative pairs and 95% interval rule as E. Missing history, an old
+trial without a forecast or disagreement between costs cannot authorize a
+new schedule. F falls back to E's rule evaluated on F's own approved purchase.
+Compare `predictive.incrementBps`, especially `F-E`, from F's inception in
+both cost lanes. Each portfolio's `byYear` compares net returns against its
+control on common dates, including partial years. The private study never
+changes a valuation or live order.
+
+#### Counting decisions and measuring overrides
+
+Read `decisions` under each lane's `adaptive` and `predictive` summaries.
+Each new approved parent counts once, including fallbacks. Balances, sales
+and differences in fill amounts do not create decisions. Compare E with
+C and F with E on the same eligible parent. A forecast can abstain. An
+explicit call can agree with the control. Only a different schedule counts
+as an override. `differentDays` still measures days with different fills.
+
+The [evaluation](../../scripts/analysis/timing_evaluation.py) follows every
+override in separate immediate and staged copies of that book. Both retain
+mandatory sales, cash and cluster constraints, fresh eligibility checks and
+the lane's fee. Omit unrelated purchases. Compare wealth at the fifth
+subsequent close, including a cancelled balance. A missing plan or identical
+opening fills excludes the comparison. A missing mark pauses settlement.
+Match `timingDecisions` by parent ID to `completedComparisons` in scores.
+These comparisons can overlap and never train either rule.
+
+`netBenefitBps` is chosen wealth minus control wealth per dollar of the
+original approved increase, multiplied by 10,000. Positive favors the override.
+`meanBenefitBps` weights scored parents equally. `meanWithoutBestWinBps`
+removes one largest positive result. Empty means are null. Check pending and
+excluded counts, `byYear` by entry year and `byTrainingAgeDays` by calendar
+days since the last accepted training session. Earlier records without a
+training date have unknown age. A single large win or an old model can
+distort the overall result. Check the portfolio returns separately.
 
 ### Returns, fees and covariance
 
