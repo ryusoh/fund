@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T10:22:49.765092+00:00",
+  "generatedAt": "2026-12-31T10:36:33.167787+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "d749fcb58b1f18540def72fe007f37899a40ea7c0fe681d71436c9bdb30eed9c",
-  "dependencyDigest": "201dcfbd38f72176435802f138c937c95e6211aa88c6082b5d120a615ccd4fc0",
+  "valuationDigest": "4763a8e36fb7203aa12cf9ab44141b352cca54e60aa3802f7f94461eb88da937",
+  "dependencyDigest": "00fe3af519b003424be6acb1f56a30e96a06635a751e5a667a53419eb7cc1b72",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -350,7 +350,7 @@
       "category": "research",
       "ticker": "MRVL",
       "title": "MRVL event review",
-      "detail": "PENDING Q4 guidance met · PENDING Q4 cash target · PENDING Lumentum close by 2027 · UNKNOWN branch odds · UNKNOWN ownership and dilution · UNKNOWN distributions · UNKNOWN exit values · Recheck by 2027-01-29",
+      "detail": "PENDING Q4 guidance met · PENDING Q4 cash target · PENDING Lumentum close by 2027 · UNKNOWN branch odds · PASS ownership and dilution · UNKNOWN distributions · UNKNOWN exit values · Recheck by 2027-01-30",
       "research": {
         "checks": {
           "Q4 guidance met": {
@@ -375,7 +375,7 @@
             "status": "UNKNOWN"
           },
           "ownership and dilution": {
-            "status": "UNKNOWN"
+            "status": "PASS"
           },
           "distributions": {
             "status": "UNKNOWN"
@@ -384,8 +384,8 @@
             "status": "UNKNOWN"
           }
         },
-        "revision": "44fa40a275db1439633f511973459b660498982b30b4e51baedbcaf17711cc1a",
-        "cycleStart": "2026-12-30"
+        "revision": "dd5469290f44b2f144496d3cb63d93867f796f4445d72658617b5688b3042e9f",
+        "cycleStart": "2026-12-31"
       }
     },
     {
