@@ -133,6 +133,8 @@ def test_parameters_reads_frozen_and_revised_plans_without_writing(tmp_path):
     assert preview["registeredMarketAsOf"] == "2025-03-01"
     assert preview["reviewed"]["base"]["startingEps"] == 2
     assert preview["reviewed"]["base"]["proposed"]["exitPe"] == 30
+    assert preview["postExitGrowth"]["scenarios"]["base"]["highGrowth"]
+    assert not report["postExitGrowth"]["scenarios"]["base"]["flag"]
     assert preview["independent"] == report["independent"]
     assert ticker.read_text() == json.dumps(cfg)
     assert assumptions.read_text() == json.dumps(revised)

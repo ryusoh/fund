@@ -7,7 +7,7 @@ import math
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from scripts.analysis import exit_expansion
+from scripts.analysis import exit_expansion, exit_growth
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis.research_evidence import source_ok, text
 from scripts.analysis.scenario_math import is_retired_scenario
@@ -317,6 +317,7 @@ def universe(folder: Path, today: date) -> list[Row]:
         cfg = strict_json.loads((folder / f"{symbol}.json").read_text())
         hist = strict_json.loads((folder / f"{symbol}.history.json").read_text())
         ref = reference(cfg, hist, today)
+        exit_range = range_review(cfg, ref)
         values = {
             s["id"]: s["valuation"]["exitPe"]
             for s in cfg["scenarios"]
@@ -330,7 +331,8 @@ def universe(folder: Path, today: date) -> list[Row]:
                 reference=ref,
                 scenarios=values,
                 reviewed=policy,
-                exitRange=range_review(cfg, ref),
+                exitRange=exit_range,
+                postExitGrowth=exit_growth.report(cfg, today, exit_range),
                 jointExpansion=exit_expansion.screen(cfg, ref),
             )
         )

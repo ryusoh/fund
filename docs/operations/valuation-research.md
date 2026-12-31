@@ -440,6 +440,38 @@ At adoption, ANET, AVGO, CLS and NVDA exceeded their bull multiples.
 GOOG and PDD derive equity from separate cash-flow and asset components.
 All six retain sourced exceptions. Track raw and selected results separately.
 
+### Implied growth after exit
+
+The guarded refresh reports `refresh.estimates.postExitGrowth` for every
+ticker and prints a separate advisory table in the analysis sync summary.
+The exit P/E CLI and private `parameters` preview also show `postExitGrowth`.
+Read `scenarios` for the published or proposed bear, base and bull.
+`mechanicalUnadjusted` shows the recentered alternatives where available.
+These diagnostics never change a valuation, request evidence or block a
+decision.
+
+Starting at exit, assume one dollar of EPS, 90% distributable cash, a
+10.5% required return and 3% growth in perpetuity after ten years.
+Solve for the constant annual EPS growth that prices the intervening
+cash flows and the perpetuity. The common 15% warning is equivalent
+to about 29.71× under these assumptions. The context warning requires
+at least 10% growth and a gap of at least five percentage points above
+two of late EPS growth net of dilution, trailing sales CAGR over up to
+three annual intervals and reinvestment capacity. Missing inputs cast
+no vote. The CLI reuses dated filing inputs from the last refresh.
+
+Compare `rawGrowth` with `impliedGrowth`. The latter uses the multiple
+after subtracting identified embedded assets per unit of exit earnings.
+ANET uses the FY2033 cash from the rate model, GOOG uses the FY2031
+liquidity, stakes and Waymo components, and PDD uses accessible funds
+divided by after-tax operating earnings in the same currency. When a
+thesis changes, check the dated balances, EPS vintage, horizon and
+scenario denominators in `exit_growth.py`. A mismatch leaves an explicit
+gap. Cash paid outside the stated multiple is already excluded. No
+current cash balance is substituted. A fund, retired scenario or unresolved
+event payoff carries only an illustrative raw rate. High implied growth
+can coexist with an understated EPS forecast.
+
 ### Joint earnings and multiple expansion
 
 Inspect `jointExpansion` in `python -m scripts.analysis.exit_pe_policy`,
