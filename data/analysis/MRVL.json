@@ -933,7 +933,7 @@
             "initialGuideRevB": 2.7,
             "actualRevB": 2.739,
             "status": "actual",
-            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm"
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm"
         },
         {
             "fiscalYear": 2027,
@@ -951,7 +951,7 @@
             "initialGuideRevB": 3.9,
             "actualRevB": null,
             "status": "open",
-            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm"
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm"
         }
     ],
     "refresh": {
