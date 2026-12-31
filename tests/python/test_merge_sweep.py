@@ -59,7 +59,7 @@ def test_only_write_with_tested_base_and_head(monkeypatch, base):
     monkeypatch.setenv("TESTED_NUMBER", "42")
     monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value=base))
     monkeypatch.setattr(auto_merge, "gh", Mock(return_value=GREEN))
-    attempt = Mock()
+    attempt = Mock(return_value=False)
     monkeypatch.setattr(auto_merge, "attempt", attempt)
     merge_sweep.main()
     assert attempt.call_args_list == (
@@ -145,3 +145,58 @@ def test_failed_preview_cannot_starve_next_candidate(monkeypatch, tmp_path):
         )
         merge_sweep.select("owner/repo", "base")
         assert output.read_text().startswith(f"number={number}\n")
+
+
+def test_analysis_paths_track_push_filter():
+    workflow = yaml.load(
+        Path(".github/workflows/analysis-sync.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    assert set(workflow["on"]["push"]["paths"]) == set(merge_sweep.ANALYSIS_PATHS)
+    assert "valuation/monitor_reviews.json" in workflow["on"]["push"]["paths"]
+    assert workflow["on"]["repository_dispatch"]["types"] == ["analysis-inputs-merged"]
+    assert workflow["jobs"]["sync"]["steps"][0]["with"]["ref"] == "main"
+    assert "client_payload" not in str(workflow)
+    squash = yaml.load(
+        Path(".github/workflows/agent-merge.yml").read_text(), Loader=yaml.BaseLoader
+    )["jobs"]["squash"]
+    check, notify = squash["steps"][-2:]
+    assert check["id"] == "merge"
+    assert notify["if"] == "steps.merge.outputs.sync_analysis == 'true'"
+    assert "event_type=analysis-inputs-merged" in notify["run"]
+    assert squash["permissions"]["actions"] == "read"
+
+
+@pytest.mark.parametrize(
+    "merged,path,old,expected",
+    [
+        (True, "valuation/monitor_reviews.json", "", True),
+        (True, "scripts/analysis/risk_alerts.py", "", True),
+        (True, "valuation/assumptions/A.json", "", True),
+        (True, "valuation/evidence/A.jsonl", "", True),
+        (True, "valuation/exit-pe/A.json", "", True),
+        (True, "docs/moved.md", "data/analysis/events/A.json", True),
+        (True, "scripts/analysis_other/a.py", "", False),
+        (True, "tests/python/test_a.py", "", False),
+        (False, "scripts/analysis/risk_alerts.py", "", False),
+    ],
+)
+def test_sync_only_after_relevant_squash(monkeypatch, tmp_path, merged, path, old, expected):
+    output = tmp_path / "out"
+    for key, value in dict(
+        GITHUB_OUTPUT=str(output),
+        GITHUB_REPOSITORY="owner/fund",
+        TESTED_NUMBER="7",
+        TESTED_BASE="base",
+        TESTED_HEAD="sha",
+    ).items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
+    monkeypatch.setattr(merge_sweep, "main_ready", lambda *_: True)
+    monkeypatch.setattr(auto_merge, "attempt", Mock(return_value=merged))
+    api = Mock(return_value=[{"filename": path, "previous_filename": old}])
+    monkeypatch.setattr(auto_merge, "gh", api)
+    merge_sweep.main()
+    assert api.called == merged
+    assert output.exists() == expected
+    if expected:
+        assert output.read_text() == "sync_analysis=true\n"
