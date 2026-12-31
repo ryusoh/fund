@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "CLS",
+        "observed": "2026-12-31",
+        "years": 5,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-10-26",
+        "reportedEps": 10.6,
+        "price": 225.45,
+        "bandPrice": 436.3904,
+        "unit": "USD/share",
+        "method": "partial",
+        "issuers": 74,
+        "closure": 0.8936170212765957,
+        "spot": 21.2688679245283,
+        "weekly": 41.16890566037736,
+        "defaultPe": 38.375675
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/CLS.md#L196",
+        "locator": "CLS terminal valuation, line 196",
+        "reason": "Earlier trailing earnings predate the ramp. The raw multiple exceeds bull. Discount 80% cash conversion and 5.5% growth for ten years at 10.5%.",
+        "falsifier": "Reprice if working capital prevents 80% cash conversion after the ramp.",
+        "defaultPe": 38.375675,
+        "selectedPe": 14.0,
+        "effects": [
+            {
+                "driver": "Present value of the ten-year cash stream at 5.5% growth",
+                "turns": -32.119337
+            },
+            {
+                "driver": "Mature 90% conversion and 3% growth at 10.5% required return",
+                "turns": 7.778937
+            },
+            {
+                "driver": "Round modeled owner cash flows to the thesis multiple",
+                "turns": -0.035275
+            }
+        ]
+    }
+}

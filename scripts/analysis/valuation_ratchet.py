@@ -5,7 +5,8 @@ import csv
 import hashlib
 import json
 import math
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 from statistics import mean
@@ -20,15 +21,17 @@ PIN = {
 }
 CONTROLS = ("weekly", "spot", "shadow")
 POLICY = {
-    "version": 1,
+    "version": 2,
+    "incumbent": "Supply incumbent.csv with kind,id,signal,incumbent,source,revision for every forecast. Use an archive or date-correct production_replay with its full Git SHA. Compare operating burden against incumbent.",
+    "diagnostics": "Weekly, spot, shadow and reconstructed agent forecasts are reported separately. Version 1 receipts retain their original rules.",
     "pe": "Five-calendar-year positive exit P/E. Weekly, spot, ensemble F.",
     "price": "FY5 closing price after filing, before dividends. Bounded EPS with weekly or spot, independent recombination.",
     "procedure": "docs/operations/valuation-research.md#exit-pe-and-terminal-price-ratchets",
     "required": "Register all applicable targets together before opening outcomes. Score and check using the latest private bank, including ledger.json. Never reset it.",
-    "accuracy": "Beat each control on tracked and fresh pooled and equal-issuer log errors and in historical tech and diverse panels.",
+    "accuracy": "Beat the registered production incumbent on tracked and fresh pooled and equal-issuer log errors and in historical tech and diverse panels.",
     "minimum_decisions_and_issuers": MINIMUM,
     "material_relative_change": MATERIAL,
-    "simplification": "Reproducible automation with a 25% burden reduction and no increases. Stay within 1% of shadow on tracked and fresh and 2% on other comparisons.",
+    "simplification": "Reproducible automation with a 25% burden reduction and no increases. Stay within 1% of incumbent on tracked and fresh and 2% on historical tech and diverse panels.",
     "authority": "A pass permits independent review only. Preserve the benchmark until separately approved.",
 }
 
@@ -95,12 +98,37 @@ def _validate(key, row, fresh, tracked):
         _positive(row[control])
 
 
-def _operations(study):
+def _incumbents(study, refs):
+    path = study / "incumbent.csv"
+    if not path.is_file():
+        raise ValueError("missing incumbent.csv")
+    levels = _rows(path)
+    if levels.keys() != refs.keys():
+        raise ValueError("incumbent coverage mismatch")
+    for key, row in levels.items():
+        ref = refs[key]
+        if row.get("source") not in ("archive", "production_replay") or not re.fullmatch(
+            "[0-9a-f]{40}", row.get("revision") or ""
+        ):
+            raise ValueError("invalid incumbent provenance")
+        signal = date.fromisoformat(row.get("signal") or "")
+        if (
+            key[1] != f"{ref['symbol']}-{signal.year}-12-5"
+            or not 1 <= (date(signal.year, 12, 15) - signal).days <= 6
+            or ref.get("signal", str(signal)) != str(signal)
+        ):
+            raise ValueError("incumbent vintage mismatch")
+        ref["incumbent"] = _positive(row.get("incumbent") or "")
+        ref["incumbent_source"] = row["source"]
+
+
+def _operations(study, version):
     card = _read(study / "operations.json")
     for field in ("evidence", "maintenance", "onboarding", "failure_modes"):
         if not isinstance(card.get(field), str) or not card[field].strip():
             raise ValueError("missing operating evidence")
-    before, after = (_burden(card[k]) for k in ("shadow", "candidate"))
+    reference = "shadow" if version == 1 else "incumbent"
+    before, after = (_burden(card.get(k, {})) for k in (reference, "candidate"))
     changes = list(zip(before, after, strict=True))
     replay = study / "rerun.csv"
     return {
@@ -111,7 +139,7 @@ def _operations(study):
     }
 
 
-def _prepare(bank, study):
+def _prepare(bank, study, version):
     for name, digest in PIN.items():
         if _digest(bank / name) != digest:
             raise ValueError(f"changed benchmark {name}")
@@ -135,11 +163,14 @@ def _prepare(bank, study):
     for key, r in refs.items():
         r["candidate"] = _positive(calls[key]["prediction"])
     files = ("design.md", "issuers.json", "independent.csv", "predictions.csv", "operations.json")
+    if version == 2:
+        _incumbents(study, refs)
+        files += ("incumbent.csv",)
     receipt = dict(
-        version=POLICY["version"],
+        version=version,
         kinds=kinds,
         issuers=fresh,
-        operations=_operations(study),
+        operations=_operations(study, version),
         hashes={f: _digest(study / f) for f in files},
     )
     return refs, extra, receipt
@@ -198,7 +229,7 @@ def _compare(rows, control):
             continue
         stat = _stats(sample, control)
         n, m = MINIMUM.get(panel, (0, 0))
-        limit = TOLERANCE if n and control == "shadow" else GUARD
+        limit = TOLERANCE if n and control in ("shadow", "incumbent") else GUARD
         a, b = stat["candidate"], stat["reference"]
         metrics = ("pooled", "issuer") if n else ("pooled",)
         stat["accuracy"] = (
@@ -224,7 +255,11 @@ def _report(refs, receipt):
             if row["panel"] not in MINIMUM:
                 row["slice"] = "tech" if row["sector"] == "technology" else "diverse"
         comparisons = {c: _compare(rows, c) for c in CONTROLS}
-        tests = [t for group in comparisons.values() for p, t in group.items() if p != "all"]
+        hurdles = CONTROLS
+        if receipt["version"] == 2:
+            comparisons["incumbent"] = _compare(rows, "incumbent")
+            hurdles = ("incumbent",)
+        tests = [t for c in hurdles for p, t in comparisons[c].items() if p != "all"]
         proxy = [r for r in rows if r.get("proxy")]
         results[kind] = dict(
             accuracy=all(t["accuracy"] for t in tests),
@@ -234,6 +269,8 @@ def _report(refs, receipt):
             proxy=_stats(proxy, "proxy") if proxy else None,
             gaps=sum(k == kind and r["actual"] is None for (k, _), r in refs.items()),
         )
+        if receipt["version"] == 2:
+            results[kind]["incumbent_sources"] = dict(Counter(r["incumbent_source"] for r in rows))
     return dict(
         results=results,
         eligible=all(r["accuracy"] or r["simplification"] for r in results.values()),
@@ -252,18 +289,25 @@ def _reserve(ledger, key, receipt):
 
 
 def run(action, bank, study):
-    refs, extra, receipt = _prepare(bank, study)
-    key = receipt["hashes"]["predictions.csv"]
     path = bank / "ledger.json"
     lock = bank / ".registering"
     lock.mkdir()
     try:
         ledger = _read(path)
+        key = _digest(study / "predictions.csv")
+        entry = ledger.get(key, {})
+        version = (
+            POLICY["version"] if action == "register" else entry.get("receipt", {}).get("version")
+        )
+        if version not in (1, 2):
+            raise ValueError("unregistered or unknown policy version")
+        refs, extra, receipt = _prepare(bank, study, version)
+        if key != receipt["hashes"]["predictions.csv"]:
+            raise ValueError("predictions changed during registration")
         if action == "register":
             _reserve(ledger, key, receipt)
             result = dict(registered=key, targets=receipt["kinds"], forecasts=len(refs))
         else:
-            entry = ledger.get(key, {})
             if entry.get("receipt") != receipt:
                 raise ValueError("unregistered or changed submission")
             _join(study, extra)

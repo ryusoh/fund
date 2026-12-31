@@ -47,13 +47,22 @@ python3 -m scripts.analysis.valuation_ratchet check --bank "$BANK" --study "$STU
    expected fiscal end. Use bounded EPS times weekly and unchanged P/E,
    then independent recombination from the joint study. Audit the reference
    inputs and clocks independently. Benchmark levels are positive.
-4. Issue `predictions.csv` with `kind,id,prediction` once per applicable
+4. For version 2, supply `incumbent.csv` with columns
+   `kind,id,signal,incumbent,source,revision` for every old and new forecast.
+   Use the same signal date and a positive production forecast. Give the full
+   lowercase Git SHA and either `archive` or `production_replay`. Audit
+   replays against the versioned production rules using only data available
+   at that signal. Verify vintage and lineage independently. The legacy bank
+   can only check the annual December window. Masked agent reconstructions
+   remain diagnostics. Report unavailable production comparisons as gaps
+   before registration. Incomplete coverage cannot qualify.
+5. Issue `predictions.csv` with `kind,id,prediction` once per applicable
    frozen and new case. The bank pins 896 multiple and 540 price outcomes.
    Do not give any labels to the forecaster. Supply `operations.json` as in
    [operational review](#operational-review), replacing the baseline key
-   `bounded` with `shadow`. Include a separately generated `rerun.csv`
+   `bounded` with `incumbent`. Include a separately generated `rerun.csv`
    before registration for the simplification route.
-5. After registration supply `outcomes.csv` with `kind,id,actual,date,gap`
+6. After registration supply `outcomes.csv` with `kind,id,actual,date,gap`
    for every new case only. Use positive multiple levels on the target
    date or the first close after the relevant annual filing, before
    dividends, even for loss exits. Otherwise leave actual and date empty
@@ -65,16 +74,20 @@ python3 -m scripts.analysis.valuation_ratchet check --bank "$BANK" --study "$STU
 settlement and exits unsuccessfully unless every target qualifies for
 independent review. Report the receipt, both routes and coverage gaps
 even on failure. Recompute mean absolute log error on identical cases.
-Each target must beat weekly, spot and shadow on watchlist and fresh
-samples, pooled and equally weighted by issuer, and on historical external
-technology and other companies separately. Against each reference require
-at least 2% changes on 10 watchlist decisions across five issuers and
-20 fresh decisions across ten issuers. The original price panel has four
-watchlist issuers. Add genuine observations before claiming coverage.
+Version 2 compares each target with the incumbent in production at
+registration. Weekly, spot and shadow comparisons remain mandatory
+diagnostics. For accuracy, beat the incumbent on tracked and fresh cases,
+both pooled and equally weighted by issuer, and on historical technology
+and other external companies separately, pooled. Require changes of at
+least 2% on ten tracked decisions across five issuers and twenty fresh
+decisions across ten issuers. The original price panel has four tracked
+issuers. Add genuine observations before claiming coverage.
 
 Alternatively require the automation and burden reductions below, the
-same coverage counting ties, at most 1% relative deterioration against
-shadow on watchlist and fresh samples and 2% on remaining comparisons.
+same coverage counting ties, at most 1% relative deterioration against the
+incumbent on tracked and fresh samples and 2% on historical comparisons.
+Replay sealed version 1 receipts under their original three controls.
+Do not reinterpret a previous result as an incumbent comparison.
 Intervals and omissions are diagnostics. Review other horizons separately.
 The tool cannot establish provenance, prevent outside exposure or certify
 that an omitted case was unavailable. A pass never changes a research
@@ -364,6 +377,68 @@ bull before revealing the weekly median. Supply `symbol`, `year`, `h` (1, 3,
 Keep original submissions and omissions. Compare paired forecasts to
 weekly and reconstruction separately. Archived decisions remain distinct.
 Do not promote from a historical reconstruction alone.
+
+## Base exit P/E in production
+
+Run `venv/bin/python -m scripts.analysis.exit_pe_policy` to inspect every
+ticker. At underwriting, freeze the prepared `baseExit` as `reference` in
+`valuation/exit-pe/<SYM>.json`. The standard base exit is
+`spot × (weekly / spot)^closure`, rounded to six decimals. Both multiples
+divide by the same positive filing-date diluted EPS in USD per traded unit.
+Use the current raw quote and the point-in-time weekly median price band
+over up to 1,825 days. The latter requires at least 26 valid observations.
+Respect price, filing, unit and hold checks. Gaps retain the reviewed plan.
+Separate cash, alternative earnings bases, fund and operating models retain
+their own economics. A refresh monitors the latest estimate separately
+from the frozen decision. It cannot reprice the thesis.
+
+Calibration uses the external December cohort through 2026-12-14. For each
+five- or seven-year pair with positive trailing earnings, no intervening
+break, initial P/E in [3, 200] and an initial gap of at least a factor of
+1.10, compute `log(end / spot) / log(weekly / spot)` in P/E units.
+Separate premiums and discounts. Take the median within each issuer and
+then across issuers. Clip the latter to [0, 1] and shrink toward 0.5 with
+20 issuer equivalents. The four frozen fits in `exit_pe_policy.py` apply
+after the cutoff. Use weekly for unsupported tenors and earlier dates.
+Historical experiments must refit using only completed prior episodes
+and exclude the forecast issuer.
+
+Start the review with `exitRange.recentered`. For a comparable set of
+three active, ordered equity P/Es, multiply each prior endpoint by
+`defaultPe / priorBasePe`. This preserves its relative distance to the
+base. Preparation freezes the prior values alongside the calculation.
+The daily monitor and CLI show the latest comparison. They do not change
+published scenarios. Check the earnings basis, cash credit and operating
+case for each endpoint independently. Keep the reviewed operating scenarios
+where the old multiples are not comparable or the reference has a gap.
+
+An old endpoint triggers review when the default crosses it. Never clip
+the new base to the prior range. If accepting a crossing, include the
+exact `exitRange.crossing` object as `crossing` in the `rangeCrossing`
+evidence with date, source, locator, reason and falsifier. Reconcile the
+new endpoints so the published range remains ordered. A signed base
+override already requires separate evidence and covers that review.
+
+`exitRange.shadow` shows research-only endpoints. At each earlier origin
+in the December cohort, refit partial reversion using only completed
+observations of other companies. Divide realized positive exit P/E by
+the forecast. Give each issuer equal total weight across its episodes.
+Multiply the new base by the empirical 10th and 90th percentiles of
+those ratios. The frozen five-year fit has 696 episodes across 80 firms.
+The separate seven-year illustration has 572 across 79. Both stop at
+the same cutoff as the base fit. Keep these estimates out of probability
+weights and the published exit calculation.
+
+Default to the calculated multiple. If retaining an authored check total,
+it must match. To depart from the default, record an
+`override` with `defaultPe`, `selectedPe`, `date`, `source`, `locator`,
+`reason`, `falsifier` and `effects`. Each effect identifies a `driver` and
+signed P/E `turns`. The sum must explain the entire difference. Supply the
+same evidence for `baseExit` in the review. Verify the economics and source
+manually. Arithmetic alone does not establish a valid adjustment.
+At adoption, ANET, AVGO, CLS and NVDA exceeded their bull multiples.
+GOOG and PDD derive equity from separate cash-flow and asset components.
+All six retain sourced exceptions. Track raw and selected results separately.
 
 ## Joint EPS and exit P/E shadow forecasts
 

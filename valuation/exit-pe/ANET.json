@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "ANET",
+        "observed": "2026-12-31",
+        "years": 7,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-11-04",
+        "reportedEps": 3.73,
+        "price": 233.24,
+        "bandPrice": 175.9026,
+        "unit": "USD/share",
+        "method": "partial",
+        "issuers": 72,
+        "closure": 0.28267829664829464,
+        "spot": 62.530831099195716,
+        "weekly": 47.15887399463807,
+        "defaultPe": 57.737425
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/ANET.md#L583",
+        "locator": "ANET terminal valuation, line 583",
+        "reason": "The 7-year exit discounts explicit operating flows and includes accumulated cash once. The historical multiple also exceeds the bull case.",
+        "falsifier": "Revisit if the FY2033 cash balance or the operating discount curve changes.",
+        "defaultPe": 57.737425,
+        "selectedPe": 27.63532,
+        "effects": [
+            {
+                "driver": "Operating flows and residual, (193.74 + 124.13) / 14.508",
+                "turns": -35.827444
+            },
+            {
+                "driver": "Accessible cash per terminal EPS, 83.06 / 14.508",
+                "turns": 5.725117
+            },
+            {
+                "driver": "Reconcile rounded thesis cash and earnings to the full precision model",
+                "turns": 0.000222
+            }
+        ]
+    }
+}

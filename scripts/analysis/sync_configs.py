@@ -2117,6 +2117,7 @@ def main() -> None:
                 (xbrl_bundle or {}).get("firstFilings"),
                 stages=stages,
                 previous=original.get("refresh", {}).get("estimates"),
+                directory=ANALYSIS_DIR,
             )
         if changed:
             config['meta']['asOf'] = datetime.now(timezone.utc).isoformat()

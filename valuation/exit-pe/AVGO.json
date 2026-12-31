@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "AVGO",
+        "observed": "2026-12-31",
+        "years": 5,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-12-16",
+        "reportedEps": 9.31,
+        "price": 393.69,
+        "bandPrice": 764.5452,
+        "unit": "USD/share",
+        "method": "partial",
+        "issuers": 74,
+        "closure": 0.8936170212765957,
+        "spot": 42.286788399570355,
+        "weekly": 82.12085929108486,
+        "defaultPe": 76.522424
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/AVGO.md#L260",
+        "locator": "AVGO terminal valuation, line 260",
+        "reason": "The historical GAAP multiple exceeds the normalized bull multiple. The thesis projects cash conversion of 90% discounted at 10.5% and 3% perpetual growth.",
+        "falsifier": "Rebuild if conversion misses 90% or the next product cycle stalls.",
+        "defaultPe": 76.522424,
+        "selectedPe": 19.5,
+        "effects": [
+            {
+                "driver": "Ten years of 10% growth on normalized earnings at the thesis discount rate",
+                "turns": -55.931417
+            },
+            {
+                "driver": "Explicit FY2032 and FY2033 cash path before eight years of 10% growth",
+                "turns": -1.571007
+            },
+            {
+                "driver": "Thesis premium for software renewals and the additional product cycle",
+                "turns": 0.48
+            }
+        ]
+    }
+}

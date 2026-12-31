@@ -8,7 +8,14 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_gaap, eps_growth, eps_shadow, parameter_scores, scenario_research
+from scripts.analysis import (
+    eps_gaap,
+    eps_growth,
+    eps_shadow,
+    exit_pe_policy,
+    parameter_scores,
+    scenario_research,
+)
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.operating_parameters import (
@@ -204,6 +211,7 @@ def prepare(
     annual: Row | None = None,
     *,
     gaap: Row | None = None,
+    prices: Row | None = None,
 ) -> Row:
     market = config["market"]
     symbol = config["symbol"]
@@ -272,12 +280,15 @@ def prepare(
     quotes = eps_shadow.benchmarks(
         symbol, market, consensus, settings, today, gaap=gaap, filings=window
     )
+    base_exit = exit_pe_policy.reference(config, prices or {}, today)
     return dict(
         epsGrowth=eps_growth.policy(
             quotes,
             window,
             financial=financial(config, settings),
         ),
+        baseExit=base_exit,
+        exitRange=exit_pe_policy.range_review(config, base_exit),
         scenarioControls=scenario_research.controls(config, settings, today),
         epsBenchmarks=quotes,
         symbol=symbol,
@@ -519,6 +530,23 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
             )
     if controls:
         result["scenarioResearch"] = scenario_research.worksheet(result)
+    default = reference.get("baseExit", {})
+    if "defaultPe" in default:
+        if default["years"] != snapshot["horizon"]:
+            raise ValueError("base exit horizon changed since preparation")
+        selected = gaps.get("case.base.exit", {}).get(
+            "reportedEquityPe", snapshot["scenarios"]["base"]["valuation"]["exitPe"]
+        )
+        if not number(selected) or selected <= 0:
+            raise ValueError("base exit requires positive comparable earnings")
+        if round(selected, 6) != default["defaultPe"]:
+            gaps["baseExit"] = dict(
+                defaultPe=default["defaultPe"],
+                selectedPe=selected,
+                turns=selected - default["defaultPe"],
+            )
+        elif crossing := reference.get("exitRange", {}).get("crossing"):
+            gaps["rangeCrossing"] = crossing
     return result
 
 
@@ -619,6 +647,22 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
                     item, record["requiresEvidence"][key], targets[key], today
                 )
             )
+            or (
+                key == "baseExit"
+                and not exit_pe_policy.justified(
+                    item,
+                    record["baseExit"]["defaultPe"],
+                    record["requiresEvidence"][key]["selectedPe"],
+                    today,
+                )
+            )
+            or (
+                key == "rangeCrossing"
+                and (
+                    item.get("crossing") != record["requiresEvidence"][key]
+                    or not _text(item.get("falsifier"), 6)
+                )
+            )
             or (key in residuals and item.get("residual") != residuals[key])
             or (
                 key.startswith("case.")
@@ -666,7 +710,18 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         except (OSError, ValueError, IndexError, KeyError):
             visible = {"periods": {}, "error": "public quote unavailable"}
         annual = public_annual(archive, symbol, settings["ends"], today)
-        reference = prepare(config, settings, statements, today, export, visible, annual, gaap=gaap)
+        prices = ticker.with_suffix(".history.json")
+        reference = prepare(
+            config,
+            settings,
+            statements,
+            today,
+            export,
+            visible,
+            annual,
+            gaap=gaap,
+            prices=_read(prices) if prices.is_file() else None,
+        )
         reference["epsResiduals"] = eps_shadow.residuals(archive, symbol, today)
         reference["calibration"] = score_archive(archive, issuers, today)
         freeze(ref, reference)
@@ -697,7 +752,16 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     current = audit(_read(ref), config, _read(Path(args.input)))
     if any(
         original.get(k) != current.get(k)
-        for k in ("epsBenchmarks", "epsGrowth", "epsResiduals", "ends", "history", "observed")
+        for k in (
+            "epsBenchmarks",
+            "epsGrowth",
+            "epsResiduals",
+            "ends",
+            "history",
+            "observed",
+            "baseExit",
+            "exitRange",
+        )
     ):
         raise ValueError("changed EPS registration")
     if ("underwriting" in original) != ("underwriting" in current):
@@ -708,6 +772,9 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             marketChanged=market_changed,
             independent=parameter_bridge(original),
             reviewed=parameter_bridge(current),
+            baseExit=current.get("baseExit"),
+            exitRange=current.get("exitRange"),
+            baseExitOverride=current["requiresEvidence"].get("baseExit"),
             scenarioControls=current.get("scenarioControls"),
             scenarioResearch=current.get("scenarioResearch"),
             caseEvidence={

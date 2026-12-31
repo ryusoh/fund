@@ -248,6 +248,14 @@ def update_growth(config: Row, cases: Row, path: Path, today: date, auto: Row) -
         sid, field = key
         if field not in ("nearTermCagr", "epsCagr", "exitPe") or sid not in cases:
             continue
+        if (
+            key == ("base", "exitPe")
+            and (path.parent.parent / "exit-pe" / f"{config['symbol']}.json").is_file()
+        ):
+            auto["alerts"][
+                "base.exitPe"
+            ] = "Review posterior against the frozen exit P/E before adoption"
+            continue
         growth = cases[sid]["valuation" if field == "exitPe" else "growth"]
         prior = growth.get(field)
         if not number(prior) or key in blocked or result["acceptedGroupCount"] < 2:

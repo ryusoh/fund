@@ -12,7 +12,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from scripts.analysis import burn_in
+from scripts.analysis import burn_in, exit_pe_policy
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis import valuation_inference as inference
 from scripts.analysis.calibration_report import (
@@ -300,6 +300,7 @@ def estimate(
     *,
     stages: Stages | None = None,
     previous: Row | None = None,
+    directory: Path | None = None,
 ) -> None:
     state = cfg["refresh"]
     today = date.fromisoformat(state["observedAt"][:10])
@@ -334,6 +335,8 @@ def estimate(
         return
     from scripts.analysis.belief_gap import _compute_ex_cash_sotp
 
+    if directory is not None:
+        estimate["baseExit"] = exit_pe_policy.monitor(cfg, history, today, valuation_dir(directory))
     estimate["exCash"] = _compute_ex_cash_sotp(cfg, m["price"])
     street = fiscal_anchor(cfg, today)
     if not street and m.get("consensus") and cfg["symbol"] != "VT":

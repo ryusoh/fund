@@ -1,0 +1,42 @@
+{
+    "reference": {
+        "symbol": "PDD",
+        "observed": "2026-12-31",
+        "years": 5,
+        "bandDate": "2026-12-28",
+        "epsDate": "2026-04-29",
+        "reportedEps": 9.44,
+        "price": 86.02,
+        "bandPrice": 123.2465,
+        "unit": "USD/ADS",
+        "method": "partial",
+        "issuers": 74,
+        "closure": 0.8936170212765957,
+        "spot": 9.11228813559322,
+        "weekly": 13.055773305084745,
+        "defaultPe": 12.565744
+    },
+    "override": {
+        "date": "2026-12-31",
+        "source": "https://github.com/ryusoh/fund/blob/84a6869ad947622cf18a59a62befd6ab7f65805f/docs/thesis/PDD.md#L293",
+        "locator": "PDD terminal valuation, line 293",
+        "reason": "The scenario uses after-tax operating earnings per ADS. Its exit includes access to retained funds on that same denominator.",
+        "falsifier": "Reprice the cash credit if access to accumulated funds is delayed.",
+        "defaultPe": 12.565744,
+        "selectedPe": 17.815,
+        "effects": [
+            {
+                "driver": "Operating perpetuities at 11.5% over after-tax EBIT, 1616.84 / 143.4676",
+                "turns": -1.296022
+            },
+            {
+                "driver": "Accessible funds, 939.01 / 143.4676",
+                "turns": 6.545102
+            },
+            {
+                "driver": "Reconcile rounded thesis cash and earnings to the full precision model",
+                "turns": 0.000176
+            }
+        ]
+    }
+}
