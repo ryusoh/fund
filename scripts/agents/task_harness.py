@@ -21,6 +21,7 @@ from scripts.agents import (
     feedback,
     isolated,
     lifecycle,
+    overnight,
     policy,
     release,
     review,
@@ -120,6 +121,7 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
         raise ValueError(problem)
     if not args.owner.strip():
         raise ValueError("Owner required")
+    overnight.require(task, g, claim=True)
     g.token = secrets.token_hex(16)
     name = f"{task.task_id}-{g.number}-{g.token[:8]}"
     g.branch = "agent/" + name
@@ -162,12 +164,15 @@ def start(args: argparse.Namespace) -> None:
             g = claim(states, task, args)
     if reason:
         raise ValueError(reason)
-    setup(args, g)
+    setup(args, g, task)
 
 
-def setup(args: argparse.Namespace, g: GateItem) -> None:
+def setup(args: argparse.Namespace, g: GateItem, task: TaskState) -> None:
     try:
-        missing = wt.provision(args.repo, g, args.node)
+        with overnight.watch(args.repo, task, g):
+            missing = wt.provision(args.repo, g, args.node)
+    except wt.Paused:
+        raise
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         with registry(args.repo, task=args.task, meta=metadata(args)) as states:
             current = states[args.task].gate(args.gate)
@@ -175,7 +180,10 @@ def setup(args: argparse.Namespace, g: GateItem) -> None:
                 current.status = "FAILED"
                 current.notes = str(exc)
         raise
-    print(json.dumps({**asdict(g), "setup": missing, "profile": metadata(args)}), flush=True)
+    budget = {"stop_at": task.window.deadline(g)} if task.window else {}
+    print(
+        json.dumps({**asdict(g), **budget, "setup": missing, "profile": metadata(args)}), flush=True
+    )
 
 
 def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) -> int:
@@ -195,7 +203,9 @@ def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) 
             return 0 if complete else 1
         for g in task.gates:
             reason = blocker(states, g, done)
-            mode, action = lifecycle.route(g, reason, paused.get(g.branch))
+            mode, action = overnight.route(task, g, reason, paused.get(g.branch))
+            if task.window and (g.status == "PENDING" or overnight.occupies(g)):
+                reason = overnight.reason(task, g, claim=g.status == "PENDING") or reason
             row = {
                 "task": task.task_id,
                 **asdict(g),
@@ -204,6 +214,8 @@ def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) 
                 "next": action,
             }
             row["age_seconds"] = int(time.time()) - g.started if g.started else 0
+            if task.window:
+                row["stop_at"] = task.window.deadline(g)
             del row["token"], row["body"]
             if args.command == "current" and not reason and g.status == "PENDING":
                 print(json.dumps(row))
@@ -239,22 +251,28 @@ def require_lease(g: GateItem, args: argparse.Namespace) -> None:
 
 def handoff(args: argparse.Namespace) -> None:
     with registry(args.repo, task=args.task, meta=metadata(args)) as states:
-        g = states[args.task].gate(args.gate)
+        task = states[args.task]
+        g = task.gate(args.gate)
         require_lease(g, args)
+        overnight.require(task, g)
     review.agreed_check(g, args.check)
-    patch = wt.snapshot(g)
-    wt.verify_protected(Path(g.worktree), g, "HEAD")
+    with overnight.watch(args.repo, task, g):
+        patch = wt.snapshot(g, exact=task.window is not None)
+        wt.verify_protected(Path(g.worktree), g, "HEAD")
     if g.pending_check and review.patch_digest(patch) != g.pending_check:
         raise lifecycle.Stale("Patch changed since builder checkpoint")
     try:
-        isolated.verify(Path(g.worktree), g.files + g.protected, g.checker, args.check)
-        review.replay(args.repo, g, patch)
-        if wt.snapshot(g) != patch:
-            raise ValueError("Check changed the patch. Review and rerun the handoff.")
+        with overnight.watch(args.repo, task, g):
+            isolated.verify(Path(g.worktree), g.files + g.protected, g.checker, args.check)
+            review.replay(args.repo, g, patch)
+            if wt.snapshot(g) != patch:
+                raise ValueError("Check changed the patch. Review and rerun the handoff.")
+    except wt.Paused:
+        raise
     except (ValueError, OSError, subprocess.SubprocessError):
         with registry(args.repo, task=args.task, meta=metadata(args)) as states:
             current = states[args.task].gate(args.gate)
-            if current.token == g.token:
+            if current.token == g.token and current.status == "IN_PROGRESS":
                 current.failures += 1
                 isolated.event(
                     args.repo,
@@ -267,6 +285,9 @@ def handoff(args: argparse.Namespace) -> None:
     with registry(args.repo, task=args.task, meta=metadata(args)) as states:
         current = states[args.task].gate(args.gate)
         require_lease(current, args)
+        overnight.require(
+            states[args.task], current, revision=task.window.revision if task.window else 0
+        )
         path = wt.patch_path(args.repo, current)
         path.write_bytes(patch)
         current.status = "REVIEW"
@@ -300,6 +321,7 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
     if op in ("renew", "release", "fail"):
         require_lease(g, args)
         if op == "renew":
+            overnight.require(task, g)
             g.expires = int(time.time()) + LEASE
         else:
             g.status = "FAILED" if op == "fail" else "PENDING"
@@ -307,7 +329,11 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
     elif op == "recover":
         if g.status != "IN_PROGRESS" or g.expires > time.time():
             raise ValueError("Only an expired lease can be recovered")
-        g.status = "PENDING"
+        if args.checkpoint is not None:
+            overnight.recover_checkpoint(args.repo, task, g, args.checkpoint)
+            g.expires = int(time.time()) + LEASE
+        else:
+            g.status = "PENDING"
     elif op == "skip":
         if g.status not in ("PENDING", "FAILED") or not args.reason.strip():
             raise ValueError("Skip needs an unclaimed gate and a reason")
@@ -316,6 +342,8 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
     elif op == "reopen":
         if g.status != "SKIPPED" or g.commit or g.branch or not g.files or not g.verification:
             raise ValueError("Only a deferred, unclaimed order with files and checks can reopen")
+        if task.window:
+            overnight.validate(g)
         g.status = "PENDING"
     elif op == "cleanup":
         if args.squash or args.handoff or args.apply:
@@ -332,6 +360,8 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
         if op in ("integrate", "record-commit"):
             review.ready(g)
         if op in ("verdict", "approve"):
+            if op == "verdict" and args.result == "repair":
+                overnight.require(task, g, claim=True)
             review.decide(args.repo, g, args)
         elif op == "integrate":
             wt.integrate(args.repo, g, task.base_branch)
@@ -355,6 +385,8 @@ def parser() -> argparse.ArgumentParser:
         "Also available: bin/agent run --help, bin/agent eval --help and bin/agent history --help"
     )
     commands.add_parser("session")
+    overnight.options(commands.add_parser("overnight", help="Bound an existing work plan"))
+    commands.add_parser("digest", help="Private overnight summary").add_argument("task")
     dashboard = commands.add_parser("dashboard")
     dashboard.add_argument(
         "--watch", action="store_true", help="Refresh live progress and emit JSON route changes"
@@ -479,6 +511,8 @@ def parser() -> argparse.ArgumentParser:
             )
         if name == "record-commit":
             cmd.add_argument("commit")
+        if name == "recover":
+            cmd.add_argument("--checkpoint", help="Resume this inspected overnight patch digest")
     return cli
 
 
@@ -504,6 +538,11 @@ def dispatch(args: argparse.Namespace) -> None:
             g = task.gate(gate.number)
             if g.status != "PENDING" or blocker(states, g, completed(args.repo, task, g.depends)):
                 continue
+            if message := overnight.reason(task, g, claim=True):
+                if message == overnight.FULL:
+                    print(message, file=sys.stderr)
+                    break
+                raise wt.Paused(message)
             if args.adaptive:
                 if choice is None:
                     choice = policy.route(
@@ -520,7 +559,7 @@ def dispatch(args: argparse.Namespace) -> None:
             worker = argparse.Namespace(**vars(args), gate=g.number)
             worker.owner = f"{args.owner}-{g.number}"
             g = claim(states, task, worker)
-        setup(worker, g)
+        setup(worker, g, task)
         launched += 1
         if launched >= args.limit:
             break
@@ -533,7 +572,7 @@ def session(repo: Path, states: dict[str, TaskState]) -> None:
             t.task_id,
             g.number,
             g.status,
-            lifecycle.route(g, pause=paused.get(g.branch))[0],
+            overnight.route(t, g, "", paused.get(g.branch))[0],
             Path(g.worktree) == repo,
         )
         for t in states.values()
@@ -588,6 +627,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "context":
                 routing["dependencies"] = financial_graph.report(args.repo, paths)
             print(json.dumps(routing))
+        elif args.command == "overnight":
+            with registry(args.repo, task=args.task) as states:
+                overnight.configure(states[args.task], args)
+        elif args.command == "digest":
+            print(json.dumps(overnight.digest(args.repo, args.task), indent=2))
         elif args.command == "dispatch":
             dispatch(args)
         elif args.command == "start":

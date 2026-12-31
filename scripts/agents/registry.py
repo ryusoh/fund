@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from scripts.agents import worktrees as wt
-from scripts.agents.work_orders import GateItem, TaskState
+from scripts.agents.work_orders import GateItem, TaskState, Window
 
 ACTIVE = {"IN_PROGRESS", "REVIEW", "ESCALATED"}
 States = dict[str, TaskState]
@@ -24,7 +24,7 @@ def initialize(db: sqlite3.Connection) -> None:
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version not in (0, 1):
         raise ValueError("Unsupported task database version")
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='observations'").fetchone():
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='overnight_windows'").fetchone():
         return
     db.execute("BEGIN IMMEDIATE")
     db.execute("CREATE TABLE IF NOT EXISTS tasks(name TEXT PRIMARY KEY, payload TEXT NOT NULL)")
@@ -48,6 +48,14 @@ def initialize(db: sqlite3.Connection) -> None:
         sequence INTEGER PRIMARY KEY, observed REAL NOT NULL,
         kind TEXT NOT NULL, identity TEXT UNIQUE, payload TEXT NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS by_kind ON observations(kind,sequence)")
+    # Old checkouts can read every plan and update ordinary tasks. Their
+    # INSERT OR REPLACE must never replace an assignment with an active window.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS overnight_windows(name TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+    )
+    db.execute("""CREATE TRIGGER IF NOT EXISTS enrolled_plan BEFORE INSERT ON tasks
+        WHEN EXISTS (SELECT 1 FROM overnight_windows WHERE name=new.name)
+        BEGIN SELECT RAISE(ABORT, 'Use a current harness for overnight work'); END""")
     db.commit()
 
 
@@ -175,11 +183,13 @@ def _read(db: sqlite3.Connection, active: bool, task: str | None) -> dict[str, s
     )
 
 
-def _decode(rows: dict[str, str]) -> States:
+def _decode(rows: dict[str, str], windows: dict[str, str]) -> States:
     states = {}
     for name, raw in rows.items():
         record = json.loads(raw)
         record["gates"] = [GateItem(**g) for g in record["gates"]]
+        if name in windows:
+            record["window"] = Window(**json.loads(windows[name]))
         state = TaskState(**record)
         if state.task_id != name or not state.gates:
             raise ValueError("Invalid task record")
@@ -189,8 +199,10 @@ def _decode(rows: dict[str, str]) -> States:
 
 def snapshot(repo: Path, *, active: bool = False, task: str | None = None) -> States:
     with database(repo) as db:
+        db.execute("BEGIN")
         rows = _read(db, active, task)
-    return _decode(rows)
+        windows = dict(db.execute("SELECT name,payload FROM overnight_windows"))
+    return _decode(rows, windows)
 
 
 @contextmanager
@@ -201,15 +213,24 @@ def registry(
     with database(repo) as db:
         db.execute("BEGIN IMMEDIATE")
         original = _read(db, task is not None, task)
-        states = _decode(original)
+        windows = dict(db.execute("SELECT name,payload FROM overnight_windows"))
+        states = _decode(original, windows)
         yield states
         for name, state in states.items():
             record = asdict(state)
+            window = record.pop("window")
             # Do not migrate unmodified legacy orders when another task changes.
             for gate in record["gates"]:
                 if not gate["findings"]:
                     del gate["findings"]
             payload = json.dumps(record)
             if payload != original.get(name):
-                db.execute("INSERT OR REPLACE INTO tasks VALUES (?,?)", (name, payload))
+                if name in windows:
+                    db.execute("UPDATE tasks SET payload=? WHERE name=?", (payload, name))
+                else:
+                    db.execute("INSERT OR REPLACE INTO tasks VALUES (?,?)", (name, payload))
                 _record(db, state, original.get(name, ""), meta or {})
+            if window and (encoded := json.dumps(window)) != windows.get(name):
+                db.execute("INSERT OR REPLACE INTO overnight_windows VALUES (?,?)", (name, encoded))
+                if window["revision"] != json.loads(windows.get(name, "{}")).get("revision"):
+                    append(db, "window", dict(task=name, **window))

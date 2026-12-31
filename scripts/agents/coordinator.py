@@ -16,7 +16,16 @@ from contextvars import copy_context
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from scripts.agents import findings, isolated, lifecycle, registry, repair, review, review_report
+from scripts.agents import (
+    findings,
+    isolated,
+    lifecycle,
+    overnight,
+    registry,
+    repair,
+    review,
+    review_report,
+)
 from scripts.agents import task_harness as h
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem, render_worker_prompt
@@ -53,14 +62,22 @@ def provision_claim(repo: Path, task: str, g: GateItem) -> list[str]:
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        overnight.require(states[task], current)
         if current != g:
             raise lifecycle.Stale("Assignment changed before provisioning")
+        plan = states[task]
+        if not plan.window:
+            return wt.provision(repo, g, node=False)
+    # The stop command needs the write lock even while checkout hooks are running.
+    with overnight.watch(repo, plan, g):
         return wt.provision(repo, g, node=False)
 
 
 def setup(worker: argparse.Namespace, g: GateItem) -> None:
     try:
         missing = provision_claim(worker.repo, worker.task, g)
+    except wt.Paused:
+        raise
     except ERRORS as exc:
         with h.registry(worker.repo, task=worker.task) as states:
             current = states[worker.task].gate(g.number)
@@ -89,6 +106,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        overnight.require(states[task], current)
         if current != g:
             raise lifecycle.Stale("Assignment changed during builder preparation")
         current.attempts += 1
@@ -120,6 +138,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        overnight.require(states[task], current)
         if current != replace(g, attempts=g.attempts + 1):
             raise lifecycle.Stale("Assignment changed during build")
         if isolated.files(tree, g.files) != source:
@@ -152,6 +171,7 @@ def check_patch(repo: Path, task: str, g: GateItem) -> None:
         with h.registry(repo, task=task) as states:
             current = states[task].gate(g.number)
             h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+            overnight.require(states[task], current)
             if current.pending_check != g.pending_check:
                 raise lifecycle.Stale("Stale check result") from exc
             detail = (
@@ -197,6 +217,7 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
     )
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
+        overnight.require(states[task], current)
         if current.status != "REVIEW" or current.token != g.token:
             raise lifecycle.Stale("Stale review")
         review.decide(repo, current, args)
@@ -246,6 +267,7 @@ def drive(args: argparse.Namespace, number: int) -> bool:
                 ):
                     raise lifecycle.Stale("Assignment changed")
                 assigned = g
+                overnight.require(task, g)
                 if repeated_repair(repo, g):
                     print(g.notes, file=sys.stderr)
                     return False
@@ -256,12 +278,16 @@ def drive(args: argparse.Namespace, number: int) -> bool:
                         raise ValueError("Expired assignment requires inspection")
                     prompt = render_worker_prompt(task, str(number))
             phase = lifecycle.phase_of(g)
-            if phase == "review":
-                evaluate(repo, args.task, g)
-            elif phase == "check":
-                check_patch(repo, args.task, g)
-            else:
-                build(repo, args.task, g, prompt)
+            with overnight.watch(repo, task, g):
+                if phase == "review":
+                    evaluate(repo, args.task, g)
+                elif phase == "check":
+                    check_patch(repo, args.task, g)
+                else:
+                    build(repo, args.task, g, prompt)
+    except wt.Paused as exc:
+        print(f"Paused {args.task}/{number} during {phase}: {exc}", file=sys.stderr)
+        return False
     except ERRORS as exc:
         pause = lifecycle.recovery(phase, exc)
         if assigned:
@@ -277,6 +303,7 @@ def batch(args: argparse.Namespace) -> int:
     with h.registry(repo, task=args.task) as states:
         task = states[args.task]
     selected: list[int] = []
+    blocked = ""
     for order in task.gates:
         if len(selected) >= args.limit:
             break
@@ -292,6 +319,9 @@ def batch(args: argparse.Namespace) -> int:
                 continue
             if g.status != "PENDING" or h.blocker(states, g, h.completed(repo, task, g.depends)):
                 continue
+            if message := overnight.reason(task, g, claim=True):
+                blocked = message
+                continue
             if review.pages(g.files) or g.tag == "visual":
                 raise ValueError("Use supervised visual handoff")
             isolated.files(repo, g.files)
@@ -303,6 +333,8 @@ def batch(args: argparse.Namespace) -> int:
         setup(worker, g)
         selected.append(g.number)
     if not selected:
+        if blocked:
+            raise wt.Paused(blocked)
         print("No ready assignments. Check status for pending reviews or dependencies.")
         return 0
     with ThreadPoolExecutor(max_workers=args.limit) as pool:
@@ -337,7 +369,12 @@ def execute(argv: list[str]) -> int:
             return suite(args.repo, args.builder, args.checker, args.trials)
         args.reviewer = isolated.identity(args.reviewer)
         with wt.bind_common(args.repo):
-            return run_task(args)
+            try:
+                return run_task(args)
+            finally:
+                task = registry.snapshot(args.repo, active=True, task=args.task).get(args.task)
+                if task and task.window:
+                    overnight.digest(args.repo, task.task_id)
     except ERRORS as exc:
         print(f"Agent operation failed: {exc}", file=sys.stderr)
         return 1

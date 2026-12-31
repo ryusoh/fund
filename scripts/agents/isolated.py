@@ -154,13 +154,12 @@ def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
             if check and _RETRIES.get() >= 0:
                 _wait(command, data, out)
             else:
-                subprocess.run(
+                wt.run_checked(
                     command,
                     input=data,
                     stdout=out,
                     stderr=out if check else subprocess.DEVNULL,
                     timeout=120,
-                    check=True,
                 )
         except subprocess.CalledProcessError as exc:
             if check and 0 < exc.returncode < 125:
@@ -173,7 +172,7 @@ def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
                     ["docker", "rm", "-f", name], capture_output=True, check=False, timeout=15
                 )
             raise
-        except subprocess.TimeoutExpired:
+        except (subprocess.TimeoutExpired, wt.Paused):
             subprocess.run(
                 ["docker", "rm", "-f", name], capture_output=True, check=False, timeout=15
             )
@@ -222,7 +221,7 @@ def verify(tree: Path, paths: list[str], image: str, command: list[str]) -> None
             error.diagnostic = repair.diagnostic(exc)
             raise error from exc
     else:
-        subprocess.run(command, cwd=tree, stdout=2, check=True)
+        wt.run_checked(command, cwd=tree, stdout=2)
 
 
 def event(repo: Path, kind: str, **values: Any) -> None:

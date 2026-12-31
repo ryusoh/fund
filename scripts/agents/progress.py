@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from scripts.agents import findings, lifecycle, registry, review_report
+from scripts.agents import findings, overnight, registry, review_report
 from scripts.agents import worktrees as wt
 
 Row = dict[str, Any]
@@ -23,7 +23,7 @@ def routes(states: registry.States, pauses: dict[str, dict[str, str]]) -> list[R
     for task in states.values():
         done = {g.number for g in task.gates if g.status == "DONE"}
         for g in task.gates:
-            mode, action = lifecycle.route(g, blocker(states, g, done), pauses.get(g.branch))
+            mode, action = overnight.route(task, g, blocker(states, g, done), pauses.get(g.branch))
             count = len(findings.pending(g))
             rows.append(
                 dict(
