@@ -129,6 +129,32 @@ def test_drivers(formula: str, inputs: Row, value: float) -> None:
         refresh.revenue(dict(leg, inputs={"x": float("inf")}))
 
 
+@pytest.mark.parametrize(
+    ("basis", "cash", "flagged"),
+    [
+        ("operatingExInterest", 7.95, False),
+        ("taxedOperating", 0, False),
+        ("reported", 7.95, True),
+        ("operatingExInterest", True, True),
+        ("operatingExInterest", float("nan"), True),
+    ],
+)
+def test_scenario_cash_needs_operating_basis(basis: str, cash: float, flagged: bool) -> None:
+    cfg = sample()
+    cfg["model"]["preferences"]["overrides"]["epsBasis"] = basis
+    valuation = cfg["scenarios"][0]["valuation"]
+    valuation["exitCashPerShare"] = cash
+    cfg["refresh"] = {"issues": []}
+    refresh._review_drivers(cfg, DAY)
+    assert ("unclassified scenario fields" in cfg["refresh"]["issues"]) is flagged
+    assert valuation["exitCashPerShare"] is cash
+
+    valuation["otherCash"] = 1
+    cfg["refresh"] = {"issues": []}
+    refresh._review_drivers(cfg, DAY)
+    assert "unclassified scenario fields" in cfg["refresh"]["issues"]
+
+
 def test_register_filing_and_forecast_hold(tmp_path: Path) -> None:
     cfg = sample()
     cfg["predictions"] = [
