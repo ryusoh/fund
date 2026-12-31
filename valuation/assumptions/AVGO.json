@@ -21,7 +21,33 @@
             "targetCagr": 0.12,
             "overrides": {
                 "eps": 10.33,
-                "epsAsOf": "2026-12-25"
+                "epsAsOf": "2026-12-25",
+                "epsBridge": [
+                    {
+                        "delta": 0.00107925,
+                        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+                        "basis": "FY2026 ended November 1. Undo rounding of diluted GAAP EPS using $45.466B of income and 4.883B diluted shares.",
+                        "available": "2026-12-16"
+                    },
+                    {
+                        "delta": 1.89965185,
+                        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+                        "basis": "Return to $54.742B operating income before interest, other income and income tax. Keep stock compensation and restructuring costs.",
+                        "available": "2026-12-16"
+                    },
+                    {
+                        "delta": 1.08375998,
+                        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+                        "basis": "Add $7.948B acquisition amortization and deduct $2.656B cash interest on the same share count.",
+                        "available": "2026-12-16"
+                    },
+                    {
+                        "delta": -1.96711857,
+                        "source": "https://github.com/ryusoh/fund/blob/dbe73c92847a4c4a385d28283de290b0866c369f/docs/thesis/AVGO.md",
+                        "basis": "Apply the existing 16% model tax to $60.034B. This differs from Broadcom adjusted EPS and uses GAAP dilution.",
+                        "available": "2026-12-25"
+                    }
+                ]
             }
         }
     },

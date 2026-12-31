@@ -28,7 +28,21 @@
             "targetCagr": 0.12,
             "overrides": {
                 "eps": 3.65,
-                "epsAsOf": "2026-12-22"
+                "epsAsOf": "2026-12-22",
+                "epsBridge": [
+                    {
+                        "delta": -1.6,
+                        "source": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000006/q426_8kx1312026ex-991.htm",
+                        "basis": "Remove trailing GAAP diluted EPS through October 31, 2026. Combine FY2026 $3.07 with the December 1 release by subtracting prior nine months $2.61 and adding current nine months $1.14. The sale gain cancels.",
+                        "available": "2026-12-01"
+                    },
+                    {
+                        "delta": 3.65,
+                        "source": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm",
+                        "basis": "Replace with trailing non-GAAP diluted EPS on the same periods. FY2026 $2.84 less $2.05 plus $2.86 uses rounded EPS on 869.7M, 869.9M and 912.2M shares respectively. Excludes stock compensation and acquired amortization.",
+                        "available": "2026-12-01"
+                    }
+                ]
             }
         }
     },
