@@ -202,7 +202,7 @@ head and request ID. Resume the
 [private research run](../operations/valuation-research.md#resume-a-private-research-run)
 with the actual pre-edit baseline. Keep blind workers separate from these
 diagnostics. Reconcile every request with the targeted underwriting verifier.
-Record the remaining evidence and next check in the private handoff. The
+Record the remaining evidence and next check in the private handoff. Except for the narrow delegation below, the
 originating coordinator retains the decision on any explicit draft hold.
 The inventory and diagnostics cannot release research or sizing holds,
 approve, enroll or merge a PR.
@@ -535,6 +535,65 @@ must still check behavior and proposed tests independently. The harness
 never executes a proposed test from a finding. Keep the report private.
 Use the updated harness in linked worktrees before recording structured
 findings so all readers understand the additional registry field.
+
+### Independent financial evidence review
+
+The owner delegates the originating agent's **economic review only** hold
+to the maintenance coordinator for this narrow workflow. Check open drafts
+and ready PRs every pass. Require one attributed owner commit and a verified
+agent handoff or original agent record identifying that specific hold.
+A PR body alone cannot grant authority. Respect any other hold, withdrawal,
+objection or uncertainty. Preserve issuer restrictions and open research.
+Never change forecasts, valuation assumptions, probabilities, policy,
+positions, sizing, permissions or public UI through this route.
+
+1. Reproduce the full diff and integration on clean trusted main. Scope is
+   one kind of evidence plus its Python regression. Allow one filing receipt
+   per issuer with mirrored data and related thesis facts, a first mirrored
+   EPS reconciliation, one neutral ownership observation expiring within
+   30 days or a new annual P/E archive. The
+   [tree validator](../../scripts/agents/financial_review.py) checks the
+   original and integrated deltas. Read the entire test and prose for scope.
+   Repair missing tests under the usual ownership and lease rules.
+2. Assign an independent read-only economic reviewer. Verify each added
+   source directly against the dated filing or market record and challenge
+   contrary evidence. Rebuild share, tax and currency bases, normalized
+   earnings and implied multiples as applicable. Check every annual period,
+   restatement, split and loss. Compare the actual evidence with current
+   decisions and holds. Reject ambiguity or stale evidence. Record what
+   remains unresolved and what would reopen the conclusion. Never infer
+   a decision or release a research hold from a diagnostic.
+3. Use the private handoff above. Save an untracked JSON receipt with
+   `base`, `head`, distinct `author` and `reviewer` identities,
+   `decision` equal to `evidence-only`, `frozenInputs` from
+   `scripts.diagnostics.model_report.capture(Path.cwd(), None)` metadata
+   and `reviews` keyed by ticker. Each review includes the exact sorted
+   `requests`, all newly cited `sources` URLs and the reviewer's `finding`, `contrary`
+   evidence and `reopen` conditions. Retain the complete primary evidence
+   privately. Run the following from clean main with full IDs.
+
+    ```bash
+    python3 -m scripts.agents.financial_clearance BASE HEAD PRIVATE_RECEIPT
+    ```
+
+4. Require passing local checks and unchanged Python and browser decisions
+   at a verified publication. The coordinator may request code review by
+   marking the agent draft ready while retaining an explicit economic
+   merge hold. For new drafts record the originating agent's handoff in
+   the private maintenance record. Require all ordinary merge gates including
+   current clean Codex review, green CI, resolved threads and live authority.
+   Only then release the agent's economic hold, append the exact output line
+   and the standard enrollment line together as owner. Never publish the
+   receipt. The digest identifies private evidence for audit. The trusted
+   sweep checks owner editorship, base, head, integrated tree, scope and
+   reviews at selection and before squash.
+5. Serialize delivery. Any new base, head, source or failed gate requires
+   rechecking the evidence and repeating clearance. Replace stale markers
+   only after revalidation. Never restore a withdrawn marker. Wait for
+   a verified monitor publication before relying on changed inputs.
+   Compare the issue, checks, remaining requests and decision outputs.
+   Keep partial findings separate from full underwriting or resolution.
+   Never merge directly or dispatch workflows from maintenance.
 
 ### Automatic merge for nonvisual agent PRs
 

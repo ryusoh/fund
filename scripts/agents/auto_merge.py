@@ -4,6 +4,7 @@ import json
 import subprocess
 from typing import Any
 
+from scripts.agents import financial_review
 from scripts.agents.merge_evidence import MONITOR, progress_only, regression_hold
 from scripts.agents.outcome_review import eligible as outcome_eligible
 from scripts.agents.release import attributed_body
@@ -311,7 +312,16 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
         in pr["body"].splitlines()
     )
     progress = paths == {MONITOR}
-    if settlement:
+    evidence = financial_review.PREFIX in pr["body"]
+    if evidence:
+        if (
+            settlement
+            or repo != "ryusoh/fund"
+            or not attributed_body(pr)
+            or not financial_review.eligible(pr["body"], paths, base, head)
+        ):
+            return "unverified financial evidence"
+    elif settlement:
         if not outcome_eligible(paths, base, head):
             return "unverified prediction change"
     elif progress:
@@ -322,6 +332,8 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     elif reason := enrollment_blocker(list(paths)):
         return reason
     reviews, comments = review_data(repo, number)
+    if evidence and codex_review(comments, head) is not True:
+        return "financial evidence requires independent Codex review"
     if settlement and codex_review(comments, head) is not True:
         return "prediction outcomes require independent Codex review"
     if progress and codex_review(comments, head) is not True:
@@ -335,7 +347,7 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
         return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
-    require_editor = settlement or progress or bool(paths & DATA_LOGIC)
+    require_editor = evidence or settlement or progress or bool(paths & DATA_LOGIC)
     if not resolved(repo, number, head, pr["body"] if require_editor else None):
         return "could not verify owner history, current commit, checks, review requests and resolved threads"
     # The PR's recorded base can lag the branch. Pin the live tip used by integration CI.

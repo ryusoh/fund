@@ -14,6 +14,7 @@ ANALYSIS_PATHS = (
     'valuation/assumptions/**',
     'valuation/evidence/**',
     'valuation/exit-pe/**',
+    'valuation/pe-history/**',
     'valuation/events/**',
     'valuation/replay_policy.json',
     'valuation/lessons.jsonl',
