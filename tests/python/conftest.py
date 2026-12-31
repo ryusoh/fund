@@ -16,6 +16,14 @@ _LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", ""})
 
 def pytest_configure(config: pytest.Config) -> None:
     """Give each worker private filing caches before third-party imports at collection."""
+    # Workers inherit the controller environment before running this hook themselves.
+    if (
+        not hasattr(config, "workerinput")
+        and getattr(config.option, "dist", "no") != "no"
+        and getattr(config.option, "tx", None)
+        and not getattr(config.option, "collectonly", False)
+    ):
+        return
     root = tempfile.TemporaryDirectory(prefix="fund-pytest-")
     config.add_cleanup(root.cleanup)
     env = pytest.MonkeyPatch()
