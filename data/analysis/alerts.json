@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T16:18:12.437390+00:00",
+  "generatedAt": "2026-12-31T16:40:21.761378+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "c8eaf2d8d31372b8d6a049cc8723b58a03e0b4bff8b8ef9bd7e9197c50f3df15",
-  "dependencyDigest": "fceba8ae39787884e04aa6cc368e6d6dc823b3fed3affb634d51cab8a92f4357",
+  "valuationDigest": "07ead40524ddba14c8021b366ccd11b13d57f88236d6110a073f35bbc23122ef",
+  "dependencyDigest": "c753b31125839fde2478cec10ebb53e4fd851206358e1415c1e423c21d05d804",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -11,8 +11,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 31.4% breaches cap (FAIR)",
-      "detail": "weight 31.4% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.3% breaches cap (FAIR)",
+      "detail": "weight 31.3% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.1693% (25.00% x -52.6771%) > 12.0000% by 116.93 bp; at current weight 17.8244%, bear NAV hit 9.3894%"
+      "detail": "bear NAV hit 13.1570% (25.00% x -52.6281%) > 12.0000% by 115.70 bp; at current weight 17.8328%, bear NAV hit 9.3850%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -52,7 +52,7 @@
       "category": "valuation",
       "ticker": "AVGO",
       "title": "AVGO valuation input review",
-      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:CBRS",
@@ -84,7 +84,7 @@
       "category": "valuation",
       "ticker": "MRVL",
       "title": "MRVL valuation input review",
-      "detail": "forecasts need review (0 unscorable, 7 unsigned) · review normalized EPS basis and adjustments · event hold: review branch odds, ownership, distributions and exits · confirm guidance outcomes at next release · confirm thematic cluster membership · sizing unavailable"
+      "detail": "forecasts need review (0 unscorable, 7 unsigned) · event hold: review branch odds, ownership, distributions and exits · confirm guidance outcomes at next release · confirm thematic cluster membership · sizing unavailable"
     },
     {
       "id": "INPUT_REVIEW:NVDA",
@@ -446,7 +446,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS entered DEEP_VALUE zone",
-      "detail": "weight 0.0%, E[CAGR] 17.4%, Geo 13.2%"
+      "detail": "weight 0.0%, E[CAGR] 17.6%, Geo 13.4%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -462,7 +462,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 17.8%, E[CAGR] 21.6%, Geo 18.7%"
+      "detail": "weight 17.8%, E[CAGR] 21.7%, Geo 18.8%"
     }
   ]
 }

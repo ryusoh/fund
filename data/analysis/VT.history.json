@@ -1,6 +1,6 @@
 {
     "symbol": "VT",
-    "asOf": "2026-12-31T16:18:10.713194+00:00",
+    "asOf": "2026-12-31T16:40:19.163071+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 147.75
+            "c": 147.665
         }
     ],
     "eps": [],

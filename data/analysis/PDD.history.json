@@ -1,6 +1,6 @@
 {
     "symbol": "PDD",
-    "asOf": "2026-12-31T16:16:37.987004+00:00",
+    "asOf": "2026-12-31T16:38:46.032309+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -424,7 +424,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 86.36
+            "c": 86.26
         }
     ],
     "eps": [
