@@ -1334,6 +1334,7 @@ The tests leave Bear unchanged. Treating $15.47 as today's earnings and applying
 ## 9. Open Questions / Research To-Do
 
 - Unresolved uncertainties:
+    - Alphabet’s [December 29 Form 8-K, Item 1.05](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm) reports that an intruder copied code from two widely available Gemini models in a standalone test environment. Alphabet reported normal operations and no signs of access to customer, user or training data. The investigation remains open. Revisit Cloud renewals, competitive effects and remediation costs if later disclosures establish a wider impact.
     - Long-run impact of generative AI and agents on search behavior, ad formats, and contribution profit per query.
     - Ex-TPU Cloud growth, TPU-system margins, inventory conversion, and fully loaded returns on shared AI infrastructure.
     - Whether TTM FCF can recover during the buildout and whether fully diluted shares resume declining.

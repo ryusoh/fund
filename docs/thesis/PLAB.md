@@ -86,7 +86,7 @@ Valuation-relevant accounting basis:
     - **Profitability & cash conversion:** FY2026 operating margin was 21.6%, but FCF conversion deteriorated sharply as capex rose; SBC is not added back in the company’s non-GAAP bridge.
     - **Profitability growth:** high-end IC grew 12.4%, but total operating income and margins declined; mix growth has not yet produced economic leverage.
     - **Safety:** substantial cash/investments, low lease debt, and undrawn facilities reduce forced-financing risk; JV/NCI attribution and Taiwan/China concentration limit the apparent cushion.
-    - **Payout & dilution discipline:** FY2025 repurchases were USD 97.4M, but FY2026 had none and shares outstanding rose. The remaining USD 27.6M authorization is not a near-term catalyst by itself.
+    - **Payout & dilution discipline:** FY2025 repurchases were USD 97.4M, but FY2026 had none and shares outstanding rose. The [December 28 release](https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plabpr_dec2026repurchincr.htm) reports that Photronics spent the final USD 28M under the prior program. The [new authorization](https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm) permits up to another USD 50M. Keep the additional amount out of projected repurchases and check cash outside the JVs and the diluted share count against Q1 FY2027 results.
 
 #### Peer comparison (3 direct competitors)
 
@@ -291,7 +291,7 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 - Revenue / volume: high-end growth is insufficient to offset mainstream weakness and customer timing; new projects reach inadequate utilization.
 - Margin structure: Q1-like economics persist longer, with no quick return to prior margins.
-- Capital allocation: capex and commitments absorb cash, buybacks remain paused, and NCI limits the benefit of consolidated liquidity.
+- Capital allocation: capex and commitments absorb cash, no further buybacks occur, and NCI limits the benefit of consolidated liquidity.
 
 #### 4.4.3 Why these numbers are reasonable
 
