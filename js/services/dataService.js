@@ -20,6 +20,8 @@ import { logger } from '@utils/logger.js';
 const FORWARD_PE_URL = '../data/output/figures/forward_pe.json';
 const ANALYSIS_INDEX_URL = '../data/analysis/index.json';
 const TICKER_METADATA_URL = '../data/ticker_metadata.json';
+const PUBLISHED_HOLDINGS_URL = '../data/output/holdings.json';
+const PERFORMANCE_SERIES_URL = '../data/output/performance_series.json';
 const DIVIDEND_CACHE_URL = '../data/checkpoints/dividend_cache.json';
 let analysisTickerPathCache = null;
 let tickerMetadataCache = null;
@@ -104,36 +106,40 @@ export function matchesLiveSession(quote, liveDate) {
     );
 }
 
+async function fetchLivePortfolio(holdingsDetails, liveDate) {
+    const held = Object.keys(holdingsDetails || {});
+    const quotes = await fetchBenchmarkQuotes(held);
+    if (
+        !held.length ||
+        !held.every((ticker) => {
+            const quote = quotes?.[ticker];
+            return (
+                matchesLiveSession(quote, liveDate) &&
+                Number.isFinite(quote.price) &&
+                quote.price > 0
+            );
+        })
+    ) {
+        return { holdingsDetails, prices: null, baselinePrices: null };
+    }
+    const prices = Object.fromEntries(held.map((ticker) => [ticker, quotes[ticker].price]));
+    return { holdingsDetails, prices, baselinePrices: null, quotes };
+}
+
 export async function fetchPortfolioData(liveDate = null) {
     /** @type {import('@js/types/data-contracts').HoldingsDetailsPayload} */
     const holdingsDetails = await fetchJSON(HOLDINGS_DETAILS_URL);
+    if (liveDate) {
+        return fetchLivePortfolio(holdingsDetails, liveDate);
+    }
     const symbols = holdingsDetails ? Object.keys(holdingsDetails).join(',') : '';
 
     // Static snapshot: latest official close per ticker, written nightly by the
     // pipeline. Doubles as the fallback price source and the intraday
     // day-change baseline for the positions table.
-    const baselinePrices = liveDate ? null : await fetchJSON(FUND_DATA_URL);
+    const baselinePrices = await fetchJSON(FUND_DATA_URL);
     const isLocal = typeof window === 'undefined' || isLocalhost(window.location.hostname);
     let prices;
-    if (liveDate) {
-        const held = Object.keys(holdingsDetails || {});
-        const quotes = await fetchBenchmarkQuotes(held);
-        if (
-            !held.length ||
-            !held.every((ticker) => {
-                const quote = quotes?.[ticker];
-                return (
-                    matchesLiveSession(quote, liveDate) &&
-                    Number.isFinite(quote.price) &&
-                    quote.price > 0
-                );
-            })
-        ) {
-            return { holdingsDetails, prices: null, baselinePrices };
-        }
-        prices = Object.fromEntries(held.map((ticker) => [ticker, quotes[ticker].price]));
-        return { holdingsDetails, prices, baselinePrices, quotes };
-    }
     if (!isLocal) {
         // Production: try Cloudflare Worker first, fall back to static file
         try {
@@ -772,19 +778,41 @@ function updateTableAndPrepareChartData(
     return chartData;
 }
 
-// A position change between publications must not look like a trading gain.
-// Allow the same fractional-share rounding as the terminal's live estimate.
-function matchesCalendarClose(holdings, closes, total) {
+// Use the same dated marks as the ledger. The positions table can already
+// include new trades, and its independent price feed can differ by cents.
+function calendarOpeningHoldings(rows, close, baseline) {
+    const total = baseline.total;
+    if (
+        !Array.isArray(rows) ||
+        !rows.length ||
+        close?.date !== baseline.date ||
+        !Number.isFinite(total) ||
+        total <= 0 ||
+        Object.keys(close.closingPrices || {}).length !== rows.length ||
+        Object.keys(close.closingWeights || {}).length !== rows.length
+    ) {
+        return null;
+    }
+    const holdings = Object.create(null);
     let opening = 0;
-    for (const [ticker, position] of Object.entries(holdings)) {
-        const shares = Number(position?.shares);
-        const price = closes?.[ticker];
-        if (![shares, price].every((n) => Number.isFinite(n) && n > 0)) {
-            return false;
+    for (const row of rows) {
+        const ticker = row?.security;
+        if (typeof ticker !== 'string' || !ticker || holdings[ticker]) {
+            return null;
         }
+        const shares = row.shares;
+        const price = close.closingPrices[ticker];
+        const weight = close.closingWeights[ticker];
+        if (
+            ![shares, price, weight].every((n) => Number.isFinite(n) && n > 0) ||
+            Math.abs((shares * price) / total - weight) > 1e-6
+        ) {
+            return null;
+        }
+        holdings[ticker] = { shares };
         opening += shares * price;
     }
-    return total > 0 && Math.abs(opening / total - 1) <= 1e-6;
+    return Math.abs(opening / total - 1) <= 1e-6 ? holdings : null;
 }
 
 // The ledger credits gross distributions to opening shares on the ex-date.
@@ -821,16 +849,20 @@ function calendarIncome(holdings, dividends, liveDate) {
 
 async function fetchProvisionalCell(paths, baseline, liveDate) {
     try {
-        const [fx, closes, dividends, { holdingsDetails, prices }] = await Promise.all([
+        const [fx, positions, series, dividends] = await Promise.all([
             d3.json(paths.fx, { cache: 'no-cache' }),
-            d3.json(paths.fund, { cache: 'no-cache' }),
+            d3.json(PUBLISHED_HOLDINGS_URL, { cache: 'no-cache' }),
+            d3.json(PERFORMANCE_SERIES_URL, { cache: 'no-cache' }),
             d3.json(DIVIDEND_CACHE_URL, { cache: 'no-cache' }),
-            fetchPortfolioData(liveDate),
         ]);
+        const holdingsDetails = calendarOpeningHoldings(
+            positions?.USD,
+            series?.['^LZ']?.at(-1),
+            baseline
+        );
         const rates = fx?.rates;
         if (
-            !prices ||
-            !matchesCalendarClose(holdingsDetails, closes, baseline.total) ||
+            !holdingsDetails ||
             !['CNY', 'JPY', 'KRW'].every(
                 (code) => Number.isFinite(rates?.[code]) && rates[code] > 0
             )
@@ -841,6 +873,7 @@ async function fetchProvisionalCell(paths, baseline, liveDate) {
         if (!Number.isFinite(income)) {
             return null;
         }
+        const { prices } = await fetchLivePortfolio(holdingsDetails, liveDate);
         const entry = calculateRealtimePnl(holdingsDetails, prices, baseline, rates, income);
         // Discard a request that crossed the 21:00 ET session boundary.
         return entry?.date === liveDate
