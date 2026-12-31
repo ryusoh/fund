@@ -440,6 +440,34 @@ At adoption, ANET, AVGO, CLS and NVDA exceeded their bull multiples.
 GOOG and PDD derive equity from separate cash-flow and asset components.
 All six retain sourced exceptions. Track raw and selected results separately.
 
+### Joint earnings and multiple expansion
+
+Inspect `jointExpansion` in `python -m scripts.analysis.exit_pe_policy`,
+the daily `estimates.baseExit` monitor and the private parameter review.
+An exit requires review when **both** conditions hold at the same horizon.
+
+- Base terminal EPS after dilution is at least twice the dated filing EPS.
+- Base equity P/E is at least 1.5 times spot P/E on that filing basis.
+
+Read `defaultFlag` and `selectedFlag` separately. The first highlights a
+mechanical proposal. The second tests the actual choice, including an
+override. Compare both terminal prices with `unchangedPePrice`. These
+exclude dividends. The live path starts from the authored EPS or the
+market EPS frozen at the decision, with filing EPS as the legacy fallback.
+Private operating reviews pair reported exit EPS with reported equity P/E.
+Reconcile any normalization, split or ADS difference before accepting.
+Missing inputs appear as gaps. Daily observations never reprice a decision.
+
+If `selectedFlag` is true, supply a `jointExpansion` evidence object in
+both the private review and the dated exit policy. Copy the corresponding
+result into `expansion` for each. Include `date`, `source`, `locator`,
+`reason` and `falsifier`. Quantify post-exit `sustainableGrowth`,
+`reinvestmentRate` and `cashConversion` as fractions. Explain how reinvestment
+funds growth and how cash left after investment supports the multiple.
+Review the economics manually. This is additional to the signed P/E bridge
+or range crossing review. An override clearing the flag needs only the
+ordinary evidence. Neither threshold caps a price or changes probabilities.
+
 ## Joint EPS and exit P/E shadow forecasts
 
 Run `venv/bin/python -m scripts.analysis.joint_shadow library.json signals.json`

@@ -163,6 +163,7 @@ def _exit(row: Row, case: Row, checkpoint: Row, history: Row, cash: str) -> Row:
         proposedEps=case["eps"],
         cashTreatment=cash,
         cashPerShare=case["cash"],
+        reportedExitEps=reported,
         reportedEquityPe=comparable,
         historicalMedian=median,
         premium=comparable / median - 1 if comparable and median else None,

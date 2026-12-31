@@ -7,6 +7,7 @@ import math
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from scripts.analysis import exit_expansion
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis.research_evidence import source_ok, text
 from scripts.analysis.scenario_math import is_retired_scenario
@@ -142,6 +143,7 @@ def reference(config: Row, history: Row, today: date, *, instant: datetime | Non
         price=m["price"],
         bandPrice=band["median"],
         unit=history.get("xbrlShareBasis", "USD/share"),
+        **({"marketEps": m["eps"]} if number(m.get("eps")) else {}),
         **estimate(spot, weekly, years, quote),
     )
 
@@ -256,6 +258,14 @@ def apply(config: Row, policy: Row, today: date) -> None:
     base = cases["base"]
     if not number(base.get("exitPe", chosen)) or base.get("exitPe", chosen) != chosen:
         raise ValueError("base exit differs from default or reviewed override")
+    if exit_expansion.multiple_expands(chosen, calc["spot"]):
+        expansion = exit_expansion.screen(config, ref, chosen)
+        if "gap" in expansion:
+            raise ValueError(expansion["gap"])
+        if expansion["selectedFlag"] and not exit_expansion.supported(
+            policy.get("jointExpansion", {}), expansion, observed
+        ):
+            raise ValueError("joint EPS and P/E expansion requires sourced operating evidence")
     base["exitPe"] = chosen
 
 
@@ -286,6 +296,7 @@ def project(config: Row, output: Path, today: date, prior: Row) -> None:
 def monitor(config: Row, history: Row, today: date, folder: Path) -> Row:
     fresh = reference(config, history, today)
     fresh["exitRange"] = range_review(config, fresh)
+    fresh["jointExpansion"] = exit_expansion.screen(config, fresh)
     path = folder / "exit-pe" / (config["symbol"] + ".json")
     if path.is_file():
         decision = strict_json.loads(path.read_text())
@@ -320,6 +331,7 @@ def universe(folder: Path, today: date) -> list[Row]:
                 scenarios=values,
                 reviewed=policy,
                 exitRange=range_review(cfg, ref),
+                jointExpansion=exit_expansion.screen(cfg, ref),
             )
         )
     return rows
