@@ -309,6 +309,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
             "reviewed_date": "2026-12-24",
             "note": "Rechecked nine-month cash flows, equity gains and Cloud segment results against the Q3 call. Added tests for annual capex and Q4 Cloud revenue. Reconciled inventory, commissioning, funding and cash conversion in §4."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm",
+            "reviewed_date": "2026-12-31",
+            "note": "Item 1.05 reports copies of two Gemini models’ code taken from a test environment. Alphabet reported normal operations and no signs of customer, user or training data access. Reassess Cloud retention, remediation costs and IP exposure on further disclosure."
         }
     ],
     "predictions": [

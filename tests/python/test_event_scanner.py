@@ -488,3 +488,31 @@ def test_current_report_amendments_are_separate_reviews(
     assert scan(urls[:1]) == [first, second]
     assert scan(urls[:2]) == [second]
     assert scan(urls) == []
+
+
+def test_two_reviewed_december_filings_leave_the_next_accession_open(
+    fake_downloader: type[_FakeDownloader], analysis_dir: Path, tmp_path: Path
+) -> None:
+
+    fake_downloader.payload = _submissions(
+        [
+            ("8-K", "2026-12-28", "0000320193-26-000001", "report.htm"),
+            ("8-K", "2026-12-29", "0000320193-26-000002", "report.htm"),
+            ("8-K/A", "2026-12-31", "0000320193-26-000003", "report.htm"),
+        ]
+    )
+    prefix = "https://www.sec.gov/Archives/edgar/data/320193/00003201932600000"
+    records = [
+        dict(url=f"{prefix}{i}/report.htm", reviewed_date="2026-12-31", note="Item reviewed")
+        for i in (1, 2)
+    ]
+    (analysis_dir / "AAPL.json").write_text(json.dumps(dict(reviewed_filings=records)))
+    output = tmp_path / "flags.json"
+    assert (
+        main(["--data-dir", str(analysis_dir), "--as-of", "2026-12-31", "--json-out", str(output)])
+        == 0
+    )
+    result = json.loads(output.read_text())
+    assert not result["errors"]
+    assert [f["form"] for f in result["flags"]] == ["8-K/A"]
+    assert prefix + "3/report.htm" in json.dumps(result["flags"])

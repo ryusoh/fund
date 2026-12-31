@@ -641,6 +641,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036119023041/form10k.htm",
             "reviewed_date": "2026-12-28",
             "note": "Checked FY2019 sales ($550.660M) and cash PP&E purchases ($178.375M) for the seven-year growth comparison (6.8% vs 5.4% CAGR)."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm",
+            "reviewed_date": "2026-12-31",
+            "note": "Item 8.01 and Exhibit 99.1 report the final $28M spent under the prior program. The additional $50M is optional. Check actual cash paid and shares retired in Q1 FY27 before updating parent liquidity or dilution."
         }
     ],
     "predictions": [
