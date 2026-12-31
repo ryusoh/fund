@@ -71,12 +71,25 @@ One probe per prediction, one variable at a time. Tag debug logs with a unique
 prefix (`[DEBUG-a4f2]`) so cleanup is one grep. For perf, measure first
 (`performance.now()`, profiler).
 
+For a speedup or regression claim, time the user-visible operation on the
+same inputs, device and cache conditions. Alternate baseline and candidate
+for at least five runs each. Check that each timed run did the intended
+work and produced correct output without errors or skips. For example,
+measure from a swipe until the requested data first appears. Report the run
+count, median and range for each version with units. If run-to-run variation
+could explain the difference, call the comparison inconclusive.
+
 ## Phase 5 — Fix with a regression test
 
 At a seam that exercises the real bug pattern: failing test → fix → passing
 test → re-run the Phase 1 loop. If the only seam is too shallow or the bug is
 visual, record that as a finding. Visual fixes end with a screenshot plus the
 user viewing the live page.
+
+When two fixes that share an assumption fail the same check, write down
+the assumption and try to disprove it before a third fix. If the evidence
+contradicts it, revisit Phase 3. For a blank mobile chart, check that the
+swipe loaded the series before changing the renderer again.
 
 ## Phase 6 — Clean up and close
 

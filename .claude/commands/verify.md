@@ -44,6 +44,14 @@ Use the scoped commands in `docs/agents/feedback.md` for each changed language
 and subsystem. Add the following checks for overlapping effects. A ticker
 argument adds scope and never narrows the set of affected symbols.
 
+- **Performance claims.** Check the comparison against Phase 4 of
+  `.agents/skills/diagnosing-bugs/SKILL.md`.
+- **Shared contracts.** When an unchanged consumer relies on changed code
+  or data, state the assumption that keeps it working. Exercise that
+  consumer with a case that would fail if the assumption were false.
+  For example, pass the Python export through the existing JS reader and
+  check that a missing value stays distinct from zero. Record the observed
+  result or identify the missing evidence.
 - **Model engines.** For a trusted base and checkout, the report helper runs
   `bin/fund impact --base <base_sha>` for the Python valuation and browser
   decision engines. Pass `price_blind=True` until registration to block replay.
