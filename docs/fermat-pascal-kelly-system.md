@@ -804,11 +804,12 @@ $$
       Without that forecast the calculation returns no valuation. Both
       paths withhold Kelly sizing until the event review clears.
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
-      (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`), journal `review_date`s, and
+      (`8-K`, `8-K/A`, `6-K`, `6-K/A`, `10-Q`, `10-K`, `20-F`, `40-F`, `S-1`, `424B4`),
+      journal `review_date`s and
       upcoming `market.nextEarningsDate` (`earnings_upcoming`) to emit
       `data/analysis/event_flags.json` (with structured `errors[]`,
       `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry). Filing
-      acknowledgments live in each `data/analysis/<TICKER>.json` `reviewed_filings[]`
+      acknowledgments live in each `valuation/assumptions/<TICKER>.json` `reviewed_filings[]`
       entry (`url`, `reviewed_date`, and `note`); matching requires the exact filing
       URL, so `/thesis-update` records each explicitly reviewed trigger and regenerates
       `event_flags.json`. `edgarSkippedReason` means EDGAR coverage was skipped (for

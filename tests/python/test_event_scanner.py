@@ -434,3 +434,57 @@ def test_scan_edgar_leg_flags_20f_and_6k(
         ("20-F", "2026-06-10"),
         ("6-K", "2026-06-12"),
     ]
+
+
+@pytest.mark.parametrize("original", ["8-K", "6-K"])
+def test_current_report_amendments_are_separate_reviews(
+    fake_downloader: type[_FakeDownloader], analysis_dir: Path, tmp_path: Path, original: str
+) -> None:
+    from datetime import date
+
+    from scripts.analysis import monitor_reviews, risk_alerts
+
+    amendment = original + "/A"
+    fake_downloader.payload = _submissions(
+        [
+            (original, "2026-06-01", "0000320193-26-000001", "a.htm"),
+            (amendment, "2026-06-15", "0000320193-26-000002", "b.htm"),
+            (amendment, "2026-06-15", "0000320193-26-000003", "c.htm"),
+            (amendment, "2026-05-31", "0000320193-26-000004", "old.htm"),
+            (amendment, "2026-06-16", "0000320193-26-000005", "future.htm"),
+            ("4/A", "2026-06-15", "0000320193-26-000006", "other.htm"),
+        ]
+    )
+    output = tmp_path / "flags.json"
+    today = date(2026, 6, 15)
+
+    def scan(reviewed: list[str]) -> list[dict[str, Any]]:
+        config = {
+            "reviewed_filings": [{"url": url, "reviewed_date": str(today)} for url in reviewed]
+        }
+        (analysis_dir / "AAPL.json").write_text(json.dumps(config), encoding="utf-8")
+        assert (
+            main(
+                ["--data-dir", str(analysis_dir), "--as-of", str(today), "--json-out", str(output)]
+            )
+            == 0
+        )
+        report = json.loads(output.read_text(encoding="utf-8"))
+        assert report["errors"] == []
+        alerts, _ = risk_alerts.evaluate_event_and_edgar_alerts(report, {}, {}, today)
+        return alerts
+
+    alerts = scan([])
+    assert len(alerts) == 3
+    assert alerts[0]["id"] == f"FILING:AAPL:2026-06-01:{original}"
+    first, second = alerts[1:]
+    assert first["id"] != second["id"]
+    assert amendment in first["title"] and first["detail"].endswith("/b.htm")
+    assert second["detail"].endswith("/c.htm")
+    receipt = {"status": "VERIFIED_FIXED", "checked": str(today), "pr": 1}
+    assert monitor_reviews.valid(first["id"], receipt, today)
+
+    urls = [a["detail"].split()[-1] for a in alerts]
+    assert scan(urls[:1]) == [first, second]
+    assert scan(urls[:2]) == [second]
+    assert scan(urls) == []
