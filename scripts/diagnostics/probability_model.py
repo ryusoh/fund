@@ -27,6 +27,14 @@ PRIOR = 4
 VERSION = "paired-quarters-v1"
 PRICE_VERSION = "fixed-price-v1"
 PRICE_RATES = {"price065": 0.065, "price12": 0.12}
+TAIL_VERSION = "volatility-tail-v1"
+TAIL_AS_OF = date(2026, 11, 30)
+# Frozen positive-outcome fits by horizon and ascending quarterly volatility third.
+TAIL_SCALES = {
+    60: (2.948137342886811, 1.7629998419613808, 1.0850681835885745),
+    72: (2.9068174227601133, 1.5831027695056823, 1.0),
+    84: (2.848694317979538, 1.5401842329953415, 1.0),
+}
 
 
 def dates(day: date) -> list[date]:
@@ -239,10 +247,65 @@ def forecast(symbol: str, panel: Row, *, proxy: bool = False) -> Row:
     )
 
 
-def price_forecast(symbol: str, panel: Row) -> Row:
-    """Hold the price shocks fixed and change only annualized expected terminal wealth."""
+def _stretch(gross: np.ndarray, years: float, scale: float) -> np.ndarray:
+    """Widen the lower quartile and restore its terminal wealth above Q75."""
+    n = gross.size
+    q10, q25 = gross[n // 10], gross[n // 4]
+    result = gross.copy()
+    low = gross[: n // 4]
+    result[: n // 4] = low * (np.maximum(low, q10) / q25) ** (scale - 1)
+    removed = (low**years - result[: n // 4] ** years).sum()
+    if removed > 0:
+        high = gross[3 * n // 4 :] ** years
+        excess = high - high[0]
+        if excess.sum() <= 0:
+            raise ValueError("No upside dispersion for tail adjustment")
+        result[3 * n // 4 :] = (high + excess * (removed / excess.sum())) ** (1 / years)
+    return result
+
+
+def _price_case(gross: np.ndarray, rate: float, months: int) -> Row:
+    n = gross.size
+    return dict(
+        annualRate=rate,
+        expectedWealth=(1 + rate) ** (months / 12),
+        q10=float(gross[n // 10] - 1),
+        median=float(gross[n // 2] - 1),
+        q90=float(gross[9 * n // 10] - 1),
+        pLoss=float(np.mean(gross < 1)),
+    )
+
+
+def _add_tail(result: Row, symbol: str, panel: Row, unit: np.ndarray) -> None:
+    months = result["months"]
+    # Average rank for ties. Every eligible name participates before any outcomes arrive.
+    risks = {s: float(np.std(row["moves"])) for s, row in panel.items()}
+    sd = risks[symbol]
+    rank = sum(v < sd for v in risks.values()) + (1 + sum(v == sd for v in risks.values())) / 2
+    group = math.ceil(3 * rank / len(risks))
+    scale = TAIL_SCALES[months][group - 1]
+    rate = result["benchmarks"]["price12"]["annualRate"]
+    gross = _stretch(unit * (1 + rate), months / 12, scale)
+    result["benchmarks"]["volTail"] = _price_case(gross, rate, months)
+    result["tailGross"] = gross.tolist()
+    result["calibration"] = dict(
+        asOf=str(TAIL_AS_OF),
+        quarterlyVolatility=sd,
+        rank=rank,
+        population=len(risks),
+        tercile=group,
+        scale=scale,
+        configuredMonths=panel[symbol]["months"],
+    )
+    for key, case in result["benchmarks"].items():
+        draws = gross if key == "volTail" else unit * (1 + case["annualRate"])
+        case["pSevere"] = float(np.mean(draws <= 0.2 ** (12 / months)))
+
+
+def price_forecast(symbol: str, panel: Row, *, tail_months: int | None = None) -> Row:
+    """Use the same sampled price shocks for all arms at the requested horizon."""
     row = panel[symbol]
-    months = row["months"]
+    months = row["months"] if tail_months is None else tail_months
     peers = sorted(k for k in panel if k not in (symbol, "VT")) if symbol != "VT" else []
     names = [symbol, *peers]
     prices = {}
@@ -252,7 +315,7 @@ def price_forecast(symbol: str, panel: Row) -> Row:
     quarters = np.random.default_rng(SEED).integers(QUARTERS, size=(months // 3, PATHS)).T
     factors, own = _shocks(prices, names, quarters)
     unit = np.sort(factors ** (12 / months))
-    return dict(
+    result = dict(
         months=months,
         configDigest=row["configDigest"],
         quoteAt=row["quoteAt"],
@@ -261,17 +324,12 @@ def price_forecast(symbol: str, panel: Row) -> Row:
         priceFactors=unit.tolist(),
         meanWealthRatio=float(factors.mean()),
         benchmarks={
-            key: dict(
-                annualRate=rate,
-                expectedWealth=(1 + rate) ** (months / 12),
-                q10=float(unit[PATHS // 10] * (1 + rate) - 1),
-                median=float(unit[PATHS // 2] * (1 + rate) - 1),
-                q90=float(unit[9 * PATHS // 10] * (1 + rate) - 1),
-                pLoss=float(np.mean(unit * (1 + rate) < 1)),
-            )
-            for key, rate in PRICE_RATES.items()
+            key: _price_case(unit * (1 + rate), rate, months) for key, rate in PRICE_RATES.items()
         },
     )
+    if tail_months is not None:
+        _add_tail(result, symbol, panel, unit)
+    return result
 
 
 def _continuous(xs: np.ndarray, p_loss: float, realized: float) -> Row:
@@ -288,7 +346,9 @@ def price_score(row: Row, realized: float) -> Row:
     unit = np.asarray(row["priceFactors"])
     scores = {}
     for key, case in row["benchmarks"].items():
-        xs = unit * (1 + case["annualRate"]) - 1
+        xs = (
+            np.asarray(row["tailGross"]) if key == "volTail" else unit * (1 + case["annualRate"])
+        ) - 1
         lo, hi = case["q10"], case["q90"]
         scores[key] = dict(
             **_continuous(xs, case["pLoss"], realized),
@@ -297,6 +357,15 @@ def price_score(row: Row, realized: float) -> Row:
             coverage=int(lo <= realized <= hi),
             intervalScore=hi - lo + 10 * max(0, lo - realized, realized - hi),
         )
+        if "tailGross" in row:
+            severe = int(1 + realized <= 0.2 ** (12 / row["months"]))
+            scores[key].update(
+                breach=int(realized < lo),
+                pin10=0.9 * max(0, lo - realized) + 0.1 * max(0, realized - lo),
+                pSevere=case["pSevere"],
+                severe=severe,
+                severeBrier=(case["pSevere"] - severe) ** 2,
+            )
     return dict(realized=realized, scores=scores)
 
 

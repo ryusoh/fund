@@ -1387,6 +1387,36 @@ central 80% coverage and interval score (width plus ten times the distance
 outside the interval). Inspect `meanWealthRatio` for Monte Carlo drift.
 The Git replay below continues to reconstruct the original scenario study.
 
+The monthly command also reports `volatilityTail` by month count. Keep
+`.agents/state/probability_shadow/volatility-tail-v1/{60,72,84}/` locally.
+Each directory has its own sealed plans, first settlements and `latest.json`.
+Each eligible ticker receives all three study horizons, regardless of its
+configured valuation horizon. Existing publication, hold, retirement and
+history checks apply. Each plan pairs `volTail` with its own `price12` and
+`price065` controls using identical paths and exact adjusted USD endpoints.
+Compare the three arms inside that plan. Earlier fixed-price registrations
+may have different origins or horizons.
+
+The tail uses the eligible panel's ascending thirds of volatility over the
+eight quarterly log price moves, with average rank for ties. VT retains
+its own price draws. The v1 scales are frozen separately for five, six
+and seven years from the November 2026 historical archive. For each
+positive resolved outcome, divide the log distance below the 25th
+percentile by the log gap from the 25th to the 10th percentile, using
+annual gross returns. Take the 90th percentile with equal weight per
+January cohort. Shrink the pooled estimate toward one and each third
+toward the pool with four prior cohorts, limiting each scale to [1, 3].
+
+Apply the stretch below the 25th percentile of the fixed 12% draws.
+Cap the extra log shift at the 10th percentile. Restore the removed
+terminal wealth above the 75th percentile in proportion to each draw's
+excess terminal wealth. A scale of one leaves the distribution unchanged.
+There is no separate write-off mass. Compare CRPS and loss Brier alongside
+the 10th-percentile breach rate and pinball loss, 80% interval coverage
+and score, and Brier score for losing at least 80% of initial wealth.
+Keep horizons separate and inspect the complete disjoint cohorts.
+No study output feeds valuations or sizing.
+
 Read `latest.json` for prospective results and `replay.json` for reconstructions.
 The [runner](../../scripts/diagnostics/probability_shadow.py) matches each
 config and history to the published manifest. It records exclusions,
