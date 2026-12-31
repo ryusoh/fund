@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T10:36:33.167787+00:00",
+  "generatedAt": "2026-12-31T10:52:24.031537+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "4763a8e36fb7203aa12cf9ab44141b352cca54e60aa3802f7f94461eb88da937",
-  "dependencyDigest": "00fe3af519b003424be6acb1f56a30e96a06635a751e5a667a53419eb7cc1b72",
+  "valuationDigest": "72e33fdb0ca2a4ee856d60a01ae0634482bab648c745b9465027895f7334f8b7",
+  "dependencyDigest": "78359f22ff7464c8ade7bc174a0656dd942d32e5fda09956af1455eca7fc25de",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -108,7 +108,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (0 unscorable, 8 unsigned) · unreconciled EPS or cash recovery · confirm guidance outcomes at next release · valuation unavailable"
     },
     {
       "id": "INPUT_REVIEW:TSM",
@@ -244,7 +244,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB automatic valuation · basis",
-      "detail": "Review consensus fiscal period and EPS basis"
+      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
     },
     {
       "id": "REFERENCE:TSM:basis",
