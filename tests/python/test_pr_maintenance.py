@@ -105,6 +105,18 @@ def test_review_pagination(monkeypatch, second):
             queue.threads(pr)
 
 
+def test_route_research_draft(monkeypatch):
+    monkeypatch.setattr(queue, "fetch", Mock(return_value=[]))
+    files = dict(totalCount=1, nodes=[dict(path="valuation/evidence/ABC.jsonl")])
+    assert queue.inspect(pull(files=files))["research_handoff"]
+    assert not queue.inspect(pull(files=files, isDraft=False))["research_handoff"]
+    assert not queue.inspect(pull(files=files, author=None))["research_handoff"]
+    files["nodes"][0]["path"] = "tests/test.py"
+    assert not queue.inspect(pull(files=files))["research_handoff"]
+    files["totalCount"] = 101
+    assert queue.inspect(pull(files=files))["research_handoff"] is None
+
+
 def test_partial_graphql_response(monkeypatch):
     monkeypatch.setattr(queue, "fetch", Mock(return_value=[dict(errors=["rate limited"])]))
     with pytest.raises(ValueError):

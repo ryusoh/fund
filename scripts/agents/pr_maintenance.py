@@ -22,6 +22,7 @@ query($endCursor:String) {
         number isDraft isCrossRepository author { login }
         headRefName headRefOid headRef { target { oid } }
         baseRefName baseRef { target { oid } }
+        files(first:100) { totalCount nodes { path } }
         mergeable reviewDecision reviewRequests(first:1) { totalCount }
         commits(last:1) { totalCount nodes { commit { oid messageBody authors(first:1) { totalCount nodes { user { login } } } statusCheckRollup { state } } } }
         reviewThreads(first:100) { totalCount nodes { id isResolved } }
@@ -107,6 +108,24 @@ def owner_history(pr: Row) -> bool:
     return all(owner_commit(c, "ryusoh") for c in commits)
 
 
+def research_draft(pr: Row, mode: str | None) -> bool | None:
+    """Route possible issuer inputs to private diagnostics, never infer clearance."""
+    files = pr.get("files") or {}
+    if mode != "amend" or not pr["isDraft"]:
+        return False
+    if not files:
+        return None
+    rows = files["nodes"]
+    if len(rows) != files["totalCount"]:
+        return None
+    return any(
+        row["path"].startswith(
+            ("data/analysis/", "valuation/assumptions/", "valuation/evidence/", "docs/thesis/")
+        )
+        for row in rows
+    )
+
+
 def repair_mode(pr: Row, commit: Row) -> str | None:
     if not (
         (pr["author"] or {}).get("login") == "ryusoh"
@@ -138,6 +157,7 @@ def inspect(pr: Row, *, require_current_commit: bool = False) -> Row:
         head=pr["headRefOid"],
         base=pr["baseRef"]["target"]["oid"],
         draft=pr["isDraft"],
+        research_handoff=research_draft(pr, mode),
         repair_candidate=mode is not None,
         repair_mode=mode,
         mergeable=pr["mergeable"],
