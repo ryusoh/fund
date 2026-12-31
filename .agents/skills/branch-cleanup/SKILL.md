@@ -162,9 +162,9 @@ Respect hook failures. Bypassing a hook requires explicit user approval.
 After normal local deletion refuses a squash, confirm ownership and the merged
 PR's exact head branch, head SHA, main target and squash SHA on GitHub.
 Check for holds, protected branches, active writers and open or stacked PRs.
-Only proceed for this task's idle, unregistered `codex/` topic after removing
-its verified worktree. Preserve uncertain branches and respect any explicit
-restriction on removing them.
+Only proceed for this task's idle, unregistered `codex/` or `review/` topic
+after removing its verified worktree. Preserve uncertain branches and respect
+any explicit restriction on removing them.
 
 ```bash
 python3 -m scripts.agents.squash_topic "$BRANCH" --pr "$PR" --head "$HEAD_SHA" --squash "$SQUASH_SHA"
