@@ -17,8 +17,11 @@ do not apply to standalone multiple or price comparisons.
 For Year 3–5 EPS growth experiments start with
 `python3 -m scripts.analysis.eps_ratchet` and the EPS growth ratchet in
 `docs/operations/valuation-research.md`. Reserve fresh issuers and register
-all predictions against both controls before accessing outcomes. Include
-operations.json and a clean rerun.csv for the simplification route.
+all predictions against the 50% reinvestment blend, bounded consensus
+and 30% expansion before accessing outcomes. Use the pinned v5 continuation.
+Include model.py and operations.json plus a clean rerun.csv for the
+simplification route. Pool disjoint waves only for the identical model
+and core forecasts. Report the latest wave separately.
 Review accuracy and operational tradeoffs before any promotion. The
 remaining instructions cover the separate operating forecast trials.
 

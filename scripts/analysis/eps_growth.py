@@ -2,6 +2,7 @@
 
 from statistics import median, quantiles
 
+from scripts.analysis.eps_reinvestment import blend
 from scripts.analysis.valuation_consensus import Row, number
 
 
@@ -62,7 +63,7 @@ def _expansion(filings: list[Row], rate: float, cagr: float) -> Row:
     return dict(rule="bounded", growth=rate)
 
 
-def policy(quotes: list[Row], filings: list[Row]) -> Row:
+def policy(quotes: list[Row], filings: list[Row], *, financial: bool = False) -> Row:
     """Consume only the reconciled, split-checked pair from the frozen reference."""
     first, second = quotes
     if any("gap" in q or not number(q.get("benchmark")) or q["benchmark"] <= 0 for q in quotes):
@@ -70,7 +71,21 @@ def policy(quotes: list[Row], filings: list[Row]) -> Row:
     if any(first[k] != second[k] for k in ("provider", "asOf")):
         return {"gap": "mixed consensus sources or vintages"}
     rate = bounded(first["benchmark"], second["benchmark"])
-    return dict(growth=rate, anchor=second["benchmark"], shadow=_shadow(rate, filings))
+    model = blend(rate, filings, financial=financial)
+    return dict(
+        source="bounded" if "gap" in model else "reinvestment",
+        reinvestment=model,
+        growth=rate,
+        anchor=second["benchmark"],
+        shadow=_shadow(rate, filings),
+    )
+
+
+def default(plan: Row, horizon: int) -> tuple[float, str]:
+    """Frozen pre-blend references retain their original bounded targets."""
+    if plan.get("source") == "reinvestment":
+        return plan["anchor"] * plan["reinvestment"]["factors"][horizon - 3], "reinvestment"
+    return plan["anchor"] * (1 + plan["growth"]) ** (horizon - 2), "bounded"
 
 
 def interval(residuals: list[float], target: float, anchor: float) -> Row:
@@ -101,6 +116,8 @@ def comparisons(reference: Row, path: list[Row]) -> list[Row]:
             source="bounded",
             interval=interval(residuals, target, plan["anchor"]),
         )
+        if plan.get("source") == "reinvestment":
+            row["reinvestment"] = default(plan, h)[0]
         if "growth" in plan["shadow"]:
             row["fundamental"] = plan["anchor"] * (1 + plan["shadow"]["growth"]) ** (h - 2)
         rows.append(row)

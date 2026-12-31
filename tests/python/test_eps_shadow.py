@@ -75,9 +75,9 @@ def test_consensus_first_review_preserves_registration_and_settles_defaults(tmp_
     before = (run / "forecast.json").read_bytes()
     assert [r["eps"] for r in original["paths"]["agent"]] == [2] * 5
     plan = original["epsPolicy"]
-    assert [p["source"] for p in plan] == ["consensus"] * 2 + ["bounded"] * 3
+    assert [p["source"] for p in plan] == ["consensus"] * 2 + ["reinvestment"] * 3
     assert [p["defaultEps"] for p in plan] == pytest.approx(
-        [1.8, 2.1] + [2.1 * (2.1 / 1.8) ** i for i in (1, 2, 3)]
+        [1.8, 2.1] + [2.1 * (2.1 / 1.8) ** (i / 2) for i in (1, 2, 3)]
     )
     assert plan[0]["defaultMinusMechanical"] == pytest.approx(-0.2)
     evidence = dict.fromkeys(original["requiresEvidence"], SOURCE)

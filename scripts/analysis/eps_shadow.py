@@ -8,6 +8,7 @@ from pathlib import Path
 from statistics import mean
 from urllib.parse import urlparse
 
+from scripts.analysis import eps_growth
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.research_evidence import source_ok, text
 from scripts.analysis.valuation_consensus import Row, eps_issue, number
@@ -109,8 +110,7 @@ def base_plan(reference: Row, path: list[Row], comparisons: list[Row]) -> list[R
             else:
                 target, source = quote["benchmark"], "consensus"
         elif "growth" in growth:
-            target = growth["anchor"] * (1 + growth["growth"]) ** (t - 2)
-            source = "bounded"
+            target, source = eps_growth.default(growth, t)
         delta = row["eps"] - target
         plan.append(
             dict(
@@ -263,8 +263,9 @@ def _score(run: Path, f: Row, row: Row, statements: list[Row], today: date) -> R
         return "split since registration"
     actual = target["eps"]
     predictions = dict(blind=row["analyst"], consensus=row["benchmark"])
-    if "fundamental" in row:
-        predictions["fundamental"] = row["fundamental"]
+    for method in ("fundamental", "reinvestment"):
+        if method in row:
+            predictions[method] = row[method]
     review = run / "review.json"
     policy = None
     if review.exists():
@@ -346,5 +347,6 @@ def advance(root: Path, issuers: Row, today: date) -> Row:
                 group["source"] = "bounded"
                 group["interval"] = _coverage(cohort)
                 group["fundamental"] = _summary(cohort, "fundamental")
+                group["reinvestment"] = _summary(cohort, "reinvestment")
             groups[f"Y{horizon}.{basis}"] = group
     return dict(asOf=str(today), researchOnly=True, rows=rows, results=groups)

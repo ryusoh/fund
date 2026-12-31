@@ -345,10 +345,13 @@ requires separate dated `persistence` evidence. Record each `unavailable`
 gap even when accepting the fallback. Report the fiscal end, provider,
 clock, count, basis, consensus, mechanical, blind and reviewed diluted
 EPS, signed dollars per share and relative gap. Never substitute growth
-or compare normalized EPS directly with GAAP. Use bounded consensus
-for the reviewed FY3–5 base when both reconciled benchmarks are positive
-and share one vintage and provider. Compound FY2/FY1 growth clipped to
-−15% through +30% from the frozen FY2 benchmark. Report `epsGrowth.gap`
+or compare normalized EPS directly with GAAP. Use the 50% reinvestment blend
+for FY3–5 when both reconciled benchmarks are positive and share one
+vintage and provider. Use the geometric mean of bounded and per-share
+operating growth factors from frozen FY2. Check `epsGrowth.reinvestment`
+for capital support and dilution. Mark financial issuers and REITs with
+`financial: true`. They and short histories use bounded consensus
+(FY2/FY1 growth clipped to −15% through +30%). Report `epsGrowth.gap`
 and retain the operating plan when the pair is unavailable. Resolve
 `epsTarget.N` through dated operating evidence or hold the review. Keep
 fundamental overrides, guidance and calibrated `growthComparison` ranges
@@ -526,7 +529,7 @@ Present:
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
    (read its pinned inputs after registration) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
-   Years 3–5 bounded path). **Anti-anchoring on probabilities:** derive `prob` from an
+   Years 3–5 reinvestment blend or bounded fallback). **Anti-anchoring on probabilities:** derive `prob` from an
    outside-view base rate (business durability, balance-sheet/cycle volatility,
    customer/governance/geopolitical tail risk) _before_ inspecting price or Kelly
    outputs — never inherit `20/55/25` by default. Price `prob` as the **union

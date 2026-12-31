@@ -83,18 +83,26 @@ reference or production valuation. Retain prior banks when versioning.
 ## EPS growth ratchet
 
 Run `python3 -m scripts.analysis.eps_ratchet` before designing a Year 3–5
-EPS study. Version 4 compares every forecast with **bounded consensus**
-and the **30% expansion** challenger on identical fiscal targets. Review
-can follow an accuracy win or a verified simplification. Raw mean absolute errors from different
-cohorts cannot establish improvement.
+EPS study. Version 5 compares the **50% reinvestment blend** to bounded
+consensus and 30% expansion. For challengers, repeat the same review
+against reinvestment on identical rows. Pass the same route against both
+baselines. Each proposed add-on stands on its incremental results.
 
-Use the single private benchmark bank from the latest EPS research
-handoff (the private `structural/bank` directory from v2), including its
-accumulated receipts and scores. Preserve it
-across sessions. Keep all data and submissions outside the checkout.
-If the bank is missing, recover it before claiming independent validation.
-A blank receipts directory loses historical exclusions. Keep earlier
-validation samples for development only.
+Use the latest private EPS bank, including receipts and scores. The v5
+continuation is pinned to the reconstructed core, outcomes, prior issuer
+exclusions, and four disjoint waves of sealed predictions. The original
+v2–4 registry was unavailable. Its file pins remain for replay and no
+receipts were inferred. Preserve any recovered originals separately and
+check them for additional exclusions. Never start an empty registry.
+Keep submissions and private data outside the checkout.
+
+Run `venv/bin/python -m scripts.analysis.eps_ratchet baseline --bank "$BANK"`
+to verify the continuation and reproduce the retrospective review. Keep
+provider-basis levels separate from reported GAAP. To test transfer of
+growth, compare frozen FY2-indexed predictions with split-adjusted
+first-filed diluted EPS divided by positive first-filed FY2 diluted EPS,
+times 100. Use realized FY2 only in the label. This check cannot establish
+the accounting basis of historical estimates or validate dollar levels.
 
 1. Freeze the rule, thresholds, coverage and data clocks. Reserve companies
    absent by both symbol and SEC CIK from the bank and other known studies.
@@ -104,18 +112,32 @@ validation samples for development only.
    and positive Year 1 and 2 estimates strictly before each signal.
    Index Year 2 EPS to 100. Compound Year 2 over Year 1 growth clipped to
    −15% through 30% for `bounded`. For `cap30`, apply the frozen expansion
-   rule below. Independently verify both paths before registration.
+   rule below. Supply `reinvestment` from the reviewed growth model on the
+   same basis. Verify all three paths. Include the frozen standalone
+   implementation and settings in `model.py`.
 3. Prepare `predictions.csv` with `panel,symbol,signal,h,target,quote,fy2,prediction`
    for every core and independent row, including open cases. Use ISO dates
    and fiscal horizons 3, 4 and 5. Prepare the operational review files
    described below. Register once before opening outcomes.
    This consumes the new issuers in the shared bank.
+   Each registration binds all settled waves with identical implementation
+   bytes and identical predictions on the entire fixed core. Settle an
+   outstanding wave of that model before registering another.
 4. Supply `outcomes.csv` for the independent rows only, keyed by
    `panel,symbol,signal,h,target`. Use `provider` for the indexed actual
    and `label_date` for the first matching annual prior-year observation
    90–180 days after the target through 2026-12-29. Keep zeros and losses.
    Leave both fields empty for unavailable labels and document omissions.
    Score once. Replays must reproduce the same settlement.
+
+Pool the independent rows across those waves, counting each issuer
+and each forecast once. The core enters once. Recompute issuer means
+and coverage from rows. Keep `latest` as a diagnostic even when negative.
+An exact replay of the archived blend also carries its four sealed waves.
+A changed implementation or core path starts its own evidence history.
+Historical issuer exclusions still apply. Never average wave percentages.
+Retain the score seals alongside the receipts. Verify them before pooling.
+Simplification requires operational checks in every contributing wave.
 
 ```sh
 venv/bin/python -m scripts.analysis.eps_ratchet register --bank "$BANK" --study "$STUDY"
@@ -139,7 +161,7 @@ each removal's worst result and the paired issuer bootstrap interval
 as diagnostics. Neither has an automatic veto.
 All three additional requirements must also pass.
 
-- Beat bounded on unused issuers, pooled and equally weighted by issuer.
+- Beat bounded on cumulative independent issuers, pooled and equally weighted by issuer.
 - Against each comparator separately, change at least one scored EPS level
   by 2% or more in 10 watchlist decisions across five issuers and in 20
   independent decisions across ten issuers. Count a decision only once.
@@ -154,7 +176,7 @@ bank. Retain all original files when versioning the benchmark.
 ### Operational review
 
 For every new registration supply a private `operations.json` comparing
-the candidate to the actual bounded implementation on the same frozen
+the candidate to the actual reinvestment implementation on the same frozen
 inputs. Count dependencies across the entire forecast path, including
 input preparation. Record calls and interventions per refresh, distinct
 required data feeds, adjustable model parameters and edits needed to add
@@ -163,7 +185,7 @@ a hypothetical implementation. Replace all values with observed evidence.
 
 ```json
 {
-    "bounded": {
+    "reinvestment": {
         "llm_calls": 0,
         "manual_steps": 0,
         "feeds": 1,
@@ -212,7 +234,7 @@ The alternative
   primary sample. A missing horizon fails.
 
 These are provisional research budgets. Freeze any changes before the
-next study. Earlier v2 and v3 receipts replay with their original criteria.
+next study. Earlier v2–4 receipts replay with their original criteria.
 Inspect both `routes` on new scores. For either route weigh maintenance,
 determinism, extension effort, costs, operational risks and prediction
 quality before recommending promotion. Prefer the simpler qualifying
@@ -1711,14 +1733,38 @@ that bridge to close a forecasting gap. Retain the blind forecast unchanged.
 
 ### Reviewed base EPS in years 3–5
 
-For a positive pair from the same provider and observation time, use
-the two frozen reported EPS benchmarks after reconciliation. Divide
-FY2 by FY1 and subtract one. Clamp that growth rate to −15% through +30%.
-Compound from FY2 once, twice and three times. For example, $2 and $3
-give $3.90, $5.07 and $6.591. A reviewed FY2 departure never resets this
-anchor. If either input fails, keep the operating plan for these years
-and report the reason in `epsGrowth.gap`. Do not substitute a stale
-estimate or use normalized EPS as reported EPS.
+Use the **50% reinvestment blend** for every eligible ticker. Keep the
+frozen positive, reconciled GAAP pair from one provider and observation
+time. A reviewed FY2 departure never resets this anchor. When the pair
+fails, keep the operating plan and report `epsGrowth.gap`. A normalized
+quote needs its documented GAAP bridge even when both growth rates agree.
+
+1. Divide FY2 by FY1 and subtract one. Clamp to −15% through +30%.
+   Compound for one, two and three years. These gross factors are the
+   bounded comparator and fallback. Use it for fewer than two comparable
+   annual filings or a financial issuer. Identify financials and REITs
+   with `financial: true` in the preparation settings.
+2. Use up to five consecutive annual filings. Combine recent sales CAGR
+   (up to two years) and median annual growth with capital-supported
+   growth by taking their median. Without capital support average the two
+   sales measures. Clip recent and final growth to −15% through +40%.
+3. Over up to four filings, require at least three years, positive initial
+   capital, over 5% capital growth and positive interim operating income.
+   Divide added capital by cumulative prior operating income times 0.79
+   and bound to 0–150%. Divide the change in operating income times 0.79
+   by added capital and bound to −15% through +60%. Bound the product
+   to −15% through +40%. Missing inputs omit this component.
+4. For positive growth and margins, average current operating margin with
+   median incremental margin on sales increases of at least 5% (clip
+   incremental margin to 0–80%). Limit projected margin to 50–150% of
+   current and at most 100%. Otherwise use the sales path. Divide each
+   operating factor by the FY2 factor and adjust for median same-filing
+   annual diluted share growth bounded to −6% through +10% (zero if absent).
+5. Multiply frozen FY2 EPS by the square root of the product of the
+   bounded and operating gross factors at each horizon. For FY2 EPS of
+   $2, bounded growth of 10% and operating growth of 20%, FY3 is
+   $2 × √(1.10 × 1.20), about $2.30. Inspect `epsGrowth.reinvestment`
+   for inputs or fallback reason and `epsPolicy` for the selected target.
 
 Review each `epsTarget.N` hold by checking the economics of the operating
 plan. An incompatible base path stays in research. Preserve the original
@@ -1727,7 +1773,7 @@ rewrite of published assumptions, scenario weights, multiples or years
 beyond FY5 occurs. Older registrations can settle but need a new blind
 registration before review under the new rules.
 
-`growthComparison` stores the bounded path, blind operating forecast,
+`growthComparison` stores the bounded path, eligible blend, blind forecast,
 and a separate fundamental shadow estimate for first-filing settlement.
 Test peak margin, cyclical rebound, temporary weakness and supported
 expansion in that order. Missing expansion evidence is a gap. These
