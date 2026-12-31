@@ -16,6 +16,7 @@ from scripts.analysis import parameter_proposals as proposals
 from scripts.analysis.calibration_report import is_scorable_forecast, manual_forecasts
 from scripts.analysis.scenario_math import compute_scenario_metrics, is_retired_scenario
 from scripts.analysis.valuation_cycle import _read
+from scripts.analysis.valuation_freshness import recent_filing
 from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.analysis.valuation_learning import Row
 from scripts.analysis.valuation_replay import _hash
@@ -112,6 +113,21 @@ def bridge(cfg: Row, day: date) -> Row:
     """Reconcile an optional dated, per-share normalization ledger."""
     ov = cfg["model"]["preferences"].get("overrides", {})
     reported = cfg["market"].get("eps")
+    entries = ov.get("epsBridge")
+    if entries and "baseEnd" in ov:
+        point = cfg.get("refresh", {}).get("filedEps") or {}
+        if (
+            point.get("end") != ov["baseEnd"]
+            or not recent_filing(cfg["symbol"], point.get("d"), day)
+            or not (
+                date.fromisoformat(ov["baseEnd"])
+                <= date.fromisoformat(point["d"])
+                <= date.fromisoformat(ov["epsAsOf"])
+                <= day
+            )
+        ):
+            raise ValueError("Unverified EPS filing period")
+        reported = point.get("v")
     base = ov.get("eps", reported)
     result = dict(
         reported=reported,
@@ -119,7 +135,6 @@ def bridge(cfg: Row, day: date) -> Row:
         asOf=ov.get("epsAsOf"),
         status="review" if "eps" in ov else "market",
     )
-    entries = ov.get("epsBridge")
     if entries:
         if not km.is_finite_number(reported) or any(
             not r["source"]

@@ -45,6 +45,7 @@
             "overrides": {
                 "eps": 1.75,
                 "epsAsOf": "2026-12-28",
+                "baseEnd": "2026-10-31",
                 "epsBasis": "operatingExInterest",
                 "epsBridge": [
                     {
