@@ -102,7 +102,7 @@
         "checked": "2026-12-31",
         "blocker": "FORECAST_ORIGIN",
         "next": "2027-01-01",
-        "fingerprint": "182252572a79952016d6289fef491cb69bb655bd86c7b3197c508f2b3f81d747"
+        "fingerprint": "87455a77899f282b9ff90a8c4e3456075b3b15acf539e03daf1e613b0d203a90"
     },
     "INPUT_REVIEW:TSM": {
         "status": "WAITING_FOR_EVIDENCE",
@@ -252,7 +252,7 @@
         "fingerprint": "8162b6e26a91d8d02a728a8fe0174748157b241770cb3614ff8272458ee36946"
     },
     "RESEARCH:MRVL": {
-        "status": "WAITING_FOR_EVIDENCE",
+        "status": "PR_OPEN",
         "checked": "2026-12-31",
         "blocker": "UNDERWRITING",
         "next": "2027-01-01",
