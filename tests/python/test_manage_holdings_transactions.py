@@ -151,7 +151,7 @@ class TestGenerateLotId:
         replayed = reconcile.replay_report(transactions, {})
 
         assert replayed.positions["AAPL"].lots[lot_id].quantity == Decimal("2")
-        assert transactions[0].trade_date.isoformat() == mh.datetime.now().strftime("%Y-%m-%d")
+        assert transactions[0].trade_date == mh.market_today()
 
 
 class TestParseAllocationSelection:

@@ -11,7 +11,7 @@ from typing import Any
 
 import pandas as pd
 
-from scripts.portfolio import nominal_history
+from scripts.portfolio import manual_fills, nominal_history
 from scripts.portfolio import reconcile_holdings as lots
 from scripts.portfolio.archive_units import PROXY_CHECKPOINT, pending_reviews, proxy_records
 from scripts.utils.market_sessions import sessions
@@ -44,8 +44,9 @@ DUST = {
 def check_trades(path: Path, counts: dict[str, int]) -> None:
     if lots.hash_data_row_prefix(path, LEGACY_ROWS) != TRADE_PREFIX:
         raise ValueError("Historical trades changed. Reconcile the reviewed exceptions.")
+    manual = manual_fills.defaults(path, LEGACY_ROWS)
     for key, limit in COUNTS.items():
-        if counts[key] != limit:
+        if counts[key] != limit + manual.get(key, 0):
             raise ValueError(f"Changed {key} exceptions. Provide the original trade evidence.")
 
 

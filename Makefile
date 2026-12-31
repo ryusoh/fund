@@ -601,6 +601,7 @@ deploy-worker:
 	cd worker && npx --yes wrangler deploy
 
 twrr-refresh:
+	@$(PYTHON_BIN) -m scripts.portfolio.pending_trades
 	@# Note: Requires yfinance, polygon-api-client, pandas, numpy, matplotlib (see requirements.txt)
 	@# API keys needed: ALPACA_API_KEY, ALPACA_API_SECRET, POLYGON_KEY
 	@# Runtime: typically 5-10 minutes depending on network fetch latency.

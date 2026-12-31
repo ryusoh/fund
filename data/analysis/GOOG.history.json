@@ -1,6 +1,6 @@
 {
     "symbol": "GOOG",
-    "asOf": "2026-12-31T15:50:18.902026+00:00",
+    "asOf": "2026-12-31T15:58:01.221172+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-28",
-            "c": 275.83
+            "c": 276.215
         }
     ],
     "eps": [

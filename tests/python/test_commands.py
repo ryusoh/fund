@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -92,7 +93,11 @@ class TestCommands(unittest.TestCase):
     @patch('scripts.commands.update_all._refresh_ledger')
     def test_update_all_run(self, mock_refresh, mock_fund, mock_forex, mock_screener):
         args = MagicMock()
-        update_all._run(args)
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(update_all, "ROOT", Path(directory)),
+        ):
+            update_all._run(args)
         self.assertTrue(mock_forex.called)
         self.assertTrue(mock_fund.called)
         self.assertTrue(mock_refresh.called)
@@ -104,7 +109,11 @@ class TestCommands(unittest.TestCase):
     @patch('scripts.commands.update_all._refresh_ledger')
     def test_update_all_run_error(self, mock_refresh, mock_fund, mock_forex, _mock_screener):
         args = MagicMock()
-        with self.assertRaisesRegex(SystemExit, "Financial updates incomplete"):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(update_all, "ROOT", Path(directory)),
+            self.assertRaisesRegex(SystemExit, "Financial updates incomplete"),
+        ):
             update_all._run(args)
         mock_refresh.assert_not_called()
 

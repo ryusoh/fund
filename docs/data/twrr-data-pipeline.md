@@ -43,6 +43,17 @@ least two trade dates triggers review. It never sets a conversion factor.
 
 ## Closed calendar, controls and recovery
 
+Use the [holdings CLI](../operations/cli-commands.md#record-trades) to log
+executions in `trades/pending.csv`. Each row identifies the released ledger
+it extends. The CLI records a checksum of the batch. The nightly job checks
+that checksum, the released inputs, projected holdings, cost limits and the
+completed US session before applying the fills
+and rebuilding the holdings baseline in its isolated checkout. It commits
+the cleared queue, trades, holdings, baseline and regenerated reports together
+only after validation. Pages defers
+while any fills are pending. `make financial-check` still verifies the entire
+last closed release, including its original input digests.
+
 Finalized cells and monthly P&L come exclusively from
 `historical_portfolio_values.csv`. Until the next trading session has a
 ledger row, its cell can show provisional P&L from current-session quotes
@@ -103,6 +114,14 @@ pin the reviewed trade prefix, cost differences, disposal quantities and
 archived evidence. The review date stays fixed across refreshes. Writes and
 live checks block overdue P1 exceptions using the later of UTC today and the
 ledger cutoff. Historical checks use the release cutoff.
+
+The holdings CLI permits ordinary manual fills without fees or funding
+tags. The release counts these defaults in the same disclosures as the
+legacy exceptions. Each CLI fill gets a row number and content digest in
+`data/checkpoints/manual_fills.json`. The gate verifies these rows separately
+from the pinned historical prefix. A changed receipt, an undocumented import
+with missing fields, a new off-session fill or inferred reinvestment still
+blocks the release.
 
 - **P1** requires broker lot allocations, contribution or reinvestment
   records, and original share units or dated corporate action notices.

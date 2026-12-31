@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T15:51:04.664320+00:00",
+        "asOf": "2026-12-31T15:58:52.950224+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,14 +31,14 @@
         }
     },
     "market": {
-        "price": 135.0511,
+        "price": 135.155,
         "eps": 9.31,
         "forwardEps": 16.6406,
-        "pe": 14.506,
-        "forwardPe": 8.1157,
+        "pe": 14.5172,
+        "forwardPe": 8.122,
         "pegRatio": 0.15,
         "beta": 2.318,
-        "marketCap": 3241226534912.0,
+        "marketCap": 3243720048640.0,
         "enterpriseValue": 3242061987840.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.73,
@@ -49,7 +49,7 @@
         "averageDailyVolume10Day": 228312830.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-31T15:50:42.916044+00:00",
+        "marketDataUpdatedAt": "2026-12-31T15:58:29.466714+00:00",
         "evToEbitda": 13.3265,
         "nextEarningsDate": "2027-02-24",
         "netShareChange3y": -0.0074,
@@ -108,7 +108,7 @@
                 "median": 230.0,
                 "high": 360.0
             },
-            "asOf": "2026-12-31T15:50:43.180810+00:00"
+            "asOf": "2026-12-31T15:58:29.794409+00:00"
         },
         "fcfPerShare": 6.1236,
         "sbcAdjustedFcfPerShare": 5.8076,
@@ -155,7 +155,7 @@
         "correlations": null
     },
     "position": {
-        "shares": 797.2853,
+        "shares": 720.7313,
         "currentWeight": 0.0,
         "targetWeight": 0.0,
         "maxKellyWeight": 0.0,
@@ -389,22 +389,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2642,
-        "expectedMultiple": 3.2287,
+        "expectedCagr": 0.264,
+        "expectedMultiple": 3.2262,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.9332,
-            "scaledKelly": 0.3266
+            "fullKelly": 0.9322,
+            "scaledKelly": 0.3263
         },
         "fundamental": {
             "fair": 318.26,
-            "cagr": 0.26417,
-            "kelly": 0.326622
+            "cagr": 0.263976,
+            "kelly": 0.326257
         },
         "marketAdjusted": {
             "fair": 318.26,
-            "cagr": 0.26417,
-            "kelly": 0.31858
+            "cagr": 0.263976,
+            "kelly": 0.318214
         },
         "rateSensitivity": {
             "asOf": "2026-12-31",
@@ -423,7 +423,7 @@
                 }
             },
             "held": true,
-            "price": 135.0511,
+            "price": 135.155,
             "priceDate": "2026-12-31",
             "horizon": 5.0,
             "cash": 0.04,
@@ -456,8 +456,8 @@
             ],
             "ratesOnly": {
                 "fair": 318.26,
-                "cagr": 0.26417,
-                "kelly": 0.31858
+                "cagr": 0.263976,
+                "kelly": 0.318214
             },
             "auto": {
                 "alerts": {
@@ -997,36 +997,36 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T15:50:43.180810+00:00",
+        "observedAt": "2026-12-31T15:58:29.794409+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T15:50:43.180810+00:00",
-            "averageVolume": "2026-12-31T15:50:43.180810+00:00",
-            "beta": "2026-12-31T15:50:43.180810+00:00",
-            "consensus": "2026-12-31T15:50:43.180810+00:00",
-            "currency": "2026-12-31T15:50:43.180810+00:00",
-            "dividendYield": "2026-12-31T15:50:43.180810+00:00",
-            "ebitda": "2026-12-31T15:50:43.180810+00:00",
-            "enterpriseValue": "2026-12-31T15:50:43.180810+00:00",
-            "eps": "2026-12-31T15:50:43.180810+00:00",
-            "fiftyDayAverage": "2026-12-31T15:50:43.180810+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T15:50:43.180810+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T15:50:43.180810+00:00",
-            "forwardEps": "2026-12-31T15:50:43.180810+00:00",
-            "forwardPe": "2026-12-31T15:50:43.180810+00:00",
-            "marketCap": "2026-12-31T15:50:43.180810+00:00",
-            "pe": "2026-12-31T15:50:43.180810+00:00",
-            "pegRatio": "2026-12-31T15:50:43.180810+00:00",
-            "price": "2026-12-31T15:50:43.180810+00:00",
-            "twoHundredDayAverage": "2026-12-31T15:50:43.180810+00:00",
-            "quote": "2026-12-31T15:50:41+00:00",
+            "averageDailyVolume10Day": "2026-12-31T15:58:29.794409+00:00",
+            "averageVolume": "2026-12-31T15:58:29.794409+00:00",
+            "beta": "2026-12-31T15:58:29.794409+00:00",
+            "consensus": "2026-12-31T15:58:29.794409+00:00",
+            "currency": "2026-12-31T15:58:29.794409+00:00",
+            "dividendYield": "2026-12-31T15:58:29.794409+00:00",
+            "ebitda": "2026-12-31T15:58:29.794409+00:00",
+            "enterpriseValue": "2026-12-31T15:58:29.794409+00:00",
+            "eps": "2026-12-31T15:58:29.794409+00:00",
+            "fiftyDayAverage": "2026-12-31T15:58:29.794409+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T15:58:29.794409+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T15:58:29.794409+00:00",
+            "forwardEps": "2026-12-31T15:58:29.794409+00:00",
+            "forwardPe": "2026-12-31T15:58:29.794409+00:00",
+            "marketCap": "2026-12-31T15:58:29.794409+00:00",
+            "pe": "2026-12-31T15:58:29.794409+00:00",
+            "pegRatio": "2026-12-31T15:58:29.794409+00:00",
+            "price": "2026-12-31T15:58:29.794409+00:00",
+            "twoHundredDayAverage": "2026-12-31T15:58:29.794409+00:00",
+            "quote": "2026-12-31T15:58:29+00:00",
             "volatility": "2026-12-31",
-            "fcfPerShare": "2026-12-31T15:50:43.180810+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-31T15:50:43.180810+00:00",
-            "fcfConversion": "2026-12-31T15:50:43.180810+00:00",
-            "netShareChange3y": "2026-12-31T15:50:43.180810+00:00",
-            "fundamentalStability": "2026-12-31T15:50:43.180810+00:00",
-            "historicalMultiples": "2026-12-31T15:50:43.180810+00:00",
-            "insiderActivity": "2026-12-31T15:50:43.180810+00:00"
+            "fcfPerShare": "2026-12-31T15:58:29.794409+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-31T15:58:29.794409+00:00",
+            "fcfConversion": "2026-12-31T15:58:29.794409+00:00",
+            "netShareChange3y": "2026-12-31T15:58:29.794409+00:00",
+            "fundamentalStability": "2026-12-31T15:58:29.794409+00:00",
+            "historicalMultiples": "2026-12-31T15:58:29.794409+00:00",
+            "insiderActivity": "2026-12-31T15:58:29.794409+00:00"
         },
         "issues": [
             "forecasts need review (0 unscorable, 11 unsigned)",
@@ -1149,16 +1149,16 @@
                 "bandDate": "2026-12-28",
                 "epsDate": "2026-12-09",
                 "reportedEps": 9.31,
-                "price": 135.0511,
+                "price": 135.155,
                 "bandPrice": 447.9514,
                 "unit": "USD/share",
                 "marketEps": 9.31,
                 "method": "partial",
                 "issuers": 74,
                 "closure": 0.8936170212765957,
-                "spot": 14.506025778732544,
+                "spot": 14.5171858216971,
                 "weekly": 48.1150805585392,
-                "defaultPe": 42.352994,
+                "defaultPe": 42.356459,
                 "exitRange": {
                     "prior": {
                         "bull": 28.0,
@@ -1166,20 +1166,20 @@
                         "bear": 17.0
                     },
                     "recentered": {
-                        "bull": 59.294192,
-                        "base": 42.352994,
-                        "bear": 36.000045
+                        "bull": 59.299043,
+                        "base": 42.356459,
+                        "bear": 36.00299
                     },
                     "crossing": {
                         "boundary": "bull",
                         "priorPe": 28.0,
-                        "defaultPe": 42.352994,
-                        "turns": 14.352994
+                        "defaultPe": 42.356459,
+                        "turns": 14.356459
                     },
                     "shadow": {
-                        "bear": 19.45097,
-                        "base": 42.352994,
-                        "bull": 95.330795
+                        "bear": 19.452561,
+                        "base": 42.356459,
+                        "bull": 95.338594
                     }
                 },
                 "jointExpansion": {
@@ -1189,14 +1189,14 @@
                     "reportedEps": 9.31,
                     "terminalEps": 19.889004217120902,
                     "epsFactor": 2.1363055013019228,
-                    "spotPe": 14.506025778732544,
-                    "unchangedPePrice": 288.5104078868761,
-                    "defaultPe": 42.352994,
-                    "defaultPeFactor": 2.919682802583615,
-                    "defaultPrice": 842.3588762736963,
+                    "spotPe": 14.5171858216971,
+                    "unchangedPePrice": 288.7323700284614,
+                    "defaultPe": 42.356459,
+                    "defaultPeFactor": 2.917676987828789,
+                    "defaultPrice": 842.4277916733087,
                     "defaultFlag": true,
                     "selectedPe": 20.0,
-                    "selectedPeFactor": 1.3787373816281394,
+                    "selectedPeFactor": 1.3776774814102328,
                     "selectedPrice": 397.78008434241804,
                     "selectedFlag": false
                 },
@@ -1266,8 +1266,8 @@
                 },
                 "mechanicalUnadjusted": {
                     "bear": {
-                        "pe": 36.000045,
-                        "impliedGrowth": 0.1763083288403252,
+                        "pe": 36.00299,
+                        "impliedGrowth": 0.17631955542893463,
                         "highGrowth": true,
                         "above": [
                             "lateEpsGrowth"
@@ -1276,8 +1276,8 @@
                         "flag": true
                     },
                     "base": {
-                        "pe": 42.352994,
-                        "impliedGrowth": 0.19866716432246878,
+                        "pe": 42.356459,
+                        "impliedGrowth": 0.1986784492606496,
                         "highGrowth": true,
                         "above": [
                             "lateEpsGrowth"
@@ -1286,8 +1286,8 @@
                         "flag": true
                     },
                     "bull": {
-                        "pe": 59.294192,
-                        "impliedGrowth": 0.2453934423537757,
+                        "pe": 59.299043,
+                        "impliedGrowth": 0.2454048881087264,
                         "highGrowth": true,
                         "above": [
                             "lateEpsGrowth"
@@ -1300,11 +1300,11 @@
             "exCash": null,
             "pairedVendorGrowth": 0.723861,
             "drivers": {
-                "point": 0.2641705076104641,
+                "point": 0.26397608236016357,
                 "values": [
-                    0.44783874463830387,
-                    0.2502241831939651,
-                    0.020214399182995946
+                    0.4476160718195452,
+                    0.2500319028423148,
+                    0.020057493576729035
                 ],
                 "mass": [
                     0.2,
@@ -1362,11 +1362,11 @@
                 ]
             },
             "history": {
-                "point": 0.2864184427378824,
+                "point": 0.2862205958286126,
                 "values": [
-                    0.4755896079498436,
-                    0.27760368900012256,
-                    0.0013541104958798567
+                    0.4753626671399296,
+                    0.2774071977708752,
+                    0.0012001055397441451
                 ],
                 "mass": [
                     0.2,

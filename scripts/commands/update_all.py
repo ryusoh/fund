@@ -15,6 +15,12 @@ def _refresh_ledger() -> None:
 
 
 def _run(args: argparse.Namespace) -> None:
+    from ..portfolio.pending_trades import require_empty
+
+    try:
+        require_empty(ROOT)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print("Updating all data...")
     failed = False
 

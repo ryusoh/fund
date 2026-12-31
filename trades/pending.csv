@@ -1,0 +1,5 @@
+Trade Date,Order Type,Security,Quantity,Executed Price,Fee,Cashflow Type,Lot ID,Lot Allocations,Decision ID,Reinvestment Ex Date,Reinvestment Source,Reinvestment Amount,Ledger SHA256,Init,Batch SHA256
+12/30/2026,Sell,ANET,44,235.9,,,,,,,,,f068308cd5ea609d5e5f50ce58d621028c22979caad0ec39d5927e247d2cf99f,,61e3e0e84ef64513e0eeac8f50585720edcbb48d8b0424bfc7d8ddb287d1e748
+12/30/2026,Sell,ANET,0.337,235.9,,,,,,,,,f068308cd5ea609d5e5f50ce58d621028c22979caad0ec39d5927e247d2cf99f,,
+12/31/2026,Buy,NVDA,76,136.6,,,lot_852839299e471013,,,,,,f068308cd5ea609d5e5f50ce58d621028c22979caad0ec39d5927e247d2cf99f,,
+12/31/2026,Buy,NVDA,0.554,136.61,,,lot_484b61b0b051b069,,,,,,f068308cd5ea609d5e5f50ce58d621028c22979caad0ec39d5927e247d2cf99f,,

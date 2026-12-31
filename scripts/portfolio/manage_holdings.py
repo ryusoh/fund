@@ -7,14 +7,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.portfolio import reconcile_holdings
+from scripts.utils.market_sessions import is_session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -37,6 +39,10 @@ DECISION_ID_COLUMN = "Decision ID"
 AGGREGATE_FALLBACK = "aggregate"
 
 HoldingsType = Dict[str, Dict[str, Decimal]]
+
+
+def market_today() -> date:
+    return datetime.now(ZoneInfo("America/New_York")).date()
 
 
 def _decimal_to_string(value: Decimal) -> str:
@@ -102,6 +108,7 @@ def record_transaction(
     lot_id: Optional[str] = None,
     lot_allocations: Optional[str] = None,
     decision_id: Optional[str] = None,
+    trade_date: Optional[date] = None,
 ) -> None:
     """
     Append the executed order to the transactions CSV.
@@ -151,7 +158,7 @@ def record_transaction(
             elif needs_leading_newline:
                 csvfile.write("\n")
             row = [
-                datetime.now().strftime("%m/%d/%Y"),
+                (trade_date or market_today()).strftime("%m/%d/%Y"),
                 order_type,
                 ticker,
                 _decimal_to_string(shares),
@@ -159,20 +166,22 @@ def record_transaction(
             ]
             row.extend(optional_values.get(column, "") for column in full_header[5:])
             writer.writerow(row)
-        logging.info(f"Recorded {order_type.lower()} transaction in {filepath}")
+        logging.debug(f"Recorded {order_type.lower()} transaction in {filepath}")
     except OSError as exc:
         logging.error(f"Unable to record transaction in {filepath}: {exc}")
         raise
 
 
-def _count_identical_rows(filepath: Path, ticker: str, shares: Decimal, price: Decimal) -> int:
+def _count_identical_rows(
+    filepath: Path, ticker: str, shares: Decimal, price: Decimal, trade_date: date
+) -> int:
     """
-    Count existing ledger rows identical to the fill being recorded today.
+    Count existing ledger rows identical to the fill on its execution date.
 
     Mirrors the replay occurrence counter, which keys on
     (trade date, quantity, executed price) regardless of order type.
     """
-    today = datetime.now().strftime("%m/%d/%Y")
+    day = trade_date.strftime("%m/%d/%Y")
     shares_text = reconcile_holdings.format_decimal(shares)
     price_text = reconcile_holdings.format_decimal(price)
     count = 0
@@ -184,7 +193,7 @@ def _count_identical_rows(filepath: Path, ticker: str, shares: Decimal, price: D
         for row in reader:
             if len(row) < 5:
                 continue
-            if row[0].strip() != today or row[2].strip().upper() != ticker:
+            if row[0].strip() != day or row[2].strip().upper() != ticker:
                 continue
             try:
                 if (
@@ -197,11 +206,14 @@ def _count_identical_rows(filepath: Path, ticker: str, shares: Decimal, price: D
     return count
 
 
-def generate_lot_id(filepath: Path, ticker: str, shares: Decimal, price: Decimal) -> str:
+def generate_lot_id(
+    filepath: Path, ticker: str, shares: Decimal, price: Decimal, trade_date: Optional[date] = None
+) -> str:
     """Stable internal lot hash for a buy, matching the replay's occurrence rule."""
-    occurrence = _count_identical_rows(filepath, ticker, shares, price)
+    day = trade_date or market_today()
+    occurrence = _count_identical_rows(filepath, ticker, shares, price, day)
     return reconcile_holdings.stable_lot_id(
-        datetime.now().strftime("%Y-%m-%d"),
+        day.isoformat(),
         ticker,
         reconcile_holdings.format_decimal(shares),
         reconcile_holdings.format_decimal(price),
@@ -391,19 +403,21 @@ def load_holdings(filepath: Path) -> HoldingsType:
         return {}
 
 
-def save_holdings(filepath: Path, data: HoldingsType) -> None:
+def save_holdings(
+    filepath: Path, data: HoldingsType, *, precision: Decimal = Decimal("0.000001")
+) -> None:
     try:
         serializable_data: Dict[str, Dict[str, str]] = {}
         for ticker, details in data.items():
             serializable_data[ticker] = {
                 "shares": str(details["shares"]),
-                "average_price": str(details["average_price"].quantize(Decimal("0.000001"))),
+                "average_price": format(details["average_price"].quantize(precision), "f"),
             }
         filepath.parent.mkdir(parents=True, exist_ok=True)
         with filepath.open("w", encoding="utf-8") as f:
             json.dump(serializable_data, f, indent=4)
             f.write("\n")
-        logging.info(f"Holdings updated successfully in {filepath}")
+        logging.debug(f"Holdings updated successfully in {filepath}")
     except IOError as e:
         logging.error(f"Error saving holdings file {filepath}: {e}")
         raise
@@ -420,20 +434,18 @@ def buy_shares(
         logging.error("Shares and price must be valid numbers.")
         return None
 
-    if shares_bought <= 0 or purchase_price < 0:
+    if (
+        not shares_bought.is_finite()
+        or not purchase_price.is_finite()
+        or shares_bought <= 0
+        or purchase_price < 0
+    ):
         logging.error("Number of shares must be positive, and price must be non-negative.")
         return None
 
     if ticker in holdings:
-        current_shares = holdings[ticker]["shares"]
-        current_avg_price = holdings[ticker]["average_price"]
-        total_cost_old = current_shares * current_avg_price
-        cost_new_shares = shares_bought * purchase_price
-        new_total_shares = current_shares + shares_bought
-        new_average_price = (
-            (total_cost_old + cost_new_shares) / new_total_shares
-            if new_total_shares != 0
-            else Decimal("0")
+        new_total_shares, new_average_price = purchase_balance(
+            holdings[ticker], shares_bought, purchase_price, Decimal(0)
         )
         holdings[ticker]["shares"] = new_total_shares
         holdings[ticker]["average_price"] = new_average_price
@@ -458,6 +470,15 @@ def buy_shares(
     return (ticker, shares_bought, purchase_price)
 
 
+def purchase_balance(
+    position: Dict[str, Decimal], shares: Decimal, price: Decimal, fee: Decimal
+) -> Tuple[Decimal, Decimal]:
+    current = position.get("shares", Decimal(0))
+    total = current + shares
+    cost = current * position.get("average_price", Decimal(0)) + shares * price + fee
+    return total, cost / total
+
+
 def sell_shares(
     holdings: HoldingsType, ticker: str, shares_sold_str: str, sell_price_str: str
 ) -> Optional[Tuple[str, Decimal, Decimal]]:
@@ -469,7 +490,12 @@ def sell_shares(
         logging.error("Shares and price must be valid numbers.")
         return None
 
-    if shares_sold <= 0 or sell_price < 0:
+    if (
+        not shares_sold.is_finite()
+        or not sell_price.is_finite()
+        or shares_sold <= 0
+        or sell_price < 0
+    ):
         logging.error(
             "Number of shares to sell must be positive, and sell price must be non-negative."
         )
@@ -506,12 +532,14 @@ def sell_shares(
     return (ticker, shares_sold, sell_price)
 
 
-def list_holdings(holdings: HoldingsType) -> None:
+def list_holdings(holdings: HoldingsType, *, projected: bool = False) -> None:
     if not holdings:
         logging.info("No holdings to display.")
         return
 
-    logging.info("\nCurrent Holdings:")
+    logging.info(
+        "\nProjected holdings including pending fills" if projected else "\nCurrent Holdings:"
+    )
     header = f"{'Ticker':<10} {'Shares':>15} {'Avg. Price':>15} {'Cost Basis':>15}"
     separator = "-" * len(header)
     logging.info(separator)
@@ -523,9 +551,8 @@ def list_holdings(holdings: HoldingsType) -> None:
         avg_price = data["average_price"]
         cost_basis = shares * avg_price
         total_portfolio_value_at_cost += cost_basis
-        logging.info(
-            f"{ticker:<10} {str(shares):>15} {f'${avg_price:.2f}':>15} {f'${cost_basis:.2f}':>15}"
-        )
+        average = f"${avg_price:.6f}" if projected else f"${avg_price:.2f}"
+        logging.info(f"{ticker:<10} {str(shares):>15} {average:>15} {f'${cost_basis:.2f}':>15}")
     logging.info(separator)
     logging.info(f"Total Portfolio Value (at cost): ${total_portfolio_value_at_cost:.2f}")
     logging.info(separator)
@@ -721,7 +748,7 @@ def _validate_decision(args: argparse.Namespace) -> None:
     fill = {
         "decisionId": args.decision_id.strip(),
         "ticker": args.ticker.upper(),
-        "tradeDate": datetime.now().date(),
+        "tradeDate": args.trade_date,
         "side": args.command.title(),
     }
     _, match = _match_fill_to_decision(fill, *_collect_journal_index(configs))
@@ -889,7 +916,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         help=f"Path to the split history CSV file (default: {DEFAULT_SPLITS_FILE_PATH})",
     )
 
-    subparsers = parser.add_subparsers(dest="command", required=True, help="buy|sell|list")
+    subparsers = parser.add_subparsers(
+        dest="command", required=True, help="Choose a holdings action"
+    )
 
     buy_parser = subparsers.add_parser("buy", help="Record a buy transaction")
     buy_parser.add_argument("ticker", type=str, help="Ticker (e.g., AAPL)")
@@ -900,7 +929,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         "--cashflow-type",
         type=_cashflow_type_arg,
         default=None,
-        help='External (default) or Internal (e.g. account transfers)',
+        help='Classify the fill as External or Internal',
     )
     buy_parser.add_argument(
         "--decision-id",
@@ -923,7 +952,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         "--cashflow-type",
         type=_cashflow_type_arg,
         default=None,
-        help='External (default) or Internal (e.g. account transfers)',
+        help='Classify the fill as External or Internal',
     )
     sell_parser.add_argument(
         "--decision-id",
@@ -943,19 +972,56 @@ def main(argv: Optional[List[str]] = None) -> None:
         ),
     )
 
-    subparsers.add_parser("list", help="List current holdings")
+    subparsers.add_parser("list", help="List current holdings including pending fills")
+    subparsers.add_parser("pending", help="Review fills awaiting a financial refresh")
+    subparsers.add_parser("apply", help="Apply the batch locally after the close")
 
     for trade_parser in (buy_parser, sell_parser):
+        trade_parser.add_argument(
+            "--date",
+            "--trade-date",
+            dest="trade_date",
+            type=date.fromisoformat,
+            help="Broker trade date YYYY-MM-DD (default New York today)",
+        )
         trade_parser.add_argument(
             "--extend-ledger",
             action="store_true",
             help="Add optional columns and refresh only the adjacent baseline transaction checksum",
         )
     args = parser.parse_args(argv)
+    repo_ledger = args.transactions.resolve() == DEFAULT_TRANSACTIONS_FILE_PATH
+    repo_book = args.file.resolve() == DEFAULT_HOLDINGS_FILE_PATH
+    if args.command in ("buy", "sell"):
+        today = market_today()
+        explicit_date = args.trade_date is not None
+        args.trade_date = args.trade_date or today
+        if (explicit_date or repo_ledger) and (
+            args.trade_date > today or not is_session(args.trade_date)
+        ):
+            parser.error(
+                f"{args.trade_date} is not a past or current US session. "
+                "Use --date YYYY-MM-DD from the broker confirmation."
+            )
+        _validate_decision(args)
+
+    if repo_ledger and repo_book:
+        from scripts.portfolio import pending_trades
+
+        try:
+            pending_trades.run(args, BASE_DIR)
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"Holdings: {exc}\n")
+        return
+    if args.command in ("pending", "apply"):
+        parser.error("Pending trades use the repository holdings and transactions paths")
     if args.command == "list":
         list_holdings(load_holdings(args.file))
         return
-    _validate_decision(args)
+    if repo_ledger or repo_book:
+        parser.error(
+            "For custom trades supply both --file and --transactions outside the released pair"
+        )
     ticker = _stage_trade(args)
     if ticker and args.command == "buy" and args.init:
         graduate_new_holding(ticker)
@@ -968,7 +1034,9 @@ def _trade(args: argparse.Namespace) -> Optional[str]:
         result = buy_shares(holdings, args.ticker, args.shares, args.price)
         if result:
             ticker, shares_bought, purchase_price = result
-            lot_id = generate_lot_id(args.transactions, ticker, shares_bought, purchase_price)
+            lot_id = generate_lot_id(
+                args.transactions, ticker, shares_bought, purchase_price, args.trade_date
+            )
             header = _read_ledger_header(args.transactions)
             persist_lot = not header or all(column in header for column in OPTIONAL_LEDGER_COLUMNS)
             if not persist_lot:
@@ -987,6 +1055,7 @@ def _trade(args: argparse.Namespace) -> Optional[str]:
                 cashflow_type=args.cashflow_type,
                 lot_id=lot_id if persist_lot else None,
                 decision_id=args.decision_id,
+                trade_date=args.trade_date,
             )
             return ticker
     elif args.command == "sell":
@@ -1018,6 +1087,7 @@ def _trade(args: argparse.Namespace) -> Optional[str]:
                 cashflow_type=args.cashflow_type,
                 lot_allocations=_allocations_to_string(allocations) or None,
                 decision_id=args.decision_id,
+                trade_date=args.trade_date,
             )
             return ticker
     return None

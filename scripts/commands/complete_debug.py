@@ -54,6 +54,7 @@ def _read_tickers(file_arg: str | None) -> list[str]:
 
 def _run(args) -> None:
     from scripts.cli import create_parser
+    from scripts.commands.holdings import ACTIONS
 
     parser = create_parser()
     line = args.cmdline
@@ -78,7 +79,7 @@ def _run(args) -> None:
     # After a subcommand and a space
     if len(words) == 1 and ends_space:
         if first == "holdings":
-            print("\n".join(["buy", "sell", "list", "--file"]))
+            print("\n".join([*ACTIONS, "--file"]))
         elif first == "fund-data":
             # Positional files: suggest nothing by default
             print("")
@@ -89,10 +90,9 @@ def _run(args) -> None:
     # Subcommand-specific logic
     if first == "holdings":
         action = words[1] if len(words) >= 2 else ""
-        action_choices = ["buy", "sell", "list"]
         # Completing action
         if len(words) == 2 and not ends_space:
-            out = [a for a in action_choices if a.startswith(action)]
+            out = [a for a in ACTIONS if a.startswith(action)]
             print("\n".join(out))
             return
         # After action and space

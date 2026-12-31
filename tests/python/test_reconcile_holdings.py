@@ -152,6 +152,8 @@ def test_unallocated_legacy_sale_uses_deterministic_pro_rata_estimate() -> None:
     assert position.cost_quality == 'ESTIMATED'
     assert position.lots['lot_a'].quantity == Decimal('5')
     assert position.lots['lot_b'].quantity == Decimal('5')
+    assert position.lots['lot_a'].unit_cost == Decimal('10')
+    assert position.lots['lot_b'].unit_cost == Decimal('20')
 
 
 def test_exact_cover_sale_survives_prorata_rounding_dust() -> None:

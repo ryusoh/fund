@@ -67,9 +67,15 @@ def _recover(journal: Path, allowed: set[Path]) -> None:
 
 @contextmanager
 def statement_lock(ledger: Path, splits: Path, receipt: Path, apply: bool) -> Iterator[None]:
-    # Lock the directory inode, which survives replacement of the ledger itself.
     journal = receipt.parent.parent / "pending.json"
-    directories = {p.parent.resolve() for p in (ledger, splits, journal)}
+    with locked_files({ledger, splits, receipt}, journal, apply):
+        yield
+
+
+@contextmanager
+def locked_files(paths: set[Path], journal: Path, apply: bool) -> Iterator[None]:
+    # Lock the directory inode, which survives replacement of the ledger itself.
+    directories = {p.parent.resolve() for p in paths | {journal}}
     with ExitStack() as stack:
         for directory in sorted(directories):
             if directory.is_dir():
@@ -79,7 +85,7 @@ def statement_lock(ledger: Path, splits: Path, receipt: Path, apply: bool) -> It
         if journal.exists():
             if not apply:
                 raise OSError("Interrupted import. Resume with --apply before a dry run.")
-            _recover(journal, {p.resolve() for p in (ledger, splits, receipt)})
+            _recover(journal, {p.resolve() for p in paths})
         yield
 
 
