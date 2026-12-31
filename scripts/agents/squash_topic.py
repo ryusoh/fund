@@ -53,8 +53,8 @@ def _idle(repo: Path, branch: str, head: str) -> None:
 
 
 def retire(repo: Path, branch: str, head: str, squash: str, pr: int, apply: bool) -> str:
-    if not re.fullmatch(r"codex/[A-Za-z0-9][A-Za-z0-9._-]*", branch):
-        raise ValueError("Expected a local codex topic")
+    if not re.fullmatch(r"(?:codex|review)/[A-Za-z0-9][A-Za-z0-9._-]*", branch):
+        raise ValueError("Expected a local codex or review topic")
     wt.git(repo, "check-ref-format", "refs/heads/" + branch)
     _idle(repo, branch, head)
     tip = delivery(repo, head, squash)

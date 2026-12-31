@@ -10,12 +10,12 @@ from scripts.agents.registry import registry
 from scripts.agents.work_orders import GateItem, TaskState
 
 BRANCH = "codex/example-12345678"
+REVIEW_BRANCH = "review/example-12345678"
 REF = "refs/heads/" + BRANCH
 PR = "refs/pull/12/head"
 
 
-@pytest.fixture
-def delivered(tmp_path, monkeypatch):
+def _setup_delivered(tmp_path, monkeypatch, branch: str):
     repo = tmp_path / "repo"
     repo.mkdir()
     monkeypatch.chdir(repo)
@@ -26,7 +26,7 @@ def delivered(tmp_path, monkeypatch):
     wt.git(repo, "config", "user.name", "Test")
     wt.git(repo, "remote", "add", "origin", str(upstream))
     wt.git(repo, "commit", "--allow-empty", "-qm", "base")
-    wt.git(repo, "switch", "-qc", BRANCH)
+    wt.git(repo, "switch", "-qc", branch)
     (repo / "file").write_text("change")
     wt.git(repo, "add", "file")
     wt.git(repo, "commit", "-qm", "change")
@@ -35,11 +35,16 @@ def delivered(tmp_path, monkeypatch):
     (repo / "other").write_text("parallel work")
     wt.git(repo, "add", "other")
     wt.git(repo, "commit", "-qm", "other")
-    wt.git(repo, "merge", "--squash", BRANCH)
+    wt.git(repo, "merge", "--squash", branch)
     wt.git(repo, "commit", "-qm", "change (#12)")
     squash = wt.ref(repo, "HEAD")
     wt.git(repo, "push", "origin", "main", f"{head}:{PR}")
     return repo, upstream, head, squash
+
+
+@pytest.fixture
+def delivered(tmp_path, monkeypatch):
+    return _setup_delivered(tmp_path, monkeypatch, BRANCH)
 
 
 def test_preview_archive_and_restore(delivered, capsys):
@@ -170,3 +175,37 @@ def test_preserves_alias_pointing_at_topic(delivered):
     with pytest.raises(ValueError, match="depends"):
         topic.retire(repo, BRANCH, head, squash, 12, True)
     assert wt.ref(repo, "refs/heads/alias") == head
+
+
+def test_review_topic_archive_and_restore(tmp_path, monkeypatch, capsys):
+    repo, upstream, head, squash = _setup_delivered(tmp_path, monkeypatch, REVIEW_BRANCH)
+    ref = "refs/heads/" + REVIEW_BRANCH
+    args = [REVIEW_BRANCH, "--head", head, "--squash", squash, "--pr", "12"]
+    assert topic.main(args) == 0
+    assert "Would" in capsys.readouterr().out
+    assert wt.ref(repo, ref) == head
+    assert topic.main([*args, "--apply"]) == 0
+    assert not wt.git(repo, "branch", "--list", REVIEW_BRANCH)
+    assert wt.ref(repo, "HEAD") == wt.ref(upstream, "main") == squash
+    archive = f"refs/fund/archive/pr-12/{head}"
+    wt.git(repo, "branch", REVIEW_BRANCH, archive)
+    assert wt.ref(repo, ref) == head
+
+
+@pytest.mark.parametrize(
+    "bad_branch",
+    [
+        "fix/example",
+        "agent/example",
+        "review/",
+        "review/.hidden",
+        "codex/.hidden",
+        "review/nested/topic",
+    ],
+)
+def test_refuses_disallowed_prefixes(delivered, bad_branch):
+    repo, _, head, squash = delivered
+    with pytest.raises(ValueError, match="Expected a local codex or review topic"):
+        topic.retire(repo, bad_branch, head, squash, 12, True)
+    assert wt.ref(repo, REF) == head
+    assert not wt.git(repo, "for-each-ref", "refs/fund/archive")
