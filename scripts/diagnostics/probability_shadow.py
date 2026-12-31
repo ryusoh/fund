@@ -52,7 +52,14 @@ def _publication(folder: Path) -> tuple[Row, Row, str]:
 
 
 def _build(
-    configs: Row, histories: Row, archive: Row, now: datetime, origin: str, *, proxy: bool = False
+    configs: Row,
+    histories: Row,
+    archive: Row,
+    now: datetime,
+    origin: str,
+    *,
+    proxy: bool = False,
+    price_only: bool = False,
 ) -> Row:
     panel, excluded = {}, {}
     for symbol, cfg in configs.items():
@@ -65,12 +72,16 @@ def _build(
     start = market._session(now.date() + DAY)
     rows = {}
     for symbol in panel:
-        row = model.forecast(symbol, panel, proxy=proxy)
+        row = (
+            model.price_forecast(symbol, panel)
+            if price_only
+            else model.forecast(symbol, panel, proxy=proxy)
+        )
         months = 3 if proxy else row["months"]
         end = market._session(market.anniversary(start, months))
         rows[symbol] = dict(**row, start=str(start), end=str(end), scoredMonths=months)
     return dict(
-        version=model.VERSION,
+        version=model.PRICE_VERSION if price_only else model.VERSION,
         origin=origin,
         asOf=now.isoformat(),
         proxy=proxy,
@@ -90,7 +101,8 @@ def _result(symbol: str, row: Row, provider: market.Provider) -> Row:
     if levels is None:
         raise ValueError(f"Missing scheduled adjusted close for {symbol}")
     realized = (levels[1] / levels[0]) ** (12 / row["scoredMonths"]) - 1
-    return dict(levels=levels, **model.score(row, realized))
+    score = model.price_score if "priceFactors" in row else model.score
+    return dict(levels=levels, **score(row, realized))
 
 
 def _frozen(
@@ -119,7 +131,7 @@ def _evaluate(plan: Row, today: date, settle: Callable[[str, Row], Row]) -> Row:
     report = {k: v for k, v in plan.items() if k != "rows"}
     rows = {}
     for symbol, row in plan["rows"].items():
-        item = rows[symbol] = {k: v for k, v in row.items() if k != "returns"}
+        item = rows[symbol] = {k: v for k, v in row.items() if k not in ("returns", "priceFactors")}
         if row["end"] >= str(today):
             item["status"] = "pending"
             continue
@@ -131,7 +143,9 @@ def _evaluate(plan: Row, today: date, settle: Callable[[str, Row], Row]) -> Row:
 
 
 def _average(rows: list[Row]) -> Row:
-    models = {**rows[0]["scores"], "continuous": rows[0]["continuous"]}
+    models = dict(rows[0]["scores"])
+    if "continuous" in rows[0]:
+        models["continuous"] = rows[0]["continuous"]
     return {
         name: {
             metric: mean(
@@ -267,14 +281,19 @@ def replay(today: date) -> Row:
 
 
 def run(
-    folder: Path, state: Path, clock: Clock, provider: market.Provider = market.adjusted
+    folder: Path,
+    state: Path,
+    clock: Clock,
+    provider: market.Provider = market.adjusted,
+    *,
+    price_only: bool = False,
 ) -> Row:
     now = _utc(clock)
     path = state / "plans" / f"{now:%Y-%m}.json"
     excluded = {}
     if not path.exists():
         configs, histories, revision = _publication(folder)
-        snapshot = _build(configs, histories, {}, now, revision)
+        snapshot = _build(configs, histories, {}, now, revision, price_only=price_only)
         excluded = snapshot["excluded"]
         registered = _utc(clock)
         if registered.date() != now.date():
@@ -289,7 +308,7 @@ def run(
         if (
             stamp > clock()
             or stamp.strftime("%Y-%m") != file.stem
-            or frozen["version"] != model.VERSION
+            or frozen["version"] != (model.PRICE_VERSION if price_only else model.VERSION)
             or frozen["proxy"]
         ):
             raise ValueError("Invalid probability registration")
@@ -320,7 +339,14 @@ def main() -> None:
         report = replay(datetime.now(timezone.utc).date())
         _save(STATE / "replay.json", report, replace=True)
     else:
-        report = run(ROOT / "data/analysis", STATE, lambda: datetime.now(timezone.utc))
+        folder = ROOT / "data/analysis"
+        report = run(folder, STATE, lambda: datetime.now(timezone.utc))
+        report["priceBenchmarks"] = run(
+            folder,
+            STATE.parent / model.PRICE_VERSION,
+            lambda: datetime.now(timezone.utc),
+            price_only=True,
+        )
     print(json.dumps(report, indent=2, allow_nan=False))
 
 
