@@ -202,7 +202,14 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
     """Drive the real Make targets and pre-commit selector with offline fixture hooks."""
     root = Path.cwd()
     monkeypatch.chdir(tmp_path)
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "MAKEFLAGS", "MAKELEVEL"):
+    for key in (
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "MAKEFLAGS",
+        "MAKELEVEL",
+        "SHIP_CHECK",
+    ):
         monkeypatch.delenv(key, raising=False)
     subprocess.run(["git", "init", "-q"], check=True)
     Path(".pre-commit-config.yaml").write_text(

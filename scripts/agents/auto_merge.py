@@ -4,9 +4,10 @@ import json
 import subprocess
 from typing import Any
 
+from scripts.agents.merge_evidence import MONITOR, progress_only, regression_hold
 from scripts.agents.outcome_review import eligible as outcome_eligible
 from scripts.agents.release import attributed_body
-from scripts.agents.review import needs_human, nonvisual, risk, skill_markdown
+from scripts.agents.review import DATA_LOGIC, enrollment_blocker, risk
 
 FIELDS = (
     "state,isDraft,isCrossRepository,author,baseRefName,baseRefOid,headRefName,"
@@ -14,6 +15,7 @@ FIELDS = (
     "statusCheckRollup,commits,labels"
 )
 REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
+ADVISORY = {("PR artifacts", "reconcile")}
 HOLD_LABELS = {"hold", "do not merge", "do-not-merge", "manual", "no-auto-merge", "coverage-exempt"}
 THREADS = """
 query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
@@ -41,7 +43,7 @@ def gh(*args: str) -> Any:
     return json.loads(subprocess.check_output(["gh", *args]))
 
 
-def checks_green(checks: list[Row]) -> bool:
+def checks_green(checks: list[Row], *, dependabot: bool = False) -> bool:
     if len(checks) >= 100:
         return False
     names = set()
@@ -49,11 +51,25 @@ def checks_green(checks: list[Row]) -> bool:
         if check["__typename"] == "StatusContext":
             if check["state"] != "SUCCESS":
                 return False
-        elif check["status"] != "COMPLETED" or check["conclusion"] != "SUCCESS":
+        elif check["__typename"] != "CheckRun" or check["status"] != "COMPLETED":
+            return False
+        elif (
+            dependabot
+            and check["name"] in {"diff-coverage", "pr-title"}
+            and check["conclusion"] == "SKIPPED"
+        ):
+            continue
+        elif (check.get("workflowName"), check["name"]) in ADVISORY and check["conclusion"] in {
+            "NEUTRAL",
+            "SKIPPED",
+        }:
+            continue
+        elif check["conclusion"] != "SUCCESS":
             return False
         else:
             names.add(check["name"])
-    return REQUIRED <= names
+    required = REQUIRED - {"diff-coverage", "pr-title"} if dependabot else REQUIRED
+    return required <= names
 
 
 def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
@@ -157,23 +173,33 @@ def reviewed(
 def review_hold(
     reviews: list[Row], head: str, level: int, repo: str, comments: list[Row] | None
 ) -> str | None:
-    decisions = {}
-    for row in reviews:
-        if row["state"] == "PENDING":
-            return "pending review"
-        if row["state"] in {"CHANGES_REQUESTED", "DISMISSED", "APPROVED"}:
-            decisions[row["user"]["id"]] = row
-    if any(r["state"] == "CHANGES_REQUESTED" for r in decisions.values()):
-        return "changes requested"
-    summary = codex_review(comments or [], head)
-    if summary is False:
-        return "Codex review evidence is stale, incomplete or unresolved"
-    if summary is True or any(
+    if reason := review_objection(reviews, head, comments or []):
+        return reason
+    if codex_review(comments or [], head) is True or any(
         r["state"] == "APPROVED" and r["commit_id"] == head and authorized(repo, r["user"])
-        for r in decisions.values()
+        for r in decisions_by_user(reviews).values()
     ):
         return None
     return f"R{level} current commit needs Codex or human approval"
+
+
+def decisions_by_user(reviews: list[Row]) -> dict[int, Row]:
+    return {
+        r["user"]["id"]: r
+        for r in reviews
+        if r["state"] in {"CHANGES_REQUESTED", "DISMISSED", "APPROVED"}
+    }
+
+
+def review_objection(reviews: list[Row], head: str, comments: list[Row]) -> str | None:
+    for row in reviews:
+        if row["state"] == "PENDING":
+            return "pending review"
+    if any(r["state"] == "CHANGES_REQUESTED" for r in decisions_by_user(reviews).values()):
+        return "changes requested"
+    if codex_review(comments, head) is False:
+        return "Codex review evidence is stale, incomplete or unresolved"
+    return None
 
 
 def owner_commit(commit: Row, owner: str) -> bool:
@@ -197,7 +223,14 @@ def current_and_clear(pr: Row, head: str) -> bool:
     )
 
 
-def resolved(repo: str, number: int, head: str, outcome_body: str | None = None) -> bool:
+def resolved(
+    repo: str,
+    number: int,
+    head: str,
+    outcome_body: str | None = None,
+    *,
+    commit_author: str | None = None,
+) -> bool:
     """Verify the live ref and complete owner history at selection and before squash."""
     owner, name = repo.split("/")
     args = (
@@ -245,7 +278,7 @@ def resolved(repo: str, number: int, head: str, outcome_body: str | None = None)
         len(commits) == count
         and len({c["oid"] for c in commits}) == count
         and commits[-1]["oid"] == head
-        and all(c["oid"] and owner_commit(c, owner) for c in commits)
+        and all(c["oid"] and owner_commit(c, commit_author or owner) for c in commits)
     )
 
 
@@ -277,29 +310,33 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
         f"<!-- prediction-outcome: evidence-independently-verified {head} -->"
         in pr["body"].splitlines()
     )
+    progress = paths == {MONITOR}
     if settlement:
         if not outcome_eligible(paths, base, head):
             return "unverified prediction change"
-    elif not all(map(nonvisual, paths)) or needs_human(list(paths)):
-        return "file outside the nonvisual allowlist"
+    elif progress:
+        if f"<!-- monitor-progress: evidence-independently-verified {head} -->" not in pr[
+            "body"
+        ].splitlines() or not progress_only(paths, base, head):
+            return "unverified monitor progress"
+    elif reason := enrollment_blocker(list(paths)):
+        return reason
     reviews, comments = review_data(repo, number)
     if settlement and codex_review(comments, head) is not True:
         return "prediction outcomes require independent Codex review"
+    if progress and codex_review(comments, head) is not True:
+        return "monitor progress requires independent Codex review"
     level = max(map(risk, paths))
     if reason := review_hold(reviews, head, level, repo, comments):
         return reason
-    if any(risk(path) == 3 and not skill_markdown(path) for path in paths) and not any(
-        f["filename"].startswith("tests/python/test_")
-        and f["filename"].endswith(".py")
-        and f.get("additions", 0) > 0
-        for f in files
-    ):
-        return "R3 requires regression tests on the reviewed commit"
+    if not progress and (reason := regression_hold(paths, files, base, head, pr["body"])):
+        return reason
     if gh(*view) != pr:
         return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
-    if not resolved(repo, number, head, pr["body"] if settlement else None):
+    require_editor = settlement or progress or bool(paths & DATA_LOGIC)
+    if not resolved(repo, number, head, pr["body"] if require_editor else None):
         return "could not verify owner history, current commit, checks, review requests and resolved threads"
     # The PR's recorded base can lag the branch. Pin the live tip used by integration CI.
     if gh("api", f"repos/{repo}/git/ref/heads/main")["object"]["sha"] != base:

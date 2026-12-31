@@ -9,6 +9,7 @@ query($owner:String!, $name:String!, $number:Int!) {
   repository(owner:$owner,name:$name) {
     pullRequest(number:$number) {
       state isDraft baseRefName headRefOid headRepository { nameWithOwner }
+      body changedFiles
       author { login } reviewDecision
       labels(first:100) { pageInfo { hasNextPage } nodes { name } }
       reviewRequests(first:1) { totalCount }
@@ -48,7 +49,8 @@ def eligible(repo: str, pr: merge.Row) -> bool:
         and pr["baseRefName"] == "main"
         and pr["headRefOid"]
         and (pr["headRepository"] or {}).get("nameWithOwner") == repo
-        and (pr["author"] or {}).get("login") not in (None, "github-actions")
+        and (pr["author"] or {}).get("login") == repo.split("/")[0]
+        and f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' in pr["body"].splitlines()
         and pr["reviewDecision"] != "CHANGES_REQUESTED"
         and pr["reviewRequests"]["totalCount"] == 0
         and not labels["pageInfo"]["hasNextPage"]
@@ -76,6 +78,15 @@ def approve(repo: str, number: int) -> None:
     ):
         return
     url = f"repos/{repo}/pulls/{number}"
+    files = merge.gh("api", f"{url}/files?per_page=100")
+    paths = [p for f in files for p in (f["filename"], f.get("previous_filename")) if p]
+    if (
+        len(files) != pr["changedFiles"]
+        or merge.enrollment_blocker(paths)
+        or any(f.get("status") == "renamed" and not f.get("previous_filename") for f in files)
+    ):
+        print(f"Review evidence only for #{number} at {head}. No automated approval.")
+        return
     if merge.review_data(repo, number) != (reviews, comments) or snapshot(repo, number) != pr:
         return
     merge.gh(

@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scripts.agents.test_counts import table_extras
+
 AUTOMATION = re.compile(
     r"(?:\[bot\](?=\s|@)|\bgoogle-labs-jules\b|<(?:codex@openai\.com|noreply@anthropic\.com)>)",
     re.IGNORECASE,
@@ -56,7 +58,7 @@ def _git(repo: Path, *args: str) -> str:
 
 TEST_PATTERNS = (
     re.compile(r"^\s*(?:it|test)\s*\(", re.MULTILINE),
-    re.compile(r"^\s*def\s+test_\w+", re.MULTILINE),
+    re.compile(r"^\s*(?:async\s+)?def\s+test_\w+", re.MULTILINE),
 )
 ASSERT_PATTERNS = (
     re.compile(r"\bexpect\s*\(", re.MULTILINE),
@@ -69,7 +71,8 @@ def _count_tests_and_asserts(content: str) -> tuple[int, int]:
     """Count test cases and assertions in a file's content."""
     tests = sum(len(p.findall(content)) for p in TEST_PATTERNS)
     asserts = sum(len(p.findall(content)) for p in ASSERT_PATTERNS)
-    return tests, asserts
+    rows, checks = table_extras(content)
+    return tests + rows, asserts + checks
 
 
 def _test_loss(base: str, parent: str, after: str) -> str | None:

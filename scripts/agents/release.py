@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import worktrees as wt
+from scripts.agents.merge_evidence import progress_only
 from scripts.agents.outcome_review import eligible as outcome_eligible
-from scripts.agents.review import needs_human, risk
+from scripts.agents.review import DATA_LOGIC, enrollment_blocker, nonvisual, risk
 from scripts.agents.work_orders import GateItem, TaskState
 
 
@@ -136,15 +137,25 @@ def merge(
 
 def report(paths: list[str], head: str, number: int | None, base: str = "") -> None:
     tier = max(map(risk, paths), default=3)
-    print(f"### Risk tier R{tier}\n")
+    print(f"### Risk tier R{tier} · reviewed head `{head}`\n")
+    if any(p.startswith("worker/") or p == ".github/workflows/deploy-worker.yml" for p in paths):
+        print("Owner merge may publish Pages and deploy the Worker. Confirm deployment authority.")
+    else:
+        print("Owner merge may publish Pages. The agent sweep does not dispatch deployment.")
     if number is None and outcome_eligible(set(paths), base, head):
         print("Prediction settlement requires independent evidence and current Codex review.")
-    elif not paths or needs_human(paths):
-        print("Require human sign-off and independent review.")
+    elif number is None and progress_only(set(paths), base, head):
+        print("Monitor dates require verified evidence, a pinned marker and current Codex review.")
+    elif reason := enrollment_blocker(paths):
+        blocked = [p for p in paths if not nonvisual(p)] or paths
+        print(f"Require human sign-off and independent review. Reason — {reason}.")
+        print("\n".join(f"    {ascii(p)}" for p in blocked))
         if number is not None and not approved(Path.cwd(), number, head):
             raise SystemExit("Current head requires independent human approval")
     else:
         print("Require independent review on the current commit and green checks.")
+        if DATA_LOGIC.intersection(paths):
+            print("Require head-pinned data and rendering verification and JS regressions.")
         if tier == 3:
             print("Verify financial invariants or harness behavior with regression tests.")
 

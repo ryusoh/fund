@@ -22,6 +22,27 @@ failed checks, unresolved defects or uncertain ownership. Recheck the
 open PR and head before and after the transition. Readiness requests
 review and grants no permission to approve, merge or deploy.
 
+### Draft recovery
+
+The originating coordinator owns readiness, review and enrollment. If it
+must hand off a finished draft, record the exact local checks and results
+in its body. After verifying the published head append a single standalone
+`<!-- agent-ready: verified HEAD_SHA -->` with the full commit ID. Omit
+the marker for requested drafts, incomplete work and holds. Remove it to
+withdraw. Never carry a marker forward to a different commit.
+
+Only the maintenance coordinator can recover this handoff. Require
+`ready_candidate: true` from trusted main, one attributed owner commit,
+an owner-authored marker, complete verification, green required checks
+and clean mergeability. Inspect the entire PR, activity, labels, review
+requests and comments for holds or conflicting instructions. Skip a draft
+that was returned to draft status, lacks evidence, has active work or has
+an ambiguous history. Recheck everything immediately before marking ready.
+Verify the head and transition afterward and record it once per head.
+A readiness marker grants no sign-off or enrollment. For a missing or stale
+review, check pending requests before seeking a fresh authorized review
+once per head. Report the blocker if the task cannot request it.
+
 ### Cloud publication checks
 
 The owner authorizes routine dedicated branch pushes and review PRs for
@@ -132,6 +153,9 @@ checks, thread review, live preview, sign-off and merge policy unchanged.
 
 The hourly Codex task **Maintain fund pull requests** repairs PRs, enrolls
 eligible heads and follows the separate merge workflow through delivery.
+Deduplicate work by PR and head. Defer pending work to the next pass. Keep
+the separate deployment, advisory and outcome follow-ups in their daily
+batch at 13:00 America/Los_Angeles with a single catch-up for missed duties.
 Run `python3 -m scripts.agents.pr_maintenance` on
 trusted main with authenticated `gh` to reproduce its read-only inventory.
 It includes drafts and research branches. Each JSON line pins a PR head
@@ -538,8 +562,36 @@ Use human sign-off for these and for uncertain effects or public UI. Permission
 to merge grants no deployment authority.
 
 Check both sides of renames with `scripts/agents/review.py`. Eligible paths
-include ordinary Markdown docs, Python scripts and tests, JS tests and
-nonvisual JS utilities and services. Routine skill instructions in
+include ordinary Markdown docs (including root README.md and DESIGN.md),
+Python scripts and tests, JS tests and selected nonvisual JS modules.
+Keep approval policy in protected guides. Put descriptive examples and
+operating notes in ordinary subsystem docs where they belong.
+The risk report, routing command and sweep share `enrollment_blocker`.
+CODEOWNERS routes notifications. A path match never approves an effect.
+
+For the modules listed in `DATA_LOGIC`, require added JS regression coverage,
+independent financial replay and synthetic before/after rendering checks.
+Verify that only the intended values change within the existing contract,
+including missing data, session boundaries and finalized history. A change
+to presentation, interaction, interpretation or uncertain output still needs
+human approval. After verification the owner coordinator adds a standalone
+`<!-- data-logic: independently-verified HEAD_SHA -->` alongside enrollment.
+Mixed Python work also requires its own regressions.
+
+Only the current-day rollover of already due, non-decision records in
+`valuation/monitor_reviews.json` can qualify alone. Verify the investigation
+and each fingerprint against the current publication following the
+[monitor procedure](../agentic-harness-architecture.md#publishing-review-progress).
+Run the monitor review and warnings tests. Require independent Codex review,
+then add `<!-- monitor-progress: evidence-independently-verified HEAD_SHA -->`
+on its own line alongside enrollment. Use full head IDs for all markers.
+The trusted check compares a single commit directly against current main.
+Only checked dates and the next day can change. New, removed, resolved,
+owner decision, policy, status, blocker and fingerprint changes stay manual.
+Never advance dates without current evidence. Keep these extra attestations
+owner-edited and withdraw them when any evidence changes.
+
+Routine skill instructions in
 `.agents/skills/<name>/SKILL.md`, Markdown directly in their `references/`
 directory and matching generated `.claude/commands/<name>.md` files can
 also qualify. A changed generated command requires its source in the diff.
@@ -557,7 +609,10 @@ the private agent dashboard or local reports as nonvisual harness work.
 Verify that approval requirements, recorded evidence and decisions stay
 intact. Keep changes to those safeguards, gate controls, trusted merge code
 and its imports under human review. For R3 scripts require
-added Python regression tests in the reviewed diff. Before enrollment, replay
+added Python regression tests in the reviewed diff. A single direct child
+of current main changing only comments in at most ten existing Python
+scripts may qualify without added tests when full blobs retain identical
+syntax trees including type comments and source positions. Before enrollment, replay
 financial invariants and edge cases or independently exercise harness behavior
 including failure cases. Record the commands and results. Test file presence
 alone cannot establish correctness. After delivery, record observed defects,
@@ -585,7 +640,9 @@ flowchart TD
 head $h$ after continuous integration (CI) succeeds. The GitHub squash
 request pins the head only.
 
-All reported checks must succeed, including `web-ci`, `page-smoke`,
+Only completed neutral or skipped `reconcile` jobs from the `PR artifacts`
+workflow are advisory. They never satisfy a required check. Require the
+overall green rollup and success for every other check, including `web-ci`, `page-smoke`,
 `diff-coverage`, `pr-title`, `review` and `audit`. The risk check routes work.
 Every tier needs a completed Codex review without outstanding findings on the
 current commit or a current independent human approval with verified write
@@ -596,9 +653,10 @@ The separate [approval job](../../scripts/agents/codex_approval.py) records
 a clean Codex summary as a GitHub Actions approval pinned to the reviewed
 commit. It handles open, ready, same-repository PRs into main on Codex
 comments and retries on the schedule or manual dispatch. It skips holds,
-outstanding review requests and unresolved threads. Protected paths receive
-the same automated review. The risk and merge checks still evaluate those
-paths independently and require human sign-off where applicable.
+outstanding review requests and unresolved threads. Only enrolled owner PRs with a complete, eligible file list can receive
+the automated approval. For protected work read the Codex summary and
+risk report. Record the owner's decision against the exact commit before
+merging. Recheck any publication or deployment effects separately.
 A dismissed bot approval stays dismissed on that commit. GitHub must allow
 Actions to approve PRs. The job cannot enable that setting. Bot approval
 does not grant human sign-off, enroll the PR or replace any merge check.
@@ -621,6 +679,17 @@ its number and checks the next candidate. A failed merge request stops the
 sweep because GitHub may already have applied the change. Verify the PR and
 current main before retrying. The action uses the repository token and does
 not dispatch deployment workflows.
+
+### Dependency updates
+
+The separate weekly Dependabot sweep uses trusted main. It considers only
+same-repository Dependabot branches with the automerge label, verified bot
+history, no holds or unresolved requests, and a complete list of modified
+root dependency manifests. It checks main, review state, CI, smoke and audit.
+Only the two explicitly exempt Dependabot jobs (title and diff coverage)
+may be absent or skipped in addition to normal advisories. Recheck the
+snapshot and squash with a pinned head. Never grant blanket approval or
+enable an unpinned future merge. Leave workflow changes for the owner.
 
 ### Prediction settlement procedure
 
@@ -886,6 +955,13 @@ freshness checks render into temporary directories. See the
 [command sync guide](command-skill-sync.md).
 
 ## Quality gates
+
+For shipping, `make precommit-fix SHIP_CHECK=1` includes the static checks
+from `make verify` under the gate lock. A standalone `make verify` still runs
+its test suites. The test deletion check counts distinct static rows in
+supported literal Jest and pytest tables. Dynamic arguments and ambiguous
+assertion counts need independent verification. Compare collected cases
+and their assertions when converting tests. Keep negative controls.
 
 Fig. 2 shows which check produces each result. The local gate checks the
 integrated tree. On a pull request, the [CI workflow](../../.github/workflows/ci.yml)

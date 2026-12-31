@@ -215,3 +215,31 @@ def test_integration_tests_both_pinned_parents(repo, monkeypatch, job):
     assert git("show", "-s", "--format=%P") == f"{base} {head}"
     assert Path("newer").read_text() == "main" and Path("proposal").read_text() == "branch"
     assert not git("status", "--porcelain")
+
+
+def test_ship_gate_adds_static_checks_without_repeating_tests(repo):
+    # Replace the recursive make only. Inspect the actual target dependency graph.
+    def calls(target, *args):
+        return subprocess.check_output(
+            [
+                "make",
+                "--no-print-directory",
+                "-f",
+                str(MAKEFILE),
+                target,
+                "MAKE=echo",
+                "CI_PARALLEL=0",
+                "SHIP_CHECK=0",
+                *args,
+            ],
+            text=True,
+        )
+
+    normal = calls("_locked-precommit-fix")
+    ship = calls("_locked-precommit-fix", "SHIP_CHECK=1")
+    verify = calls("_locked-verify")
+    static = "lint type sec sync-check thinking-check bot-pr-check"
+    assert static not in normal and static in ship and static in verify
+    assert ship.count("_js-all-tests") == ship.count("_pytest") == 1
+    assert "_locked-test" not in ship and "_locked-test" in verify
+    assert "verify-calendar-build" in ship and "_gate-preflight" in ship

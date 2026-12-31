@@ -18,6 +18,16 @@ from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem
 
 MAX_REPAIRS = 2
+# These modules can fix values supplied to existing renderers. Any change
+# to presentation or public behavior still needs the owner's decision.
+DATA_LOGIC = {
+    "js/services/dataService.js",
+    "js/transactions/calculations.js",
+    "js/transactions/dataLoader.js",
+    "js/transactions/realtimeData.js",
+    "js/transactions/sessionReturns.js",
+    "js/transactions/seriesTransport.js",
+}
 CRITICAL = (
     ".agents/",
     ".claude/",
@@ -56,7 +66,7 @@ POLICY = {
 
 
 def risk(path: str) -> int:
-    if path in POLICY or path.startswith(CRITICAL):
+    if path in POLICY or path in DATA_LOGIC or path.startswith(CRITICAL):
         return 3
     if path.startswith("docs/") and path.endswith(".md"):
         return 0 if path == "docs/README.md" else 1
@@ -86,6 +96,14 @@ PROTECTED = POLICY | {
     "scripts/__init__.py",
     "scripts/agents/__init__.py",
     "scripts/agents/auto_merge.py",
+    "scripts/agents/merge_evidence.py",
+    "scripts/agents/pr_maintenance.py",
+    "scripts/agents/dependency_merge.py",
+    "scripts/agents/test_counts.py",
+    "tests/python/test_pr_maintenance.py",
+    "tests/python/test_merge_evidence.py",
+    "tests/python/test_dependency_merge.py",
+    "tests/python/test_check_bot_pr_hygiene.py",
     "scripts/agents/codex_approval.py",
     "tests/python/test_codex_approval.py",
     "scripts/agents/outcome_review.py",
@@ -145,7 +163,8 @@ def nonvisual(path: str) -> bool:
         or (path.startswith("docs/") and path.endswith(".md"))
         or (path.startswith(("scripts/", "tests/python/")) and path.endswith(".py"))
         or (path.startswith("tests/js/") and path.endswith(".test.js"))
-        or path in {"js/utils/date.js", "js/utils/logger.js", "js/services/dataService.js"}
+        or path in DATA_LOGIC
+        or path in {"js/utils/date.js", "js/utils/logger.js", "README.md", "DESIGN.md"}
     )
 
 
@@ -181,6 +200,17 @@ def needs_human(paths: list[str]) -> bool:
         or (risk(p) == 3 and not nonvisual(p))
         for p in paths
     )
+
+
+def enrollment_blocker(paths: list[str]) -> str | None:
+    """Common publication policy. Local worker integration can precede publication."""
+    if not paths:
+        return "missing changed paths"
+    if not all(map(nonvisual, paths)):
+        return "file outside the nonvisual allowlist"
+    if needs_human(paths):
+        return "generated command without its source"
+    return None
 
 
 def pages(paths: list[str]) -> list[str]:

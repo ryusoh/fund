@@ -6,10 +6,11 @@ identifies a snapshot to inspect, never authorization to push, resolve or merge.
 
 import argparse
 import json
+import re
 import subprocess
 from typing import Any
 
-from scripts.agents.auto_merge import codex_review, owner_commit
+from scripts.agents.auto_merge import HOLD_LABELS, codex_review, owner_commit
 from scripts.agents.release import attributed_body
 
 REPO = "ryusoh/fund"
@@ -20,6 +21,9 @@ query($endCursor:String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number isDraft isCrossRepository author { login }
+        body editor { login }
+        labels(first:100) { pageInfo { hasNextPage } nodes { name } }
+        timelineItems(last:1, itemTypes:[CONVERT_TO_DRAFT_EVENT]) { totalCount }
         headRefName headRefOid headRef { target { oid } }
         baseRefName baseRef { target { oid } }
         files(first:100) { totalCount nodes { path } }
@@ -146,13 +150,37 @@ def repair_mode(pr: Row, commit: Row) -> str | None:
     return None
 
 
+def completed_draft(pr: Row, row: Row) -> bool:
+    """Suggest a live coordinator recheck. This inventory never grants approval."""
+    head = row["head"]
+    body = pr.get("body", "")
+    labels = pr.get("labels", {})
+    return bool(
+        row["draft"]
+        and row["repair_mode"] == "amend"
+        and re.fullmatch("[0-9a-f]{40}", head)
+        and (pr.get("editor") or pr["author"])["login"] == "ryusoh"
+        and body.count("<!-- agent-ready:") == 1
+        and f"<!-- agent-ready: verified {head} -->" in body.splitlines()
+        and pr["timelineItems"]["totalCount"] == 0
+        and not labels["pageInfo"]["hasNextPage"]
+        and not any(label["name"].casefold() in HOLD_LABELS for label in labels["nodes"])
+        and row["checks"] == "SUCCESS"
+        and row["mergeable"] == "MERGEABLE"
+        and row["decision"] in (None, "", "APPROVED")
+        and not row["requested"]
+        and not row["unresolved"]
+        and row["codex_current_and_clear"] is not False
+    )
+
+
 def inspect(pr: Row, *, require_current_commit: bool = False) -> Row:
     commit = pr["commits"]["nodes"][0]["commit"]
     if require_current_commit and commit["oid"] != pr["headRefOid"]:
         raise ValueError("checks belong to a different commit")
     mode = repair_mode(pr, commit)
     comments = fetch(f"repos/{REPO}/issues/{pr['number']}/comments?per_page=100")
-    return dict(
+    row = dict(
         number=pr["number"],
         head=pr["headRefOid"],
         base=pr["baseRef"]["target"]["oid"],
@@ -167,6 +195,7 @@ def inspect(pr: Row, *, require_current_commit: bool = False) -> Row:
         codex_current_and_clear=codex_review(comments, pr["headRefOid"]),
         unresolved=threads(pr),
     )
+    return dict(row, ready_candidate=completed_draft(pr, row))
 
 
 def main(argv: list[str] | None = None) -> int:
