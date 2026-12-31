@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T04:13:27.947237+00:00",
+  "generatedAt": "2026-12-31T06:31:28.319317+00:00",
   "asOf": "2026-12-31",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "b8285a8914120581cebb4b252b6eeaf4e6bb37372e1b7208d2ca05a560443848",
-  "dependencyDigest": "343b5a0a1d6103599b23f6d7d7c1a5ae42c97b5e452dcdb816db47265714e751",
+  "valuationDigest": "20df25dc2fbe4118231d1a6a622b3d48de189fd90ac81b2ec84146add128f64d",
+  "dependencyDigest": "a3a2cedb2856a90670c5672089a7e5d35585845d93ea781c3e946ee46beb73a1",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -124,7 +124,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · unclassified scenario fields · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "review new corporate filing · forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:TSM",
