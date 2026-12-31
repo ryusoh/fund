@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import mean
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_growth
+from scripts.analysis import eps_gaap, eps_growth
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.research_evidence import source_ok, text
 from scripts.analysis.valuation_consensus import Row, eps_issue, number
@@ -45,8 +45,66 @@ def _yahoo(feed: Row, end: str, today: date) -> Row:
     )
 
 
+def _direct(
+    feed: Row, symbol: str, filings: list[Row], ends: list[str], horizon: int, today: date
+) -> Row:
+    base = filings[-1] if filings else {}
+    rule = eps_gaap.calendar_rule(filings)
+    if issue := eps_gaap.verify(feed, symbol, base, ends, horizon, today, rule):
+        return {"gap": issue}
+    row = feed[f"fy{horizon-1}"]
+    quote = _yahoo(feed, row["fiscalEnd"], today)
+    if "gap" in quote:
+        return quote
+    return dict(
+        quote,
+        provider="Yahoo Finance (GAAP)",
+        low=row["epsLow"],
+        high=row["epsHigh"],
+        reconciliation=dict(
+            module=feed["module"],
+            currency=row["currency"],
+            priorFiscalEnd=base["end"],
+            providerEnd=row["fiscalEnd"],
+            calendar=rule,
+            calendarEnds=[r["end"] for r in filings[-4:]],
+            filed=base["filed"],
+            accession=base["accession"],
+            filedEps=base["eps"],
+            priorEps=feed["fy0"]["yearAgoEps"],
+            yearAgoEps=row["yearAgoEps"],
+            source=f"https://finance.yahoo.com/quote/{symbol}/analysis/",
+        ),
+    )
+
+
+def _apply_basis(
+    quote: Row, end: str, settings: Row, splits: list[tuple[date, float]], today: date
+) -> None:
+    if "gap" not in quote:
+        if any(date.fromisoformat(quote["asOf"][:10]) <= day <= today for day, _ in splits):
+            quote["gap"] = "split since consensus observation"
+        elif (quote["analysts"] or 0) < 5:
+            quote["gap"] = "thin EPS coverage"
+        elif quote["basis"] == "gaap":
+            quote["benchmark"] = quote["mean"]
+        elif quote["basis"] == "normalized" and end in settings.get("epsToGaap", {}):
+            bridge = settings["epsToGaap"][end]
+            quote["benchmark"] = quote["mean"] + bridge["adjustment"]
+            quote["conversion"] = bridge
+        else:
+            quote["gap"] = "no verified GAAP reconciliation"
+
+
 def benchmarks(
-    symbol: str, market: Row, export: Row | None, settings: Row, today: date
+    symbol: str,
+    market: Row,
+    export: Row | None,
+    settings: Row,
+    today: date,
+    *,
+    gaap: Row | None = None,
+    filings: list[Row] | None = None,
 ) -> list[Row]:
     """Prefer the validated diluted GAAP export. Never infer basis from growth."""
     result = []
@@ -56,19 +114,14 @@ def benchmarks(
         cell = export and export["periods"][end].get("eps")
         if export and cell and cell["analysts"] >= 5:
             quote = dict(provider=export["provider"], asOf=export["asOf"], basis="gaap", **cell)
-        if "gap" not in quote:
-            if any(date.fromisoformat(quote["asOf"][:10]) <= day <= today for day, _ in splits):
-                quote["gap"] = "split since consensus observation"
-            elif (quote["analysts"] or 0) < 5:
-                quote["gap"] = "thin EPS coverage"
-            elif quote["basis"] == "gaap":
-                quote["benchmark"] = quote["mean"]
-            elif quote["basis"] == "normalized" and end in settings.get("epsToGaap", {}):
-                bridge = settings["epsToGaap"][end]
-                quote["benchmark"] = quote["mean"] + bridge["adjustment"]
-                quote["conversion"] = bridge
+        _apply_basis(quote, end, settings, splits, today)
+        if "gap" in quote and gaap is not None:
+            direct = _direct(gaap, symbol, filings or [], settings["ends"], horizon, today)
+            _apply_basis(direct, end, settings, splits, today)
+            if "gap" in direct:
+                quote["directGaapGap"] = direct["gap"]
             else:
-                quote["gap"] = "no verified GAAP reconciliation"
+                quote = direct
         result.append(dict(quote, end=end, horizon=horizon))
     return result
 

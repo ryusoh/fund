@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from scripts.analysis import eps_shadow, parameter_scores
+from scripts.analysis import eps_gaap, eps_shadow, parameter_scores
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import valuation_international as international
@@ -589,7 +589,20 @@ async def collect(root: Path, today: date) -> Row:
         if rows:
             foreign[symbol] = international.replay(rows)
     primary = {k: v for k, v in results.items() if k not in followup}
+    # Private observations for the tracked universe only. Never backdate a live quote.
+    gaap = {}
+    for item in tickers:
+        symbol = item["symbol"]
+        if symbol in sec.EDGAR_SKIP_TICKERS:
+            gaap[symbol] = {"gap": "not an operating company"}
+        elif not results.get(symbol, {}).get("statements"):
+            gaap[symbol] = {"gap": "no diluted GAAP filing"}
+        elif today != datetime.now(timezone.utc).date() or results[symbol]["status"] == "stale":
+            gaap[symbol] = {"gap": "no current GAAP observation"}
+        else:
+            gaap[symbol] = await asyncio.to_thread(eps_gaap.capture, symbol)
     return {
+        "gaapConsensus": gaap,
         "asOf": today.isoformat(),
         **failures,
         "planDigest": digest,

@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
-from scripts.analysis import eps_growth, eps_shadow, parameter_scores, scenario_research
+from scripts.analysis import eps_gaap, eps_growth, eps_shadow, parameter_scores, scenario_research
 from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.operating_parameters import (
@@ -193,6 +193,8 @@ def prepare(
     feed: Row | None = None,
     public: Row | None = None,
     annual: Row | None = None,
+    *,
+    gaap: Row | None = None,
 ) -> Row:
     market = config["market"]
     symbol = config["symbol"]
@@ -257,11 +259,14 @@ def prepare(
             or not eps_shadow.reconciles(bridge, bridge["adjustment"])
         ):
             raise ValueError("invalid normalized EPS reconciliation")
-    quotes = eps_shadow.benchmarks(symbol, market, consensus, settings, today)
+    window = _window(statements, today)[::-1]
+    quotes = eps_shadow.benchmarks(
+        symbol, market, consensus, settings, today, gaap=gaap, filings=window
+    )
     return dict(
         epsGrowth=eps_growth.policy(
             quotes,
-            _window(statements, today)[::-1],
+            window,
             financial=settings.get("financial") is True
             or str(settings.get("sector", config.get("sector", ""))).casefold()
             in {"finance", "financial", "financials", "financial services", "reit"}
@@ -643,15 +648,19 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     forecast = run / "forecast.json"
     if args.action == "prepare":
         settings = _read(Path(args.input))
-        issuers = _read(Path(args.drivers))["issuers"]
+        drivers = _read(Path(args.drivers))
+        issuers = drivers["issuers"]
         statements = issuers[symbol]["statements"]
+        gaap = drivers.get("gaapConsensus", {}).get(symbol)
+        if gaap is None and today == datetime.now(timezone.utc).date():
+            gaap = eps_gaap.capture(symbol)
         export = read_export(args.feed) if args.feed else None
         try:
             visible = public_forecast(symbol, settings["ends"], today) if args.public else None
         except (OSError, ValueError, IndexError, KeyError):
             visible = {"periods": {}, "error": "public quote unavailable"}
         annual = public_annual(archive, symbol, settings["ends"], today)
-        reference = prepare(config, settings, statements, today, export, visible, annual)
+        reference = prepare(config, settings, statements, today, export, visible, annual, gaap=gaap)
         reference["epsResiduals"] = eps_shadow.residuals(archive, symbol, today)
         reference["calibration"] = score_archive(archive, issuers, today)
         freeze(ref, reference)

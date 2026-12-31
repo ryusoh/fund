@@ -336,6 +336,9 @@ even when the best-supported decision is to leave the model unchanged.
 Keep the analyst blind through registration. Then use `epsPolicy` and
 `epsComparison` from `valuation_anchors` and the two-year EPS procedure in
 the research guide. Start the reviewed base case at each `defaultEps`.
+After registration check the automatic GAAP quote against the diluted
+filing and issuer fiscal calendar in `epsBenchmarks[].reconciliation`.
+Report any `directGaapGap`. Keep normalized quotes on their own basis.
 Reconcile the operating plan to eligible consensus or, for a missing
 comparison, the frozen mechanical estimate. Check the implied margins.
 Never plug a margin or use the accounting bridge to force agreement.
