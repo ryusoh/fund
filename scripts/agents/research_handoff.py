@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from scripts.agents.financial_review import TESTS
 from scripts.analysis import valuation_inputs
 from scripts.analysis.verify_thesis import verify_universe
 from scripts.utils import strict_json
@@ -23,6 +24,7 @@ INPUTS = (
 SUFFIX = {
     "data/analysis": ".json",
     "valuation/assumptions": ".json",
+    "valuation/pe-history": ".json",
     "valuation/evidence": ".jsonl",
     "docs/thesis": ".md",
 }
@@ -38,6 +40,8 @@ def changes(parent: str, head: str, cwd: Path | None = None) -> dict[str, set[st
     paths: dict[str, set[str]] = {}
     for metadata, name in zip(entries[::2], entries[1::2], strict=True):
         old, new, _, _, status = metadata.split()
+        if name in TESTS.values() and (old, new, status) == (":100644", "100644", "M"):
+            continue
         path = Path(name)
         folder = str(path.parent)
         if not (
@@ -47,7 +51,9 @@ def changes(parent: str, head: str, cwd: Path | None = None) -> dict[str, set[st
         ):
             raise ValueError("unsupported draft")
         paths.setdefault(path.stem, set()).add(folder)
-    if any(("data/analysis" in p) != ("valuation/assumptions" in p) for p in paths.values()):
+    if not paths or any(
+        ("data/analysis" in p) != ("valuation/assumptions" in p) for p in paths.values()
+    ):
         raise ValueError("missing projection or authored input")
     return paths
 

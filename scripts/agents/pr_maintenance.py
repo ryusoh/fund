@@ -124,7 +124,13 @@ def research_draft(pr: Row, mode: str | None) -> bool | None:
         return None
     return any(
         row["path"].startswith(
-            ("data/analysis/", "valuation/assumptions/", "valuation/evidence/", "docs/thesis/")
+            (
+                "data/analysis/",
+                "valuation/assumptions/",
+                "valuation/evidence/",
+                "valuation/pe-history/",
+                "docs/thesis/",
+            )
         )
         for row in rows
     )

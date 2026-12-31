@@ -718,3 +718,48 @@ def test_progress_requires_independent_evidence_and_verified_editor(monkeypatch)
     assert "Codex" in verify(True, [])
     assert "owner history" in verify(True, [summary()], "other")
     assert verify(True, [summary()]) == row
+
+
+def test_evidence_requires_owner_tied_clearance_and_codex(monkeypatch):
+    pr = candidate() | dict(
+        author={"login": "ryusoh"}, commits=[dict(oid="abc", messageBody="")], changedFiles=2
+    )
+    files = [
+        dict(filename=f, additions=1)
+        for f in ("valuation/evidence/ABC.jsonl", "tests/python/test_research_monitor.py")
+    ]
+
+    def check(valid=True, clean=True, editor="ryusoh"):
+        info = threads()
+        row = info["data"]["repository"]["pullRequest"]
+        row.update(body=pr["body"], editor={"login": editor})
+        row["history"]["nodes"][0]["commit"]["authors"]["nodes"][0]["user"]["login"] = "ryusoh"
+        monkeypatch.setattr(merge.financial_review, "eligible", lambda *_: valid)
+        monkeypatch.setattr(merge, "codex_review", lambda *_: clean)
+        monkeypatch.setattr(
+            merge,
+            "gh",
+            Mock(
+                side_effect=[
+                    pr,
+                    files,
+                    [[]],
+                    [[]],
+                    pr,
+                    [[]],
+                    [[]],
+                    info,
+                    {"object": {"sha": "base"}},
+                ]
+            ),
+        )
+        return merge.check_candidate("ryusoh/fund", 8, "base")
+
+    assert isinstance(check(), str)
+    pr["body"] += "\n<!-- financial-evidence: verified ... -->"
+    assert isinstance(check(), str)
+    pr["commits"][0]["messageBody"] = "Agent-Authored: Codex"
+    assert isinstance(check(valid=False), str)
+    assert isinstance(check(clean=None), str)
+    assert isinstance(check(editor="other"), str)
+    assert check() == pr
