@@ -4,13 +4,13 @@ import { PLUGIN_CONFIGS } from '@js/config.js';
 // --- Wave Animation Plugin Helpers ---
 function _startWaveAnimation(chart) {
     const animState = chart.waveAnimation;
-    if (animState.animationFrameId) {
+    if (animState.animationFrameId != null || chart.$glass3d?.paused) {
         return;
-    } // Already running
+    }
 
     const animate = () => {
-        if (!chart.canvas || !document.body.contains(chart.canvas)) {
-            // Stop if chart is gone
+        if (!chart.canvas || !document.body.contains(chart.canvas) || chart.$glass3d?.paused) {
+            // A later chart draw restarts the waves when glass animation resumes.
             _stopWaveAnimation(chart);
             return;
         }
@@ -38,7 +38,7 @@ function _startWaveAnimation(chart) {
         updateWaveState(chart, currentOuterRadiusValue > 0 ? currentOuterRadiusValue : 0);
         // glass3dPlugin already drives a 60fps chart.draw() loop when active;
         // avoid a duplicate second full-canvas redraw in the same frame.
-        if (!chart.$glass3d?.animationFrame) {
+        if (chart.$glass3d?.animationFrame == null) {
             chart.draw();
         }
 
@@ -57,7 +57,7 @@ function _startWaveAnimation(chart) {
 
 function _stopWaveAnimation(chart) {
     const animState = chart.waveAnimation;
-    if (animState && animState.animationFrameId) {
+    if (animState?.animationFrameId != null) {
         cancelAnimationFrame(animState.animationFrameId);
         animState.animationFrameId = null;
     }

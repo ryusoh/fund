@@ -92,7 +92,7 @@ describe('waveAnimationPlugin', () => {
         mockChart.config.type = 'bar';
         mockChart.waveAnimation = { waves: [] };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         expect(mockChart.ctx.save).not.toHaveBeenCalled();
     });
@@ -105,7 +105,7 @@ describe('waveAnimationPlugin', () => {
             config: { BASE_COLOR_RGB_TRIPLET: '255, 0, 0' },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         expect(global.requestAnimationFrame).toHaveBeenCalled();
     });
@@ -121,7 +121,7 @@ describe('waveAnimationPlugin', () => {
             config: { BASE_COLOR_RGB_TRIPLET: '255, 0, 0' },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         expect(global.cancelAnimationFrame).toHaveBeenCalledWith(123);
     });
@@ -134,7 +134,7 @@ describe('waveAnimationPlugin', () => {
             config: { BASE_COLOR_RGB_TRIPLET: '255, 0, 0' },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         expect(mockChart.ctx.save).toHaveBeenCalled();
         expect(mockChart.ctx.restore).toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         // Remove canvas from DOM to trigger stop condition
         document.body.removeChild(mockCanvas);
         mockChart.canvas = null;
@@ -184,7 +184,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         if (animateCallback) {
             animateCallback();
         }
@@ -208,7 +208,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         if (animateCallback) {
             animateCallback();
         }
@@ -230,7 +230,7 @@ describe('waveAnimationPlugin', () => {
                 BASE_COLOR_RGB_TRIPLET: '255, 0, 0',
             },
         };
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         if (animateCallback) {
             animateCallback();
         }
@@ -253,7 +253,7 @@ describe('waveAnimationPlugin', () => {
                 BASE_COLOR_RGB_TRIPLET: '255, 0, 0',
             },
         };
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         if (animateCallback) {
             animateCallback();
         }
@@ -285,7 +285,7 @@ describe('waveAnimationPlugin', () => {
         };
 
         // Start animation
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         // First frame: should find outerRadius>0 but cannot spawn (MAX_WAVES=0), waves.length stays 0
         if (animationFrameCallback) {
@@ -362,7 +362,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         // Now switch to outerRadius 0 for the animation frame to hit the ternary false branch
         mockChart.getDatasetMeta.mockReturnValue({ data: [{ outerRadius: 0, x: 100, y: 100 }] });
         mockChart.draw.mockClear();
@@ -426,7 +426,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         expect(typeof cb).toBe('function');
         mockChart.draw.mockClear();
         if (cb) {
@@ -461,7 +461,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         // Null out waveAnimation before running animate to hit the guard inside updateWaveState
         mockChart.waveAnimation = null;
         mockChart.draw.mockClear();
@@ -479,7 +479,7 @@ describe('waveAnimationPlugin', () => {
             animationFrameId: 999,
             config: { BASE_COLOR_RGB_TRIPLET: '255, 0, 0' },
         };
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         expect(global.requestAnimationFrame).not.toHaveBeenCalled();
     });
 
@@ -490,7 +490,7 @@ describe('waveAnimationPlugin', () => {
             animationFrameId: null,
             config: { BASE_COLOR_RGB_TRIPLET: '255, 0, 0' },
         };
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         mockChart.getDatasetMeta.mockReturnValue({ data: [] });
         if (animateCallback) {
             animateCallback();
@@ -520,7 +520,7 @@ describe('waveAnimationPlugin', () => {
             },
         };
 
-        waveAnimationPlugin.beforeDatasetsDraw(mockChart, {}, {});
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
 
         // Should use a radial gradient for leading-edge highlight (not flat fillStyle)
         expect(mockChart.ctx.createRadialGradient).toHaveBeenCalled();
@@ -539,16 +539,30 @@ describe('waveAnimationPlugin', () => {
             data: [{}], // Empty object without x, y properties
         }));
 
-        const args = { index: 0 };
-        const options = {};
-
         // This should handle the missing x, y gracefully with || 0 fallbacks
         expect(() => {
-            waveAnimationPlugin.beforeDatasetsDraw(mockChart, args, options);
+            waveAnimationPlugin.beforeDatasetsDraw(mockChart);
         }).not.toThrow();
 
         // Should use fallback values of 0 for centerX and centerY
         expect(mockChart.ctx.save).toHaveBeenCalled();
+    });
+
+    it('stops with the idle glass loop and restarts only on an active draw', () => {
+        waveAnimationPlugin.beforeInit(mockChart);
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
+        mockChart.$glass3d = { paused: true, animationFrame: null };
+        animateCallback();
+        expect(mockChart.waveAnimation.animationFrameId).toBeNull();
+        expect(mockChart.draw).not.toHaveBeenCalled();
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
+        expect(global.requestAnimationFrame).toHaveBeenCalledTimes(1);
+        mockChart.$glass3d.paused = false;
+        mockChart.$glass3d.animationFrame = 0;
+        waveAnimationPlugin.beforeDatasetsDraw(mockChart);
+        expect(global.requestAnimationFrame).toHaveBeenCalledTimes(2);
+        animateCallback();
+        expect(mockChart.draw).not.toHaveBeenCalled();
     });
 
     it('skips drawing while document is hidden and avoids duplicate draw when glass3d loop is active', () => {
@@ -583,7 +597,7 @@ describe('waveAnimationPlugin', () => {
             if (hiddenDescriptor) {
                 Object.defineProperty(document, 'hidden', hiddenDescriptor);
             } else {
-                delete document.hidden;
+                Reflect.deleteProperty(document, 'hidden');
             }
         }
     });

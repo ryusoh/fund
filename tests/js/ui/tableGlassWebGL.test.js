@@ -73,6 +73,16 @@ describe('TableGlassWebGL', () => {
         expect(webgl.gl).toBeNull();
     });
 
+    test('keeps the table usable when the first hover cannot create a context', () => {
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(() => {
+            throw new Error('Context unavailable');
+        });
+        const webgl = new TableGlassWebGL(mockParentEffect);
+        expect(webgl.gl).toBeNull();
+        expect(webgl.canvas.parentNode).toBeNull();
+        expect(() => webgl.dispose()).not.toThrow();
+    });
+
     test('initializes WebGL successfully', () => {
         const webgl = new TableGlassWebGL(mockParentEffect);
         expect(webgl.gl).not.toBeNull();
@@ -308,6 +318,7 @@ describe('TableGlassWebGL', () => {
     });
 
     test('prevents default on webglcontextlost, skips draw/resize, and recovers on restore', () => {
+        mockParentEffect.startLoop = jest.fn();
         mockParentEffect.width = 800;
         mockParentEffect.height = 600;
         mockParentEffect.dpr = 2;
@@ -336,6 +347,7 @@ describe('TableGlassWebGL', () => {
         webgl.canvas.dispatchEvent(new Event('webglcontextrestored'));
         expect(webgl._contextLost).toBe(false);
         expect(webgl.gl.viewport).toHaveBeenCalledWith(0, 0, 1600, 1200);
+        expect(mockParentEffect.startLoop).toHaveBeenCalledTimes(1);
 
         webgl.dispose();
         expect(removeSpy).toHaveBeenCalledWith('webglcontextlost', webgl._handleContextLost);

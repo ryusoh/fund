@@ -153,19 +153,12 @@ export class TableGlassEffect {
 
             // MutationObserver catches class attribute changes (hidden toggle)
             // that ResizeObserver misses on display:none → visible transitions.
-            this._contentBlockObserver = new MutationObserver(() => {
-                if (!contentBlock.classList.contains('hidden')) {
-                    this.resize();
-                }
-            });
+            this._contentBlockObserver = new MutationObserver(() => this.resize());
             this._contentBlockObserver.observe(contentBlock, {
                 attributes: true,
                 attributeFilter: ['class'],
             });
         }
-
-        // Initialize WebGL overlay
-        this.webglLayer = new TableGlassWebGL(this);
 
         // Physically-based backdrop refraction (Liquid Glass lens, Chromium only).
         // `refraction.target` mounts the lens on an ancestor instead — needed when
@@ -211,7 +204,15 @@ export class TableGlassEffect {
 
         this.initParticles();
         this.resize();
-        this.startLoop();
+        this._onVisibilityChange = () => {
+            this.state.lastTime = 0;
+            if (!document.hidden) {
+                this.startLoop();
+            }
+        };
+        document.addEventListener('visibilitychange', this._onVisibilityChange);
+        this._onContextRestored = () => this.resize();
+        this.canvas.addEventListener('contextrestored', this._onContextRestored);
 
         // Mouse/Touch movement for parallax/interaction
         this._mouseMoveHandler = (e) => this._throttledMouseMove(e);
@@ -335,6 +336,7 @@ export class TableGlassEffect {
             return;
         }
         this._needsResize = false;
+        this.startLoop();
 
         // Re-check header height on resize if needed
         let headerHeight = 0;
@@ -505,6 +507,9 @@ export class TableGlassEffect {
             } else {
                 this._clearHoveredRow();
             }
+            if (this.state.hoveredRowIndex !== -1 || this.state.spotlightAlpha > 0) {
+                this.startLoop();
+            }
         }
     }
 
@@ -519,19 +524,45 @@ export class TableGlassEffect {
         this.state.pointer.x = -10;
         this.state.pointer.y = -10;
         if (this.state.hoveredRowIndex !== -1) {
-            this.state.hoveredRowIndex = -1;
-            if (typeof this.options.onHoverRow === 'function') {
-                this.options.onHoverRow(null);
-            }
+            this._clearHoveredRow();
+            this.startLoop();
         }
     }
 
+    _needsAnimation() {
+        const { ambientGlow, reflection, electric } = this.options.threeD;
+        if (
+            ambientGlow?.pulse !== false ||
+            reflection?.enabled !== false ||
+            electric?.enabled !== false ||
+            electric?.particlesEnabled !== false
+        ) {
+            return true;
+        }
+        // Static panes only change while the spotlight moves or fades.
+        const { hoveredRowIndex, spotlightAlpha, pointer, pointerSmoothed, pointerVelocity } =
+            this.state;
+        if (hoveredRowIndex === -1) {
+            return spotlightAlpha >= 0.001;
+        }
+        return (
+            this.options.oilSpotlight?.drift !== false ||
+            spotlightAlpha < 0.999 ||
+            pointerVelocity > 0.001 ||
+            Math.abs(pointer.x - pointerSmoothed.x) > 0.0001 ||
+            Math.abs(pointer.y - pointerSmoothed.y) > 0.0001
+        );
+    }
+
     startLoop() {
+        if (this.animationFrame !== null || this._needsResize || !this.canvas) {
+            return;
+        }
         let lastDrawn = -Infinity;
         const loop = (time) => {
-            if (typeof document !== 'undefined' && document.hidden) {
+            if (document.hidden || this._needsResize) {
                 this.state.lastTime = 0;
-                this.animationFrame = requestAnimationFrame(loop);
+                this.animationFrame = null;
                 return;
             }
             // The glass motion (reflection sweep, trails, iridescence) is slow;
@@ -545,6 +576,11 @@ export class TableGlassEffect {
                 this.update(time);
                 this.draw();
                 lastDrawn = time;
+                if (!this._needsAnimation()) {
+                    this.state.lastTime = 0;
+                    this.animationFrame = null;
+                    return;
+                }
             }
             this.animationFrame = requestAnimationFrame(loop);
         };
@@ -624,7 +660,7 @@ export class TableGlassEffect {
         }
 
         // Nothing to draw until resize() has set dimensions
-        if (!this.width || !this.height) {
+        if (this._needsResize || !this.width || !this.height) {
             return;
         }
 
@@ -639,7 +675,11 @@ export class TableGlassEffect {
         this.drawParticles(radius);
         this.drawReflection(radius);
 
-        // Whole Pane Caustic Grid & Rim (WebGL Fluid Overlay)
+        // Only row spotlights use WebGL. Most terminal panes never need a context.
+        if (!this.webglLayer && this.rows?.[this.state.hoveredRowIndex]) {
+            this.webglLayer = new TableGlassWebGL(this);
+            this.webglLayer.resize(this.width, this.height, this.dpr);
+        }
         if (this.webglLayer) {
             this.webglLayer.draw(
                 this.state,
@@ -1028,9 +1068,12 @@ export class TableGlassEffect {
             cancelAnimationFrame(this._pendingMouseMove);
             this._pendingMouseMove = null;
         }
-        if (this.animationFrame) {
+        if (this.animationFrame != null) {
             cancelAnimationFrame(this.animationFrame);
+            this.animationFrame = null;
         }
+        document.removeEventListener('visibilitychange', this._onVisibilityChange);
+        this.canvas?.removeEventListener('contextrestored', this._onContextRestored);
         if (this.webglLayer) {
             this.webglLayer.dispose();
             this.webglLayer = null;
