@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T15:36:56.627003+00:00",
+  "generatedAt": "2026-12-31T04:07:45.981964+00:00",
   "flags": [
     {
       "ticker": "GOOG",
@@ -14,6 +14,12 @@
       "form": "8-K",
       "date": "2026-12-28",
       "url": "https://www.sec.gov/Archives/edgar/data/810136/000081013626000013/plab-20261222.htm"
+    },
+    {
+      "ticker": "TSM",
+      "kind": "earnings_upcoming",
+      "date": "2027-01-14",
+      "daysUntil": 14
     }
   ],
   "errors": [],
