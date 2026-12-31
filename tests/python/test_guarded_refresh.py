@@ -319,6 +319,62 @@ def test_guarded_sync_passes_share_basis_to_filings(
     assert any("no comparable trailing USD EPS" in issue for issue in issues) is (not mismatch)
 
 
+@pytest.mark.parametrize(
+    ("end", "filed", "shares", "valid"),
+    [
+        ("2026-10-31", "2026-12-17", 10, True),
+        ("2026-07-31", "2026-12-17", 10, False),
+        ("2026-10-31", "2026-12-25", 10, False),
+        ("2026-10-31", "2026-12-17", 50, False),
+        ("2026-10-31", "2026-12-17", None, False),
+    ],
+)
+def test_filed_eps_bridge_in_guarded_sync(
+    sync_sandbox: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    end: str,
+    filed: str,
+    shares: int | None,
+    valid: bool,
+) -> None:
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> FixedClock:
+            return cls.fromtimestamp(NOW.timestamp(), tz)
+
+    cfg = sample()
+    cfg["model"]["preferences"]["overrides"].update(
+        eps=1.75,
+        epsAsOf="2026-12-24",
+        baseEnd="2026-10-31",
+        epsBridge=[dict(delta=-0.34, available="2026-12-17", source="10-K", basis="operating")],
+    )
+    path = sync_sandbox / "XYZ.json"
+    path.write_text(json.dumps(cfg))
+    sync_configs.HOLDINGS_FILE.write_text(json.dumps({"XYZ": {"shares": 0}}))
+    monkeypatch.setattr(sys, "argv", ["sync", "--guarded", "--ticker", "XYZ"])
+    monkeypatch.setattr(sync_configs, "datetime", FixedClock)
+    monkeypatch.setattr(clocks, "datetime", FixedClock)
+    monkeypatch.setattr(
+        sync_configs, "fetch_market_metadata", lambda _: dict(feed(), marketCap=1000, eps=2.84)
+    )
+    point = dict(end=end, d=filed, v=2.09)
+    monkeypatch.setattr(
+        sync_configs, "fetch_xbrl_fundamentals", lambda _: dict(ttmShares=shares, pitEps=[point])
+    )
+    sync_configs.main()
+    result = json.loads(path.read_text())
+    assert result["market"]["eps"] == 2.84
+    assert clocks.permitted(result, "valuation", NOW) is valid
+    assert (result["derived"]["expectedCagr"] is not None) is valid
+    if valid:
+        assert result["refresh"]["eps"]["reported"] == 2.09
+        assert result["refresh"]["eps"]["status"] == "reconciled"
+        assert not clocks.permitted(result, "sizing", NOW)
+    else:
+        assert "unreconciled EPS or cash recovery" in result["refresh"]["issues"]
+
+
 def test_workflow(sync_sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     d = sync_sandbox
     cfg = sample()

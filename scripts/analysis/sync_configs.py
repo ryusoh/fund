@@ -2047,10 +2047,8 @@ def main() -> None:
             if periods
             else fetch_xbrl_fundamentals(symbol)
         )
-        share_mismatch = (
-            xbrl_bundle is not None
-            and _share_units_match(market, xbrl_bundle.get("ttmShares")) is False
-        )
+        share_match = _share_units_match(market, (xbrl_bundle or {}).get("ttmShares"))
+        share_mismatch = share_match is False
         xbrl_eps = [] if share_mismatch else (xbrl_bundle or {}).get("pitEps")
         insider_summary = fetch_insider_activity(symbol)
         if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
@@ -2060,6 +2058,9 @@ def main() -> None:
         if guarded:
             from scripts.analysis.valuation_refresh import prepare
 
+            # Only the current, unit-checked filing can anchor a dated bridge.
+            if overrides.get("epsBridge") and overrides.get("baseEnd") and share_match and xbrl_eps:
+                config["refresh"]["filedEps"] = xbrl_eps[-1]
             prepare(config, ANALYSIS_DIR, datetime.now(timezone.utc).date())
         if recompute_derived(config, stages):
             changed = True

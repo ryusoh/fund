@@ -1669,6 +1669,11 @@ A missing scheduled price suspends training for that horizon.
 | `predictions[]`         | Register the unresolved claim with a future target and `direction` before the answer. Supply `outcome_available_date`, `resolved_date` and boolean outcome on resolution. Preserve the claim and deadline.                                          |
 | Filings and rates       | Use the latest available private annual panel and a strictly prior annual rate within seven days. No fresh rate means no conditional size.                                                                                                          |
 
+An EPS bridge with `overrides.baseEnd` starts from the latest filed diluted
+EPS for that fiscal period. The filing must be current, match the share
+units and have been available by `epsAsOf`. A failed check blocks valuation.
+Bridges without `baseEnd` continue to use market EPS.
+
 The conditional size uses residual volatility
 $\sqrt{\max(0,\sigma^2-\mathrm{Var}(x))}$, the existing GH-7
 drawdown-constrained solver, the configured Kelly scale and the position

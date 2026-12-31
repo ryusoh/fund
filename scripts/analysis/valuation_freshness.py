@@ -227,6 +227,10 @@ def record(
         state["sizingUntil"] = None
 
 
+def recent_filing(symbol: str, stamp: Any, today: date) -> bool:
+    return recent(stamp, today, 400 if symbol == "PDD" else 135)
+
+
 def filings(
     cfg: Row, bundle: Row | None, insider: Row | None, today: date, *, share_mismatch: bool = False
 ) -> None:
@@ -239,7 +243,7 @@ def filings(
         state["researchCash"] = data["researchCash"]
     points = data.get("pitEps") or []
     stamp = points[-1]["d"] if points else None
-    valid = not share_mismatch and recent(stamp, today, 400 if cfg["symbol"] == "PDD" else 135)
+    valid = not share_mismatch and recent_filing(cfg["symbol"], stamp, today)
     for key in FILING_FIELDS:
         if (
             valid

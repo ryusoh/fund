@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-31T11:04:58.444802+00:00",
+        "asOf": "2026-12-31T11:21:03.025087+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -51,6 +51,7 @@
             "overrides": {
                 "eps": 1.75,
                 "epsAsOf": "2026-12-28",
+                "baseEnd": "2026-10-31",
                 "epsBasis": "operatingExInterest",
                 "epsBridge": [
                     {
@@ -84,7 +85,7 @@
         "beta": 1.415,
         "marketCap": 1156355200.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-31T11:04:35.621557+00:00",
+        "marketDataUpdatedAt": "2026-12-31T11:20:37.445073+00:00",
         "dividendYield": 0.0,
         "enterpriseValue": 1003823232.0,
         "ebitda": 270035008.0,
@@ -137,7 +138,7 @@
                 "median": 28.0,
                 "high": 29.0
             },
-            "asOf": "2026-12-31T11:04:35.803627+00:00"
+            "asOf": "2026-12-31T11:20:38.308703+00:00"
         },
         "pegRatio": 0.51,
         "fiftyDayAverage": 25.0554,
@@ -471,15 +472,23 @@
         }
     ],
     "derived": {
-        "expectedCagr": null,
-        "expectedMultiple": null,
+        "expectedCagr": 0.1214,
+        "expectedMultiple": 1.7732,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": null,
-            "scaledKelly": null
+            "fullKelly": 0.1278,
+            "scaledKelly": 0.0447
         },
-        "fundamental": null,
-        "marketAdjusted": null,
+        "fundamental": {
+            "fair": 25.47,
+            "cagr": 0.121372,
+            "kelly": 0.044745
+        },
+        "marketAdjusted": {
+            "fair": 25.47,
+            "cagr": 0.121372,
+            "kelly": 0.040922
+        },
         "rateSensitivity": {
             "asOf": "2026-12-31",
             "maxAgeDays": 4,
@@ -496,7 +505,68 @@
                     "twenty": 1.0
                 }
             },
-            "error": "Expired inputs or event hold"
+            "held": false,
+            "price": 19.68,
+            "priceDate": "2026-12-31",
+            "horizon": 5.0,
+            "cash": 0.04,
+            "benchmark": 0.065,
+            "benchmarkStress": [
+                {
+                    "bp": -100,
+                    "fair": 26.7
+                },
+                {
+                    "bp": -50,
+                    "fair": 26.08
+                },
+                {
+                    "bp": -25,
+                    "fair": 25.77
+                },
+                {
+                    "bp": 25,
+                    "fair": 25.17
+                },
+                {
+                    "bp": 50,
+                    "fair": 24.88
+                },
+                {
+                    "bp": 100,
+                    "fair": 24.31
+                }
+            ],
+            "ratesOnly": {
+                "fair": 25.47,
+                "cagr": 0.121372,
+                "kelly": 0.040922
+            },
+            "auto": {
+                "alerts": {
+                    "basis": "Review consensus fiscal period and EPS basis"
+                },
+                "probabilities": {
+                    "prior": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "estimate": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "applied": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "groups": 5,
+                    "resolved": 0,
+                    "status": "baseline"
+                }
+            }
         }
     },
     "industry_thesis": null,
@@ -1026,45 +1096,51 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-31T11:04:35.803627+00:00",
+        "observedAt": "2026-12-31T11:20:38.308703+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-31T11:04:35.803627+00:00",
-            "averageVolume": "2026-12-31T11:04:35.803627+00:00",
-            "beta": "2026-12-31T11:04:35.803627+00:00",
-            "consensus": "2026-12-31T11:04:35.803627+00:00",
-            "currency": "2026-12-31T11:04:35.803627+00:00",
-            "dividendYield": "2026-12-31T11:04:35.803627+00:00",
-            "ebitda": "2026-12-31T11:04:35.803627+00:00",
-            "enterpriseValue": "2026-12-31T11:04:35.803627+00:00",
-            "eps": "2026-12-31T11:04:35.803627+00:00",
-            "fiftyDayAverage": "2026-12-31T11:04:35.803627+00:00",
-            "fiftyTwoWeekHigh": "2026-12-31T11:04:35.803627+00:00",
-            "fiftyTwoWeekLow": "2026-12-31T11:04:35.803627+00:00",
-            "forwardEps": "2026-12-31T11:04:35.803627+00:00",
-            "forwardPe": "2026-12-31T11:04:35.803627+00:00",
-            "marketCap": "2026-12-31T11:04:35.803627+00:00",
-            "pe": "2026-12-31T11:04:35.803627+00:00",
-            "pegRatio": "2026-12-31T11:04:35.803627+00:00",
-            "price": "2026-12-31T11:04:35.803627+00:00",
-            "twoHundredDayAverage": "2026-12-31T11:04:35.803627+00:00",
+            "averageDailyVolume10Day": "2026-12-31T11:20:38.308703+00:00",
+            "averageVolume": "2026-12-31T11:20:38.308703+00:00",
+            "beta": "2026-12-31T11:20:38.308703+00:00",
+            "consensus": "2026-12-31T11:20:38.308703+00:00",
+            "currency": "2026-12-31T11:20:38.308703+00:00",
+            "dividendYield": "2026-12-31T11:20:38.308703+00:00",
+            "ebitda": "2026-12-31T11:20:38.308703+00:00",
+            "enterpriseValue": "2026-12-31T11:20:38.308703+00:00",
+            "eps": "2026-12-31T11:20:38.308703+00:00",
+            "fiftyDayAverage": "2026-12-31T11:20:38.308703+00:00",
+            "fiftyTwoWeekHigh": "2026-12-31T11:20:38.308703+00:00",
+            "fiftyTwoWeekLow": "2026-12-31T11:20:38.308703+00:00",
+            "forwardEps": "2026-12-31T11:20:38.308703+00:00",
+            "forwardPe": "2026-12-31T11:20:38.308703+00:00",
+            "marketCap": "2026-12-31T11:20:38.308703+00:00",
+            "pe": "2026-12-31T11:20:38.308703+00:00",
+            "pegRatio": "2026-12-31T11:20:38.308703+00:00",
+            "price": "2026-12-31T11:20:38.308703+00:00",
+            "twoHundredDayAverage": "2026-12-31T11:20:38.308703+00:00",
             "quote": "2026-12-30T21:00:00+00:00",
             "volatility": "2026-12-30",
-            "fcfPerShare": "2026-12-31T11:04:35.803627+00:00",
-            "sbcAdjustedFcfPerShare": "2026-12-31T11:04:35.803627+00:00",
-            "fcfConversion": "2026-12-31T11:04:35.803627+00:00",
-            "netShareChange3y": "2026-12-31T11:04:35.803627+00:00",
-            "fundamentalStability": "2026-12-31T11:04:35.803627+00:00",
-            "historicalMultiples": "2026-12-31T11:04:35.803627+00:00",
-            "insiderActivity": "2026-12-31T11:04:35.803627+00:00"
+            "fcfPerShare": "2026-12-31T11:20:38.308703+00:00",
+            "sbcAdjustedFcfPerShare": "2026-12-31T11:20:38.308703+00:00",
+            "fcfConversion": "2026-12-31T11:20:38.308703+00:00",
+            "netShareChange3y": "2026-12-31T11:20:38.308703+00:00",
+            "fundamentalStability": "2026-12-31T11:20:38.308703+00:00",
+            "historicalMultiples": "2026-12-31T11:20:38.308703+00:00",
+            "insiderActivity": "2026-12-31T11:20:38.308703+00:00"
         },
         "issues": [
             "forecasts need review (0 unscorable, 8 unsigned)",
-            "unreconciled EPS or cash recovery",
-            "confirm guidance outcomes at next release"
+            "confirm guidance outcomes at next release",
+            "verify consensus fiscal year and earnings basis"
         ],
-        "valuationUntil": "2026-12-31T00:00:00+00:00",
-        "sizingUntil": "2026-12-31T00:00:00+00:00",
+        "valuationUntil": "2026-12-31T22:00:00+00:00",
+        "sizingUntil": "2026-12-31T22:00:00+00:00",
         "volatilityMethod": "annual",
+        "filedEps": {
+            "d": "2026-12-17",
+            "v": 2.09,
+            "end": "2026-10-31",
+            "form": "10-K"
+        },
         "manualReview": [
             "model.preferences.horizon",
             "model.preferences.benchmark",
@@ -1079,6 +1155,7 @@
             "scenarios.*.valuation",
             "model.preferences.overrides.eps",
             "model.preferences.overrides.epsAsOf",
+            "model.preferences.overrides.baseEnd",
             "model.preferences.overrides.epsBasis",
             "model.preferences.overrides.epsBridge",
             "scenarios.bull.drivers.revenueBuild",
@@ -1122,6 +1199,33 @@
                 "aligned": true
             }
         },
+        "eps": {
+            "reported": 2.09,
+            "base": 1.75,
+            "asOf": "2026-12-28",
+            "status": "reconciled",
+            "entries": [
+                {
+                    "delta": 0.00305063,
+                    "source": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm",
+                    "basis": "FY2026 diluted EPS rounding. Use attributable income of $122.703M divided by 58.624M diluted shares before adjustments.",
+                    "available": "2026-12-17"
+                },
+                {
+                    "delta": -0.01640968,
+                    "source": "https://github.com/ryusoh/fund/blob/66e173e44127607cc267cc6781546ddec1171a41/docs/thesis/PLAB.md",
+                    "basis": "Apply the existing 21% tax and 31% noncontrolling share assumptions to $223.337M of pretax income in place of reported tax and noncontrolling income.",
+                    "available": "2026-12-28"
+                },
+                {
+                    "delta": -0.32846961,
+                    "source": "https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm",
+                    "basis": "Exclude all $35.326M of net other income, including FX and interest, at the same 79% after-tax and 69% parent shares. Keep operating expenses and dilution.",
+                    "available": "2026-12-28"
+                }
+            ]
+        },
+        "cash": {},
         "researchCash": {
             "2027-10-31": {
                 "cik": 810136,
@@ -1174,7 +1278,144 @@
                 "peMedian": 11.19,
                 "peP75": 13.79
             },
-            "netIssuance": -0.0172
+            "netIssuance": -0.0172,
+            "baseExit": {
+                "gap": "event or research hold",
+                "exitRange": {
+                    "gap": "event or research hold"
+                },
+                "jointExpansion": {
+                    "gap": "event or research hold"
+                }
+            },
+            "exCash": null,
+            "pairedVendorGrowth": -0.149254,
+            "drivers": {
+                "point": 0.12143619335478606,
+                "values": [
+                    0.2626968043765423,
+                    0.11850208117792471,
+                    -0.07547685666536397
+                ],
+                "mass": [
+                    0.2,
+                    0.55,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.2,
+                        "growth": {
+                            "epsCagr": 0.16052826430705003,
+                            "epsCagrSigma": 0.06,
+                            "nearTermCagr": 0.09,
+                            "nearTermYears": 1.0,
+                            "nearTermCagrSigma": 0.06
+                        },
+                        "valuation": {
+                            "exitPe": 15.5,
+                            "exitPeSigma": 3.0,
+                            "exitCashPerShare": 9.54
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.55,
+                        "growth": {
+                            "epsCagr": 0.13715929860934128,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": -0.2125,
+                            "nearTermYears": 1.0,
+                            "nearTermCagrSigma": 0.05
+                        },
+                        "valuation": {
+                            "exitPe": 11.5,
+                            "exitPeSigma": 2.5,
+                            "exitCashPerShare": 7.95
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.0672,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": -0.22,
+                            "nearTermYears": 2.0,
+                            "nearTermCagrSigma": 0.07
+                        },
+                        "valuation": {
+                            "exitPe": 8.0,
+                            "exitPeSigma": 2.0,
+                            "exitCashPerShare": 2.94
+                        }
+                    }
+                ]
+            },
+            "history": {
+                "point": 0.1390113296770057,
+                "values": [
+                    0.3194070484153142,
+                    0.11516004325634155,
+                    -0.07547685666536397
+                ],
+                "mass": [
+                    0.2,
+                    0.55,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.2,
+                        "growth": {
+                            "epsCagr": 0.2202,
+                            "epsCagrSigma": 0.06,
+                            "nearTermCagr": 0.15,
+                            "nearTermYears": 1.0,
+                            "nearTermCagrSigma": 0.06
+                        },
+                        "valuation": {
+                            "exitPe": 15.5,
+                            "exitPeSigma": 3.0,
+                            "exitCashPerShare": 9.54
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.55,
+                        "growth": {
+                            "epsCagr": 0.11434880300709875,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": -0.16249999999999998,
+                            "nearTermYears": 1.0,
+                            "nearTermCagrSigma": 0.05
+                        },
+                        "valuation": {
+                            "exitPe": 11.5,
+                            "exitPeSigma": 2.5,
+                            "exitCashPerShare": 7.95
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.0672,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": -0.22,
+                            "nearTermYears": 2.0,
+                            "nearTermCagrSigma": 0.07
+                        },
+                        "valuation": {
+                            "exitPe": 8.0,
+                            "exitPeSigma": 2.0,
+                            "exitCashPerShare": 2.94
+                        }
+                    }
+                ]
+            }
         }
     },
     "pendingReports": [],

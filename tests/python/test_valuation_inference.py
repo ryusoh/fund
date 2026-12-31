@@ -282,8 +282,17 @@ def test_photronics_operating_bridge_excludes_nonoperating_income_once():
             ("net other income", -excluded),
         ]
     ]
-    overrides = dict(eps=1.75, epsBridge=entries)
-    cfg = dict(market=dict(eps=2.09), model=dict(preferences=dict(overrides=overrides)))
+    overrides = dict(eps=1.75, epsAsOf="2026-12-28", baseEnd="2026-10-31", epsBridge=entries)
+    cfg = dict(
+        symbol="PLAB", market=dict(eps=2.09), model=dict(preferences=dict(overrides=overrides))
+    )
+    # Even a matching vendor number cannot replace a missing or stale filing.
+    with pytest.raises(ValueError, match="filing period"):
+        model.bridge(cfg, day)
+    cfg["refresh"] = dict(filedEps=dict(end="2026-10-31", d="2026-12-17", v=2.09))
+    with pytest.raises(ValueError, match="filing period"):
+        model.bridge(cfg, day + timedelta(days=136))
+    cfg["market"]["eps"] = 2.84
     assert model.bridge(cfg, day)["status"] == "reconciled"
     entries.append(entries[-1])
     with pytest.raises(ValueError, match="mismatch"):
