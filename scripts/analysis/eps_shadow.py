@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from scripts.analysis import eps_gaap, eps_growth
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.research_evidence import source_ok, text
-from scripts.analysis.valuation_consensus import Row, eps_issue, number
+from scripts.analysis.valuation_consensus import Row, eps_issue, number, validate_export
 from scripts.analysis.valuation_scorecard import freeze
 
 
@@ -96,6 +96,67 @@ def _apply_basis(
             quote["gap"] = "no verified GAAP reconciliation"
 
 
+def _alternative(
+    data: Row,
+    symbol: str,
+    filings: list[Row],
+    ends: list[str],
+    today: date,
+    splits: list[tuple[date, float]],
+) -> list[Row]:
+    """Accept a secondary export atomically on the registered USD diluted basis."""
+    if "gap" in data or not filings or symbol in sec.ADS_RATIOS:
+        raise ValueError("unavailable alternative or filing")
+    verified = validate_export(data, symbol, "USD", ends, today)
+    observed = date.fromisoformat(verified["asOf"])
+    base = filings[-1]
+    prior = data["prior"]
+    source = urlparse(data["source"])
+    if (
+        (today - observed).days > 7
+        or source.scheme != "https"
+        or not source.hostname
+        or source.username is not None
+        or eps_gaap._base_issue(base, observed)
+        or prior["end"] != base["end"]
+        or not number(prior["eps"])
+        or abs(prior["eps"] - base["eps"]) > 0.005000001
+        or ends[:2] != eps_gaap.calendar(filings)[:2]
+    ):
+        raise ValueError("unverified alternative provenance or prior")
+    result = []
+    for h, end in enumerate(ends[:2], 1):
+        cell = verified["periods"][end].get("eps")
+        if not cell:
+            raise ValueError("incomplete alternative pair")
+        quote = dict(
+            end=end,
+            horizon=h,
+            basis="gaap",
+            provider=verified["provider"],
+            asOf=verified["asOf"],
+            mean=cell["mean"],
+            low=cell["low"],
+            high=cell["high"],
+            analysts=cell["analysts"],
+            reconciliation=dict(
+                source=data["source"],
+                currency="USD",
+                priorFiscalEnd=base["end"],
+                filed=base["filed"],
+                accession=base["accession"],
+                filedEps=base["eps"],
+                priorEps=prior["eps"],
+                providerEnd=end,
+            ),
+        )
+        _apply_basis(quote, end, {}, splits, today)
+        if "gap" in quote:
+            raise ValueError(quote["gap"])
+        result.append(quote)
+    return result
+
+
 def benchmarks(
     symbol: str,
     market: Row,
@@ -109,12 +170,14 @@ def benchmarks(
     """Prefer the validated diluted GAAP export. Never infer basis from growth."""
     result = []
     splits = sec._split_events(symbol)
+    preferred = False
     for horizon, end in enumerate(settings["ends"][:2], 1):
         quote = _yahoo(market.get("consensus") or {}, end, today)
         cell = export and export["periods"][end].get("eps")
         if export and cell and cell["analysts"] >= 5:
             quote = dict(provider=export["provider"], asOf=export["asOf"], basis="gaap", **cell)
         _apply_basis(quote, end, settings, splits, today)
+        preferred |= "gap" not in quote
         if "gap" in quote and gaap is not None:
             direct = _direct(gaap, symbol, filings or [], settings["ends"], horizon, today)
             _apply_basis(direct, end, settings, splits, today)
@@ -123,6 +186,16 @@ def benchmarks(
             else:
                 quote = direct
         result.append(dict(quote, end=end, horizon=horizon))
+    if not preferred and gaap and "alternative" in gaap and any("gap" in r for r in result):
+        try:
+            return _alternative(
+                gaap["alternative"], symbol, filings or [], settings["ends"], today, splits
+            )
+        except (ValueError, TypeError, AttributeError, KeyError, ArithmeticError) as exc:
+            for row in result:
+                row["alternativeGap"] = (
+                    str(exc) if type(exc) is ValueError else "invalid alternative"
+                )
     return result
 
 

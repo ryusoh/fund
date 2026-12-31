@@ -185,6 +185,15 @@ def _validate_calendar(
         raise ValueError("expected next five fiscal ends from latest annual filing")
 
 
+def financial(config: Row, settings: Row) -> bool:
+    return (
+        settings.get("financial") is True
+        or str(settings.get("sector", config.get("sector", ""))).casefold()
+        in {"finance", "financial", "financials", "financial services", "reit"}
+        or str(settings.get("sic")) == "6798"
+    )
+
+
 def prepare(
     config: Row,
     settings: Row,
@@ -267,10 +276,7 @@ def prepare(
         epsGrowth=eps_growth.policy(
             quotes,
             window,
-            financial=settings.get("financial") is True
-            or str(settings.get("sector", config.get("sector", ""))).casefold()
-            in {"finance", "financial", "financials", "financial services", "reit"}
-            or str(settings.get("sic")) == "6798",
+            financial=financial(config, settings),
         ),
         scenarioControls=scenario_research.controls(config, settings, today),
         epsBenchmarks=quotes,

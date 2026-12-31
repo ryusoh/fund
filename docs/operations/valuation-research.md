@@ -1894,6 +1894,54 @@ and `overrides` (only changed forecasts) with the same consensus on each
 subset. Older settlements remain in the original cohorts. This study
 cannot change published estimates, sizing or positions.
 
+### Daily EPS coverage and pending annual results
+
+Read `epsCoverage` in the private driver report. Each tracked symbol has a
+reason for a hold or a dated `usdEps` path. Inspect `growth.source` and
+`growth.reinvestment` for the model, underlying history and capital support.
+The monitor derives fiscal ends from consecutive month ends or the verified
+weekday rule above. Match a configured calendar when one exists. The
+registered review still requires its own calendar and listing basis.
+
+- `forward` uses two open annual periods. Confirm eligibility again at
+  preparation. The daily monitor considers automatic feeds only. Explicit
+  exports, bridges and sector settings in the review can change the result.
+- `pendingResults` is a private estimate for a December year end through
+  at most 45 days after close. Keep the original annual dates. For a 2026
+  close, the estimates remain 2026 and 2027, with model outputs for
+  2028–2030. Never count this as two forward years. It cannot enter
+  registration, scoring or published assumptions. It expires when the
+  annual series rolls, the supporting checks fail or the window closes.
+- Require the same explicit GAAP series, filing reconciliation, freshness,
+  analyst counts and split protection. In addition, reconcile the issuer,
+  December fiscal end, prior 10-K and third-quarter 10-Q to SEC submissions.
+  A subsequent annual or quarterly filing, or a results 8-K, stops the
+  estimate. Check that annual mean less filed nine-month diluted EPS falls
+  inside the same observation's GAAP Q4 range from at least five analysts.
+  This is a consistency check only. Changing diluted share counts prevent
+  exact addition of quarterly EPS. SEC submissions may lag a press release.
+- An observation without comparable filed history stays under `candidate`.
+  For covered depositary receipts, compare the same 20-F's local diluted
+  EPS times ordinary shares per ADS to the vendor prior before any currency
+  conversion. A mismatch or an unconverted history remains on hold.
+
+The daily collector also checks
+`.agents/state/valuation_gaap/<SYMBOL>.json` for a private secondary export.
+Use the annual export fields above, including `basis` equal to
+`OCF-capex;absolute;diluted-GAAP-EPS`, USD per listed share, provider,
+symbol, observation date and `periods[exactEnd].eps` with mean, low, high
+and EPS analyst count. Include an HTTPS citation in `source` and the
+provider's prior diluted EPS and fiscal end in `prior.eps` and `prior.end`.
+Supply only approved data. An adjusted series, a broad analyst count or a
+reported mean without its own range and coverage cannot qualify.
+
+A secondary pair must be at most seven days old, match the prior filing
+and pass both forward-year checks together. It replaces an incomplete
+automatic pair only when no eligible preferred quote exists. Never patch
+one year with another provider or move a closed year forward. Check
+`alternativeGap` when the fallback fails. The collector freezes the inputs
+for preparation. Later edits to the private file cannot change a review.
+
 ### Account-free sources
 
 The normal ticker sync already fetches Yahoo revenue estimates. When FY0
