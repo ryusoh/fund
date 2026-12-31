@@ -12,6 +12,7 @@ from scripts.analysis import (
     eps_gaap,
     eps_growth,
     eps_shadow,
+    exit_expansion,
     exit_pe_policy,
     parameter_scores,
     scenario_research,
@@ -534,11 +535,20 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
     if "defaultPe" in default:
         if default["years"] != snapshot["horizon"]:
             raise ValueError("base exit horizon changed since preparation")
-        selected = gaps.get("case.base.exit", {}).get(
+        exit_case = gaps.get("case.base.exit", {})
+        selected = exit_case.get(
             "reportedEquityPe", snapshot["scenarios"]["base"]["valuation"]["exitPe"]
         )
         if not number(selected) or selected <= 0:
             raise ValueError("base exit requires positive comparable earnings")
+        expansion = (
+            exit_expansion.compare(default, exit_case["reportedExitEps"], selected)
+            if exit_case
+            else exit_expansion.screen(config, default, selected)
+        )
+        result["jointExpansion"] = expansion
+        if expansion.get("selectedFlag"):
+            gaps["jointExpansion"] = expansion
         if round(selected, 6) != default["defaultPe"]:
             gaps["baseExit"] = dict(
                 defaultPe=default["defaultPe"],
@@ -657,6 +667,10 @@ def review(record: Row, evidence: Row, today: date) -> list[str]:
                 )
             )
             or (
+                key == "jointExpansion"
+                and not exit_expansion.supported(item, record["requiresEvidence"][key], today)
+            )
+            or (
                 key == "rangeCrossing"
                 and (
                     item.get("crossing") != record["requiresEvidence"][key]
@@ -773,6 +787,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
             independent=parameter_bridge(original),
             reviewed=parameter_bridge(current),
             baseExit=current.get("baseExit"),
+            jointExpansion=current.get("jointExpansion"),
             exitRange=current.get("exitRange"),
             baseExitOverride=current["requiresEvidence"].get("baseExit"),
             scenarioControls=current.get("scenarioControls"),
