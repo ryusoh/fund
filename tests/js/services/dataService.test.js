@@ -2716,6 +2716,8 @@ describe('closed ledger calendar', () => {
         const rates = { CNY: 7, JPY: 150, KRW: 1300 };
 
         let dividends;
+        let positions;
+        let close;
 
         function setSession(time, price = 30) {
             const now = Date.parse(time);
@@ -2741,11 +2743,27 @@ describe('closed ledger calendar', () => {
             fetch.mockClear();
             jest.mocked(d3.csv).mockResolvedValue([friday]);
             dividends = { VT: [], ANET: [] };
+            positions = [
+                { security: 'VT', shares: 2 },
+                { security: 'ANET', shares: 1 },
+            ];
+            close = {
+                date: friday.date,
+                closingPrices: { VT: 25, ANET: 50 },
+                closingWeights: { VT: 0.5, ANET: 0.5 },
+            };
             jest.mocked(d3.json).mockImplementation(async (url) => {
                 if (url === '../data/checkpoints/dividend_cache.json') {
                     return dividends;
                 }
-                return url === paths.fx ? { rates } : { VT: 25, ANET: 50 };
+                if (url === '../data/output/holdings.json') {
+                    return { USD: positions };
+                }
+                if (url === '../data/output/performance_series.json') {
+                    return { '^LZ': [close] };
+                }
+                // Another price provider can legitimately differ by a cent.
+                return url === paths.fx ? { rates } : { VT: 25.01, ANET: 50 };
             });
         });
 
@@ -2778,6 +2796,81 @@ describe('closed ledger calendar', () => {
                 expect.stringContaining('/quotes?'),
                 expect.anything()
             );
+        });
+
+        test('prices the published basket even if trades have changed the current holdings', async () => {
+            const quotes = setSession('2026-01-05T12:00:00-05:00');
+            fetch.mockImplementation(async (url) => ({
+                ok: true,
+                json: async () =>
+                    url.includes('holdings_details') ? { VT: { shares: '4' } } : quotes,
+            }));
+            const result = await getCalendarData(paths);
+            expect(result.byDate.get(monday)).toMatchObject({ dailyChangeUSD: 10, totalUSD: 110 });
+            expect(fetch).toHaveBeenCalledTimes(1);
+            expect(fetch).toHaveBeenCalledWith(
+                expect.stringContaining('/quotes?symbols=VT%2CANET'),
+                expect.anything()
+            );
+        });
+
+        test.each([
+            [
+                'stale close',
+                () => {
+                    close.date = '2025-12-31';
+                },
+            ],
+            [
+                'missing price',
+                () => {
+                    delete close.closingPrices.VT;
+                },
+            ],
+            [
+                'extra price',
+                () => {
+                    close.closingPrices.GOOG = 10;
+                },
+            ],
+            [
+                'invalid weight',
+                () => {
+                    close.closingWeights.VT = 0;
+                },
+            ],
+            [
+                'missing position',
+                () => {
+                    positions.pop();
+                },
+            ],
+            [
+                'duplicate position',
+                () => {
+                    positions[1] = positions[0];
+                },
+            ],
+            [
+                'wrong total',
+                () => {
+                    positions[0].shares = 3;
+                },
+            ],
+            [
+                'offsetting changes',
+                () => {
+                    positions[0].shares = 1;
+                    positions[1].shares = 1.5;
+                },
+            ],
+        ])('keeps only closed rows for a mismatched publication (%s)', async (_, change) => {
+            setSession('2026-01-05T12:00:00-05:00');
+            change();
+            expect((await getCalendarData(paths)).processedData).toEqual(
+                __testables.processHistoricalData([friday])
+            );
+            expect(fetch).not.toHaveBeenCalled();
         });
 
         test.each([25, 25.002])(
@@ -2869,17 +2962,16 @@ describe('closed ledger calendar', () => {
             }
         );
 
-        test('preserves the ledger through stale quotes, mismatched holdings, invalid FX or a failed request', async () => {
+        test('preserves the ledger through stale or partial quotes, invalid FX or a failed request', async () => {
             const quotes = setSession('2026-01-05T08:00:00-05:00');
             quotes.VT.marketTime = Date.parse('2026-01-02T16:00:00-05:00') / 1000;
             quotes.VT.date = friday.date;
             const closed = __testables.processHistoricalData([friday]);
             expect((await getCalendarData(paths)).processedData).toEqual(closed);
-            setSession('2026-01-05T08:00:00-05:00');
-            jest.mocked(d3.json)
-                .mockImplementationOnce(async () => ({ rates }))
-                .mockImplementationOnce(async () => ({ VT: 50, ANET: 50 }));
+            const partial = setSession('2026-01-05T08:00:00-05:00');
+            delete partial.ANET;
             expect((await getCalendarData(paths)).processedData).toEqual(closed);
+            setSession('2026-01-05T08:00:00-05:00');
             jest.mocked(d3.json).mockResolvedValueOnce({ rates: { ...rates, KRW: 0 } });
             expect((await getCalendarData(paths)).processedData).toEqual(closed);
             fetch.mockRejectedValueOnce(new Error('offline'));
