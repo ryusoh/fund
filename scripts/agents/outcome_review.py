@@ -220,6 +220,17 @@ def _check(changes: set[str], base: str, head: str) -> bool:
     ):
         return False
 
+    before, after = changed_blobs(changes, base, head)
+    return valid_delta(symbol, before.__getitem__, after)
+
+
+def changed_blobs(
+    changes: set[str], base: str, head: str
+) -> tuple[dict[str, bytes], dict[str, bytes]]:
+    """Read a single direct child of trusted main, rejecting extra paths and modes."""
+    if not all(re.fullmatch("[0-9a-f]{40}", s) for s in (base, head)):
+        raise ValueError("Invalid revision")
+
     def api(path: str) -> Row:
         result: Row = json.loads(
             subprocess.check_output(["gh", "api", "repos/{owner}/{repo}/git/" + path])
@@ -239,12 +250,12 @@ def _check(changes: set[str], base: str, head: str) -> bool:
         return base64.b64decode(api("blobs/" + sha)["content"])
 
     if [p["sha"] for p in api("commits/" + head)["parents"]] != [base]:
-        return False
+        raise ValueError("Stale base")
     prev, current = files(base), files(head)
     if {p for p in prev.keys() | current.keys() if prev.get(p) != current.get(p)} != changes:
-        return False
+        raise ValueError("Unexpected paths")
     before = {p: blob(prev[p]) for p in changes}
-    return valid_delta(symbol, before.__getitem__, {p: blob(current[p]) for p in changes})
+    return before, {p: blob(current[p]) for p in changes}
 
 
 def main() -> None:

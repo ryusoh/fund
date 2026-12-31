@@ -774,3 +774,55 @@ def test_prior_case_loss_cannot_mask_new_assertion_loss(repo: Path) -> None:
     _write_and_commit(repo, path, case + assertion, "remove assertion")
     violations = find_violations(repo, "main")
     assert len(violations) == 1 and "reduces assertions (2 -> 1)" in violations[0]
+
+
+@pytest.mark.parametrize(
+    "path, original, table, fewer, weaker",
+    [
+        (
+            "tests/python/test_param.py",
+            "def test_a():\n    assert check(1)\ndef test_b():\n    assert check(2)\n",
+            '@pytest.mark.parametrize("x", [1, 2])\ndef test_both(x):\n    assert check(x)\n',
+            "[1, 2]",
+            "assert check(x)",
+        ),
+        (
+            "tests/js/param.test.js",
+            "it('one', () => expect(check(1)).toBe(true));\nit('two', () => expect(check(2)).toBe(true));\n",
+            "it.each([1, 2])('case %i', x => expect(check(x)).toBe(true));\n",
+            "[1, 2]",
+            "expect(check(x)).toBe(true)",
+        ),
+    ],
+)
+def test_table_preserves_cases_and_assertion_floor(repo, path, original, table, fewer, weaker):
+    from scripts.agents.check_bot_pr_hygiene import _test_loss
+
+    _seed_file_on_main(repo, path, original)
+    _write_and_commit(repo, path, table, "consolidate equivalent tests")
+    assert not find_violations(repo, "main")
+    assert _test_loss(table, table, table.replace(fewer, "[1]"))
+    assert _test_loss(table, table, table.replace(fewer, "[1, 1]"))
+    assert _test_loss(
+        original,
+        original,
+        table.replace(weaker, "assert True" if path.endswith(".py") else "expect(true).toBe(true)"),
+    )
+
+
+def test_static_table_counter_leaves_dynamic_expressions_unexpanded():
+    from scripts.agents.test_counts import table_extras
+
+    assert table_extras(
+        "test.each([[1,true],[2,false]])('works', (x,y) => {\n  expect(x).toBe(y);\n});"
+    ) == (2, 1)
+    assert table_extras("test.each(['a', 'b'])('%s', fn);") == (2, 0)
+    assert table_extras("test.each([values])('%s', fn);") == (0, 0)
+    for decorator in [
+        "pytest.mark.parametrize('x', values)",
+        "pytest.mark.parametrize('x',[fn(), fn()])",
+        "pytest.mark.parametrize('x',[1,2],ids=ids)",
+        "pytest.mark.parametrize('x',[1,2])\n@skip",
+    ]:
+        assert table_extras(f"@{decorator}\ndef test_x(x):\n    assert x") == (0, 0)
+    assert table_extras("pytest.mark.parametrize(") == (0, 0)

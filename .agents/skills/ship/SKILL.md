@@ -28,7 +28,9 @@ permissions and merge or review safeguards. Keep deployment separate.
    PR. Reserve direct main publication for authorized trivial doc/config fixes.
    Isolate foreign changes before running a repository-wide fixer by using
    another worktree containing only the reviewed change.
-2. Run `make precommit-fix` and `make verify` solo. Inspect the entire
+2. Run `make precommit-fix SHIP_CHECK=1` solo. It includes the static
+   checks from `make verify` under the same lock and runs the test suites
+   once per required environment. Inspect the entire
    resulting diff including untracked files. Stage only reviewed paths.
    Check the whole staged diff and run `git branch --show-current` immediately
    before committing. Stop on foreign staged changes. Follow the conventional
@@ -43,12 +45,14 @@ When the change ships as a PR (fund: substantive work goes on a branch as a
 PR; sibling repos likewise):
 
 1. Push the branch and open the PR with explicit head/base:
-   `gh pr create --head <branch> --base <base> --title ... --body ...` —
+   `gh pr create --draft --head <branch> --base <base> --title ... --body ...` —
    gh can resolve the wrong head in shared checkouts, so pass both flags.
    Title is a Conventional Commit subject ≤ 72 chars (squash merges use it
    verbatim); the body carries what & why, verification commands with
    pasted results, and "no visual surface" (or a draft visual-review note).
-   GitHub Actions publishes PR artifacts. See `docs/agents/parallel-work.md` for optional supplemental evidence.
+   Mark the verified head ready per `docs/agents/parallel-work.md`. If
+   handing off before readiness, follow its draft recovery procedure.
+   GitHub Actions publishes PR artifacts.
 2. Wait for green with
    `gh pr checks <N> --repo <owner/repo> --watch` (exits non-zero on
    failure; run it in a background task for long suites). Never parse the

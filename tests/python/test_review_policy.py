@@ -384,3 +384,25 @@ def test_skill_markdown_keeps_high_risk_review_and_limits_mirrors():
     ):
         assert not review.nonvisual(path)
         assert review.needs_human([source, mirror, path])
+
+
+def test_publication_policy_matches_report_and_routes_data_logic(capsys):
+    for path in ("README.md", "DESIGN.md", "docs/guide.md", *review.DATA_LOGIC):
+        assert review.enrollment_blocker([path]) is None
+        release.report([path], "head", None)
+        assert "human sign-off" not in capsys.readouterr().out
+    for path in (
+        "worker/src/index.js",
+        "tests/browser/foo.mjs",
+        "AGENTS.md",
+        "scripts/agents/merge_evidence.py",
+        "js/pages/calendar/index.js",
+    ):
+        assert review.enrollment_blocker([path])
+        release.report([path], "head", None)
+        assert path in capsys.readouterr().out
+    assert review.enrollment_blocker([".claude/commands/ship.md"])
+    assert review.enrollment_blocker([])
+    assert review.pages(["js/transactions/dataLoader.js", "js/pages/calendar/index.js"]) == [
+        "/calendar/"
+    ]

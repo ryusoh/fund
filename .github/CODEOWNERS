@@ -1,12 +1,12 @@
-# Governance surface for agent guidance and automation.
-# Bots may read these but must never merge changes to them: require an
-# explicit human review. Enforced only when branch protection has
-# "Require review from Code Owners" enabled for the default branch.
-#
-# Scoped deliberately NOT to all of .github/workflows/ so dependabot's
-# github-actions bumps to other workflows are not gated.
-
+# Review notifications. The publication policy in scripts/agents/review.py
+# identifies which tooling changes require an owner decision. An automated
+# review never substitutes for that decision.
 /AGENTS.md                          @ryusoh
-/scripts/agents/                    @ryusoh
+/CLAUDE.md                          @ryusoh
+/Makefile                           @ryusoh
+/.agents/settings.json              @ryusoh
+/.codex/hooks.json                  @ryusoh
 /.github/CODEOWNERS                 @ryusoh
-/.github/workflows/commit-lint.yml  @ryusoh
+/.github/workflows/                 @ryusoh
+/scripts/agents/                    @ryusoh
+/scripts/sync_commands.py           @ryusoh

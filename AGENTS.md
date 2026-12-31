@@ -42,6 +42,7 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   conflicts preserving both edits, retest and use `--force-with-lease` pinned to the old SHA.
   Stop on ambiguity or remote edits. Mark complete agent drafts ready
   once local checks pass on the published head, even pending sign-off.
+  For unattended handoffs follow the draft recovery rules in the guide.
   Respect holds, draft requests, failed checks and open defects. Verify
   head, state and mergeability. Run `--check-threads`, link PR and list open threads.
   Enroll reviewed nonvisual PRs for auto-merge per

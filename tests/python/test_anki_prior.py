@@ -102,7 +102,8 @@ def _load(tmp_path: Path, **kwargs: Any) -> dict[str, Any]:
 
 
 def _group(brief: dict[str, Any], group_id: str) -> dict[str, Any]:
-    return next(g for g in brief["groups"] if g["id"] == group_id)
+    groups: list[dict[str, Any]] = brief["groups"]
+    return next(g for g in groups if g["id"] == group_id)
 
 
 def test_tokenize_ascii_cjk_and_stopwords() -> None:

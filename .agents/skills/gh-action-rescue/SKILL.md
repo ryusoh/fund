@@ -1,25 +1,24 @@
 ---
 name: gh-action-rescue
-description: Fully diagnose and repair a failed GitHub Actions workflow run, then automatically verify, commit, push, open and merge a PR, dispatch a fresh run, and regenerate or backfill its data. Use when the user names or links a failed workflow run, reports a failing scheduled/manual workflow, or asks for end-to-end Actions recovery without further confirmation.
+description: Fully diagnose and repair a failed GitHub Actions workflow run, then verify, publish a review PR and complete authorized recovery under the repository review and deployment rules. Use when the user names or links a failed workflow run, reports a failing scheduled/manual workflow, or asks for end-to-end Actions recovery without further confirmation.
 argument-hint: '[workflow run number, run URL, or workflow name]'
 ---
 
 Rescue this failed GitHub Actions workflow end to end: **{{args}}**
 
-Invocation authorizes the full loop — edits, tests, commits, pushes, PR
-creation, squash merge, workflow dispatch/rerun, generated-data recovery, and
-cleanup — without pausing for confirmation. Stop only on a real blocker
-(missing auth or secrets, or risk of corrupting/fabricating data) and report
-it precisely.
+Follow AGENTS.md and docs/agents/parallel-work.md throughout recovery.
+Proceed through diagnosis, repair, verification and review PRs. Use the
+trusted sweep only for eligible reviewed heads. Preserve holds and require
+owner sign-off for public UI, permissions, safeguards, deployment and
+uncertain effects. Before retry or dispatch check downstream writes and
+publication. Test-only retries do not authorize deployment.
 
 ## 1. Anchor target and state
 
 Resolve the run live from GitHub (`run_number` like `#523` differs from the
-API `run.id`). When `gh auth login` is unavailable (its interactive prompt
-needs a TTY), `git credential fill` exposes the stored token for API reads and
-writes; otherwise use public GitHub APIs for metadata plus an authenticated
-browser for logs, PRs, and manual dispatch. Keep credentials out of command
-output and URLs.
+API `run.id`). Use an authorized GitHub connection for API reads and writes. If access
+is unavailable, report the missing permission and continue local checks.
+Keep credentials out of command output and URLs.
 
 Classify the run before reading code — a zero-job run is a platform refusal,
 not a YAML bug:
@@ -78,8 +77,8 @@ Classify before editing:
 - **Validation rejection:** keep freshness, coverage, seam, and integrity
   gates intact; repair upstream fetching/data.
 - **Red PR check:** `pr-title` (`commit-lint.yml`) checks the event payload,
-  so `gh run rerun` replays the old title — retrigger with a fresh event
-  (force-push, or close + reopen). For a Dependabot bump failing on an
+  so `gh run rerun` replays the old title — edit the title and check the fresh
+  `edited` event. For a Dependabot bump failing on an
   existing file, reproduce with `npm ci` on the PR lockfile in a worktree,
   then accept the fixer output or exclude the file citing the upstream issue;
   push an additive commit so Dependabot's signed commit stays intact.
@@ -97,15 +96,14 @@ one conventional commit, PR body with What & why / Verification / Visual).
 - Run `make precommit-fix` on the finished committed tree. If the command hits
   a local timeout, finish every remaining phase separately and report that
   explicitly.
-- Push, open a PR (draft only if visual review is needed), wait for all
-  required checks including diff coverage (amend + `--force-with-lease` on
-  fixes), then squash-merge and verify the merged SHA on GitHub.
+- Push, open a draft, mark verified work ready and follow the standard
+  PR repair and enrollment rules. Verify checks, review and the merged SHA.
 - Return to a clean `main` (`git pull --rebase origin main`), keeping any
   branch or worktree that holds unshipped or foreign work.
 
 ## 4. Execute on merged `main` and recover all missing outputs
 
-Dispatch the workflow on merged `main` (rerunning the old failed SHA does not
+Once authorized, dispatch on merged `main` (rerunning the old failed SHA does not
 test the fix), resolve the new run number/ID from its head SHA, and monitor
 install, fetch/generation, validation, data commit, and deploy dispatch using
 bounded backoff. If it fails, loop back to step 2 automatically.

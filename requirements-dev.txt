@@ -19,6 +19,7 @@ pre-commit
 argcomplete
 types-pytz
 types-requests
+pyarrow-stubs>=26.0.1.20261230
 
 # LP/MILP backend for read-only per-sale lot inference
 highspy==1.16.1

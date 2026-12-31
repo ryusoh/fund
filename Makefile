@@ -169,6 +169,10 @@ _gate-fix:
 	@# Phase 2: Lint-fix (eslint, stylelint, markdownlint, ruff — all different file types)
 	@$(MAKE) -j4 _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff
 
+.PHONY: _verify-static
+ifeq ($(SHIP_CHECK),1)
+_locked-precommit-fix: _verify-static
+endif
 _locked-precommit-fix:
 	@# verify-calendar-build first: confirm cal-heatmap-src/*.ts still compiles
 	@# (autonomous agents edit it; the shipped bundle is otherwise only mocked).
@@ -399,8 +403,10 @@ _js-all-tests:
 _locked-test:
 	@$(MAKE) -j2 js-test _pytest JEST_WORKERS=$(LOCAL_JEST_WORKERS)
 
-_locked-verify:
+_verify-static:
 	@$(MAKE) -j2 lint type sec sync-check thinking-check bot-pr-check
+
+_locked-verify: _verify-static
 	@$(MAKE) _locked-test
 
 sync-check:

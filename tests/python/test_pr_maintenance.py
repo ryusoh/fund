@@ -259,3 +259,43 @@ def test_check_threads_rejects_checks_from_another_commit(monkeypatch, capsys):
     assert queue.main(["--check-threads", "1", "other"]) != 0
     row = json.loads(capsys.readouterr().out)
     assert "error" in row and "checks" not in row
+
+
+def test_only_explicit_current_verified_draft_can_be_recovered(monkeypatch):
+    head = "b" * 40
+    monkeypatch.setattr(queue, "fetch", Mock(return_value=[]))
+    pr = pull(
+        headRefOid=head,
+        headRef={"target": {"oid": head}},
+        body=f"<!-- agent-ready: verified {head} -->",
+        labels={"pageInfo": {"hasNextPage": False}, "nodes": []},
+        timelineItems={"totalCount": 0},
+        reviewThreads={"totalCount": 0, "nodes": []},
+        mergeable="MERGEABLE",
+    )
+    pr["commits"]["nodes"][0]["commit"]["oid"] = head
+    row = queue.inspect(pr)
+    assert row["ready_candidate"]
+    for changes in [
+        dict(body=""),
+        dict(body=pr["body"].replace(head, "a" * 40)),
+        dict(body=pr["body"] + "\n" + pr["body"]),
+        dict(editor={"login": "another"}),
+        dict(timelineItems={"totalCount": 1}),
+        dict(labels=dict(pr["labels"], nodes=[dict(name="hold")])),
+        dict(labels=dict(pr["labels"], pageInfo={"hasNextPage": True})),
+    ]:
+        assert not queue.completed_draft(pr | changes, row)
+    for changes in [
+        dict(draft=False),
+        dict(repair_mode="append"),
+        dict(repair_mode=None),
+        dict(checks="PENDING"),
+        dict(checks="FAILURE"),
+        dict(mergeable="CONFLICTING"),
+        dict(decision="CHANGES_REQUESTED"),
+        dict(requested=1),
+        dict(unresolved=["x"]),
+        dict(codex_current_and_clear=False),
+    ]:
+        assert not queue.completed_draft(pr, row | changes)

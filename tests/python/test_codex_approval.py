@@ -19,12 +19,17 @@ def connection(*nodes, more=False):
     return {"pageInfo": {"hasNextPage": more}, "nodes": list(nodes)}
 
 
+FILES = [{"filename": "docs/guide.md"}]
+
+
 def snapshot(**changes):
     pr = dict(
         state="OPEN",
         isDraft=False,
         baseRefName="main",
         headRefOid=HEAD,
+        body=f"<!-- agent-merge: nonvisual {HEAD} -->",
+        changedFiles=1,
         headRepository={"nameWithOwner": REPO},
         author={"login": "owner"},
         reviewDecision=None,
@@ -58,7 +63,7 @@ def run(monkeypatch, *responses):
 def test_approve_only_verified_head(monkeypatch):
     reviews = [[dict(user=BOT, state="APPROVED", commit_id="older")]]
     comments = [[summary()]]
-    args = run(monkeypatch, snapshot(), reviews, comments, reviews, comments, snapshot(), {})
+    args = run(monkeypatch, snapshot(), reviews, comments, FILES, reviews, comments, snapshot(), {})
     assert args[:4] == ("api", "--method", "POST", "repos/owner/repo/pulls/8/reviews")
     assert "event=APPROVE" in args and f"commit_id={HEAD}" in args
     assert not approval.merge.authorized(REPO, BOT)
@@ -67,9 +72,12 @@ def test_approve_only_verified_head(monkeypatch):
 def test_protected_review_does_not_grant_human_signoff(monkeypatch):
     pr = snapshot(reviewDecision="REVIEW_REQUIRED")
     comments = [[summary()]]
-    args = run(monkeypatch, pr, [[]], comments, [[]], comments, pr, {})
-    assert "event=APPROVE" in args and f"commit_id={HEAD}" in args
-    assert "human sign-off" in args[-1]
+    args = run(monkeypatch, pr, [[]], comments, [{"filename": "AGENTS.md"}])
+    assert "POST" not in args
+    assert "APPROVE" not in args
+    assert not approval.eligible(REPO, snapshot(body="")["data"]["repository"]["pullRequest"])
+    assert "POST" not in run(monkeypatch, pr, [[]], comments, [])
+    assert "POST" not in run(monkeypatch, pr, [[]], comments, [dict(FILES[0], status="renamed")])
 
     reviews = [[dict(user=BOT, state="APPROVED", commit_id=HEAD)]]
     monkeypatch.setattr(release.subprocess, "check_output", Mock(return_value=json.dumps(reviews)))
@@ -108,8 +116,8 @@ def test_scope(monkeypatch, pr):
             [[[dict(user=BOT, state=state, commit_id=HEAD)]], [[summary()]]]
             for state in ("APPROVED", "DISMISSED", "CHANGES_REQUESTED", "PENDING")
         ],
-        [[[]], [[summary()]], [[]], [[]]],
-        [[[]], [[summary()]], [[]], [[summary()]], snapshot(headRefOid="new")],
+        [[[]], [[summary()]], FILES, [[]], [[]]],
+        [[[]], [[summary()]], FILES, [[]], [[summary()]], snapshot(headRefOid="new")],
     ],
 )
 def test_no_write(monkeypatch, tail):

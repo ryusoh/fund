@@ -668,3 +668,53 @@ def test_settlement_needs_own_enrollment_and_review(monkeypatch):
     assert isinstance(check(True, editor="collaborator"), str)
     assert isinstance(check(True, extra="changed"), str)
     assert check(True) == pr
+
+
+@pytest.mark.parametrize("conclusion", ["SKIPPED", "NEUTRAL"])
+def test_only_named_artifacts_are_advisory(conclusion):
+    checks = candidate()["statusCheckRollup"]
+    extra = dict(checks[0], name="reconcile", workflowName="PR artifacts", conclusion=conclusion)
+    assert merge.checks_green(checks + [extra])
+    assert not merge.checks_green(checks[:-1] + [extra])
+    for change in (
+        dict(workflowName="new"),
+        dict(name="audit"),
+        dict(conclusion="FAILURE"),
+        dict(status="IN_PROGRESS"),
+        dict(__typename="unknown"),
+    ):
+        assert not merge.checks_green(checks + [extra | change])
+
+
+def test_progress_requires_independent_evidence_and_verified_editor(monkeypatch):
+    row = candidate()
+    files = [dict(filename=merge.MONITOR)]
+
+    def verify(proof, comments, editor="owner"):
+        info = threads()
+        info["data"]["repository"]["pullRequest"].update(
+            body=row["body"], editor=dict(login=editor)
+        )
+        monkeypatch.setattr(merge, "progress_only", lambda *_: proof)
+        api = Mock(
+            side_effect=[
+                row,
+                files,
+                [[]],
+                [comments],
+                row,
+                [[]],
+                [comments],
+                info,
+                {"object": {"sha": "base"}},
+            ]
+        )
+        monkeypatch.setattr(merge, "gh", api)
+        return merge.check_candidate("owner/repo", 8, "base")
+
+    assert verify(True, [summary()]) == "unverified monitor progress"
+    row["body"] += "\n<!-- monitor-progress: evidence-independently-verified abc -->"
+    assert verify(False, [summary()]) == "unverified monitor progress"
+    assert "Codex" in verify(True, [])
+    assert "owner history" in verify(True, [summary()], "other")
+    assert verify(True, [summary()]) == row
