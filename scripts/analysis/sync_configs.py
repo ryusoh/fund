@@ -793,11 +793,6 @@ def _market_observation(
             split = max(split, epoch)
 
     failures.append(symbol)
-    if len(failures) >= 2:
-        raise ValueError(
-            f"Market refresh failed after retries for {', '.join(failures)}. "
-            "Publication stopped. Retry the full sync when the feed recovers."
-        )
     # A rejected response can still warn about a change in share units.
     return {"splitEpoch": split}
 
@@ -2223,6 +2218,11 @@ def main() -> None:
         if stages:
             entries[symbol] = snapshot.entry(config, history_payload, stages)
 
+    if publishing and market_failures and len(market_failures) == len(tracked_symbols):
+        raise ValueError(
+            f"Market refresh failed after retries for all tracked tickers ({', '.join(market_failures)}). "
+            "Publication stopped. Retry the full sync when the feed recovers."
+        )
     print(f"Updated {updated} analysis config(s)")
 
     if args.rate_summary:

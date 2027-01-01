@@ -376,6 +376,13 @@ def test_filed_eps_bridge_in_guarded_sync(
 
 
 def test_workflow(sync_sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FixtureClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> FixtureClock:
+            return cls.fromtimestamp(NOW.timestamp(), tz)
+
+    for module in (sync_configs, clocks, sync_configs.snapshot):
+        monkeypatch.setattr(module, "datetime", FixtureClock)
     d = sync_sandbox
     cfg = sample()
     cfg.pop("refresh")

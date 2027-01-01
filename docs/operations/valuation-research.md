@@ -4020,11 +4020,12 @@ rates-only runs leave the previous publication manifest alone.
 
 On a guarded sync, an invalid USD quote, unverified dividend yield or
 loss of previously available consensus triggers two more fetches after
-2 and 4 seconds. Each attempt uses a single response. If one ticker still
-fails, its last market observation retains the original price, consensus,
+2 and 4 seconds. Each attempt uses a single response. For each ticker that
+still fails, the last market observation retains the original price, consensus,
 volatility and source timestamps. The sync records the attempt in
 `refresh.observedAt`, sets `refresh.marketRefreshFailed` and suppresses new
-opportunities with `STALE_MARK`. Other tickers can still update.
+opportunities with `STALE_MARK`. The sync updates every healthy ticker even
+when only one succeeds.
 
 Only a ticker matching the previous publication manifest can keep its
 remaining valuation and sizing time. Neither deadline can move later.
@@ -4034,9 +4035,9 @@ changing the price timestamp. Filings, earnings, splits, exchange rates and manu
 reviews still apply independently. A missing or expired quote blocks
 valuation and sizing. A successful fetch clears the failure flag.
 
-A second affected ticker stops the job before it writes the candidate
-snapshot or prunes files, including on a full rebuild.
-The pipeline failure alert reports the failed run. Rerun **Sync Analysis
+If every tracked ticker fails, a full guarded sync stops before writing the
+candidate snapshot or pruning files, including on a full rebuild.
+The pipeline failure alert reports the outage as critical. Rerun **Sync Analysis
 Configs** on main after the feed recovers and check the new manifest and
 stale-market alerts.
 
