@@ -84,15 +84,22 @@ def test_pagination_requires_a_stable_complete_inventory(tmp_path, monkeypatch, 
     report = tmp_path / "data/analysis/alerts.json"
     report.parent.mkdir(parents=True)
     report.write_text(
-        json.dumps({"alerts": [], "pendingActions": [BATCH + "/" + ZONE, BATCH + "/GATE1:DEF"]})
+        json.dumps(
+            {
+                "asOf": str(DAY),
+                "alerts": [],
+                "pendingActions": [BATCH + "/" + ZONE, BATCH + "/GATE1:DEF"],
+            }
+        )
     )
-    issue = dict(comments=101, updated_at="1")
+    issue = dict(comments=101, updated_at="1", body="old")
     page = [comment(i, "### Monitor Transition") for i in range(100, 200)]
     call = Mock()
     monkeypatch.setattr(actions.subprocess, "check_output", call)
     call.side_effect = map(json.dumps, [issue, page, [comment()], issue])
     actions.inventory()
     data = json.loads(capsys.readouterr().out)
+    assert data["reportDelivery"] == "RECHECK"
     assert data["comments"] == 101 and len(data["actions"]) == 2
     assert data["undelivered"] == [BATCH + "/GATE1:DEF"]
     assert call.call_args_list[2].args[0][-1].endswith("page=2")
@@ -172,3 +179,27 @@ def test_active_condition_blocks_fix_in_inventory():
     fixed = replace(ROW, result="VERIFIED_FIXED", due="-", evidence="#17@abcd12345")
     items = actions.reconcile([comment()], [fixed], DAY, {ZONE})
     assert items[1]["status"] == "RECHECK"
+
+
+def test_receipt_delivery_requires_published_report_and_matching_issue():
+    report = {"asOf": str(DAY), "pendingActions": []}
+
+    def body(rows):
+        return risk_alerts.render_issue_body(
+            [], str(DAY), actions=actions._section(rows, [], DAY, set())
+        )
+
+    live = body([ROW])
+    assert actions.delivery(live, report, [ROW], set()) == "MATCH"
+    for stale in [
+        live.replace("WAITING", "REVIEWED"),
+        live.replace(str(DAY), "2026-01-01"),
+        live + live,
+        live.replace("### Comment actions", ""),
+    ]:
+        assert actions.delivery(stale, report, [ROW], set()) == "RECHECK"
+    report["pendingActions"] = [BATCH + "/" + ZONE]
+    assert actions.delivery(live, report, [ROW], set()) == "AWAITING_SYNC"
+    report["pendingActions"] = []
+    many = [replace(ROW, comment=str(i + 1)) for i in range(600)]
+    assert actions.delivery(body(many), report, many, set()) == "COMPACT"

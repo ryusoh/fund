@@ -197,9 +197,41 @@ def inventory() -> None:
     # The sync can publish a transition and fail before delivering its comment.
     report = json.loads(Path("data/analysis/alerts.json").read_text(encoding="utf-8"))
     active = {r["id"] for r in report["alerts"]}
-    items = reconcile(comments, list(load(LEDGER).values()), today, active)
+    receipts = list(load(LEDGER).values())
+    items = reconcile(comments, receipts, today, active)
+    published = delivery(after["body"], report, receipts, active)
     queued = unmatched(report.get("pendingActions", []), items)
-    print(json.dumps(dict(comments=issue["comments"], actions=items, undelivered=queued), indent=2))
+    print(
+        json.dumps(
+            dict(
+                comments=issue["comments"],
+                actions=items,
+                undelivered=queued,
+                reportDelivery=published,
+            ),
+            indent=2,
+        )
+    )
+
+
+def delivery(body: str, report: Row, receipts: list[Receipt], active: set[str]) -> str:
+    """Check the actual rolling issue independently of comment delivery and PR state."""
+    day = date.fromisoformat(report["asOf"])
+    heading = f"# Portfolio & Pipeline Monitor (`{day}`)"
+    text = body.replace("\r\n", "\n")
+    if not text.startswith(heading + "\n") or text.count("\n### Comment actions\n") != 1:
+        return "RECHECK"
+    # A ledger PR can already be on main while the issue still has placeholders.
+    waiting = set(report.get("pendingActions", []))
+    if waiting.intersection(f"{r.batch}/{r.trigger}" for r in receipts):
+        return "AWAITING_SYNC"
+    lines = _section(receipts, sorted(waiting), day, active)
+    actual = text.split("\n### Comment actions\n", 1)[1].split("\n---\n", 1)[0].strip()
+    if actual == "\n".join(lines[1:]).strip():
+        return "MATCH"
+    if len(lines) > 16 and actual == "\n".join(compact(lines)[1:]).strip():
+        return "COMPACT"
+    return "RECHECK"
 
 
 def unmatched(queue: list[str], items: list[Row]) -> list[str]:
