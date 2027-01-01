@@ -234,6 +234,7 @@ _pytest:
 
 ci-diff-coverage:
 	@test -s coverage/lcov.info && test -s scratch/coverage.xml
+	$(PY) $(dir $(firstword $(MAKEFILE_LIST)))scripts/agents/check_coverage_sources.py origin/main
 	$(PY) -m diff_cover.diff_cover_tool coverage/lcov.info --compare-branch origin/main --fail-under 90
 	$(PY) -m diff_cover.diff_cover_tool scratch/coverage.xml --compare-branch origin/main --fail-under 90
 
@@ -501,7 +502,7 @@ screenshot:
 # surface only as console text while the effect they power silently dies).
 # Requires the Chromium binary: run `make ensure-playwright` once.
 smoke:
-	node --test tests/browser/browser_runtime.test.mjs tests/browser/browser_checkout.test.mjs
+	node --test tests/browser/browser_runtime.test.mjs tests/browser/browser_checkout.test.mjs tests/browser/position_cache.test.mjs
 	node tests/browser/page_smoke.mjs
 
 # Deterministic analysis-pane viewport-fit gate: drives every function view

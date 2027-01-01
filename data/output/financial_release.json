@@ -1,20 +1,21 @@
 {
   "engine": {
     "figures/generate_yield_data.py": "a8ded322b953f595853023f9bfd1df5e7c46cdf15017beec91755dcf4b50dd20",
-    "pnl/update_daily_pnl.py": "8aab5e2f61aed95d6affff87294493f07215f484705bac0dd6cf2105ad17dc46",
+    "pnl/update_daily_pnl.py": "4a23f7c13ddcbae657bace1bea5cf8c694a5275af61d46ee2a4fa15e3714165a",
     "portfolio/archive_units.py": "7e1d7a401bea43fbfb0536f42e4097b07d56a1dbe94fb3aa83f6be7cc4dd371e",
     "portfolio/equity_ledger.py": "4cd9d58e2781b02c6ecd732249f89f63a684c18fca9dbf1a1d61389cf76b86bb",
     "portfolio/financial_quality.py": "d425062394492a9b52fecfd8eae2b58ca57a214dde8a68e0f9bfd8fcf6263ed8",
     "portfolio/manual_fills.py": "ad956410fcef2f20669354c84bbc06f98afb287d093fcdcd73f992649288b8c9",
     "portfolio/nominal_history.py": "3a4991bba51dcb5256a41138787962bc7158a71152e74717ea9dae12f24c792d",
     "portfolio/reconcile_holdings.py": "ae366f5347587f4c6a3e9b654b76aa0fca7ecbb4676150bf24a090ca7d01b5aa",
-    "ratios/calculate_ratios.py": "27c955479c354d87e6c8b96687d5c0fc2e403c49768887e8e26d0741c3508b05",
+    "ratios/calculate_ratios.py": "5d5a3b60515df26f6d753ba27917f111f85505e2a834d42b67167973158a3d73",
     "twrr/step01_load_transactions.py": "3071182d37ed4ab23d29df7be13117b597cc2ab44edc26e995dbabca1f6c14ed",
     "twrr/step02_apply_splits.py": "0b903f868c8bbd85124157c2b360683113429963a6c91f8166dc49072e4a782f",
     "twrr/step03_fetch_prices.py": "cd72835965d2a6fa2fe9b31cc20f153f4d9230f45e2cd72718445e76ddbcaa6d",
     "twrr/step04_compute_holdings.py": "a9f745182fdd6229c7566a429e223d12589d4c8067fda1ce850def75ffec2c6c",
     "twrr/step05_cashflows.py": "dfe336aa17f69f51474d9acff0c2373240e046d5d25ec65b38b12000ec4dfde0",
     "twrr/step06_compute_twrr.py": "2f0eb06a40c9030eac5070e03f0c34e67eb657256a38ac430700cb57c76d73e7",
+    "utils/fx_history.py": "c2f1e6d68ef0789696a03825786bca3a4a2c7dd659bcd891e64315c9c1cefcdc",
     "utils/market_sessions.py": "96bef30b4105a17853422f03d7b4bfe32270eb9ddf6a57e231a2b80f1070b8f3"
   },
   "exceptions": {

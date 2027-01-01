@@ -240,9 +240,10 @@ def release(*, live: bool = False) -> dict[str, Any]:
         DATA / "historical_portfolio_values.csv", index_col="date", parse_dates=True
     )
     pd.testing.assert_frame_equal(calendar, report, check_freq=False, rtol=1e-12, atol=1e-10)
-    rates = pd.read_csv(DATA / "fx_daily_rates.csv", index_col="date", parse_dates=True).loc[
-        : days[-1], list(CURRENCIES)
+    history = pd.read_csv(DATA / "fx_daily_rates.csv", index_col="date", parse_dates=True).loc[
+        : days[-1]
     ]
+    rates = history[list(CURRENCIES)]
     check_series(report, rates)
     warnings = replay(days)
     reviews = quality.archive_exceptions(DATA / "checkpoints")
@@ -274,7 +275,11 @@ def release(*, live: bool = False) -> dict[str, Any]:
     inputs = {k: digest(DATA / k) for k in INPUTS}
     if (DATA / manual_fills.FILE).exists():
         inputs[manual_fills.FILE] = digest(DATA / manual_fills.FILE)
-    inputs["fx_daily_rates.csv@through"] = hashlib.sha256(rates.to_csv().encode()).hexdigest()
+    # A first post-close update adds zero-filled age columns to the legacy prefix.
+    ages = history.filter(regex="_AGE$").astype("int64")
+    carried = ages.loc[:, ages.ne(0).any()].sort_index(axis=1)
+    closed_fx = pd.concat([rates, carried], axis=1)
+    inputs["fx_daily_rates.csv@through"] = hashlib.sha256(closed_fx.to_csv().encode()).hexdigest()
     outputs = {
         k: digest(DATA / k) for k in (*OUTPUTS, *COMPRESSED, *(name + ".gz" for name in COMPRESSED))
     }
@@ -296,6 +301,7 @@ def release(*, live: bool = False) -> dict[str, Any]:
             "twrr/step05_cashflows.py",
             "twrr/step06_compute_twrr.py",
             "utils/market_sessions.py",
+            "utils/fx_history.py",
             "figures/generate_yield_data.py",
         )
     }

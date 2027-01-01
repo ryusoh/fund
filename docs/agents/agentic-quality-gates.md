@@ -134,6 +134,14 @@ are available. A new run starts fresh verdicts. Test mappings are specific to th
 Only a complete set of matching mutant names and counts produces the
 30-day `mutation-reports-py` artifact and a single combined ratchet check.
 
+The JS scope includes the dashboard, `sw.js` and `worker/src/`. The Worker
+suite uses Stryker's Node environment to preserve per-test coverage.
+Before diff-cover, `make ci-diff-coverage` checks for changed production
+sources missing from LCOV or the Python XML report. It excludes vendor files.
+The mutmut score counts killed, surviving and untested mutants in the
+denominator. Timeouts are reported separately. Both ratchets store and compare
+percentages to two decimal places.
+
 The scheduled Codex cloud task checks completed scheduled runs on `main`.
 It investigates failed jobs first, including timeouts and missing reports.
 On success it checks Stryker JSON and mutmut results for meaningful gaps in

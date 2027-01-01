@@ -243,3 +243,94 @@ def test_ship_gate_adds_static_checks_without_repeating_tests(repo):
     assert ship.count("_js-all-tests") == ship.count("_pytest") == 1
     assert "_locked-test" not in ship and "_locked-test" in verify
     assert "verify-calendar-build" in ship and "_gate-preflight" in ship
+
+
+@pytest.mark.parametrize(
+    ("name", "body", "covered", "passes"),
+    [
+        ("worker/src/index.js", "export const quote = 1", False, False),
+        ("sw.js", "fetch(request)", False, False),
+        ("js/app.js", "start()", False, False),
+        ("scripts/model.py", "run()", False, False),
+        ("worker/src/index.js", "export const quote = 1", True, True),
+        ("sw.js", "fetch(request)", True, True),
+        ("scripts/model.py", "run()", True, True),
+        ("docs/example.md", "example", False, True),
+        ("js/vendor/library.js", "start()", False, True),
+        ("js/comment.js", "// comment only", False, True),
+        ("js/comment.js", "/**\n * notes\n */", False, True),
+        ("scripts/example/__init__.py", '"""Package docs."""', False, True),
+        ("scripts/example/__init__.py", '"""Package docs."""\nrun()', False, False),
+        ("scripts/notes.py", "# comment only", False, True),
+    ],
+)
+def test_diff_requires_production_sources_in_nonempty_reports(repo, name, body, covered, passes):
+    path = Path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body + "\n")
+    git("add", name)
+    git("commit", "-qm", "one changed file")
+    Path("coverage").mkdir()
+    Path("scratch").mkdir()
+    js = name if covered and name.endswith(".js") else "js/other.js"
+    py = name.removeprefix("scripts/") if covered and name.endswith(".py") else "other.py"
+    Path("coverage/lcov.info").write_text(f"TN:\nSF:{js}\nDA:1,1\nend_of_record\n")
+    Path("scratch/coverage.xml").write_text(
+        '<coverage><sources><source>scripts</source></sources><packages><package><classes>'
+        f'<class filename="{py}"><lines><line number="1" hits="1"/></lines></class>'
+        '</classes></package></packages></coverage>'
+    )
+    result = run_make("ci-diff-coverage")
+    assert (result.returncode == 0) == passes, result
+    if not passes:
+        assert name in result.stderr
+
+
+def test_jest_related_uses_package_config_and_propagates_failure(repo):
+    import shlex
+
+    config = yaml.safe_load((MAKEFILE.parent / ".pre-commit-config.yaml").read_text())
+    hook = next(
+        h for source in config["repos"] for h in source["hooks"] if h["id"] == "jest-related"
+    )
+    Path("package.json").write_text('{"jest":{}}')
+    jest = Path("node_modules/.bin/jest")
+    jest.parent.mkdir()
+    jest.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > args\nexit 17\n')
+    jest.chmod(0o755)
+    result = subprocess.run(
+        [*shlex.split(hook["entry"]), "js/services/dataService.js"], check=False
+    )
+    assert result.returncode == 17
+    assert Path("args").read_text().splitlines() == [
+        "--findRelatedTests",
+        "--passWithNoTests",
+        "js/services/dataService.js",
+    ]
+
+
+def test_coverage_inventory_handles_mixed_changes_and_ignores_deletions(repo):
+    from scripts.agents.check_coverage_sources import missing_sources
+
+    Path("coverage").mkdir()
+    Path("scratch").mkdir()
+    Path("coverage/lcov.info").write_text(
+        "SF:js/ok.js\nDA:1,1\nend_of_record\nSF:sw.js\nend_of_record\n"
+    )
+    Path("scratch/coverage.xml").write_text(
+        '<coverage><class filename="ok.py"><lines><line number="1" hits="1"/></lines></class></coverage>'
+    )
+    for name in (
+        "js/ok.js",
+        "scripts/ok.py",
+        "scripts/bad.py",
+        "worker/src/index.js",
+        "sw.js",
+        "js/comments.js",
+        "js/vendor/lib.js",
+    ):
+        path = Path(name)
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text("/* comment */\n// more\n" if name.endswith("comments.js") else "start()\n")
+        git("add", name)
+    assert set(missing_sources("origin/main")) == {"scripts/bad.py", "worker/src/index.js", "sw.js"}

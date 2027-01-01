@@ -42,7 +42,8 @@ def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> 
 
     for currency in rates.keys():
         if currency not in df.columns:
-            df[currency] = pd.NA
+            # Legacy rows have only their row date as evidence of freshness.
+            df[currency] = 0 if currency.endswith("_AGE") else pd.NA
 
     existing_currency_columns = [col for col in df.columns if col != "date"]
     currency_order = existing_currency_columns.copy()
@@ -61,7 +62,7 @@ def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> 
         if col == "date":
             new_row[col] = today
         else:
-            new_row[col] = None  # Use None instead of pd.NA
+            new_row[col] = 0 if col.endswith("_AGE") else None
 
     for currency, value in rates.items():
         if currency in new_row:
@@ -103,7 +104,9 @@ def _load_previous_rates() -> dict[str, float]:
             return {}
         last = df.iloc[-1]
         return {
-            col: float(last[col]) for col in df.columns if col != "date" and pd.notna(last[col])
+            col: float(last[col])
+            for col in df.columns
+            if col != "date" and not col.endswith("_AGE") and pd.notna(last[col])
         }
     except Exception as e:
         print(f"Warning: could not read previous rates from CSV: {e}")
@@ -191,7 +194,9 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
             return
         dates = df["date"].drop_duplicates().tolist()
         last_date = dates[-1].date()
-        currencies = [c for c in df.columns if c.lower() not in {"date", "usd"}]
+        currencies = [
+            c for c in df.columns if c.lower() not in {"date", "usd"} and not c.endswith("_AGE")
+        ]
     except Exception as e:
         print(f"Warning: could not inspect Forex history for backfill: {e}")
         return
@@ -216,6 +221,7 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
     for timestamp in pd.date_range(first_missing, today - timedelta(days=1), freq="D"):
         target_date = timestamp.date()
         rates: dict[str, float] = {"USD": 1.0}
+        ages: dict[str, float] = {}
         for currency in currencies:
             series = history.get(currency)
             if series is None:
@@ -228,10 +234,11 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
                 and eligible.iloc[-1] > 0
             ):
                 rates[currency] = round(float(eligible.iloc[-1]), 6)
+                ages[f"{currency}_AGE"] = (target_date - eligible.index[-1].date()).days
         if len(rates) != len(currencies) + 1:
             print(f"Warning: incomplete historical rates for {target_date}; leaving a gap")
             continue
-        update_fx_daily_csv(rates, on_date=target_date.isoformat())
+        update_fx_daily_csv({**rates, **ages}, on_date=target_date.isoformat())
         recovered += 1
 
     if recovered:
@@ -334,7 +341,8 @@ def fetch_forex_data() -> bool:
         json.dump(output, snapshot, indent=4, allow_nan=False)
         snapshot.write("\n")
     try:
-        update_fx_daily_csv(csv_rates)
+        csv_rates.update({f"{code}_AGE": (now.date() - day).days for code, day in observed.items()})
+        update_fx_daily_csv(csv_rates, on_date=now.date().isoformat())
         os.replace(snapshot.name, FX_DATA_FILE)
     finally:
         Path(snapshot.name).unlink(missing_ok=True)

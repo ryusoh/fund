@@ -101,6 +101,8 @@
         ],
         "collectCoverageFrom": [
             "js/**/*.js",
+            "sw.js",
+            "worker/src/**/*.js",
             "!js/vendor/**"
         ],
         "coverageThreshold": {

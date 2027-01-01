@@ -98,3 +98,30 @@ def test_update_never_lowers_floor(tmp_path, ratchet_file):
     entry = json.loads(ratchet_file.read_text())['mutmut']
     assert entry['floor'] == 97.5
     assert entry['updated'] == '2026-01-01'
+
+
+def test_mutmut_includes_uncovered_and_reports_inconclusive_counts(tmp_path, ratchet_file, capsys):
+    path = _write_json(
+        tmp_path,
+        "report.json",
+        {"killed": 1, "survived": 0, "no_tests": 99, "timeout": 2, "total": 102},
+    )
+    ratchet_file.write_text(json.dumps({"mutmut": {"floor": 50.0}}))
+    assert main(["mutmut", "--score-file", str(path), "--ratchet", str(ratchet_file)]) == 1
+    out = capsys.readouterr().out
+    assert "1.00" in out and "no_tests=99" in out and "timeout=2" in out
+
+
+@pytest.mark.parametrize(
+    "tool,data",
+    [
+        ("mutmut", {"killed": 2, "survived": 1}),
+        ("stryker", _stryker_report("Killed", "Killed", "Survived")),
+    ],
+)
+def test_same_score_passes_its_rounded_floor(tool, data, ratchet_file, tmp_path):
+    path = _write_json(tmp_path, "result.json", data)
+    args = [tool, "--score-file", str(path), "--ratchet", str(ratchet_file)]
+    assert main([*args, "--update"]) == 0
+    assert json.loads(ratchet_file.read_text())[tool]["floor"] == 66.67
+    assert main(args) == 0

@@ -19,6 +19,7 @@ from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
 from scripts.portfolio.reconcile_holdings import REPLAY_DECIMAL_PRECISION, load_splits  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
+from scripts.utils.fx_history import align_fx  # noqa: E402
 from scripts.utils.market_sessions import is_session, session_returns, sessions  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
@@ -63,8 +64,8 @@ def load_fx_rates():
     missing = [currency for currency in SUPPORTED_CURRENCIES if currency not in fx_df.columns]
     if missing:
         raise ValueError(f'Missing FX columns: {missing}')
-    fx_df = fx_df[SUPPORTED_CURRENCIES]
-    if not np.isfinite(fx_df.to_numpy()).all() or (fx_df <= 0).any().any():
+    rates = fx_df[SUPPORTED_CURRENCIES]
+    if not np.isfinite(rates.to_numpy()).all() or (rates <= 0).any().any():
         raise ValueError("Expected positive FX rates without future backfills.")
     return fx_df
 
@@ -1086,11 +1087,14 @@ def main() -> None:
     balance_df['date'] = pd.to_datetime(balance_df['date'])
     balance_df = balance_df.set_index('date')
     fx_df = load_fx_rates().loc[: balance_df.index.max()]
+    daily_rates = align_fx(fx_df, balance_df.index)
     fx_payload = build_fx_json(fx_df)
 
     balance_series_by_currency: dict[str, list[dict[str, Any]]] = {}
     for currency in SUPPORTED_CURRENCIES:
-        rates = _prior_fx(fx_df[currency], balance_df.index)
+        rates = daily_rates[currency]
+        if rates.isna().any():
+            raise ValueError("Missing contemporaneous FX rate")
         converted = balance_df['value'] * rates
         converted_df = pd.DataFrame(
             {
@@ -1122,8 +1126,9 @@ def main() -> None:
         running_df = running_df.sort_values('tradeDate', kind='stable')
         running_df = running_df.set_index('tradeDate')
 
+        flow_rates = align_fx(fx_df, running_df.index.unique())
         for currency in SUPPORTED_CURRENCIES:
-            converted_df = _convert_contributions(running_df, fx_df[currency])
+            converted_df = _convert_contributions(running_df, flow_rates[currency])
             converted_df = converted_df.reset_index()
             converted_df['tradeDate'] = converted_df['tradeDate'].dt.strftime('%Y-%m-%d')
 

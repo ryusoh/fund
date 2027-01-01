@@ -998,6 +998,48 @@ describe('dataService', () => {
             expect(dayAmount.textContent).toBe('+$50.00');
         });
 
+        it.each([
+            { AAA: 100 },
+            { BBB: 100 },
+            { AAA: 100, BBB: null },
+            { AAA: 0, BBB: 100 },
+            { AAA: 100, BBB: Infinity },
+        ])('withholds the aggregate until every open holding has a close: %j', async (partial) => {
+            const holding = { shares: '1', average_price: '100' };
+            const complete = { AAA: 100, BBB: 100 };
+            let baseline = /** @type {object} */ (complete);
+            jest.mocked(fetch).mockImplementation(async (url) => {
+                if (url.includes('holdings_details')) {
+                    return {
+                        ok: true,
+                        json: async () => ({ AAA: holding, BBB: holding, CLOSED: { shares: '0' } }),
+                    };
+                }
+                if (url.includes('/prices?')) {
+                    return { ok: true, json: async () => ({ AAA: 110, BBB: 80, CLOSED: 50 }) };
+                }
+                if (url.includes('fund_data')) {
+                    return { ok: true, json: async () => baseline };
+                }
+                return { ok: false };
+            });
+            for (const marks of [complete, partial, complete]) {
+                baseline = marks;
+                await loadAndDisplayPortfolioData('USD', { USD: 1 }, { USD: '$' });
+                expect(document.querySelector('#total-portfolio-value-in-table').textContent).toBe(
+                    '$190.00'
+                );
+                const footer = document.querySelector('.day-pnl-stack');
+                if (marks === partial) {
+                    expect(footer).toBeNull();
+                    expect(document.querySelectorAll('td.price .day-change-stack')).toHaveLength(1);
+                } else {
+                    expect(footer.querySelector('.day-pnl-amount').textContent).toBe('-$10.00');
+                    expect(footer.querySelector('.day-pnl-percent').textContent).toBe('-5.00%');
+                }
+            }
+        });
+
         it('hides day-change on non-trading days', async () => {
             jest.mocked(isTradingDay).mockReturnValue(false);
             mockFetches(mockBaseline);

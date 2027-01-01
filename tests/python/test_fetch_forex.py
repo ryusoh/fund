@@ -703,3 +703,81 @@ def test_observation_date_survives_carry_and_outage(tmp_path, monkeypatch):
     prices.index = pd.DatetimeIndex([today() - timedelta(days=5)])
     assert not fx.fetch_forex_data()
     assert original == (path.read_bytes(), csv_path.read_bytes())
+
+
+@pytest.mark.parametrize("consumer", ["calendar", "ratios", "backfill"])
+def test_historical_fill_never_restarts_observation_age(tmp_path, monkeypatch, consumer):
+    from datetime import date
+
+    from scripts.data import backfill_portfolio_values as backfill
+    from scripts.data import fetch_forex as fx
+    from scripts.pnl.update_daily_pnl import daily_report
+    from scripts.ratios import calculate_ratios as ratios
+
+    path = tmp_path / "fx_daily_rates.csv"
+    path.write_text("date,USD,CNY,JPY,KRW\n2026-01-01,1,7,150,1300\n")
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(backfill, "FX_HISTORY_PATH", path)
+    monkeypatch.setattr(ratios, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(ratios, "OUTPUT_DIR", tmp_path / "output")
+    days = pd.date_range("2026-01-01", periods=9, name="date")
+    history = pd.read_csv(path, index_col="date", parse_dates=True)
+    monkeypatch.setattr(fx, "_fetch_historical_close", lambda code, *_: history[code])
+    fx.backfill_missing_daily_rates(today=date(2026, 1, 10))
+    filled = pd.read_csv(path, index_col="date", parse_dates=True)
+    assert filled.index[-1] == days[4]
+    values = pd.DataFrame({"market_value": 100.0, "income": 0.0}, index=days)
+    flows = pd.DataFrame(
+        0.0, index=days, columns=["cashflow", "withdrawal", "contribution", "internal_cash"]
+    )
+    wealth = pd.Series(1.0, index=days)
+    if consumer == "calendar":
+        valid = daily_report(values.iloc[:5], flows.iloc[:5], filled, wealth.iloc[:5])
+        assert valid.value_cny.iloc[-1] == 700
+        for length in (6, 9):
+            with pytest.raises(ValueError, match="FX"):
+                daily_report(
+                    values.iloc[:length], flows.iloc[:length], filled, wealth.iloc[:length]
+                )
+    elif consumer == "ratios":
+        values.to_parquet(tmp_path / "daily_market_value.parquet")
+        with pytest.raises(ValueError, match="FX"):
+            ratios.main()
+        assert not (ratios.OUTPUT_DIR / "balance_series.json").exists()
+    else:
+        rates = backfill.load_fx_history()
+        with pytest.raises(ValueError, match="FX"):
+            backfill.compute_portfolio_values(values.market_value, rates)
+
+
+def test_latest_batch_with_one_carried_currency_keeps_its_age(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from scripts.data import fetch_forex as fx
+    from scripts.pnl.update_daily_pnl import daily_report
+
+    path = tmp_path / "fx_daily_rates.csv"
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(fx, "FX_DATA_FILE", str(tmp_path / "fx.json"))
+    closes = pd.DataFrame(
+        {"USDCNY=X": [7.0, None], "USDJPY=X": [149.0, 150.0], "USDKRW=X": [1290, 1300]},
+        index=pd.to_datetime([today() - timedelta(days=4), today()]),
+    )
+    monkeypatch.setattr(fx.yf, "download", lambda *a, **kw: pd.concat({"Close": closes}, axis=1))
+    assert fx.fetch_forex_data()
+    days = pd.date_range(today(), periods=2)
+    rates = pd.read_csv(path, index_col="date", parse_dates=True)
+    values = pd.DataFrame({"market_value": 100.0, "income": 0.0}, index=days)
+    flows = pd.DataFrame(
+        0.0, index=days, columns=["cashflow", "withdrawal", "contribution", "internal_cash"]
+    )
+    wealth = pd.Series(1.0, index=days)
+    with pytest.raises(ValueError, match="FX"):
+        daily_report(values, flows, rates, wealth)
+    fx.update_fx_daily_csv(
+        {"USD": 1, "CNY": 7.1, "JPY": 151, "KRW": 1301}, on_date=days[1].date().isoformat()
+    )
+    recovered = pd.read_csv(path, index_col="date", parse_dates=True)
+    assert daily_report(values, flows, recovered, wealth).value_cny.tolist() == pytest.approx(
+        [700, 710]
+    )

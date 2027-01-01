@@ -21,7 +21,6 @@ export default {
                 '/node_modules/',
                 '<rootDir>/tests/js/cursor/cursor_init_timing.test.js',
                 '<rootDir>/tests/js/transactions/chart/coreMountainFill.test.js',
-                '<rootDir>/tests/js/worker/index.test.js',
             ],
         },
     },

@@ -63,6 +63,25 @@ def test_js_scope_from_git_and_main(capsys) -> None:
     assert rc == 0
     assert capsys.readouterr().out.strip() == "js/cursor-init.js:18-19"
     mock_git.assert_called_once_with(
-        ["git", "diff", "-U0", "abc123", "def456", "--", "js/*.js", "js/**/*.js"],
+        [
+            "git",
+            "diff",
+            "-U0",
+            "abc123",
+            "def456",
+            "--",
+            "js/*.js",
+            "js/**/*.js",
+            "sw.js",
+            "worker/src/*.js",
+        ],
         text=True,
     )
+
+
+def test_service_worker_and_quote_worker_are_mutation_targets():
+    diff = "+++ b/sw.js\n@@ -141 +141 @@\n+++ b/worker/src/index.js\n@@ -29 +29 @@\n"
+    assert mutation_diff_scope.parse_js_diff_ranges(diff) == [
+        "sw.js:141-141",
+        "worker/src/index.js:29-29",
+    ]

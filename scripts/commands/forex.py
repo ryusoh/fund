@@ -6,7 +6,8 @@ import argparse
 def _run(args: argparse.Namespace) -> None:
     from ..data.fetch_forex import fetch_forex_data  # lazy import
 
-    fetch_forex_data()
+    if not fetch_forex_data():
+        raise ValueError("Incomplete FX snapshot")
     print("Forex data updated successfully")
 
 

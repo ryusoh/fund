@@ -12,7 +12,6 @@ STRYKER_CONFIG = Path("stryker.config.mjs")
 STRYKER_IGNORED_TESTS = (
     "tests/js/cursor/cursor_init_timing.test.js",
     "tests/js/transactions/chart/coreMountainFill.test.js",
-    "tests/js/worker/index.test.js",
 )
 JEST_ENV_DOCBLOCK_RE = re.compile(r"@jest-environment\s+\S+")
 
@@ -86,7 +85,8 @@ def test_js_tests_do_not_bypass_stryker_per_test_environment() -> None:
         rel = path.as_posix()
         if rel in allowed:
             continue
-        if JEST_ENV_DOCBLOCK_RE.search(path.read_text(encoding="utf-8")):
+        env = JEST_ENV_DOCBLOCK_RE.search(path.read_text(encoding="utf-8"))
+        if env and env.group() != "@jest-environment @stryker-mutator/jest-runner/jest-env/node":
             offenders.append(rel)
     assert offenders == [], (
         "Remove redundant `@jest-environment jsdom` docblocks (jsdom is the default in "
@@ -160,3 +160,15 @@ def test_python_shards_save_diagnostics_before_job_timeout() -> None:
     assert save["with"]["key"] == prefix + "${{ github.run_attempt }}"
     for step in (export, upload, save):
         assert step["if"] == "always() && steps.stage.outcome == 'success'"
+
+
+def test_worker_suites_collect_coverage_in_jest_and_stryker():
+    import json
+
+    jest = json.loads(Path("package.json").read_text())["jest"]
+    assert {"sw.js", "worker/src/**/*.js"} <= set(jest["collectCoverageFrom"])
+    assert "tests/js/worker/index.test.js" not in STRYKER_CONFIG.read_text()
+    assert (
+        "@jest-environment @stryker-mutator/jest-runner/jest-env/node"
+        in Path("tests/js/worker/index.test.js").read_text()
+    )
