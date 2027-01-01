@@ -56,6 +56,29 @@ analysis registration and run `make ticker-coverage` before committing.
 For a separate ledger, supply both `--file` and `--transactions` to write
 that pair directly.
 
+## Correct a delayed broker average
+
+When the broker revises the average cost of a holding, first pull the latest
+main and check that the broker's share count matches the released position.
+Use the new average in USD per share. For example, with the project
+environment active, run the following from the repository root.
+
+```sh
+bin/fund correct-cost ABC 56.96
+```
+
+The command checks the existing release and rebuilds the cost baseline,
+holdings reports and financial release in a temporary directory. It keeps
+the closing date, shares, trades and historical returns unchanged. Review
+and commit the listed files together. The normal analysis sync and Pages
+deployment publish the result without waiting for another market close.
+
+Leave generated files untouched before running the command. If there are
+pending trades, reconcile them first. If the broker average conflicts with
+exact lots or exceeds the reviewed estimate, the command stops before
+publishing any changes. Review the broker statement and lot history before
+changing a limit.
+
 ## Sibling checkouts
 
 Keep `fund`, `ryusoh.github.io`, `networking` and `anki` under one directory.
