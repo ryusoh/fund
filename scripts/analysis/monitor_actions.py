@@ -240,8 +240,9 @@ def unmatched(queue: list[str], items: list[Row]) -> list[str]:
 
 
 def compact(lines: list[str]) -> list[str]:
-    link = f"https://github.com/{REPO}/blob/main/{LEDGER}"
-    return [*lines[:16], "", f"[Full action history]({link}) · See the ledger for older reviews."]
+    # Include omitted rows so delivery can detect edits beyond the preview.
+    digest = token("\n".join(lines[16:]))
+    return [*lines[:16], "", f"<!-- monitor-action-overflow: {digest} -->"]
 
 
 def _section(rows: list[Receipt], queue: list[str], today: date, active: set[str]) -> list[str]:
@@ -274,7 +275,8 @@ def _section(rows: list[Receipt], queue: list[str], today: date, active: set[str
     lines[2] = (
         f"**{len(entries)} actions** · {len(queue)} queued · "
         f"{sum(r.status(active) in OPEN for r in rows)} open. "
-        "Outcomes apply to individual prompts. Warnings and holds are separate."
+        "Warnings and holds are separate. "
+        f"[Full action history](https://github.com/{REPO}/blob/main/{LEDGER})"
     )
     return lines + entries
 
