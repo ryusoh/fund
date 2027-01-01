@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2027-01-01T08:06:25.448707+00:00",
+  "generatedAt": "2027-01-01T13:37:21.250972+00:00",
   "pendingActions": [],
   "asOf": "2027-01-01",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "41a7dedc0e4e86cdfc4279b8ac8727dac773482ae4280202ea562d72d3c02aac",
-  "dependencyDigest": "17f9079ce967012db2a6522f026bbf9b3819595457ec8e61117418eb32caf4e3",
+  "valuationDigest": "1619545403c6aa0d50df6c061f07af31034eabe176ed898b0ee8c6f879efcf36",
+  "dependencyDigest": "9d30708aeb180a7e9fbab5614b9193cf49387c5203a64d1e66a7c5694d53a9b8",
   "priceBasis": "snapshot",
   "alerts": [
     {
