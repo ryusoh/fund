@@ -877,7 +877,7 @@ async function fetchProvisionalCell(paths, baseline, liveDate) {
         const entry = calculateRealtimePnl(holdingsDetails, prices, baseline, rates, income);
         // Discard a request that crossed the 21:00 ET session boundary.
         return entry?.date === liveDate
-            ? { entry: { ...entry, income, provisional: true }, rates }
+            ? { entry: { ...calendarCell(entry), income, provisional: true }, rates }
             : null;
     } catch (error) {
         logger.warn('Live calendar P&L unavailable:', error);
@@ -885,15 +885,32 @@ async function fetchProvisionalCell(paths, baseline, liveDate) {
     }
 }
 
+function calendarCell(entry) {
+    const cell = { ...entry };
+    for (const code of ['USD', 'CNY', 'JPY', 'KRW']) {
+        // Match the live cell's sub-cent cutoff, keeping each currency's own FX movement.
+        if (Math.abs(cell['dailyChange' + code]) < 0.01) {
+            cell['dailyChange' + code] = 0;
+            cell['value' + code] = 0;
+        }
+    }
+    cell.dailyChange = cell.dailyChangeUSD;
+    cell.value = cell.valueUSD;
+    cell.isFlat = cell.dailyChange === 0;
+    return cell;
+}
+
 async function getLedgerCalendar(paths) {
     const historical = await d3.csv(paths.historical, { cache: 'no-cache' });
     if (historical[0]?.return_usd === undefined) {
         throw new Error('Calendar requires the closed equity ledger.');
     }
-    const processedData = processHistoricalData(historical);
+    // Monthly totals and the next opening balance use the full, unrounded ledger.
+    const ledger = processHistoricalData(historical);
+    const monthlyPnl = computeMonthlyPnl(ledger);
+    const baseline = ledger.at(-1);
+    const processedData = ledger.filter((entry) => entry.isSession).map(calendarCell);
     const byDate = new Map(processedData.map((entry) => [entry.date, entry]));
-    const monthlyPnl = computeMonthlyPnl(processedData);
-    const baseline = processedData.at(-1);
     const today = getEffectiveTradingDate(getNyDate());
     const liveDate = toLocalIsoDate(today);
     let rates = {};
@@ -938,6 +955,7 @@ function processHistoricalData(rawData) {
             const entry = {
                 date: row.date,
                 closed: true,
+                isSession: row.is_session === '1',
                 isInitialDataPoint: i === 0,
                 isFlat: row.is_session === '1' && amount('pnl_usd') === 0,
                 total: amount('value_usd'),

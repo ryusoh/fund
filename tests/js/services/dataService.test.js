@@ -2689,6 +2689,60 @@ describe('closed ledger calendar', () => {
         ).toThrow('Invalid ledger');
     });
 
+    test('calendar cells show sub-cent P&L as flat per currency without rounding the month', async () => {
+        const residue = -2.1297836156008998e-5;
+        const rows = [
+            ledgerRow('2020-08-20', 2898.4751108322143, 0, 0, 0),
+            {
+                ...ledgerRow('2020-08-21', 3590.779489534378, residue, -5.931257e-9, 692.3044),
+                pnl_cny: -12.753437757943175,
+                return_cny: -0.00051337639,
+            },
+            ledgerRow('2020-08-24', 3590.78, 0.009, 0.0000025, 0),
+            ledgerRow('2020-08-25', 3590.79, 0.01, 0.000003, 0),
+            ledgerRow('2020-08-26', 3590.78, -0.01, -0.000003, 0),
+        ];
+        jest.mocked(getEffectiveTradingDate).mockReturnValue(new Date(2020, 7, 26));
+        jest.mocked(d3.csv).mockResolvedValueOnce(rows);
+        const data = await getCalendarData({ closedLedger: true, historical: 'ledger.csv' });
+        const friday = data.byDate.get('2020-08-21');
+        expect(friday).toMatchObject({
+            isFlat: true,
+            dailyChange: 0,
+            dailyChangeUSD: 0,
+            value: 0,
+            valueUSD: 0,
+            totalUSD: 3590.779489534378,
+            dailyChangeCNY: -12.753437757943175,
+            valueCNY: -0.00051337639,
+        });
+        expect(friday.balanceChangeUSD).toBeCloseTo(692.304378702164, 9);
+        expect(data.byDate.get('2020-08-24')).toMatchObject({ isFlat: true, dailyChange: 0 });
+        expect(data.byDate.get('2020-08-25').dailyChangeUSD).toBe(0.01);
+        expect(data.byDate.get('2020-08-26').dailyChangeUSD).toBe(-0.01);
+        expect(data.monthlyPnl.get('2020-08').absoluteChangeUSD).toBeCloseTo(residue + 0.009, 12);
+    });
+
+    test('weekends and holidays stay out of cells but count toward monthly P&L', async () => {
+        const rows = [
+            ledgerRow('2023-06-16', 100, 0, 0, 0),
+            { ...ledgerRow('2023-06-17', 111, 1, 0.01, 10), is_session: '0' },
+            { ...ledgerRow('2023-06-18', 109, -2, -0.02, 0), is_session: '0' },
+            { ...ledgerRow('2023-06-19', 112, 3, 0.03, 0), is_session: '0' },
+            ledgerRow('2023-06-20', 112, 0, 0, 0),
+        ];
+        jest.mocked(getEffectiveTradingDate).mockReturnValue(new Date(2023, 5, 20));
+        jest.mocked(d3.csv).mockResolvedValueOnce(rows);
+        const data = await getCalendarData({ closedLedger: true, historical: 'ledger.csv' });
+        const sessions = ['2023-06-16', '2023-06-20'];
+        expect(data.processedData.map((entry) => entry.date)).toEqual(sessions);
+        expect([...data.byDate.keys()]).toEqual(sessions);
+        expect(data.byDate.get('2023-06-20')).toMatchObject({ isFlat: true, balanceChange: 0 });
+        const month = data.monthlyPnl.get('2023-06');
+        expect(month.absoluteChangeUSD).toBe(2);
+        expect(month.percentChange).toBeCloseTo(1.01 * 0.98 * 1.03 - 1, 12);
+    });
+
     test('a finalized session needs no live data and rejects legacy snapshots', async () => {
         jest.mocked(getEffectiveTradingDate).mockReturnValue(new Date(2026, 0, 2));
         jest.mocked(d3.json).mockClear();
@@ -2796,6 +2850,18 @@ describe('closed ledger calendar', () => {
                 expect.stringContaining('/quotes?'),
                 expect.anything()
             );
+        });
+
+        test('a provisional cell applies the same cutoff independently in each currency', async () => {
+            setSession('2026-01-05T12:00:00-05:00');
+            jest.mocked(d3.csv).mockResolvedValueOnce([{ ...friday, value_cny: 770.0002 }]);
+            const result = await getCalendarData(paths);
+            expect(result.byDate.get(monday)).toMatchObject({
+                provisional: true,
+                dailyChangeUSD: 10,
+                dailyChangeCNY: 0,
+                valueCNY: 0,
+            });
         });
 
         test('prices the published basket even if trades have changed the current holdings', async () => {
