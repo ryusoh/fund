@@ -156,6 +156,15 @@ def render_box_table(
         widths[-1] += width_hint - total_width
         total_width = width_hint
 
+    if title:
+        title_width = len(str(title)) + 4
+        if title_width > total_width:
+            extra = title_width - total_width
+            base, remainder = divmod(extra, column_count)
+            for index in range(column_count):
+                widths[index] += base + (1 if index < remainder else 0)
+            total_width = title_width
+
     def make_border(char='-'):
         return '+' + '+'.join(char * (width + 2) for width in widths) + '+'
 

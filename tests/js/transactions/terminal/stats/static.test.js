@@ -10,6 +10,7 @@ import {
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 import { logger } from '../../../../../js/utils/logger.js';
 import { transactionState } from '../../../../../js/transactions/state.js';
+import { displayWidth } from '../../../../../js/transactions/terminal/textWrap.js';
 
 jest.mock('../../../../../js/utils/logger.js', () => ({
     logger: {
@@ -137,6 +138,11 @@ describe('static stats', () => {
             expect(result).toContain('21.00%');
             expect(result).toContain('^GSPC');
             expect(result).toContain('10.00%');
+            const cagrBox = result
+                .split('\n')
+                .filter((line) => line.startsWith('+') || line.startsWith('|'));
+            expect(new Set(cagrBox.map(displayWidth)).size).toBe(1);
+            expect(cagrBox[1]).toMatch(/^\| PERFORMANCE CAGR .* \|$/);
         });
 
         it('computes live annual returns across multiple years without fetching annual_returns.txt', async () => {
@@ -160,6 +166,10 @@ describe('static stats', () => {
             expect(result).toContain('2025');
             expect(result).toContain('10.00%');
             expect(result).toContain('5.00%');
+            const annualBox = result
+                .split('\n')
+                .filter((line) => line.startsWith('+') || line.startsWith('|'));
+            expect(new Set(annualBox.map(displayWidth)).size).toBe(1);
         });
 
         it('computes live risk ratios from performanceSeries and rf_daily_rates.csv', async () => {

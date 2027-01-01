@@ -5,6 +5,7 @@ import {
 } from '../../../../../js/transactions/terminal/handlers/lookthroughSummary.js';
 import { logger } from '../../../../../js/utils/logger.js';
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
+import { displayWidth } from '../../../../../js/transactions/terminal/textWrap.js';
 
 jest.mock('../../../../../js/utils/logger.js', () => ({
     logger: {
@@ -74,6 +75,11 @@ describe('lookthroughSummary', () => {
         expect(text).toContain('Coverage: LTM Earn 100%');
         expect(text).toContain('Missing FCF: VT');
         expect(text).toContain('Missing EBITDA: VT');
+        const boxLines = text
+            .split('\n')
+            .filter((line) => line.startsWith('+') || line.startsWith('|'));
+        expect(new Set(boxLines.map(displayWidth)).size).toBe(1);
+        expect(boxLines[1]).toMatch(/^\| LOOK-THROUGH HOLDING COMPANY \(USD\) .* \|$/);
     });
 
     it('fetches holdings_details and analysis configs via getLookthroughSummaryText', async () => {

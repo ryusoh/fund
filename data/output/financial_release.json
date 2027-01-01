@@ -8,7 +8,7 @@
     "portfolio/manual_fills.py": "ad956410fcef2f20669354c84bbc06f98afb287d093fcdcd73f992649288b8c9",
     "portfolio/nominal_history.py": "3a4991bba51dcb5256a41138787962bc7158a71152e74717ea9dae12f24c792d",
     "portfolio/reconcile_holdings.py": "ae366f5347587f4c6a3e9b654b76aa0fca7ecbb4676150bf24a090ca7d01b5aa",
-    "ratios/calculate_ratios.py": "56c960c76a932126041870c97926c8d73679938ba63e7a81e1db546fdceca0e0",
+    "ratios/calculate_ratios.py": "27c955479c354d87e6c8b96687d5c0fc2e403c49768887e8e26d0741c3508b05",
     "twrr/step01_load_transactions.py": "3071182d37ed4ab23d29df7be13117b597cc2ab44edc26e995dbabca1f6c14ed",
     "twrr/step02_apply_splits.py": "0b903f868c8bbd85124157c2b360683113429963a6c91f8166dc49072e4a782f",
     "twrr/step03_fetch_prices.py": "cd72835965d2a6fa2fe9b31cc20f153f4d9230f45e2cd72718445e76ddbcaa6d",
