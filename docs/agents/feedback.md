@@ -110,7 +110,8 @@ command from a review, authorizes integration or triggers deployment.
 - `scripts/` (pipeline + `scripts/agents/`), `bin/` (`fund`, `portfolio`,
   `holdings`, `update-all`), `schemas/`, `data/`, `tests/{js,python}/`
 - `docs/README.md` (living specs index), `docs/research/` (point-in-time
-  studies), `docs/agents/agentic-quality-gates.md` (gate internals)
+  studies), [current gate procedures](parallel-work.md#quality-gates) and
+  [design history](agentic-quality-gates.md)
 
 ## Record delivery and subsequent outcomes
 
@@ -382,6 +383,25 @@ the human review requirements before deciding. A stale record alone
 cannot justify deletion.
 
 ## Route and review
+
+Run `bin/agent context --files scripts/figures/generate_pe_data.py` for a
+worked example. Both context and route return `guides` for discovery.
+The `finance` and `topics` groups provide the relevant heading, invariant,
+implementation paths and scoped checks. The private handoff flags related
+guides and identifies files in the patch. Check the actual section even if
+the file changed. Guidance is advisory and never changes review requirements.
+
+Use `python3 -m scripts.agents.doc_structure audit` to compare tracked path
+coverage, eligible research orders and instruction size after a change.
+Counts measure direct retrieval. A guide reached by a link can have zero
+direct matches. Check actual relevance with
+`make test-py FILE=tests/python/test_guide_context.py`. When a task misses
+its guide, record the path and expected section there with an unrelated
+control. Update [the topic map](../../scripts/agents/guide_context.py) or
+[financial routes](../../scripts/agents/financial_context.py). Run
+`make docs-check` to validate referenced headings, owners and test files.
+Use [observed outcomes](#record-delivery-and-subsequent-outcomes) to judge
+whether the fix reduced repairs.
 
 `bin/agent route --files scripts/agents/review.py` shows the relevant guides, review floor
 and comparable profiles. An observed defect or revert at that risk in the current

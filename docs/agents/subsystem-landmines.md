@@ -135,9 +135,9 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
 
 ## Data Pipelines & Holdings
 
-- **PE pipeline** → `docs/data/pe-forward-pe-pipeline.md`. VT's forward P/E
-  derives from `forward_pe.msci_pe_ratio` in `pe_ratio.json`; a null ratio
-  renders the cell trailing-only. Historical PE is point-in-time by design —
+- **PE pipeline** → [data flow](../data/pe-forward-pe-pipeline.md#data-flow).
+  The position page derives VT's forward P/E from `msci_pe_ratio` in
+  `forward_pe.json`. A null ratio renders the cell trailing-only. Historical PE is point-in-time by design —
   past dates stay fixed (the doc lists what can still rewrite them).
 - **TWRR price pipeline** → `docs/data/twrr-data-pipeline.md`. `step03` fetch
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0 valuations

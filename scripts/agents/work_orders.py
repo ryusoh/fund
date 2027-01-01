@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -203,6 +204,83 @@ def parse_work_orders(markdown_content: str, source_doc: str = "") -> TaskState:
     return TaskState(Path(source_doc).stem, source_doc, gates)
 
 
+def _active_plan(content: str, source: str) -> bool:
+    """Reserve indexed guides for reference and require opt-in for research."""
+    if source.startswith("docs/") and not source.startswith("docs/research/"):
+        raise ValueError("Living guides cannot register work orders")
+    fence = ""
+    states = []
+    first = HEADING.search(content)
+    for line in content.splitlines():
+        if fence:
+            if (
+                line.startswith((" ", fence[0]))
+                and line.lstrip().startswith(fence)
+                and not line.strip().strip(fence[0])
+            ):
+                fence = ""
+            elif HEADING.match(line) or FIELD.match(line):
+                raise ValueError("Fenced examples cannot supply work orders or fields")
+        elif marker := re.match(r"^ {0,3}(`{3,}|~{3,})", line):
+            fence = marker[1]
+        elif line.startswith("**Plan state:"):
+            states.append(line.strip())
+    if not states and not source.startswith("docs/"):
+        return False
+    if (
+        states != ["**Plan state:** Active"]
+        or not first
+        or states[0] not in content[: first.start()]
+    ):
+        raise ValueError("Only a reviewed plan marked **Plan state:** Active may register")
+    return True
+
+
+def registration_plan(content: str, source: str, *, claiming: int | None = None) -> TaskState:
+    """Validate eligibility separately from archival parsing and registry evidence."""
+    explicit = _active_plan(content, source)
+    task = parse_work_orders(content, source)
+    for gate in task.gates if claiming is None else [task.gate(claiming)]:
+        if gate.tag == "skip" and claiming is None:
+            continue
+        status = _fields(gate.body).get("status")
+        # A registered deferral can only reach claim after an explicit reopen.
+        required = explicit and gate.tag != "skip"
+        if (required or status is not None) and status != "Pending":
+            raise ValueError(f"Order {gate.number} requires one Pending status")
+        lex = shlex.shlex(gate.verification, posix=True, punctuation_chars="&|;")
+        lex.whitespace_split = True
+        lex.commenters = ""
+        args = list(lex)
+        if (
+            not args
+            or not args[0]
+            or "\n" in gate.verification
+            or any(re.fullmatch(r"[&|;]+", arg) for arg in args)
+        ):
+            raise ValueError(f"Order {gate.number} requires a single Verify command")
+    return task
+
+
+def check_plan_source(root: Path, task: TaskState, gate: GateItem) -> None:
+    """A closed or replaced plan cannot start another worker."""
+    if task.source_doc in ("", "the assignment"):
+        return
+    content = (root / task.source_doc).read_text(encoding="utf-8")
+    if (
+        not task.source_doc.startswith("docs/")
+        and not any(
+            field[1].lower() in {"status", "plan state"} for field in FIELD.finditer(content)
+        )
+        and "status" not in _fields(gate.body)
+    ):
+        return
+    current = registration_plan(content, task.source_doc, claiming=gate.number)
+    order = current.gate(gate.number)
+    if (gate.title, gate.body) != (order.title, order.body):
+        raise ValueError("Order changed since registration. Review and register a fresh plan.")
+
+
 def render_worker_prompt(state: TaskState, gate_query: str) -> str:
     from scripts.agents.findings import reminder
 
@@ -212,6 +290,10 @@ def render_worker_prompt(state: TaskState, gate_query: str) -> str:
         cutoff = (
             f"Stop at Unix time {state.window.deadline(g)} or on an overnight pause. "
             "Check bin/agent status before each phase and preserve unfinished edits.\n"
+        )
+    if g.tag == "skip" and g.status == "IN_PROGRESS":
+        cutoff += (
+            "The coordinator reopened this deferred order. Its original skip tag is historical.\n"
         )
     return f"""# Work Order Execution Task: Gate {g.number}
 

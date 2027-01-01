@@ -310,7 +310,8 @@ proposed EPS, cash and P/E at that horizon. Preserve all other checks.
 
 For onboarding, any operating or valuation review, or a material warning,
 pin the pre-edit commit with `git rev-parse HEAD` (use the merge base for
-an existing PR). Follow `docs/operations/valuation-research.md`. Have the
+an existing PR). Follow
+`docs/operations/valuation-research.md#independent-cash-flow-check`. Have the
 coordinator run `valuation_anchors prepare` and leave the output closed.
 For a standard three-case review, freeze the EPS basis and sourced
 same-horizon outcome counts in the private settings before registration.

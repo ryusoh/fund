@@ -41,7 +41,14 @@ def test_guidance_keeps_review_floor(path, expected):
 
 def test_financial_links_and_commands_resolve():
     assert not context.describe(["README.md", "tests/python/test_agent_policy.py"])
-    domains = context.describe(["valuation/", "scripts/analysis/forecast_eval.py", "scripts/twrr/"])
+    domains = context.describe(
+        [
+            "valuation/",
+            "scripts/analysis/forecast_eval.py",
+            "scripts/twrr/",
+            *(domain.owners[0] for domain in context.SPECIFIC.values()),
+        ]
+    )
     assert set(domains) == set(context.DOMAINS)
     for item in domains.values():
         assert item["invariant"]

@@ -263,8 +263,8 @@ independent verdicts pending. Repeat dispatch after dependencies land.
 
 `make docs-check` checks heading links and parses `bin/agent` examples
 in live Markdown without running them. Bare subcommand references only
-need a valid name. Research and thesis snapshots retain their historical
-examples.
+need a valid name. Historical research retains its original examples. Thesis links to
+current sections are checked separately from proposed paths in prose.
 
 ### Start an isolated writer
 
@@ -303,23 +303,27 @@ List exact repository-relative files or directories, including test paths.
 No globs. Include explicit prerequisites even for disjoint files when an
 interface or generated artifact must land first.
 
+Keep living guides under `docs/` for reference. Register a dedicated private
+plan or a reviewed [active research plan](../README.md#document-lifecycle).
+For research, put the active marker on its own line before the first order
+and give each executable order one Pending status. Copy the contents of
+this example into a plan without the surrounding fence.
+
 ```markdown
+**Plan state:** Active
+
 ### Work Order 1: Document the launcher [docs]
 
+- **Status:** Pending
 - **Files:** `docs/agents/parallel-work.md`
-- **Find:** ``make docs-check`checks heading links and parses`bin/agent` examples
-  in live Markdown without running them. Bare subcommand references only
-  need a valid name. Research and thesis snapshots retain their historical
-  examples.
-
-### Start an isolated writer`
-
+- **Find:** `Use positive, unique order numbers.`
 - **Change:** Include a standalone example.
 - **Accept:** The example defines an observable outcome and a scoped check.
 - **Verify:** `make docs-check`
 
 ### Work Order 2: Link the launcher [docs]
 
+- **Status:** Pending
 - **Depends:** 1
 - **Files:** `docs/README.md`
 - **Find:** `Agentic harness architecture`
@@ -335,6 +339,16 @@ bin/agent current guide
 bin/agent start guide 1 --owner worker-b
 bin/agent render-worker-prompt guide 1
 ```
+
+Use one argument vector in Verify. Put setup and additional checks in the
+preamble. Fenced examples, closed statuses and shell chains cannot register.
+When resuming, use the same task ID. Each new claim rechecks the active
+research plan and the pending order against the registered specification.
+A fully specified `[skip]` order can omit its status. Use `bin/agent reopen guide 1`
+to release that deferral before claiming it. Keep the registered text unchanged.
+Reopening cannot override a closed status or a retired plan.
+The registry retains verified prerequisites. Editing the plan cannot create
+an acceptance. If a pending order changes, review a fresh plan.
 
 Inspect the parsed count, paths and checks against the plan before dispatch.
 The parser accepts numbered Work Order, Item and WO headings. Convert legacy

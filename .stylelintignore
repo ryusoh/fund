@@ -1,6 +1,8 @@
 node_modules/
 # Gitignored agent cache (sibling-repo sync copies) — not lint targets
 .agents/state/
+# Local agent reports and disposable verification environments
+/scratch/
 coverage/
 assets/
 assets/**

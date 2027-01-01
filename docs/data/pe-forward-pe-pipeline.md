@@ -7,19 +7,20 @@ and a missing value degrades **silently** (trailing-only, no error) — so read 
 before touching forward-PE in either `scripts/figures/generate_pe_data.py` or
 `js/services/dataService.js`.
 
-## Data flow (Python writes → JS reads)
+## Data flow
 
-```text
-scripts/figures/generate_pe_data.py  ──writes──►  data/output/figures/pe_ratio.json
-        (fetch_forward_pe)                        forward_pe.msci_pe_ratio
-                                                          │
-                                                          ▼
-js/services/dataService.js   ──reads──►  PER column in position/ table
-   fetchMarketRatiosForTickers → _calculateDynamicPeValues → formatPerDisplayForTicker
-```
+[`write_pe_outputs`](../../scripts/figures/generate_pe_data.py) publishes two
+files under `data/output/figures/` when the forward section is a dictionary.
 
-- `pe_ratio.json` is **also** consumed by the transactions P/E chart
-  (`js/transactions/chart/renderers/pe.js`) — don't assume the table is the only reader.
+- **`forward_pe.json`** supplies the [position service](../../js/services/dataService.js).
+  `fetchMarketRatiosForTickers` reads `ticker_forward_pe` and `msci_pe_ratio`
+  at the root for fallback values.
+- **`pe_ratio.json`** supplies the [transaction chart](../../js/transactions/chart/renderers/pe.js)
+  and [terminal statistics](../../js/transactions/terminal/stats/financial.js).
+  It includes the full historical series and the nested `forward_pe` section.
+
+The compact file must equal the full file's `forward_pe` section.
+A missing section skips the compact write. Check for stale output before publishing.
 
 ## The VT special case (why this is fragile)
 
@@ -31,13 +32,13 @@ So VT's forward P/E is **derived**, not fetched:
 forwardPE_VT = trailingPE_VT / msci_pe_ratio.ratio
 ```
 
-`msci_pe_ratio` lives in `pe_ratio.json` under `forward_pe.msci_pe_ratio`
+The position page reads `msci_pe_ratio` directly from `forward_pe.json`
 (`{trailing_pe, forward_pe, ratio, last_updated}`). The frontend applies the
 derivation in **two** places — keep them in sync:
 
-1. `fetchMarketRatiosForTickers` (`dataService.js` ~L179): builds the snapshot and
+1. `fetchMarketRatiosForTickers`: builds the snapshot and
    attaches `snapshot.msciPeRatio` for VT.
-2. `_calculateDynamicPeValues` (`dataService.js` ~L280): the daily derivation that
+2. `_calculateDynamicPeValues`: the daily derivation that
    actually feeds the cell. Guarded by `ratioSnapshot.msciPeRatio > 0`.
 
 **If `ratio` is missing/null, both guards fail and VT shows trailing-only.** It is
@@ -136,16 +137,15 @@ The trailing PE history in `pe_ratio.json` is built so past dates stay frozen:
   same precedence as the BRKB annual-anchor rule. The two affected GOOG
   anchors are also pinned in `data/manual_eps_patch.json`.
 
-## Gotcha: repairing pe_ratio.json by hand
+## Repair and verification
 
-`data/` is generated (don't hand-edit — see CLAUDE.md). But a one-time regression
-repair is occasionally warranted. If so: the file is written **compact** with
-`json.dump(..., separators=(",", ":"))`. Re-serializing with `indent=` produces a
-~660k-line diff. Match the original format:
-
-```python
-json.dump(data, f, separators=(",", ":"))   # not indent=2
-```
+Correct the inputs or generator and regenerate with `make twrr-refresh`.
+Never edit generated data by hand. Run `make twrr-validate`, compare the
+published files as described in [Data flow](#data-flow) and check the rendered
+table. The [producer tests](../../tests/python/test_generate_pe_data.py)
+cover both presence and absence of the forward section. The
+[consumer tests](../../tests/js/services/dataService.test.js) check that
+the fallback reads the compact file and avoids fetching the full history.
 
 ## Annual earnings research
 

@@ -49,21 +49,27 @@ resolve.
 | Operations    | [CLI commands](operations/cli-commands.md), [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [GitHub Actions run triage](operations/github-actions-run-triage.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md) |
 | Agent tooling | [Agent operating guide](agents/parallel-work.md), [feedback and evaluation](agents/feedback.md), [quality gate design history](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md), [subsystem landmines](agents/subsystem-landmines.md)                                                                                        |
 
-### Domain & archive directories
+### Document lifecycle
 
-Not individually indexed here (not required by `docs-check`), separated into
-**living state** vs. **immutable point-in-time archive**:
+Start with `bin/agent context --files <paths>`. Follow the returned sections,
+check the owning implementation and run the relevant scoped tests. If an
+interface changes, update the owning guide and its behavioral test together.
+The handoff lists affected guides for review. Explain unchanged contracts
+there. Keep the shared index and generated mirrors with one integrator.
 
-- `docs/thesis/` — **living current state**: one canonical thesis per tracked
-  ticker (`<TICKER>.md`, edited in-place and verified against
-  `data/analysis/<TICKER>.json` by `scripts/analysis/verify_thesis.py`) and
-  `docs/thesis/industry/` sector notes. [Valuation inputs](../valuation/) include
-  per-ticker assumptions, event plans and evidence logs
-  (`valuation/evidence/<TICKER>.jsonl`), plus the shared lessons ledger and
-  forecast registry.
-- `docs/research/` — **immutable point-in-time archive**: dated earnings
-  reviews and deep-research dossiers (`docs/research/tickers/`), rejected or
-  superseded designs, and archived work-order history.
+| Material                     | Owner and maintenance                                                                                                                                                           | Registration            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Living guides                | The indexed references above own current contracts and procedures. Skills select a workflow and link to its details.                                                            | Reference only          |
+| Living investment theses     | Edit `docs/thesis/<TICKER>.md` in place. Check against `data/analysis/<TICKER>.json` with `scripts/analysis/verify_thesis.py`. Sector notes live under `docs/thesis/industry/`. | Reference only          |
+| Research                     | Preserve dated findings under `docs/research/`, including ticker studies in `tickers/`. Add dated follow-ups without rewriting past observations.                               | Reference by default    |
+| Active plan                  | For a reviewed research plan, follow the [registration example](agents/parallel-work.md#register-a-plan-once). Mark the plan Active and executable orders Pending.              | Explicit selection only |
+| Completed or superseded plan | Change the plan state to Completed or Superseded, date the outcome and link to the current guide. Keep the original evidence.                                                   | Historical only         |
+
+The index omits individual research and thesis documents. [Valuation inputs](../valuation/)
+include per-ticker assumptions, event plans, evidence logs
+(`valuation/evidence/<TICKER>.jsonl`), lessons and the forecast registry.
+Keep private plans and evidence local. The assignment registry owns execution
+state. Only verified accepted commits satisfy prerequisites.
 
 ## System map
 

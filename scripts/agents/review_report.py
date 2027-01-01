@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import worktrees as wt
+from scripts.agents.guide_context import affected_sections
 from scripts.agents.review import needs_human, risk
 from scripts.agents.work_orders import GateItem, TaskState
 
@@ -150,6 +151,7 @@ def report(repo: Path, g: GateItem) -> Path:
             + "".join(photos)
             + '</div></section>'
         )
+    body += guide_review(g.changed)
     body += f'<section><h2>Changed paths</h2><pre>{escape(chr(10).join(g.changed))}</pre></section>'
     body += f'<details><summary>Inspect patch</summary><pre>{escape(path.read_text(errors="replace"))}</pre></details>'
     return page(g.title, body, path.with_suffix(".html"))
@@ -353,6 +355,21 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
     )
 
 
+def guide_review(paths: list[str]) -> str:
+    sections = affected_sections(paths)
+    if not sections:
+        return ""
+    rows = []
+    for section in sections:
+        label = "Updated" if section.partition("#")[0] in paths else "Review"
+        rows.append(f"<li>{label} <code>{escape(section)}</code></li>")
+    return (
+        "<section><h2>Related documentation</h2>"
+        "<p>Check changed contracts against the tests. Explain unchanged guidance in the handoff.</p>"
+        f"<ul>{''.join(rows)}</ul></section>"
+    )
+
+
 def local_report(repo: Path, result: int, fingerprint: str) -> Path:
     paths = wt.git(repo, "diff", "--no-renames", "--name-only", "-z", "HEAD") + wt.git(
         repo, "ls-files", "--others", "--exclude-standard", "-z"
@@ -370,6 +387,7 @@ def local_report(repo: Path, result: int, fingerprint: str) -> Path:
 <p>Base {wt.ref(repo,'HEAD')[:12]} · Final working tree</p><code>{escape(fingerprint)}</code>
 <p>This report covers the local gate. Independent review and approval are separate.</p></section>
 <section><h2>Local changes</h2><pre>{escape(chr(10).join(changed))}</pre></section>"""
+    body += guide_review(changed)
     return page(
         "Integration review",
         body,

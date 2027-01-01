@@ -73,18 +73,10 @@ ratchet steps: prune the suppressions file toward empty, lower the ESLint
 - When a file's violations exceed its suppressed count, ESLint reports **all**
   of that rule's violations in the file, not just the excess — touching a
   baselined file surfaces its whole backlog in the error output.
-- Probe-test protocol: append the probe to a **tracked** file, verify the gate
-  fails, then `git restore` and verify it passes — never create a new file for
-  a probe (an untracked probe file pollutes parallel gate runs), and never
-  mask the backup/restore step's errors (`|| true` hid exactly that failure
-  once). Two corollaries learned when this trap fired a second time:
-    - **After any probe-restore cycle, confirm your intended changes survived**
-      before committing: `git restore` on an uncommitted-but-legitimate edit
-      wipes it along with the probe (a coverage floor was silently lost this
-      way; the commit's `--stat` file count was the only tell). Sanity-check
-      the commit stat against what you expect to be in it.
-    - **Pipes mask exit codes** — `cmd 2>&1 | tail` reports tail's status, not
-      cmd's. Probe exit codes via `${PIPESTATUS[0]}` or an unpiped redirect.
+- A probe once erased an unrelated coverage change when a tracked file was
+  restored. Use an isolated fixture under `scratch/` and capture the actual
+  command exit status. Check a failing and a passing fixture. Follow the
+  [current gate procedures](parallel-work.md#quality-gates).
 
 **Gap closed:** Uncle Bob's "cyclomatic complexity" and "module size" metrics.
 Today complexity is policed by a persona's manual labour, not by the gate.
@@ -268,8 +260,7 @@ webpack-config stub, `.dependency-cruiser.webpack.cjs` — deliberately not
 `options.tsConfig`, which makes dependency-cruiser look for a typescript <7
 compiler (the repo has v7) and print a spurious "missing-typescript-transpiler"
 warning every run; keep the stub's aliases in sync with `jsconfig.json` paths.
-Probe-tested: a circular import and a cross-page import each fail the gate;
-`git restore` returns green.
+The original study observed failures for a circular import and a cross-page import.
 Python side **deliberately skipped after measuring**: `scripts/` is mostly
 namespace packages (no `__init__.py` in `data/`, `twrr/`, `pnl/`, `portfolio/`,
 `ratios/`), and grimp (import-linter's graph builder) has no namespace-package

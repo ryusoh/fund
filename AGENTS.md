@@ -91,7 +91,7 @@ Python pipeline (`data/`). Edit configs/deps as needed.
 
 ## Routing
 
-For finance run `bin/agent context --files <paths>`.
+Run `bin/agent context --files <paths>` for guides and scoped checks.
 For FY3–5 EPS first run `python3 -m scripts.analysis.eps_ratchet`.
 
 `docs/agents/feedback.md` covers checks, architecture, outcomes,

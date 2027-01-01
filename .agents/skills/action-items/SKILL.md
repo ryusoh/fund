@@ -7,8 +7,8 @@ argument-hint: '[path/to/findings.md]'
 # Action items
 
 Convert the improvements in **{{args}}** (or the findings doc from this
-conversation) into implementation-ready work orders **in place** inside that
-same doc, written so an implementation agent can execute them cleanly via
+conversation) into work orders in the open findings document. For a closed
+study or living guide, start a separate plan. Prepare it for
 `/implement-action-items`.
 
 ## Verify every anchor and design every item up front
@@ -26,7 +26,10 @@ same doc, written so an implementation agent can execute them cleanly via
 
 ## Format
 
-Replace or extend the doc's action-items section with:
+Use a dedicated plan section. Keep living guides and closed studies as references.
+For reviewed research plans follow `docs/agents/parallel-work.md` and put
+`**Plan state:** Active` on its own line before the first order. Leave
+unreviewed proposals inactive. Write the action-items section as follows.
 
 1. **Preamble for the implementer:** sequential by default, independent worktrees for concurrent writers; `Find` strings
    are unique anchors (report mismatches rather than improvising); line
@@ -49,10 +52,9 @@ Replace or extend the doc's action-items section with:
 
     Each executable order specifies **Status** (`Pending`), **File**, **Find**
     (exact unique anchor), **Change** (complete spec or paste-ready snippet),
-    **Verify** (scoped fast gates covering every touched language: include
-    `npx eslint --max-warnings=0 <file>` + `npx jest <test>` for JS,
-    `npx stylelint <file>` for CSS, and `venv/bin/ruff check <file> && venv/bin/mypy <file> && venv/bin/pytest <test>`
-    for Python), and a one-line **Guardrail** for any verified trap (fallback
+    **Verify** (one final scoped command, such as `make test-py FILE=<test>`).
+    Put the other language checks in the preamble. Include a one-line
+    **Guardrail** for each verified trap (fallback
     path, execution order, `sync_configs.ensure_structure` schema preservation
     when adding fields to `data/analysis/<SYM>.json`, hidden measurement, or
     data-unit quirk).
@@ -60,7 +62,7 @@ Replace or extend the doc's action-items section with:
 ## Machine-readable work orders
 
 Use a heading `### Work Order 1: Title [low]` and separate Markdown bullets
-`- **Files:**`, `- **Find:**`, `- **Change:**`, `- **Accept:**` and `- **Verify:**`.
+`- **Status:** Pending`, `- **Files:**`, `- **Find:**`, `- **Change:**`, `- **Accept:**` and `- **Verify:**`.
 For critical behavior, name pre-existing acceptance tests under
 `- **Protected:**` outside Files. Include them in Verify. If the oracle needs
 to change, review that change separately before registering the implementation.
