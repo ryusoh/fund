@@ -186,6 +186,171 @@ def test_market_retry_uses_only_the_recovered_response(universe, monkeypatch):
     snapshot.verify(folder, snapshot.read_manifest(folder))
 
 
+@pytest.mark.parametrize("options", [(), ("--full-rebuild",), ("--ticker", "ABC")])
+def test_failed_quote_keeps_one_observation_until_recovery(universe, monkeypatch, options):
+    folder, feeds = universe
+    path = folder / "ABC.json"
+    feeds["ABC"].update(beta=1.5, forwardEps=7, consensus={"fy1": {"epsAvg": 7}})
+    run(monkeypatch)
+    before = read(path)
+    history = (folder / "ABC.history.json").read_bytes()
+    previous = before["refresh"]
+    good = feeds["ABC"]
+    feeds["ABC"] = dict(good, price=999, volatility=0.99, consensus=None)
+    monkeypatch.setattr(sync, "_load_legacy_weekly_prices", lambda _: [])
+    sync.FUND_FILE.write_text('{"ABC":888}')
+    feeds["VT"]["price"] = 104
+    Clock.instant += timedelta(minutes=10)
+    run(monkeypatch, *options)
+    cfg = read(path)
+    state = cfg["refresh"]
+    assert cfg["market"] == before["market"]
+    assert cfg["risk"] == before["risk"]
+    assert cfg["derived"]["expectedCagr"] == before["derived"]["expectedCagr"]
+    assert cfg["derived"]["kelly"] == before["derived"]["kelly"]
+    assert state["marketRefreshFailed"] and any(
+        "market refresh failed" in s for s in state["issues"]
+    )
+    assert state["observedAt"] == Clock.instant.isoformat()
+    for field in ("valuationUntil", "sizingUntil", "volatilityMethod", "lastSuccess"):
+        assert state[field] == previous[field]
+    assert (folder / "ABC.history.json").read_bytes() == history
+    alerts = risk_alerts._filter_stale_opportunities(
+        [{"ticker": "ABC", "severity": "OPPORTUNITY"}], {"ABC": cfg}, NOW.date()
+    )
+    assert [a["id"] for a in alerts] == ["STALE_MARK:ABC"]
+    if "--ticker" not in options:
+        assert read(folder / "VT.json")["market"]["price"] == 104
+        snapshot.verify(folder, snapshot.read_manifest(folder))
+    feeds["ABC"] = dict(good, price=105)
+    Clock.instant += timedelta(minutes=10)
+    run(monkeypatch)
+    recovered = read(path)
+    assert recovered["market"]["price"] == 105
+    assert recovered["refresh"]["lastSuccess"]["price"] == Clock.instant.isoformat()
+    assert "marketRefreshFailed" not in recovered["refresh"]
+    assert not risk_alerts._filter_stale_opportunities([], {"ABC": recovered}, NOW.date())
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
+def test_quote_failure_accepts_new_filing_eps_without_redating_prices(universe, monkeypatch):
+    folder, feeds = universe
+    run(monkeypatch)
+    path = folder / "ABC.history.json"
+    before = read(path)
+    points = [*before["eps"], {"d": "2026-12-24", "v": 6}]
+    feeds["ABC"].clear()
+    monkeypatch.setattr(sync, "fetch_xbrl_fundamentals", lambda _: {"pitEps": points})
+    monkeypatch.setattr(sync, "_load_legacy_weekly_prices", lambda _: [])
+    bands = Mock(return_value=[{"d": "2026-12-23", "median": 19}])
+    monkeypatch.setattr(sync, "compute_pit_pe_reference_bands", bands)
+    Clock.instant += timedelta(hours=1)
+    run(monkeypatch)
+    after = read(path)
+    assert after["eps"] == points
+    assert after["epsPointInTimeCertified"]
+    assert read(folder / "ABC.json")["refresh"]["filingThrough"] == points[-1]["d"]
+    bands.assert_any_call(before["prices"], points, target_dates=["2026-12-23"])
+    assert after["peReferenceHistory"] == bands.return_value
+    for field in ("prices", "priceBasis", "priceBasisVerified", "valuationHistory", "asOf"):
+        assert after[field] == before[field]
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
+def test_repeated_failure_expires_without_erasing_the_quote(universe, monkeypatch):
+    folder, feeds = universe
+    run(monkeypatch)
+    path = folder / "ABC.json"
+    before = read(path)
+    feeds["ABC"].clear()
+    Clock.instant += timedelta(minutes=5)
+    run(monkeypatch)
+    assert clocks.permitted(read(path), "valuation", Clock.instant)
+    Clock.instant = datetime.fromisoformat(before["refresh"]["valuationUntil"])
+    feeds["VT"]["quoteEpoch"] = (Clock.instant - timedelta(hours=1)).timestamp()
+    run(monkeypatch)
+    expired = read(path)
+    assert expired["market"] == before["market"]
+    assert expired["refresh"]["lastSuccess"]["quote"] == before["refresh"]["lastSuccess"]["quote"]
+    assert expired["derived"]["expectedCagr"] is None
+    assert expired["derived"]["kelly"]["fullKelly"] is None
+    assert snapshot.read_manifest(folder)["tickers"]["ABC"]["eligibility"] == "blocked"
+    assert read(folder / "VT.json")["derived"]["expectedCagr"] is not None
+
+
+@pytest.mark.parametrize("reason", ["new", "modified", "filing", "split", "earnings"])
+def test_retention_cannot_bypass_other_safeguards(universe, monkeypatch, reason):
+    folder, feeds = universe
+    path = folder / "ABC.json"
+    if reason == "earnings":
+        feeds["ABC"]["nextEarningsDate"] = str(NOW.date())
+    if reason != "new":
+        run(monkeypatch)
+    Clock.instant += timedelta(minutes=15)
+    feeds["ABC"] = {}
+    if reason == "modified":
+        cfg = read(path)
+        cfg["market"]["price"] = 999
+        sources.write_json(path, cfg)
+    elif reason == "filing":
+        filing = dict(ticker="ABC", kind="filing", form="10-Q", url="pending")
+        sources.write_json(
+            folder / "event_flags.json", dict(generatedAt=NOW.isoformat(), flags=[filing])
+        )
+    elif reason == "split":
+        feeds["ABC"]["splitEpoch"] = NOW.timestamp()
+    elif reason == "new":
+        feeds["ABC"]["price"] = 999
+    run(monkeypatch)
+    cfg = read(path)
+    assert cfg["refresh"]["marketRefreshFailed"]
+    assert not clocks.permitted(cfg, "valuation", Clock.instant)
+    assert cfg["derived"]["kelly"]["fullKelly"] is None
+    assert cfg["derived"]["expectedCagr"] is None
+    if reason == "new":
+        assert cfg["market"]["marketDataUpdatedAt"] is None
+        assert "price" not in cfg["market"]
+    elif reason in ("split", "earnings"):
+        assert cfg["refresh"]["pendingRelease"] == str(NOW.date())
+    elif reason == "filing":
+        assert cfg["pendingReports"] == ["pending"]
+    assert read(folder / "VT.json")["derived"]["expectedCagr"] is not None
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
+def test_old_exchange_rate_disqualifies_converted_fields_on_failure(universe, monkeypatch):
+    folder, feeds = universe
+    monkeypatch.setitem(sync.CURRENCY_CONVERSION_TICKERS, "ABC", "CNY")
+    sync.FX_FILE.write_text(json.dumps({"last_updated": str(NOW.date())}))
+    feeds["ABC"].update(
+        enterpriseValue=200, ebitda=20, marketCap=180, consensus={"fy1": {"epsAvg": 7}}
+    )
+    run(monkeypatch)
+    path = folder / "ABC.json"
+    assert read(path)["market"]["evToEbitda"] == 10
+    sync.FX_FILE.write_text("{}")
+    feeds["ABC"].clear()
+    run(monkeypatch)
+    market = read(path)["market"]
+    assert market["price"] == 100
+    assert not {"enterpriseValue", "ebitda", "evToEbitda", "consensus"} & market.keys()
+
+
+def test_event_only_quote_cannot_become_standard_during_an_outage(universe, monkeypatch):
+    folder, feeds = universe
+    event = folder.parent.parent / "valuation/events/ABC.json"
+    event.parent.mkdir()
+    sources.write_json(event, dict(symbol="ABC", eps=5, reviewBy="2027-01-15"))
+    run(monkeypatch)
+    event.unlink()
+    feeds["ABC"].clear()
+    run(monkeypatch)
+    cfg = read(folder / "ABC.json")
+    assert clocks.eligibility(cfg, Clock.instant) == clocks.Eligibility.EVENT_ONLY
+    assert cfg["derived"]["expectedCagr"] is None
+    assert cfg["derived"]["kelly"]["fullKelly"] is None
+
+
 def test_incremental_and_full_publications_are_identical(universe, monkeypatch):
     folder, feeds = universe
     summary = folder.parent / "summary.md"
@@ -253,8 +418,9 @@ def test_dependency_edits_and_feed_failures(universe, monkeypatch):
     assert derived["expectedCagr"] is not None and derived["kelly"]["fullKelly"] is None
     feeds["ABC"].clear()
     run(monkeypatch)
-    assert read(path)["derived"]["expectedCagr"] is None
-    assert snapshot.read_manifest(folder)["tickers"]["ABC"]["eligibility"] == "blocked"
+    assert read(path)["derived"]["expectedCagr"] == derived["expectedCagr"]
+    assert read(path)["derived"]["kelly"]["fullKelly"] is None
+    assert snapshot.read_manifest(folder)["tickers"]["ABC"]["eligibility"] == "valuation_only"
     assert read(folder / "VT.json")["derived"]["expectedCagr"] is not None
 
 

@@ -150,7 +150,6 @@ def record(
     cfg: Row, fresh: Row, vendor_keys: set[str], now: datetime, previous_earnings: str | None = None
 ) -> None:
     """A missing field never inherits another field's timestamp."""
-    today = now.date()
     market = cfg["market"]
     prior = cfg.get("refresh", {})
     success = dict(prior.get("lastSuccess", {}))
@@ -186,13 +185,45 @@ def record(
         "enterpriseValue" not in fresh or (cfg["symbol"] == "TSM" and not until)
     ):
         issues.append("enterprise value or currency unverified")
-    state = cfg["refresh"] = dict(
+    cfg["refresh"] = dict(
         observedAt=now.isoformat(),
         lastSuccess=success,
         issues=issues,
         valuationUntil=until,
         sizingUntil=until,
     )
+    _review(cfg, prior, fresh, now, previous_earnings)
+
+
+def retain_market(
+    cfg: Row, now: datetime, previous_earnings: str | None, split: Any, *, verified: bool
+) -> None:
+    """Record a failed attempt without treating old market fields as new observations."""
+    cfg["market"].setdefault("currency", "")
+    cfg["market"].setdefault("marketDataUpdatedAt", None)
+    cfg["risk"].setdefault("volatility", None)
+    prior = cfg.get("refresh", {})
+    success = dict(prior.get("lastSuccess", {}))
+    usable = verified and "quote" in success and permitted(cfg, "valuation", now)
+    state = cfg["refresh"] = dict(
+        observedAt=now.isoformat(),
+        lastSuccess=success,
+        marketRefreshFailed=True,
+        issues=["market refresh failed, check last successful quote"],
+        valuationUntil=prior.get("valuationUntil") if usable else None,
+        sizingUntil=prior.get("sizingUntil") if usable else None,
+    )
+    if "volatilityMethod" in prior:
+        state["volatilityMethod"] = prior["volatilityMethod"]
+    if prior.get("eventHold"):
+        state["eventHold"] = True
+    _review(cfg, prior, {"splitEpoch": split}, now, previous_earnings)
+
+
+def _review(cfg: Row, prior: Row, fresh: Row, now: datetime, previous_earnings: str | None) -> None:
+    today = now.date()
+    state = cfg["refresh"]
+    issues = state["issues"]
     constrain(state, manual_expiry(cfg, today, issues))
     ov = cfg["model"]["preferences"]["overrides"]
     # A forecast earnings date may disappear from the feed as soon as it passes.
@@ -217,6 +248,9 @@ def record(
             stamp + timedelta(days=8) if stamp and stamp <= today else today,
             sizing_only=True,
         )
+    elif state.get("marketRefreshFailed"):
+        if not recent(state["lastSuccess"].get("volatility"), today, 7):
+            state["sizingUntil"] = None
     elif (
         not is_finite_number(fresh.get("volatility"))
         or fresh["volatility"] <= 0
@@ -227,7 +261,7 @@ def record(
         state["sizingUntil"] = None
         issues.append("volatility unavailable")
     else:
-        success["volatility"] = fresh["volatilityThrough"]
+        state["lastSuccess"]["volatility"] = fresh["volatilityThrough"]
         through = date.fromisoformat(fresh["volatilityThrough"][:10])
         constrain(state, through + timedelta(days=8), sizing_only=True)
         state["volatilityMethod"] = fresh["volatilityMethod"]
