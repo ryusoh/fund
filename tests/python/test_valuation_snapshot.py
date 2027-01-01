@@ -168,6 +168,62 @@ def test_outage_preserves_entire_publication_and_deadlines(universe, monkeypatch
         assert not clocks.permitted(cfg, "sizing", expiry)
 
 
+@pytest.mark.parametrize("count", [2, 6, 11, 12])
+def test_mixed_outage_publishes_every_healthy_quote(universe, monkeypatch, count):
+    folder, feeds = universe
+    template = read(sources.source_path(folder / "ABC.json"))
+    for i in range(10):
+        symbol = f"TEST{i}"
+        feeds[symbol] = dict(feeds["ABC"])
+        sources.write_json(
+            sources.source_path(folder / f"{symbol}.json"), dict(template, symbol=symbol)
+        )
+    sources.write_json(sync.WATCHLIST_FILE, {"tickers": sorted(feeds.keys() - {"VT"})})
+    run(monkeypatch)
+    before = snapshot_files(folder)
+    symbols = sorted(feeds)
+    failed = symbols[:count]
+    Clock.instant += timedelta(minutes=15)
+    for i, symbol in enumerate(symbols):
+        feeds[symbol]["price"] = 200 + i
+        if symbol in failed:
+            del feeds[symbol]["quoteEpoch"]
+    if count == len(symbols):
+        with pytest.raises(ValueError, match="Market refresh failed.*ABC.*VT"):
+            run(monkeypatch)
+        assert snapshot_files(folder) == before
+        return
+
+    run(monkeypatch)
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+    configs = {symbol: read(folder / f"{symbol}.json") for symbol in symbols}
+    for i, symbol in enumerate(symbols):
+        cfg = configs[symbol]
+        state = cfg["refresh"]
+        if symbol in failed:
+            prior = json.loads(before[Path(f"{symbol}.json")])
+            assert cfg["market"] == prior["market"]
+            assert state["marketRefreshFailed"]
+            for key in ("lastSuccess", "valuationUntil", "sizingUntil"):
+                assert state[key] == prior["refresh"][key]
+            deadline = datetime.fromisoformat(state["valuationUntil"])
+            assert not clocks.permitted(cfg, "sizing", deadline)
+            assert not clocks.permitted(cfg, "valuation", deadline)
+        else:
+            assert cfg["market"]["price"] == 200 + i
+            assert state["lastSuccess"]["price"] == Clock.instant.isoformat()
+    alerts = risk_alerts._filter_stale_opportunities([], configs, NOW.date())
+    assert [a["id"] for a in alerts] == [f"STALE_MARK:{symbol}" for symbol in failed]
+
+    Clock.instant += timedelta(minutes=5)
+    feeds["ABC"]["quoteEpoch"] = feeds["VT"]["quoteEpoch"]
+    run(monkeypatch)
+    assert read(folder / "ABC.json")["market"]["price"] == 200
+    assert "marketRefreshFailed" not in read(folder / "ABC.json")["refresh"]
+    assert read(folder / "TEST0.json")["refresh"]["marketRefreshFailed"]
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
 def test_market_retry_uses_only_the_recovered_response(universe, monkeypatch):
     folder, _ = universe
     fetch = sync.fetch_market_metadata
@@ -615,7 +671,7 @@ def test_authoring_tools_target_sources(universe, monkeypatch):
 
 
 def test_pages_waits_for_consistent_files_without_blocking_other_feeds(universe, monkeypatch):
-    folder, _ = universe
+    folder, feeds = universe
     assert not snapshot.pages_ready(folder)
     run(monkeypatch)
     assert snapshot.pages_ready(folder)
@@ -635,6 +691,11 @@ def test_pages_waits_for_consistent_files_without_blocking_other_feeds(universe,
     assert snapshot.pages_ready(folder)
     sync.HOLDINGS_FILE.write_text("{}")
     assert not snapshot.pages_ready(folder)
+    before = snapshot_files(folder)
+    with pytest.raises(ValueError, match="Market refresh failed.*ABC"):
+        run(monkeypatch)
+    assert snapshot_files(folder) == before
+    feeds["ABC"]["quoteEpoch"] = datetime(2026, 12, 30, 21, tzinfo=timezone.utc).timestamp()
     run(monkeypatch)
     assert snapshot.pages_ready(folder)
     (folder / "ABC.history.json").unlink()
