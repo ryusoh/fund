@@ -29,6 +29,7 @@ resolve.
   start with the system map, then follow a worked valuation through sizing and the three decision gates.
 - [Valuation research and forecast evaluation](operations/valuation-research.md) —
   study map, daily run, reproducible scores, missing outcomes and weekly review.
+- [Monitor comment actions](operations/monitor-actions.md) — daily reconciliation and public evidence history.
 - [Maintaining the financial model](agents/financial-maintenance.md) —
   agent context, decision traces, change comparisons and design decisions.
 - [Agentic harness architecture](agentic-harness-architecture.md) — canonical
