@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2027-01-01T15:09:38.114944+00:00",
+        "asOf": "2027-01-01T16:07:46.127091+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,10 @@
         }
     },
     "market": {
-        "forwardEps": 6.0657,
-        "pe": 61.1314,
-        "forwardPe": 37.5915,
-        "beta": 1.601,
-        "marketCap": 288081018880.0,
-        "enterpriseValue": 273721999360.0,
-        "ebitda": 5304200192.0,
         "currency": "USD",
-        "fiftyTwoWeekHigh": 238.28,
-        "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2027-01-01T15:08:49.015297+00:00",
-        "evToEbitda": 51.6048,
+        "marketDataUpdatedAt": null,
         "eps": 3.73,
         "price": 228.02,
-        "fiftyDayAverage": 193.3868,
-        "twoHundredDayAverage": 177.7851,
-        "averageVolume": 7512423.0,
-        "averageDailyVolume10Day": 6678270.0,
-        "pegRatio": 1.44,
-        "dividendYield": 0.0,
         "nextEarningsDate": "2027-02-09",
         "fcfPerShare": 3.9321,
         "sbcAdjustedFcfPerShare": 3.5305,
@@ -63,55 +47,6 @@
             "peP90": 61.59,
             "sampleCount": 105,
             "currentPePercentile": 0.876
-        },
-        "consensus": {
-            "fy0": {
-                "vendorMethodology": "normalized",
-                "fiscalEnd": "2026-12-31",
-                "epsAvg": 4.3764,
-                "epsLow": 4.34,
-                "epsHigh": 4.45,
-                "epsDispersionPct": 0.0251,
-                "analysts": 29,
-                "epsGrowth": 0.4686,
-                "rev30dPct": -0.0001,
-                "rev90dPct": 0.0642,
-                "up30d": 26,
-                "down30d": 0,
-                "up7d": 1,
-                "down7d": 0,
-                "revAvg": 13381935280.0,
-                "revGrowth": 0.4859,
-                "revAnalysts": 28
-            },
-            "fy1": {
-                "vendorMethodology": "normalized",
-                "fiscalEnd": "2027-12-31",
-                "epsAvg": 6.0657,
-                "epsLow": 5.63,
-                "epsHigh": 6.45,
-                "epsDispersionPct": 0.1352,
-                "analysts": 30,
-                "epsGrowth": 0.386,
-                "rev30dPct": 0.0048,
-                "rev90dPct": 0.1693,
-                "up30d": 28,
-                "down30d": 0,
-                "up7d": 26,
-                "down7d": 0,
-                "revAvg": 18738388680.0,
-                "revGrowth": 0.4003,
-                "revAnalysts": 28
-            },
-            "priceTarget": {
-                "mean": 249.65,
-                "analysts": 29,
-                "currency": "USD",
-                "low": 201.73,
-                "median": 245.0,
-                "high": 305.0
-            },
-            "asOf": "2027-01-01T15:08:49.186429+00:00"
         },
         "insiderActivity": {
             "asOf": "2027-01-01",
@@ -130,18 +65,6 @@
             "form144Shares365d": 11441742.0,
             "form144Value365d": 2125784896.07,
             "complete": true
-        },
-        "lookthrough": {
-            "currency": "USD",
-            "periodStart": "2025-10-01",
-            "periodEnd": "2026-09-30",
-            "filed": "2026-11-04",
-            "dilutedShares": 1276000000.0,
-            "revenue": 11890100000.0,
-            "operatingIncome": 5211100000.0,
-            "netIncome": 4752000000.0,
-            "operatingCashFlow": 5239300000.0,
-            "freeCashFlow": null
         },
         "fundamentalStability": {
             "revenue": 32.9,
@@ -321,23 +244,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0778,
-        "expectedMultiple": 1.6893,
+        "expectedCagr": null,
+        "expectedMultiple": null,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.072,
-            "scaledKelly": 0.0252
+            "fullKelly": null,
+            "scaledKelly": null
         },
-        "fundamental": {
-            "fair": 247.88,
-            "cagr": 0.077782,
-            "kelly": 0.025183
-        },
-        "marketAdjusted": {
-            "fair": 249.5,
-            "cagr": 0.078784,
-            "kelly": 0.021141
-        },
+        "fundamental": null,
+        "marketAdjusted": null,
         "rateSensitivity": {
             "asOf": "2027-01-01",
             "maxAgeDays": 4,
@@ -354,140 +269,7 @@
                     "twenty": 12.0
                 }
             },
-            "held": true,
-            "price": 228.02,
-            "priceDate": "2027-01-01",
-            "horizon": 7.0,
-            "cash": 0.04,
-            "benchmark": 0.065,
-            "benchmarkStress": [
-                {
-                    "bp": -100,
-                    "fair": 264.8
-                },
-                {
-                    "bp": -50,
-                    "fair": 256.18
-                },
-                {
-                    "bp": -25,
-                    "fair": 251.99
-                },
-                {
-                    "bp": 25,
-                    "fair": 243.85
-                },
-                {
-                    "bp": 50,
-                    "fair": 239.89
-                },
-                {
-                    "bp": 100,
-                    "fair": 232.18
-                }
-            ],
-            "ratesOnly": {
-                "fair": 247.75,
-                "cagr": 0.0777,
-                "kelly": 0.019979
-            },
-            "auto": {
-                "alerts": {
-                    "basis": "Review consensus fiscal period and EPS basis",
-                    "annual": "Annual source unavailable or stale, retry next sync"
-                },
-                "probabilities": {
-                    "prior": {
-                        "bull": 0.2,
-                        "base": 0.6,
-                        "bear": 0.2
-                    },
-                    "estimate": {
-                        "bull": 0.2,
-                        "base": 0.6,
-                        "bear": 0.2
-                    },
-                    "applied": {
-                        "bull": 0.2,
-                        "base": 0.6,
-                        "bear": 0.2
-                    },
-                    "groups": 13,
-                    "resolved": 0,
-                    "status": "baseline"
-                },
-                "monthly": {
-                    "date": "2026-12-01",
-                    "startErp": 0.0462,
-                    "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm"
-                },
-                "regression": {
-                    "through": "2026-12-31",
-                    "months": 60,
-                    "equity": 1.5405,
-                    "standardError": 0.2947,
-                    "startBeta": 1.6213
-                },
-                "peers": {
-                    "date": "2026-12-24",
-                    "source": "ANET #959 §5.2",
-                    "betas": [
-                        0.9808499426838739,
-                        1.1506054365733114,
-                        1.2444651162790696,
-                        1.3553125803961925
-                    ]
-                },
-                "curve": {
-                    "rf": 0.0288,
-                    "erp": 0.05158,
-                    "startErp": 0.0462,
-                    "startBeta": 1.6213,
-                    "beta": 1.1975
-                }
-            },
-            "curve": {
-                "referenceTen": 0.0496,
-                "breakEvenBp": 60.5,
-                "parallel": [
-                    {
-                        "bp": -100,
-                        "fair": 298.06,
-                        "cagr": 0.106544,
-                        "kelly": 0.052759
-                    },
-                    {
-                        "bp": -50,
-                        "fair": 271.29,
-                        "cagr": 0.091766,
-                        "kelly": 0.035444
-                    },
-                    {
-                        "bp": -25,
-                        "fair": 259.86,
-                        "cagr": 0.085074,
-                        "kelly": 0.027962
-                    },
-                    {
-                        "bp": 25,
-                        "fair": 240.06,
-                        "cagr": 0.072856,
-                        "kelly": 0.014906
-                    },
-                    {
-                        "bp": 50,
-                        "fair": 231.43,
-                        "cagr": 0.067259,
-                        "kelly": 0.009192
-                    },
-                    {
-                        "bp": 100,
-                        "fair": 216.21,
-                        "cagr": 0.05694,
-                        "kelly": 0.0
-                    }
-                ]
-            }
+            "error": "Expired inputs or event hold"
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -1180,7 +962,7 @@
         }
     ],
     "refresh": {
-        "observedAt": "2027-01-01T15:08:49.186429+00:00",
+        "observedAt": "2027-01-01T16:07:00.996450+00:00",
         "lastSuccess": {
             "averageDailyVolume10Day": "2027-01-01T15:08:49.186429+00:00",
             "averageVolume": "2027-01-01T15:08:49.186429+00:00",
@@ -1203,22 +985,24 @@
             "twoHundredDayAverage": "2027-01-01T15:08:49.186429+00:00",
             "quote": "2026-12-31T21:00:03+00:00",
             "volatility": "2026-12-31",
-            "fcfPerShare": "2027-01-01T15:08:49.186429+00:00",
-            "sbcAdjustedFcfPerShare": "2027-01-01T15:08:49.186429+00:00",
-            "fcfConversion": "2027-01-01T15:08:49.186429+00:00",
-            "netShareChange3y": "2027-01-01T15:08:49.186429+00:00",
-            "fundamentalStability": "2027-01-01T15:08:49.186429+00:00",
-            "historicalMultiples": "2027-01-01T15:08:49.186429+00:00",
-            "insiderActivity": "2027-01-01T15:08:49.186429+00:00"
+            "fcfPerShare": "2027-01-01T16:07:00.996450+00:00",
+            "sbcAdjustedFcfPerShare": "2027-01-01T16:07:00.996450+00:00",
+            "fcfConversion": "2027-01-01T16:07:00.996450+00:00",
+            "netShareChange3y": "2027-01-01T16:07:00.996450+00:00",
+            "fundamentalStability": "2027-01-01T16:07:00.996450+00:00",
+            "historicalMultiples": "2027-01-01T16:07:00.996450+00:00",
+            "insiderActivity": "2027-01-01T16:07:00.996450+00:00"
         },
         "issues": [
+            "missing or stale USD market session",
+            "consensus unavailable",
+            "enterprise value or currency unverified",
             "forecasts need review (3 unscorable, 17 unsigned)",
             "review normalized EPS basis and adjustments",
-            "confirm guidance outcomes at next release",
-            "verify consensus fiscal year and earnings basis"
+            "confirm guidance outcomes at next release"
         ],
-        "valuationUntil": "2027-01-04T22:00:00+00:00",
-        "sizingUntil": "2027-01-04T22:00:00+00:00",
+        "valuationUntil": null,
+        "sizingUntil": null,
         "volatilityMethod": "annual",
         "manualReview": [
             "model.preferences.horizon",
@@ -1303,68 +1087,6 @@
                 "peP75": 57.74
             },
             "netIssuance": 0.0026,
-            "baseExit": {
-                "symbol": "ANET",
-                "observed": "2027-01-01",
-                "years": 7,
-                "bandDate": "2026-12-30",
-                "epsDate": "2026-11-04",
-                "reportedEps": 3.73,
-                "price": 228.02,
-                "bandPrice": 175.7384,
-                "unit": "USD/share",
-                "marketEps": 3.73,
-                "method": "partial",
-                "issuers": 72,
-                "closure": 0.28267829664829464,
-                "spot": 61.13136729222521,
-                "weekly": 47.11485254691689,
-                "defaultPe": 56.792557,
-                "exitRange": {
-                    "prior": {
-                        "bull": 32.24734,
-                        "base": 27.63532,
-                        "bear": 21.91299
-                    },
-                    "recentered": {
-                        "bull": 66.270588,
-                        "base": 56.792557,
-                        "bear": 45.03276
-                    },
-                    "crossing": {
-                        "boundary": "bull",
-                        "priorPe": 32.24734,
-                        "defaultPe": 56.792557,
-                        "turns": 24.545217
-                    },
-                    "shadow": {
-                        "bear": 30.147921,
-                        "base": 56.792557,
-                        "bull": 137.272754
-                    }
-                },
-                "jointExpansion": {
-                    "symbol": "ANET",
-                    "observed": "2027-01-01",
-                    "years": 7,
-                    "reportedEps": 3.73,
-                    "terminalEps": 14.507829380930785,
-                    "epsFactor": 3.8894984935471273,
-                    "spotPe": 61.13136729222521,
-                    "unchangedPePrice": 886.8834464986161,
-                    "defaultPe": 56.792557,
-                    "defaultPeFactor": 0.9290248119024647,
-                    "defaultPrice": 823.9367270627863,
-                    "defaultFlag": false,
-                    "selectedPe": 27.63532,
-                    "selectedPeFactor": 0.452064483817209,
-                    "selectedPrice": 400.9285074474241,
-                    "selectedFlag": false
-                },
-                "reviewedOn": "2026-12-31",
-                "reviewedDefault": 57.737425,
-                "overridden": true
-            },
             "postExitGrowth": {
                 "advisory": true,
                 "assumptions": {
@@ -1438,160 +1160,7 @@
                         "flag": false
                     }
                 },
-                "mechanicalUnadjusted": {
-                    "bear": {
-                        "pe": 45.03276,
-                        "impliedGrowth": 0.20713943662738166,
-                        "highGrowth": true,
-                        "above": [
-                            "lateEpsGrowth"
-                        ],
-                        "contextFlag": false,
-                        "flag": true
-                    },
-                    "base": {
-                        "pe": 56.792557,
-                        "impliedGrowth": 0.23936878452410404,
-                        "highGrowth": true,
-                        "above": [
-                            "lateEpsGrowth"
-                        ],
-                        "contextFlag": false,
-                        "flag": true
-                    },
-                    "bull": {
-                        "pe": 66.270588,
-                        "impliedGrowth": 0.26099914915655587,
-                        "highGrowth": true,
-                        "above": [
-                            "lateEpsGrowth"
-                        ],
-                        "contextFlag": false,
-                        "flag": true
-                    }
-                }
-            },
-            "exCash": null,
-            "pairedVendorGrowth": 0.386002,
-            "drivers": {
-                "point": 0.08503645144112904,
-                "values": [
-                    0.1715935029114548,
-                    0.08396043855009894,
-                    -0.08235968858305098
-                ],
-                "mass": [
-                    0.2,
-                    0.6,
-                    0.2
-                ],
-                "parameters": [
-                    {
-                        "id": "bull",
-                        "prob": 0.2,
-                        "growth": {
-                            "epsCagr": 0.23741065751839502,
-                            "epsCagrSigma": 0.05,
-                            "nearTermCagr": 0.47724745,
-                            "nearTermYears": 1.0,
-                            "nearTermCagrSigma": 0.07
-                        },
-                        "valuation": {
-                            "exitPe": 32.24734,
-                            "exitPeSigma": 5.0
-                        }
-                    },
-                    {
-                        "id": "base",
-                        "prob": 0.6,
-                        "growth": {
-                            "epsCagr": 0.1695380125732895,
-                            "epsCagrSigma": 0.04,
-                            "nearTermCagr": 0.40325,
-                            "nearTermYears": 1.0,
-                            "nearTermCagrSigma": 0.06
-                        },
-                        "valuation": {
-                            "exitPe": 27.63532,
-                            "exitPeSigma": 3.5
-                        }
-                    },
-                    {
-                        "id": "bear",
-                        "prob": 0.2,
-                        "growth": {
-                            "epsCagr": 0.0466,
-                            "epsCagrSigma": 0.04,
-                            "nearTermCagr": 0.0601,
-                            "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.09
-                        },
-                        "valuation": {
-                            "exitPe": 21.91299,
-                            "exitPeSigma": 3.0
-                        }
-                    }
-                ]
-            },
-            "history": {
-                "point": 0.11244652531963939,
-                "values": [
-                    0.1962389708367953,
-                    0.11668352240835134,
-                    -0.08403827590655244
-                ],
-                "mass": [
-                    0.2,
-                    0.6,
-                    0.2
-                ],
-                "parameters": [
-                    {
-                        "id": "bull",
-                        "prob": 0.2,
-                        "growth": {
-                            "epsCagr": 0.25808675,
-                            "epsCagrSigma": 0.05,
-                            "nearTermCagr": 0.54724745,
-                            "nearTermYears": 1.0,
-                            "nearTermCagrSigma": 0.07
-                        },
-                        "valuation": {
-                            "exitPe": 32.24734,
-                            "exitPeSigma": 5.0
-                        }
-                    },
-                    {
-                        "id": "base",
-                        "prob": 0.6,
-                        "growth": {
-                            "epsCagr": 0.209538,
-                            "epsCagrSigma": 0.04,
-                            "nearTermCagr": 0.41227974458752564,
-                            "nearTermYears": 1.0,
-                            "nearTermCagrSigma": 0.06
-                        },
-                        "valuation": {
-                            "exitPe": 27.63532,
-                            "exitPeSigma": 3.5
-                        }
-                    },
-                    {
-                        "id": "bear",
-                        "prob": 0.2,
-                        "growth": {
-                            "epsCagr": 0.0466,
-                            "epsCagrSigma": 0.04,
-                            "nearTermCagr": 0.0601,
-                            "nearTermYears": 1.0,
-                            "nearTermCagrSigma": 0.09
-                        },
-                        "valuation": {
-                            "exitPe": 21.91299,
-                            "exitPeSigma": 3.0
-                        }
-                    }
-                ]
+                "mechanicalUnadjusted": {}
             }
         }
     },

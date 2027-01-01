@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2027-01-01T15:10:21.016568+00:00",
+        "asOf": "2027-01-01T16:08:29.410779+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -42,69 +42,9 @@
     "market": {
         "price": 111.16,
         "eps": -5.17,
-        "forwardEps": 1.8745,
-        "forwardPe": 59.3021,
-        "marketCap": 27012253696.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2027-01-01T15:09:58.567115+00:00",
-        "enterpriseValue": 21101697024.0,
-        "ebitda": -661307008.0,
-        "dividendYield": 0.0,
-        "fiftyDayAverage": 107.9734,
-        "twoHundredDayAverage": 174.6584,
-        "averageVolume": 11146695.0,
-        "averageDailyVolume10Day": 7279880.0,
-        "fiftyTwoWeekHigh": 386.34,
-        "fiftyTwoWeekLow": 77.84,
-        "evToEbitda": -31.9091,
+        "marketDataUpdatedAt": null,
         "nextEarningsDate": "2027-03-18",
-        "consensus": {
-            "fy0": {
-                "vendorMethodology": "normalized",
-                "fiscalEnd": "2026-12-31",
-                "epsAvg": 0.2721,
-                "epsLow": 0.11,
-                "epsHigh": 0.4743,
-                "epsDispersionPct": 1.3388,
-                "analysts": 7,
-                "rev30dPct": -0.0582,
-                "rev90dPct": -1.5796,
-                "up30d": 5,
-                "down30d": 0,
-                "up7d": 0,
-                "down7d": 0,
-                "revAvg": 952427650.0,
-                "revAnalysts": 12
-            },
-            "fy1": {
-                "vendorMethodology": "normalized",
-                "fiscalEnd": "2027-12-31",
-                "epsAvg": 1.8745,
-                "epsLow": 1.04,
-                "epsHigh": 2.83,
-                "epsDispersionPct": 0.9549,
-                "analysts": 12,
-                "epsGrowth": 5.8899,
-                "rev30dPct": 0.0087,
-                "rev90dPct": 0.4717,
-                "up30d": 9,
-                "down30d": 0,
-                "up7d": 0,
-                "down7d": 1,
-                "revAvg": 2984551790.0,
-                "revGrowth": 2.1336,
-                "revAnalysts": 13
-            },
-            "priceTarget": {
-                "mean": 197.29,
-                "analysts": 14,
-                "currency": "USD",
-                "low": 105.0,
-                "median": 197.5,
-                "high": 280.0
-            },
-            "asOf": "2027-01-01T15:09:58.724838+00:00"
-        },
         "insiderActivity": {
             "asOf": "2027-01-01",
             "buys90d": 0,
@@ -498,7 +438,7 @@
         }
     ],
     "refresh": {
-        "observedAt": "2027-01-01T15:09:58.724838+00:00",
+        "observedAt": "2027-01-01T16:08:08.035158+00:00",
         "lastSuccess": {
             "averageDailyVolume10Day": "2027-01-01T15:09:58.724838+00:00",
             "averageVolume": "2027-01-01T15:09:58.724838+00:00",
@@ -518,15 +458,19 @@
             "twoHundredDayAverage": "2027-01-01T15:09:58.724838+00:00",
             "quote": "2026-12-31T21:00:01+00:00",
             "volatility": "2026-12-31",
-            "insiderActivity": "2027-01-01T15:09:58.724838+00:00"
+            "insiderActivity": "2027-01-01T16:08:08.035158+00:00"
         },
         "issues": [
+            "missing or stale USD market session",
+            "unverified dividend yield",
+            "consensus unavailable",
+            "enterprise value or currency unverified",
             "forecasts need review (2 unscorable, 8 unsigned)",
             "retired thesis",
             "filing period or share basis unavailable (no comparable trailing USD EPS)"
         ],
-        "valuationUntil": "2027-01-01T00:00:00+00:00",
-        "sizingUntil": "2027-01-01T00:00:00+00:00",
+        "valuationUntil": null,
+        "sizingUntil": null,
         "volatilityMethod": "annual",
         "manualReview": [
             "model.preferences.horizon",
