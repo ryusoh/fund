@@ -26,7 +26,8 @@ ACCEPTED_LEGACY_ARCHIVE_UNITS = frozenset({"HHH", "LH", "VMVAX", "VSIAX", "VTPSX
 PROXY_ARCHIVE_UNITS = frozenset({"VFFSX", "VIEIX"})
 COUNTS = {"missing_fees": 2722, "assumed_funding": 2695, "off_session": 28}
 COST_LIMITS = {
-    "ANET": "23696.711318",
+    # Broker confirmed $56.96 on 1,956.0234 shares at 2026-12-31 close (estimated lots).
+    "ANET": "23699.611737",
     "GOOG": "20.942256",
     "NVDA": "0.000856",
     "PDD": "1815.768005",
