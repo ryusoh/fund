@@ -1,6 +1,8 @@
 {
-  "generatedAt": "2027-01-01T16:12:11.177116+00:00",
-  "pendingActions": [],
+  "generatedAt": "2027-01-01T17:02:26.369187+00:00",
+  "pendingActions": [
+    "a4e1c19b94457117/ZONE:CLS:DEEP_VALUE"
+  ],
   "actionWatch": {
     "e94decacbca82cd4": {
       "occurrence": "5bad74b36ec4d038",
@@ -61,8 +63,8 @@
   },
   "asOf": "2027-01-01",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "07cbf05c8f3fec43a3d5b5f38fb59fccdea4b297eba7e7318b906208d213cd45",
-  "dependencyDigest": "6144fb2bcafc1aa626437c4a6a5ff2ee5473526d0d69b2cfd1ed51bc9181d8a1",
+  "valuationDigest": "848fa96f2c60140f65ac86d9b9aa24a0f854e492164ef8a58e42ec55dbf7d15d",
+  "dependencyDigest": "45b527a90f98723d3580cd7235043515b7238e9133e00482923624e67a15f23d",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -70,8 +72,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 30.5% breaches cap (N/A)",
-      "detail": "weight 30.5% exceeds cap 25% + deadband 2.5% (zone: N/A)"
+      "title": "ANET weight 30.5% breaches cap (FAIR)",
+      "detail": "weight 30.5% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -87,7 +89,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.4454% (25.00% x -53.7817%) > 12.0000% by 144.54 bp; at current weight 17.9364%, bear NAV hit 9.6465%"
+      "detail": "bear NAV hit 13.2594% (25.00% x -53.0375%) > 12.0000% by 125.94 bp; at current weight 17.9364%, bear NAV hit 9.5130%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -95,7 +97,7 @@
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR valuation input review",
-      "detail": "missing or stale USD market session · consensus unavailable · enterprise value or currency unverified · forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (stale or invalid filing date) · confirm guidance outcomes at next release · valuation unavailable"
+      "detail": "forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (stale or invalid filing date) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:ANET",
@@ -103,7 +105,7 @@
       "category": "valuation",
       "ticker": "ANET",
       "title": "ANET valuation input review",
-      "detail": "missing or stale USD market session · consensus unavailable · enterprise value or currency unverified · forecasts need review (3 unscorable, 17 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · valuation unavailable"
+      "detail": "forecasts need review (3 unscorable, 17 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:AVGO",
@@ -111,7 +113,7 @@
       "category": "valuation",
       "ticker": "AVGO",
       "title": "AVGO valuation input review",
-      "detail": "missing or stale USD market session · unverified dividend yield · consensus unavailable · enterprise value or currency unverified · forecasts need review (0 unscorable, 10 unsigned) · confirm guidance outcomes at next release · confirm thematic cluster membership · valuation unavailable"
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:CBRS",
@@ -119,7 +121,7 @@
       "category": "valuation",
       "ticker": "CBRS",
       "title": "CBRS valuation input review",
-      "detail": "missing or stale USD market session · unverified dividend yield · consensus unavailable · enterprise value or currency unverified · forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm thematic cluster membership · valuation unavailable"
+      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm thematic cluster membership · valuation unavailable"
     },
     {
       "id": "INPUT_REVIEW:CLS",
@@ -127,7 +129,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS valuation input review",
-      "detail": "missing or stale USD market session · consensus unavailable · enterprise value or currency unverified · forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · valuation unavailable"
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:GOOG",
@@ -135,7 +137,7 @@
       "category": "valuation",
       "ticker": "GOOG",
       "title": "GOOG valuation input review",
-      "detail": "missing or stale USD market session · unverified dividend yield · consensus unavailable · enterprise value or currency unverified · forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · valuation unavailable"
+      "detail": "forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:MRVL",
@@ -276,7 +278,7 @@
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR automatic valuation · basis",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:ANET:annual",
@@ -284,7 +286,7 @@
       "category": "valuation",
       "ticker": "ANET",
       "title": "ANET automatic valuation · annual",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Annual source unavailable or stale, retry next sync"
     },
     {
       "id": "REFERENCE:ANET:basis",
@@ -292,7 +294,7 @@
       "category": "valuation",
       "ticker": "ANET",
       "title": "ANET automatic valuation · basis",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:AVGO:basis",
@@ -300,7 +302,7 @@
       "category": "valuation",
       "ticker": "AVGO",
       "title": "AVGO automatic valuation · basis",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:AVGO:odds",
@@ -308,7 +310,7 @@
       "category": "valuation",
       "ticker": "AVGO",
       "title": "AVGO automatic valuation · odds",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Scenario weight gap 2.0%"
     },
     {
       "id": "REFERENCE:CLS:basis",
@@ -316,7 +318,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS automatic valuation · basis",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:CLS:odds",
@@ -324,7 +326,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS automatic valuation · odds",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Scenario weight gap 2.0%"
     },
     {
       "id": "REFERENCE:GOOG:basis",
@@ -332,7 +334,7 @@
       "category": "valuation",
       "ticker": "GOOG",
       "title": "GOOG automatic valuation · basis",
-      "detail": "Awaiting a comparable observation. Previous gap remains unverified."
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:NVDA:basis",
@@ -545,60 +547,20 @@
       }
     },
     {
-      "id": "STALE_MARK:AEHR",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "AEHR",
-      "title": "AEHR needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
-      "id": "STALE_MARK:ANET",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "ANET",
-      "title": "ANET needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
-      "id": "STALE_MARK:AVGO",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "AVGO",
-      "title": "AVGO needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
-      "id": "STALE_MARK:CBRS",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "CBRS",
-      "title": "CBRS needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
-      "id": "STALE_MARK:CLS",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "CLS",
-      "title": "CLS needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
-      "id": "STALE_MARK:GOOG",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "GOOG",
-      "title": "GOOG needs fresh market data",
-      "detail": "New opportunities suppressed until the market snapshot is current."
-    },
-    {
       "id": "INSIDER_CLUSTER:TSM",
       "severity": "OPPORTUNITY",
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
       "detail": "buys90d=8, sells90d=0 (asOf 2027-01-01)"
+    },
+    {
+      "id": "ZONE:CLS:DEEP_VALUE",
+      "severity": "OPPORTUNITY",
+      "category": "valuation",
+      "ticker": "CLS",
+      "title": "CLS entered DEEP_VALUE zone",
+      "detail": "weight 0.0%, E[CAGR] 17.2%, Geo 13.1%"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
