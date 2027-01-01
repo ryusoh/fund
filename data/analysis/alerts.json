@@ -1,16 +1,10 @@
 {
-  "generatedAt": "2027-01-01T03:14:33.282549+00:00",
-  "pendingActions": [
-    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-inventory-q4",
-    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-q4-paid-mix-26",
-    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-search-rev-growth-fy25",
-    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-util-q4-26",
-    "0aaaddf3cb4aadfb/PRED_OVERDUE:pdd-temu-profitability-2026"
-  ],
+  "generatedAt": "2027-01-01T03:43:38.958144+00:00",
+  "pendingActions": [],
   "asOf": "2027-01-01",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "b84a16226a195ff78638fb2ce92d1dfb62e36f6a7844de694b4f40c3c6241086",
-  "dependencyDigest": "e3999752f7b6c775e1a9aa44eafb2d72bd8ca845af749a299af75180629d99e4",
+  "valuationDigest": "a51f72d1e09925977ae48af1895f1b42154fab22f258f14af81ee0385d1abeeb",
+  "dependencyDigest": "55ef7a741034cd340d30a1efb82badc17092d8aba52d4ce83f57de40213d2dbd",
   "priceBasis": "snapshot",
   "alerts": [
     {
