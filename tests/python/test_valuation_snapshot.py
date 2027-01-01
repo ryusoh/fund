@@ -5,7 +5,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -80,6 +80,7 @@ def test_clock_transitions_are_ordered_and_half_open():
 @pytest.fixture
 def universe(sync_sandbox, monkeypatch):
     folder = sync_sandbox
+    monkeypatch.setattr(sync, "sleep", Mock())
     for module in (sync, clocks, snapshot):
         monkeypatch.setattr(module, "datetime", Clock)
     monkeypatch.setattr(Clock, "instant", NOW)
@@ -135,6 +136,54 @@ def run(monkeypatch, *opts):
 
 def snapshot_files(folder):
     return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*.json")}
+
+
+@pytest.mark.parametrize("failure", ["empty", "partial", "stale", "consensus", "yield"])
+def test_outage_preserves_entire_publication_and_deadlines(universe, monkeypatch, failure):
+    folder, feeds = universe
+    for feed in feeds.values():
+        feed["consensus"] = {"fy1": {"epsAvg": 7}}
+    run(monkeypatch)
+    before = snapshot_files(folder)
+    Clock.instant += timedelta(minutes=5)
+    for feed in feeds.values():
+        if failure == "empty":
+            feed.clear()
+        elif failure == "partial":
+            del feed["price"]
+        elif failure == "stale":
+            feed["quoteEpoch"] -= 86400
+        elif failure == "consensus":
+            del feed["consensus"]
+        else:
+            del feed["dividendYield"]
+    with pytest.raises(ValueError, match="Market refresh failed.*ABC.*VT"):
+        run(monkeypatch, "--full-rebuild")
+    assert snapshot_files(folder) == before
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+    for symbol in feeds:
+        cfg = read(folder / f"{symbol}.json")
+        expiry = datetime.fromisoformat(cfg["refresh"]["valuationUntil"])
+        assert not clocks.permitted(cfg, "valuation", expiry)
+        assert not clocks.permitted(cfg, "sizing", expiry)
+
+
+def test_market_retry_uses_only_the_recovered_response(universe, monkeypatch):
+    folder, _ = universe
+    fetch = sync.fetch_market_metadata
+    attempts = Mock(
+        side_effect=[TimeoutError(), {"price": 99, "beta": 42}, fetch("ABC"), fetch("VT")]
+    )
+    sleep = Mock()
+    monkeypatch.setattr(sync, "sleep", sleep)
+    monkeypatch.setattr(sync, "fetch_market_metadata", attempts)
+    run(monkeypatch)
+    assert attempts.call_args_list == [call("ABC")] * 3 + [call("VT")]
+    assert sleep.call_args_list == [call(2), call(4)]
+    cfg = read(folder / "ABC.json")
+    assert cfg["market"]["price"] == 100 and "beta" not in cfg["market"]
+    assert cfg["derived"]["expectedCagr"] is not None
+    snapshot.verify(folder, snapshot.read_manifest(folder))
 
 
 def test_incremental_and_full_publications_are_identical(universe, monkeypatch):

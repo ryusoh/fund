@@ -24,6 +24,45 @@ function loadJson(relPath) {
     return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf-8'));
 }
 
+function googConfig() {
+    return {
+        symbol: 'GOOG',
+        market: { price: 278, eps: 19.39, dividendYield: 0.32 },
+        risk: { volatility: 0.33 },
+        position: { constraints: { maxWeight: 0.25 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.065 },
+                targetCagr: 0.12,
+                overrides: { eps: 10.68 },
+            },
+        },
+        scenarios: [
+            { id: 'bull', prob: 0.2, growth: { epsCagr: 0.22 }, valuation: { exitPe: 26 } },
+            { id: 'base', prob: 0.6, growth: { epsCagr: 0.15 }, valuation: { exitPe: 21 } },
+            { id: 'bear', prob: 0.2, growth: { epsCagr: 0.04 }, valuation: { exitPe: 14 } },
+        ],
+    };
+}
+
+function googHistoryFixture() {
+    return {
+        symbol: 'GOOG',
+        priceBasis: 'rawClose',
+        priceBasisVerified: true,
+        asOf: '2026-11-20',
+        prices: Array.from({ length: 105 }, (_, i) => ({
+            d: new Date(Date.UTC(2026, 10, 20 - (104 - i) * 7)).toISOString().slice(0, 10),
+            c: 170 + i + 8 * Math.sin(i),
+        })),
+        valuationHistory: [
+            { d: '2025-11-14', strongBuy: 155, buy: 192, fair: 248, sell: 279, eps: 10.14 },
+            { d: '2026-08-04', strongBuy: 174, buy: 215, fair: 275, sell: 308, eps: 10.68 },
+        ],
+    };
+}
+
 function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {}) {
     const ops = [];
     const strokeCalls = [];
@@ -142,6 +181,37 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
 }
 
 describe('decisionChart (WO4)', () => {
+    it('stops projecting the preserved snapshot at its original quote deadline', () => {
+        const deadline = new Date(NOW_MS).toISOString();
+        const config = {
+            ...googConfig(),
+            refresh: {
+                observedAt: '2026-11-19T21:00:00Z',
+                valuationUntil: deadline,
+                sizingUntil: deadline,
+            },
+        };
+        const clock = jest.spyOn(Date, 'now');
+        try {
+            const curves = (nowMs) => {
+                clock.mockReturnValue(nowMs);
+                const metrics = computeMetrics(config);
+                return buildDecisionChartGeometry({
+                    config,
+                    history: googHistoryFixture(),
+                    metrics,
+                    decision: evaluateTickerDecision(config, metrics, { nowMs }),
+                    width: 672,
+                    height: 226,
+                }).futureCurves;
+            };
+            expect(curves(NOW_MS - 1).length).toBeGreaterThan(0);
+            expect(curves(NOW_MS)).toHaveLength(0);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
     it('shares weekly studies across text and chart views until a source input changes', () => {
         const prices = Array.from({ length: 17 }, (_, i) => ({
             d: new Date(Date.UTC(2026, 6, 3 + i * 7)).toISOString().slice(0, 10),
@@ -846,9 +916,9 @@ describe('decisionChart (WO4)', () => {
     );
 
     it('handles full horizon scale break, valid t=T samples, log-ratio symmetry, and yMax_full >= terminalBullTotalValue', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
+        const goog = googConfig();
         goog.model.preferences.horizon = 10;
-        const googHistory = loadJson('data/analysis/GOOG.history.json');
+        const googHistory = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -924,7 +994,7 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('resolves past vs future crosshair units and discloses legacy/cached caveats', () => {
-        const rawGoog = loadJson('data/analysis/GOOG.json');
+        const rawGoog = googConfig();
         const goog = {
             ...rawGoog,
             model: {
@@ -1009,8 +1079,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('bails out cleanly on a 0x0 canvas and avoids duplicate interaction listeners', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1043,8 +1113,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('uses unified dashed crosshair, dots, and updates external terminal crosshair overlay on hover/leave', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1066,7 +1136,6 @@ describe('decisionChart (WO4)', () => {
             })
         );
 
-        // Keep optional signals deterministic as the GOOG history rolls forward.
         const untrackedPastHit = {
             ...resolveCrosshairHit(geo.plotLeft + 25, geo),
             study: null,
@@ -1205,8 +1274,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('keeps historical zones borderless under the silver technical band', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1555,7 +1624,7 @@ describe('decisionChart (WO4)', () => {
         ).toHaveLength(2);
     });
     it('leaves sparse history unshaded even when an EPS valuation is available', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
+        const goog = googConfig();
         const history = {
             symbol: 'GOOG',
             priceBasis: 'rawClose',
@@ -1596,7 +1665,7 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('uses true PIT valuationHistory without fabricating untracked history or clobbering on EPS basis mismatch', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
+        const goog = googConfig();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1722,7 +1791,7 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('keeps historical P/E available only on hover without altering the Y-domain', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
+        const goog = googConfig();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1806,8 +1875,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('renders band and current prices as collision-packed dark pills without bare band labels', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
             goog,
@@ -1885,8 +1954,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('renders calendar year-based x-axis ticks consistent with other terminal charts', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
 
@@ -1966,8 +2035,8 @@ describe('decisionChart (WO4)', () => {
     ])(
         '%s + %s gesture at %i%% produces %s with %i horizon callback(s)',
         (initialHorizon, _gesture, endDistance, expectedHorizon, expectedCallbacks) => {
-            const goog = loadJson('data/analysis/GOOG.json');
-            const history = loadJson('data/analysis/GOOG.history.json');
+            const goog = googConfig();
+            const history = googHistoryFixture();
             const metrics = computeMetrics(goog);
             const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
             const canvas = makeStubCanvas(672, 226);
@@ -2034,8 +2103,8 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('hides dark-box end labels and price pills when showChartLabels is false and redraws on chartLabelsChanged', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
+        const goog = googConfig();
+        const history = googHistoryFixture();
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
         const payload = { config: goog, history, decision, metrics, horizonMode: '2y' };

@@ -4018,6 +4018,16 @@ and compact separators. The alert dependency digest includes the manifest.
 The publication boundary is the single validated Git commit. Scoped and
 rates-only runs leave the previous publication manifest alone.
 
+On a full guarded sync, an invalid USD quote, unverified dividend yield or
+loss of previously available consensus triggers two more fetches after
+2 and 4 seconds. Each attempt uses a single response. One persistent failure
+follows the per-ticker freshness rules below. A second affected ticker stops
+the job before it writes the candidate snapshot or prunes files, including
+on a full rebuild. The previous publication keeps its original deadlines.
+The pipeline failure alert reports the failed run. Rerun **Sync Analysis
+Configs** on main after the feed recovers and check the new manifest and
+stale-market alerts.
+
 Every run fetches observations and checks deadlines, filings and releases.
 Only a matching prior engine and intact ticker and history allow reuse.
 The sync keys valuation and Kelly on model inputs and eligibility, historical

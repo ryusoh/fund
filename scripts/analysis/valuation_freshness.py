@@ -123,6 +123,29 @@ def constrain(state: Row, expiry: date, *, sizing_only: bool = False) -> None:
             state[key] = min(state[key], expiry.isoformat() + "T00:00:00+00:00")
 
 
+def market_deadline(fresh: Row, now: datetime) -> str | None:
+    """Validate a single vendor response without borrowing cached fields."""
+    until = quote_deadline(fresh.get("quoteEpoch"), now)
+    if (
+        not until
+        or not recent(fresh.get("marketDataUpdatedAt"), now.date(), 1)
+        or fresh.get("currency") != "USD"
+        or not is_finite_number(fresh.get("price"))
+        or fresh["price"] <= 0
+        or not (
+            is_finite_number(fresh.get("eps"))
+            or (is_finite_number(fresh.get("pe")) and fresh["pe"] > 0)
+        )
+    ):
+        return None
+    return until
+
+
+def verified_yield(fresh: Row) -> bool:
+    value = fresh.get("dividendYield")
+    return is_finite_number(value) and 0 <= value <= 25
+
+
 def record(
     cfg: Row, fresh: Row, vendor_keys: set[str], now: datetime, previous_earnings: str | None = None
 ) -> None:
@@ -132,21 +155,10 @@ def record(
     prior = cfg.get("refresh", {})
     success = dict(prior.get("lastSuccess", {}))
     issues: list[str] = []
-    until = quote_deadline(fresh.get("quoteEpoch"), now)
-    if (
-        not until
-        or not recent(fresh.get("marketDataUpdatedAt"), today, 1)
-        or fresh.get("currency") != "USD"
-        or not is_finite_number(fresh.get("price"))
-        or fresh["price"] <= 0
-        or not (
-            is_finite_number(fresh.get("eps"))
-            or (is_finite_number(fresh.get("pe")) and fresh["pe"] > 0)
-        )
-    ):
+    until = market_deadline(fresh, now)
+    if not until:
         issues.append("missing or stale USD market session")
         market["marketDataUpdatedAt"] = None
-        until = None
     for k in sorted(vendor_keys):
         if fresh.get(k) is not None and until:
             success[k] = now.isoformat()
@@ -154,7 +166,7 @@ def record(
             market.pop(k, None)
     if until:
         success["quote"] = datetime.fromtimestamp(fresh["quoteEpoch"], timezone.utc).isoformat()
-    if not is_finite_number(fresh.get("dividendYield")) or not 0 <= fresh["dividendYield"] <= 25:
+    if not verified_yield(fresh):
         issues.append("unverified dividend yield")
         until = None
     if until and market.get("consensus") and fresh.get("consensus"):

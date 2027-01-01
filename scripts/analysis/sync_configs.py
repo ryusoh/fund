@@ -8,6 +8,7 @@ import math
 import subprocess
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from time import sleep
 from typing import Any, Dict, cast
 
 from scripts.utils.market_sessions import session_returns
@@ -765,6 +766,35 @@ def fetch_market_metadata(
         result_metadata['consensus'] = consensus_payload
 
     return result_metadata  # Returned new variable
+
+
+def _market_observation(
+    symbol: str, prior: dict, publishing: bool, failures: list[str]
+) -> dict[str, Any]:
+    """Retry incomplete Yahoo responses before any fields enter the candidate snapshot."""
+    for delay in (0, 2, 4):
+        if delay:
+            logging.warning("Incomplete market data for %s, retrying in %ds", symbol, delay)
+            sleep(delay)
+        try:
+            fresh = fetch_market_metadata(symbol)
+        except Exception:
+            logging.exception("Market refresh failed for %s", symbol)
+            fresh = {}
+        if not publishing or (
+            freshness.market_deadline(fresh, datetime.now(timezone.utc))
+            and freshness.verified_yield(fresh)
+            and (not prior.get("consensus") or fresh.get("consensus"))
+        ):
+            return fresh
+
+    failures.append(symbol)
+    if len(failures) >= 2:
+        raise ValueError(
+            f"Market refresh failed after retries for {', '.join(failures)}. "
+            "Publication stopped. Retry the full sync when the feed recovers."
+        )
+    return fresh
 
 
 def _normalize_belief_state(belief_state: dict[str, Any]) -> dict[str, Any]:
@@ -1843,6 +1873,7 @@ def main() -> None:
     report = rate_sensitivity.start_report(datetime.now(timezone.utc).date(), args.rates_csv)
     updated = 0
     configs_cache: Dict[str, dict] = {}
+    market_failures: list[str] = []
 
     for symbol in tracked_symbols:
         config_path = ANALYSIS_DIR / f"{symbol}.json"
@@ -1926,11 +1957,7 @@ def main() -> None:
         price_override = overrides.get('price')
         price = fund_prices.get(symbol)
         guarded = args.guarded or "refresh" in config
-        try:
-            market_metadata = fetch_market_metadata(symbol)
-        except Exception:
-            logging.exception("Market refresh failed for %s", symbol)
-            market_metadata = {}
+        market_metadata = _market_observation(symbol, market, publishing, market_failures)
         if (
             guarded
             and symbol in CURRENCY_CONVERSION_TICKERS
