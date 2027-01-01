@@ -277,6 +277,20 @@ def test_form_marker_builder_accepts_supported_bare_number_headings(
     ] == expected_positions
 
 
+def test_twenty_f_item18_fallback_does_not_reuse_item17_financial_statements() -> None:
+    rows = tuple(item for item in _TWENTY_F_ITEMS if item[0] != "18")
+    full_text, _ = _document(rows, form="20-F")
+
+    markers = _build_twenty_f_markers(full_text)
+
+    assert "18" not in _item_tokens(markers)
+    assert any(
+        position == full_text.index("Item 17.")
+        and title == "Part IV - Item 17 - Financial Statements"
+        for position, title in markers
+    )
+
+
 _TOC_PREFIXES = (
     "TABLE OF CONTENTS\n",
     "Contents\n",
