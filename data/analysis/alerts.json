@@ -1,9 +1,16 @@
 {
-  "generatedAt": "2026-12-31T22:12:34.541704+00:00",
-  "asOf": "2026-12-31",
+  "generatedAt": "2027-01-01T03:14:33.282549+00:00",
+  "pendingActions": [
+    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-inventory-q4",
+    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-q4-paid-mix-26",
+    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-search-rev-growth-fy25",
+    "0aaaddf3cb4aadfb/PRED_OVERDUE:goog-util-q4-26",
+    "0aaaddf3cb4aadfb/PRED_OVERDUE:pdd-temu-profitability-2026"
+  ],
+  "asOf": "2027-01-01",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "123281f14d3d38761a20ac47501fe641b9ac1f25c0fdff98b524c3c087397f7e",
-  "dependencyDigest": "40902b6c8a494c5f5c92eb849fb1f0380ff381e6a2c62ea844b6b58e288a5fdf",
+  "valuationDigest": "b84a16226a195ff78638fb2ce92d1dfb62e36f6a7844de694b4f40c3c6241086",
+  "dependencyDigest": "e3999752f7b6c775e1a9aa44eafb2d72bd8ca845af749a299af75180629d99e4",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -167,12 +174,60 @@
       "detail": "PLAB=55%, VT=50%"
     },
     {
+      "id": "PRED_OVERDUE:goog-inventory-q4",
+      "severity": "WARN",
+      "category": "calibration",
+      "ticker": "GOOG",
+      "title": "GOOG prediction goog-inventory-q4 overdue (1d)",
+      "detail": "due 2026-12-31 (1d overdue): December 2026 inventory on the consolidated balance sheet exceeds $15B."
+    },
+    {
+      "id": "PRED_OVERDUE:goog-q4-paid-mix-26",
+      "severity": "WARN",
+      "category": "calibration",
+      "ticker": "GOOG",
+      "title": "GOOG prediction goog-q4-paid-mix-26 overdue (1d)",
+      "detail": "due 2026-12-31 (1d overdue): Q4 2026 Google Search and other paid clicks grow at least 8% year over year and cost per click grows at least 4%."
+    },
+    {
+      "id": "PRED_OVERDUE:goog-search-rev-growth-fy25",
+      "severity": "WARN",
+      "category": "calibration",
+      "ticker": "GOOG",
+      "title": "GOOG prediction goog-search-rev-growth-fy25 overdue (1d)",
+      "detail": "due 2026-12-31 (1d overdue): Google Search & Other revenue growth remains positive YoY throughout 2026"
+    },
+    {
+      "id": "PRED_OVERDUE:goog-util-q4-26",
+      "severity": "WARN",
+      "category": "calibration",
+      "ticker": "GOOG",
+      "title": "GOOG prediction goog-util-q4-26 overdue (1d)",
+      "detail": "due 2026-12-31 (1d overdue): Q4 FY2026 Google Cloud revenue reaches $35B or more while Alphabet cash PP&E purchases exceed quarterly cash from ope..."
+    },
+    {
+      "id": "PRED_OVERDUE:pdd-temu-profitability-2026",
+      "severity": "WARN",
+      "category": "calibration",
+      "ticker": "PDD",
+      "title": "PDD prediction pdd-temu-profitability-2026 overdue (1d)",
+      "detail": "due 2026-12-31 (1d overdue): Temu achieves EBITDA breakeven across major developed markets by end of 2026"
+    },
+    {
       "id": "REFERENCE:AEHR:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR automatic valuation · basis",
       "detail": "Review consensus fiscal period and EPS basis"
+    },
+    {
+      "id": "REFERENCE:ANET:annual",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "ANET",
+      "title": "ANET automatic valuation · annual",
+      "detail": "Annual source unavailable or stale, retry next sync"
     },
     {
       "id": "REFERENCE:ANET:basis",
@@ -438,7 +493,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
-      "detail": "buys90d=8, sells90d=0 (asOf 2026-12-31)"
+      "detail": "buys90d=8, sells90d=0 (asOf 2027-01-01)"
     },
     {
       "id": "ZONE:CLS:DEEP_VALUE",
