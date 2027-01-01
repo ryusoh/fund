@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import logging
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -483,3 +484,214 @@ def test_partial_sale_without_reviewed_costs_explains_lot_choice_before_saving(r
     cli("sell", "XYZ", "2", "108")
     pending.apply_pending(repo)
     assert "XYZ" not in lots.load_holdings(repo / "data" / pending.BOOK)
+
+
+@pytest.fixture
+def broker_repo(repo):
+    (repo / "scripts").mkdir()
+    for name in ("holdings.txt", "holdings.json"):
+        (repo / "data/output" / name).write_text("original")
+    return repo
+
+
+def broker_correction(repo, monkeypatch, *args):
+    from types import SimpleNamespace
+
+    from scripts.commands import correct_cost
+
+    monkeypatch.setattr(correct_cost, "ROOT", repo)
+    monkeypatch.setattr(
+        correct_cost.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0)
+    )
+    parser = argparse.ArgumentParser()
+    correct_cost.add_parser(parser.add_subparsers())
+    parsed = parser.parse_args(["correct-cost", "ABC", *args])
+    parsed.func(parsed)
+
+
+def estimated_book(repo):
+    data = repo / "data"
+    manager.record_transaction(
+        "Sell", "ABC", Decimal(2), Decimal(105), data / pending.LEDGER, trade_date=date(2026, 1, 6)
+    )
+    (data / pending.BOOK).write_text(json.dumps({"ABC": {"shares": 8, "average_price": 100}}))
+    seal_fixture(data)
+    manifest = data / financial_release.MANIFEST
+    record = json.loads(manifest.read_bytes())
+    record.update(
+        outputs={"output/holdings.json": "x", "output/holdings.txt": "y"},
+        exceptions={"costDifferenceUSD": {}},
+    )
+    manifest.write_text(json.dumps(record))
+    return data
+
+
+def test_broker_statement_confirms_only_one_estimated_average(broker_repo, monkeypatch):
+    repo = broker_repo
+    data = estimated_book(repo)
+    before = snapshot(repo)
+    with pytest.raises(SystemExit, match="confirm-shares"):
+        broker_correction(repo, monkeypatch, "90")
+    assert snapshot(repo) == before
+    broker_correction(repo, monkeypatch, "90", "--confirm-shares", "8")
+    assert financial_quality.COST_LIMITS["ABC"] == "0.000001"
+    assert financial_quality.cost_differences(data) == {"ABC": "80.000000"}
+    baseline = lots.load_baseline(data / pending.ANCHOR)
+    receipt = baseline.lots["ABC"].broker
+    assert receipt.quantity == 8 and receipt.average_price == 90
+    assert receipt.transactions == baseline.transactions
+    assert receipt.splits == baseline.splits
+    assert before[data / pending.LEDGER] == (data / pending.LEDGER).read_bytes()
+    # Seal the new book for the next correction without recreating its baseline.
+    manifest = data / financial_release.MANIFEST
+    record = json.loads(manifest.read_bytes())
+    for name in (pending.BOOK, pending.ANCHOR):
+        record["inputs"][name] = hashlib.sha256((data / name).read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(record))
+    with pytest.raises(SystemExit, match="confirm-shares"):
+        broker_correction(repo, monkeypatch, "91")
+    broker_correction(repo, monkeypatch, "100")
+    assert lots.load_baseline(data / pending.ANCHOR).lots["ABC"].broker is None
+
+
+def test_broker_confirmation_cannot_override_exact_lots(broker_repo, monkeypatch):
+    repo = broker_repo
+    before = snapshot(repo)
+    with pytest.raises(SystemExit, match="AVERAGE_COST_MISMATCH"):
+        broker_correction(repo, monkeypatch, "90", "--confirm-shares", "10")
+    assert snapshot(repo) == before
+
+
+@pytest.mark.parametrize(
+    "change", ["price", "ticker", "prefix", "split", "quantity", "malformed", "nonfinite"]
+)
+def test_invalid_broker_receipt_is_rejected(broker_repo, monkeypatch, change):
+    repo = broker_repo
+    data = estimated_book(repo)
+    broker_correction(repo, monkeypatch, "90", "--confirm-shares", "8")
+    path = data / pending.ANCHOR
+    payload = json.loads(path.read_bytes())
+    lot = payload["lots"]["ABC"]
+    receipt = lot["broker_confirmation"]
+    if change == "prefix":
+        receipt["transactions"]["sha256"] = "wrong"
+    elif change == "split":
+        receipt["splits"]["sha256"] = "wrong"
+    elif change == "malformed":
+        lot["broker_confirmation"] = None
+    else:
+        key, value = {
+            "price": ("average_price", "89"),
+            "ticker": ("ticker", "ZZ"),
+            "quantity": ("quantity", "7"),
+            "nonfinite": ("quantity", "NaN"),
+        }[change]
+        receipt[key] = value
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="broker|unreviewed cost discrepancy"):
+        financial_quality.cost_differences(data)
+
+
+@pytest.mark.parametrize("action", ["buy", "sell", "close"])
+def test_confirmed_gap_after_a_later_fill(broker_repo, monkeypatch, action):
+    repo = broker_repo
+    data = estimated_book(repo)
+    broker_correction(repo, monkeypatch, "90", "--confirm-shares", "8")
+    ledger = data / pending.LEDGER
+    work = repo / "later"
+    work.mkdir()
+    (work / pending.LEDGER).write_bytes(ledger.read_bytes())
+    quantity = 8 if action == "close" else 2
+    side = "Buy" if action == "buy" else "Sell"
+    manager.record_transaction(
+        side, "ABC", Decimal(quantity), Decimal(135), work / pending.LEDGER, trade_date=DAY
+    )
+    book = pending._replay(data, work / pending.LEDGER, 1)
+    pending._prepare_apply(data, work, book)
+    if action == "close":
+        assert "ABC" not in lots.load_baseline(work / pending.ANCHOR).lots
+        return
+    expected = 80 if action == "buy" else 60
+    assert Decimal(financial_quality.cost_differences(work)["ABC"]) == expected
+    book["ABC"]["average_price"] = Decimal("10")
+    with pytest.raises(ValueError, match="unreviewed cost discrepancy"):
+        pending._prepare_apply(data, work, book)
+
+
+@pytest.mark.parametrize("average", ["90", "110"])
+def test_broker_confirmation_cannot_add_an_unreviewed_ticker(broker_repo, monkeypatch, average):
+    estimated_book(broker_repo)
+    before = snapshot(broker_repo)
+    monkeypatch.setattr(financial_quality, "COST_LIMITS", {})
+    with pytest.raises(SystemExit, match="unreviewed cost discrepancy"):
+        broker_correction(broker_repo, monkeypatch, average, "--confirm-shares", "8")
+    assert snapshot(broker_repo) == before
+
+
+def test_broker_average_above_replayed_cost(broker_repo, monkeypatch):
+    data = estimated_book(broker_repo)
+    broker_correction(broker_repo, monkeypatch, "110", "--confirm-shares", "8")
+    assert financial_quality.cost_differences(data) == {"ABC": "-80.000000"}
+
+
+def test_confirmed_split_history_allows_unrelated_appends_only(broker_repo, monkeypatch):
+    splits = broker_repo / "data" / pending.SPLITS
+    original = splits.read_text() + "XYZ,2025-01-06,2:1\n"
+    splits.write_text(original)
+    data = estimated_book(broker_repo)
+    broker_correction(broker_repo, monkeypatch, "90", "--confirm-shares", "8")
+    assert financial_quality.cost_differences(data) == {"ABC": "80.000000"}
+    splits.write_text(original + "XYZ,2026-01-06,3:1\n")
+    assert financial_quality.cost_differences(data) == {"ABC": "80.000000"}
+
+    # A later fill rebuilds the outer baseline. The original confirmation still binds
+    # the earlier split rows even if the outer baseline now covers a longer prefix.
+    work = broker_repo / "later"
+    work.mkdir()
+    (work / pending.LEDGER).write_bytes((data / pending.LEDGER).read_bytes())
+    manager.record_transaction(
+        "Buy", "ABC", Decimal(2), Decimal(135), work / pending.LEDGER, trade_date=DAY
+    )
+    pending._prepare_apply(data, work, pending._replay(data, work / pending.LEDGER, 1))
+    assert financial_quality.cost_differences(work) == {"ABC": "80.000000"}
+    path = work / pending.SPLITS
+    path.write_text(path.read_text().replace("2:1", "4:1"))
+    baseline = lots.load_baseline(work / pending.ANCHOR)
+    new_source = replace(baseline.splits, sha256=lots.hash_data_row_prefix(path, 2))
+    lots.save_baseline(replace(baseline, splits=new_source), work / pending.ANCHOR)
+    with pytest.raises(ValueError, match="unreviewed cost discrepancy"):
+        financial_quality.cost_differences(work)
+
+
+@pytest.mark.parametrize("ratio,quantity", [("2:1", 16), ("1:2", 4), ("7:1", 56)])
+def test_confirmed_position_survives_split_and_later_buy(broker_repo, monkeypatch, ratio, quantity):
+    data = estimated_book(broker_repo)
+    broker_correction(broker_repo, monkeypatch, "90", "--confirm-shares", "8")
+    split_path = data / pending.SPLITS
+    split_path.write_text(split_path.read_text() + f"ABC,2026-01-07,{ratio}\n")
+    path = data / pending.ANCHOR
+    before = lots.load_baseline(path)
+    average = (Decimal(720) / quantity).quantize(Decimal("1e-12"))
+    book = {"ABC": {"shares": Decimal(quantity), "average_price": average}}
+    manager.save_holdings(data / pending.BOOK, book, precision=Decimal("1e-12"))
+    before.lots["ABC"] = replace(
+        before.lots["ABC"], quantity=Decimal(quantity), total_cost=quantity * average
+    )
+    lots.save_baseline(before, path)
+    assert financial_quality.cost_differences(data) == {"ABC": "80.000000"}
+    work = broker_repo / "later"
+    work.mkdir()
+    (work / pending.LEDGER).write_bytes((data / pending.LEDGER).read_bytes())
+    manager.record_transaction(
+        "Buy", "ABC", Decimal(2), Decimal(135), work / pending.LEDGER, trade_date=DAY
+    )
+    pending._prepare_apply(data, work, pending._replay(data, work / pending.LEDGER, 1))
+    assert financial_quality.cost_differences(work) == {"ABC": "80.000000"}
+    book["ABC"]["average_price"] -= Decimal("0.01")
+    manager.save_holdings(data / pending.BOOK, book, precision=Decimal("1e-12"))
+    before.lots["ABC"] = replace(
+        before.lots["ABC"], total_cost=quantity * book["ABC"]["average_price"]
+    )
+    lots.save_baseline(before, path)
+    with pytest.raises(ValueError, match="unreviewed cost discrepancy"):
+        financial_quality.cost_differences(data)

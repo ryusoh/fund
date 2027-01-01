@@ -28,7 +28,13 @@ def _price(raw: str) -> Decimal:
     return Decimal(raw)
 
 
-def _prepare(data: Path, ticker: str, price: Decimal) -> None:
+def _quantity(raw: str) -> Decimal:
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", raw) or Decimal(raw) <= 0:
+        raise argparse.ArgumentTypeError("Enter the exact positive share count from the broker")
+    return Decimal(raw)
+
+
+def _prepare(data: Path, ticker: str, price: Decimal, confirmed: Decimal | None = None) -> None:
     from scripts.portfolio import financial_quality, manage_holdings
     from scripts.portfolio import reconcile_holdings as lots
 
@@ -38,15 +44,35 @@ def _prepare(data: Path, ticker: str, price: Decimal) -> None:
         ctx.prec = lots.REPLAY_DECIMAL_PRECISION
         book[ticker]["average_price"] = price
         anchor = baseline.lots[ticker]
-        baseline.lots[ticker] = replace(anchor, total_cost=anchor.quantity * price)
+        updated = replace(anchor, total_cost=anchor.quantity * price, broker=None)
+        baseline.lots[ticker] = updated
         manage_holdings.save_holdings(data / BOOK, book, precision=Decimal("1e-12"))
         lots.save_baseline(baseline, data / BASELINE)
     if lots.load_holdings(data / BOOK) != book:
         raise ValueError("Correction would change other holdings or lose precision")
-    financial_quality.cost_differences(data)
+    try:
+        financial_quality.cost_differences(data)
+    except financial_quality.CostReviewRequired as exc:
+        if confirmed is None:
+            raise ValueError(
+                f"{exc} Verify the average and quantity on the same brokerage statement. "
+                f"Then run bin/fund correct-cost {ticker} {price} --confirm-shares BROKER_SHARES."
+            ) from exc
+        if confirmed != anchor.quantity:
+            raise ValueError("Broker quantity differs from the cost anchor") from exc
+        broker = lots.BrokerConfirmation(
+            ticker, confirmed, price, baseline.transactions, baseline.splits
+        )
+        baseline.lots[ticker] = replace(updated, broker=broker)
+        lots.save_baseline(baseline, data / BASELINE)
+        differences = financial_quality.cost_differences(data)
+        print(
+            f"Broker confirmation for {ticker}: {confirmed} shares at ${price}. "
+            f"Estimated lot difference USD {differences[ticker]}."
+        )
 
 
-def _build(work: Path, ticker: str, price: Decimal) -> None:
+def _build(work: Path, ticker: str, price: Decimal, confirmed: Decimal | None) -> None:
     def run(module: str, *args: str) -> None:
         result = subprocess.run(
             [sys.executable, "-m", module, *args], cwd=work, capture_output=True, text=True
@@ -55,7 +81,7 @@ def _build(work: Path, ticker: str, price: Decimal) -> None:
             raise ValueError((result.stderr or result.stdout).strip() or f"{module} failed")
 
     run("scripts.twrr.financial_release")
-    _prepare(work / "data", ticker, price)
+    _prepare(work / "data", ticker, price, confirmed)
     run("scripts.ratios.calculate_ratios")
     run("scripts.twrr.financial_release", "--write")
 
@@ -71,7 +97,7 @@ def _verify_release(before: bytes, after: Path, ticker: str) -> None:
         raise ValueError("Correction would change unrelated release records")
 
 
-def _correct(root: Path, ticker: str, price: Decimal) -> None:
+def _correct(root: Path, ticker: str, price: Decimal, confirmed: Decimal | None) -> None:
     from scripts.portfolio import import_recovery, pending_trades
     from scripts.portfolio import reconcile_holdings as lots
 
@@ -97,6 +123,10 @@ def _correct(root: Path, ticker: str, price: Decimal) -> None:
         book = lots.load_holdings(data / BOOK)
         if ticker not in book or book[ticker]["shares"] <= 0:
             raise ValueError(f"No current position for {ticker}")
+        if confirmed is not None and confirmed != book[ticker]["shares"]:
+            raise ValueError(
+                f"{ticker} broker shares differ from released shares. Reconcile trades first."
+            )
         old = book[ticker]["average_price"]
         if old == price:
             print(f"{ticker} already has a USD average of {price}. No changes.")
@@ -107,7 +137,7 @@ def _correct(root: Path, ticker: str, price: Decimal) -> None:
             shutil.copytree(
                 root / "scripts", work / "scripts", ignore=shutil.ignore_patterns("__pycache__")
             )
-            _build(work, ticker, price)
+            _build(work, ticker, price, confirmed)
             staged = {data / name: work / "data" / name for name in FILES}
             _verify_release(originals[data / RELEASE], staged[data / RELEASE], ticker)
             pending_trades.require_empty(root)
@@ -121,12 +151,9 @@ def _correct(root: Path, ticker: str, price: Decimal) -> None:
 
 def _run(args: argparse.Namespace) -> None:
     try:
-        _correct(ROOT, args.ticker.strip().upper(), args.average)
+        _correct(ROOT, args.ticker.strip().upper(), args.average, args.confirm_shares)
     except (ValueError, OSError, KeyError) as exc:
-        hint = ""
-        if "unreviewed cost discrepancy" in str(exc):
-            hint = " Keep the original files and request a review of the lot difference with your broker average and share count."
-        raise SystemExit(f"Cost correction stopped. {exc}{hint}") from exc
+        raise SystemExit(f"Cost correction stopped. {exc}") from exc
 
 
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -135,4 +162,9 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     parser.add_argument("ticker")
     parser.add_argument("average", type=_price, help="Broker average cost per share in USD")
+    parser.add_argument(
+        "--confirm-shares",
+        type=_quantity,
+        help="Confirm the exact broker share count for an average outside the estimated lot limit",
+    )
     parser.set_defaults(func=_run)

@@ -57,6 +57,60 @@ def cost_differences(data: Path) -> dict[str, str]:
         return _cost_differences(data)
 
 
+class CostReviewRequired(ValueError):
+    """A known legacy holding exceeds its reviewed estimate."""
+
+
+def _confirmed_estimate(
+    data: Path,
+    anchor: lots.BaselineLot,
+    current: lots.Position,
+) -> bool:
+    """Reproduce the confirmed estimate without giving later positions a higher limit."""
+    broker = anchor.broker
+    if broker is None or broker.ticker != anchor.ticker or current.cost_quality != "ESTIMATED":
+        return False
+    ledger, splits = data / "transactions.csv", data / "split_history.csv"
+    history = lots.load_transactions(ledger)
+    rows = broker.transactions.row_count
+    if (
+        not 0 < rows <= len(history)
+        or lots.hash_data_row_prefix(ledger, rows) != broker.transactions.sha256
+        or broker.splits.row_count > lots.count_data_rows(splits)
+        or lots.hash_data_row_prefix(splits, broker.splits.row_count) != broker.splits.sha256
+    ):
+        return False
+    confirmed_splits = lots.load_splits(splits, row_limit=broker.splits.row_count)
+    original = lots.replay_lots(history[:rows], confirmed_splits).get(anchor.ticker)
+    if (
+        original is None
+        or original.cost_quality != "ESTIMATED"
+        or abs(original.shares - broker.quantity) > lots.ACTIVE_SHARE_TOLERANCE
+        or not original.lots.keys() & current.lots.keys()
+    ):
+        return False
+    confirmed_cost = broker.quantity * broker.average_price
+    if not any(t.security == anchor.ticker for t in history[rows:]):
+        # Later splits change units, not total cost. Allow only the rounding
+        # introduced by storing the adjusted average to twelve decimal places.
+        adjusted = broker.quantity
+        for event in lots.load_splits(splits).get(anchor.ticker, []):
+            if event not in confirmed_splits.get(anchor.ticker, []):
+                adjusted *= event.factor
+        if adjusted == broker.quantity:
+            return anchor.quantity == adjusted and anchor.total_cost == confirmed_cost
+        return abs(anchor.quantity - adjusted) <= lots.ACTIVE_SHARE_TOLERANCE and abs(
+            anchor.total_cost - confirmed_cost
+        ) <= anchor.quantity * Decimal("5e-13")
+    # Compare dollars after fills. Fractional share rounding can move the replayed
+    # per-share difference on a buy even when both books add identical cash cost.
+    initial_gap = original.total_cost - confirmed_cost
+    remaining_gap = current.total_cost - anchor.total_cost
+    return initial_gap * remaining_gap > 0 and abs(remaining_gap) <= abs(initial_gap) + Decimal(
+        "0.000001"
+    )
+
+
 def _cost_differences(data: Path) -> dict[str, str]:
     ledger, splits = data / "transactions.csv", data / "split_history.csv"
     baseline = lots.load_baseline(data / "holdings_baseline.json")
@@ -86,8 +140,17 @@ def _cost_differences(data: Path) -> dict[str, str]:
             raise ValueError(f"{name}: missing cost basis")
         difference = (average - row["average_price"]) * row["shares"]
         if replay.cost_quality != "EXACT":
-            if name not in COST_LIMITS or abs(difference) > Decimal(COST_LIMITS[name]):
+            if name not in COST_LIMITS:
                 raise ValueError(f"{name}: unreviewed cost discrepancy")
+            if abs(difference) > Decimal(COST_LIMITS[name]) and not _confirmed_estimate(
+                data, anchor, replay
+            ):
+                if replay.cost_quality != "ESTIMATED":
+                    raise ValueError(f"{name}: unreviewed cost discrepancy")
+                raise CostReviewRequired(
+                    f"{name}: unreviewed cost discrepancy of ${abs(difference):.6f} "
+                    f"exceeds the ${COST_LIMITS[name]} estimate limit."
+                )
             differences[name] = format(difference, ".6f")
     return differences
 

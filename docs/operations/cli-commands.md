@@ -73,11 +73,27 @@ the closing date, shares, trades and historical returns unchanged. Review
 and commit the listed files together. The normal analysis sync and Pages
 deployment publish the result without waiting for another market close.
 
-Leave generated files untouched before running the command. If there are
-pending trades, reconcile them first. If the broker average conflicts with
-exact lots or exceeds the reviewed estimate, the command stops before
-publishing any changes. Review the broker statement and lot history before
-changing a limit.
+Leave generated files untouched before running the command. Reconcile
+pending trades and any mismatch with exact lots first.
+
+### When the estimated lot difference exceeds the limit
+
+Check the **USD average and full share count on the same broker statement**.
+The limit measures the difference in total dollars from estimated lots.
+If the command reports that difference, repeat it with the exact quantity
+from the statement, including fractional shares. For example, for a
+confirmed average of $56.96 on 100.125 shares, run
+
+```sh
+bin/fund correct-cost ABC 56.96 --confirm-shares 100.125
+```
+
+You can supply the quantity on the first call. A wrong quantity stops
+the correction. For an above-limit estimate, the command records the
+confirmed values and ledger references in the cost baseline. Review and
+commit the same files together. The broker confirmation applies to this
+position only. A later correction outside the normal limit requires its
+own confirmation. Exact-lot checks and the review deadline still apply.
 
 ## Sibling checkouts
 
