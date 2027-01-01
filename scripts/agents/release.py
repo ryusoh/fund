@@ -145,7 +145,9 @@ def report(paths: list[str], head: str, number: int | None, base: str = "") -> N
     if number is None and outcome_eligible(set(paths), base, head):
         print("Prediction settlement requires independent evidence and current Codex review.")
     elif number is None and progress_only(set(paths), base, head):
-        print("Monitor dates require verified evidence, a pinned marker and current Codex review.")
+        print(
+            "Monitor progress changes require verified evidence, a pinned marker and current Codex review."
+        )
     elif reason := enrollment_blocker(paths):
         blocked = [p for p in paths if not nonvisual(p)] or paths
         print(f"Require human sign-off and independent review. Reason — {reason}.")
