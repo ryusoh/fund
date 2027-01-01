@@ -190,6 +190,10 @@ def test_receipt_delivery_requires_published_report_and_matching_issue():
         )
 
     live = body([ROW])
+    assert (
+        f"[Full action history](https://github.com/{actions.REPO}/blob/main/{actions.LEDGER})"
+        in live
+    )
     assert actions.delivery(live, report, [ROW], set()) == "MATCH"
     for stale in [
         live.replace("WAITING", "REVIEWED"),
@@ -203,3 +207,10 @@ def test_receipt_delivery_requires_published_report_and_matching_issue():
     report["pendingActions"] = []
     many = [replace(ROW, comment=str(i + 1)) for i in range(600)]
     assert actions.delivery(body(many), report, many, set()) == "COMPACT"
+    # A same-day review outside the visible ten must invalidate the old summary.
+    old = body(many)
+    assert "Full action history" in old and "monitor-action-overflow" in old
+    revised = [*many[:-1], replace(many[-1], summary="Recheck the new disclosure.")]
+    assert revised[-1].summary not in body(revised)
+    assert actions.delivery(old, report, revised, set()) == "RECHECK"
+    assert actions.delivery(body(revised), report, revised, set()) == "COMPACT"

@@ -78,3 +78,55 @@ replaces a private receipt.
 | 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-search-rev-growth-fy25 | 2027-01-01 | WAITING    | 0ec262648       | 2027-01-02 | Search grew YoY in Q1, Q2 and Q3. Need Q4 2026 growth to confirm all four.                  |
 | 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-util-q4-26             | 2027-01-01 | WAITING    | 0ec262648       | 2027-01-02 | Need Q4 Cloud revenue of at least 35B USD and cash capex at least 15B above operating cash. |
 | 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:pdd-temu-profitability-2026 | 2027-01-01 | WAITING    | 0ec262648       | 2027-01-02 | No Temu EBITDA by major developed market. Consolidated earnings cannot settle this.         |
+
+## January 1 follow-up at 07:25 UTC
+
+The [January 1 publication](https://github.com/ryusoh/fund/commit/1a7060c78)
+still places PDD and NVDA in deep value. PDD moved from the December 24
+fund mark of USD 89.90 to a December 30 snapshot of USD 88.15 and then
+USD 86.48. NVDA moved from USD 140.11 on December 30 to USD 134.85.
+Lower prices improve modeled returns without establishing cash access
+or collections. PDD remains above its cap.
+
+- **PDD liquidity.** The [September balance sheet](https://www.sec.gov/Archives/edgar/data/1737806/000110465926130116/tm2630261d1_ex99-1.htm)
+  shows RMB 455.380B of cash and short investments. Reserving current liabilities
+  of 208.917B after applying 82.197B of restricted cash leaves 328.660B.
+  This assumes that restricted cash covers matching obligations. Merchant
+  payables of 111.966B plus deposits of 18.895B alone exceed those restricted
+  funds by 48.664B. That gap is already in the reserve. Neither calculation
+  establishes how much the parent can distribute.
+- **NVDA collections.** From [July](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm)
+  to [October](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm),
+  net receivables rose from USD 63.059B to 81.033B while quarterly sales rose
+  from 96.221B to 115.844B. Ending receivables divided by sales times 91
+  rose from 59.6 to 63.7 days. Operating cash flow was still positive at
+  48.254B for the quarter (122.675B less 74.421B). Check next-quarter
+  collections and reconcile operating EPS before changing the thesis.
+- **Alphabet.** The [March](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000048/goog-20260331.htm),
+  [June](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000071/goog-20260630.htm)
+  and [September](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm)
+  filings cover three quarters of the 2026 Search test. Compare Q4 against
+  [Q4 2025 Search revenue](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000012/googexhibit991q42025.htm).
+  Paid clicks and cost per click must both clear the quarterly thresholds.
+  Use December consolidated inventory and the [quarterly cash flow presentation](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm)
+  for the other tests. September cash purchases of property and equipment
+  exceeded operating cash flow by USD 51.355B less 42.290B. The
+  [December 29 filing](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm)
+  discusses a security incident and supplies no Q4 results.
+- **Temu.** PDD reported transaction services revenue of RMB 48.522B
+  versus 54.929B a year earlier. The [annual filing](https://www.sec.gov/Archives/edgar/data/1737806/000110465926050727/pdd-20251231x20f.htm)
+  identifies one operating segment. Check the planned FY2026 Note 15
+  geographic proxy when available and keep it separate from direct
+  evidence of Temu EBITDA by developed market. The [December AGM](https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm)
+  supplies neither measure.
+
+| Comment    | Posted UTC | Revision         | Batch            | Trigger                                  | Checked    | Result  | Evidence  | Next       | Summary                                                                                                         |
+| ---------- | ---------- | ---------------- | ---------------- | ---------------------------------------- | ---------- | ------- | --------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| 8037382537 | 2026-12-24 | a348bd7bbf5a6226 | -                | ZONE:PDD:DEEP_VALUE                      | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 liquidity after reserves was RMB328.66B. Verify cash transfers. Keep cap review open.                        |
+| 8207844875 | 2026-12-30 | 61431c4200a4b5d3 | -                | ZONE:NVDA:DEEP_VALUE                     | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 receivables rose 28.5% QoQ vs sales up 20.4%. Check Q4 collections and normalized EPS.                       |
+| 8207844875 | 2026-12-30 | 61431c4200a4b5d3 | -                | ZONE:PDD:DEEP_VALUE                      | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 merchant payables and deposits exceeded restricted cash by RMB48.66B. Verify settlement funding and access.  |
+| 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-inventory-q4           | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | September inventory was USD13.308B. December must exceed USD15B. Need a rise over USD1.692B.                    |
+| 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-q4-paid-mix-26         | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 clicks rose 8% and CPC 4%. Need both again in Q4. Q2 CPC rose only 3%.                                       |
+| 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-search-rev-growth-fy25 | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Search grew 19.1%, 16.8% and 12.0% YoY in Q1 to Q3. Need Q4 above USD63.073B.                                   |
+| 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:goog-util-q4-26             | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 Cloud was USD30.709B and cash capex exceeded CFO by USD9.065B. Need both Q4 thresholds of 35B and 15B.       |
+| 8271883101 | 2027-01-01 | 0d0977e681888e99 | 0aaaddf3cb4aadfb | PRED_OVERDUE:pdd-temu-profitability-2026 | 2027-01-01 | WAITING | 1a7060c78 | 2027-01-02 | Q3 transaction services fell 11.7% YoY. Need developed-market Temu EBITDA. FY26 geographic pretax data pending. |
