@@ -19,9 +19,11 @@ Run the deterministic audit before editing:
 
 ```bash
 make docs-check
+python3 -m scripts.agents.doc_structure audit
 ```
 
-It validates approved categories and top-level docs, lowercase kebab-case
+Review the active research orders, routing gaps and remaining instruction budget.
+Follow the lifecycle in `docs/README.md`. The check validates approved categories and top-level docs, lowercase kebab-case
 filenames, README coverage, repo-local Markdown links, and literal `docs/*.md`
 references in living and agent-facing documentation. Prose filenames use
 lowercase kebab-case; `README.md` and thesis ticker/evidence files are the only
@@ -115,10 +117,11 @@ venv/bin/python -m scripts.agents.doc_structure move OLD_PATH NEW_PATH --apply
 ```
 
 Use full repository-relative paths, with sources and destinations under the
-approved documentation categories. The utility moves the source without staging it,
+approved documentation categories. Start with a tracked source. The utility moves it without staging,
 rewrites tracked text references and relative Markdown links, handles legacy
-root aliases and basename references, preserves external HTTP URLs and link
-fragments, and refuses missing sources, collisions, or invalid destinations.
+root aliases and unique basenames, and rebases links inside the moved guide.
+Review ambiguous names and untracked drafts separately. The utility skips
+generated mirrors. Regenerate them from canonical sources after the move.
 For deletions, use plain `rm`, deliberately preserve durable content, then run
 `make docs-check` and inspect every reported stale reference.
 

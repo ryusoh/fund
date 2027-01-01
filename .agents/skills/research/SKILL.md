@@ -50,9 +50,10 @@ Save following this repo's two-tier convention:
   `docs/research/<topic>.md` so top-level `docs/` stays reserved for lean
   living subsystem specs and operational runbooks.
 - **Durable subsystem knowledge:** if a finding extends an existing subsystem
-  runbook, update that `docs/<subsystem>.md` directly; when a new design ships,
-  distill the living spec into `docs/<topic>.md` (or run `/consolidate-docs`)
-  and keep the research doc in `docs/research/`.
+  runbook, update it in place. Put new guides in the appropriate
+  `docs/<category>/<topic>.md` and link them in `docs/README.md`.
+  Preserve dated findings. Follow the document lifecycle in that index.
+  Research is reference material until explicitly designated an active plan.
 
 If the user asks for ranked action items, put them in a section of the same
 findings doc (e.g. `## Action items`) rather than spawning a second file. Only

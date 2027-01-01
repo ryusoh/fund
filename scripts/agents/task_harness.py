@@ -32,7 +32,8 @@ from scripts.agents.registry import ACTIVE, events, harness_version, pauses, reg
 from scripts.agents.work_orders import (
     GateItem,
     TaskState,
-    parse_work_orders,
+    check_plan_source,
+    registration_plan,
     render_worker_prompt,
     scope,
 )
@@ -91,7 +92,7 @@ def register(states: dict[str, TaskState], args: argparse.Namespace) -> TaskStat
     wt.ref(args.repo, "refs/heads/" + args.base)
     if args.command in ("init", "dispatch"):
         doc = (args.repo / args.doc).resolve()
-        task = parse_work_orders(doc.read_text(encoding="utf-8"), str(doc.relative_to(args.repo)))
+        task = registration_plan(doc.read_text(encoding="utf-8"), str(doc.relative_to(args.repo)))
     else:
         if not args.files or not args.verify.strip():
             raise ValueError("New tasks require --files and --verify")
@@ -121,6 +122,7 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
         raise ValueError(problem)
     if not args.owner.strip():
         raise ValueError("Owner required")
+    check_plan_source(args.repo, task, g)
     overnight.require(task, g, claim=True)
     g.token = secrets.token_hex(16)
     name = f"{task.task_id}-{g.number}-{g.token[:8]}"

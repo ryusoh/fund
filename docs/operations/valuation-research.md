@@ -1731,7 +1731,8 @@ risk limit, chooses an investment mandate or places an order.
 
 ## Independent cash-flow check
 
-Run this private check on company onboarding and every full thesis update.
+Run this private check on company onboarding, every full thesis update,
+any operating or valuation review, and any material warning.
 It compares the first agent estimate with history, analyst forecasts and
 price-implied growth. The portfolio engine continues to use scenario EPS
 and exit P/E. The check neither writes ticker data nor changes Kelly sizing.

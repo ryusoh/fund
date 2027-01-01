@@ -10,7 +10,9 @@ Execute **{{args}}** or the recommendations accepted in this conversation.
 For a freeform roadmap, first confirm the remaining gaps against the current
 branch and translate them into scoped orders with observable checks using
 the format in `.agents/skills/action-items/SKILL.md`. Keep deferred work out.
-Follow existing tagged orders literally. Work sequentially by default.
+Follow only pending orders on the selected active plan. Check the lifecycle
+in `docs/README.md` even for sequential work. Never start work from historical
+orders or examples. Work sequentially by default.
 
 The coordinator owns delivery through the review PR under `AGENTS.md` and
 `docs/agents/parallel-work.md`. Honor explicit local-only instructions.
@@ -65,7 +67,9 @@ Record acceptance after the reviewed change reaches the local base.
 5. **Record the outcome.** The coordinator updates the source document
    with the date, work order number, outcome and remaining limitations.
    Keep private plans and evidence local. A successful scoped check alone
-   does not establish acceptance or publication.
+   does not establish acceptance or publication. Once delivered, mark the
+   plan Completed. For replaced work use Superseded. Link the living guide
+   and preserve dated evidence. Never infer acceptance from the plan.
 
 ## Coordinator delivery
 

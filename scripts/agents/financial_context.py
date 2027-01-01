@@ -16,8 +16,53 @@ class Domain(NamedTuple):
     owners: tuple[str, ...]
     tests: tuple[str, ...]
 
+    def details(self) -> dict[str, Any]:
+        tests = [t if "/" in t else f"tests/python/test_{t}.py" for t in self.tests]
+        return dict(
+            guide=self.guide,
+            invariant=self.invariant,
+            owners=[s if "/" in s else f"scripts/analysis/{s}.py" for s in self.owners],
+            checks=[f"make test-{'js' if t.endswith('.js') else 'py'} FILE={t}" for t in tests],
+        )
+
+
+SPECIFIC = {
+    "forward_pe": Domain(
+        "docs/data/pe-forward-pe-pipeline.md#data-flow",
+        "Regenerate both outputs. The position fallback reads forward_pe.json, equal to the full chart file's forward_pe section.",
+        (
+            "scripts/figures/generate_pe_data.py",
+            "js/services/dataService.js",
+            "js/transactions/chart/renderers/pe.js",
+        ),
+        (
+            "tests/python/test_generate_pe_data.py",
+            "tests/js/services/dataService.test.js",
+            "tests/js/transactions/chart_pe.test.js",
+        ),
+    ),
+    "eps": Domain(
+        RESEARCH + "#eps-growth-ratchet",
+        "Run python3 -m scripts.analysis.eps_ratchet before designing a FY3–5 EPS study. Preserve the private bank.",
+        ("scripts/analysis/eps_ratchet.py",),
+        ("tests/python/test_eps_ratchet.py",),
+    ),
+    "filings": Domain(
+        "docs/data/filings-adapter.md#invocation",
+        "Source scripts/agents/sec_user_agent.sh before adapter commands. Keep filings outside the repository.",
+        ("scripts/analysis/filings_adapter.py",),
+        ("tests/python/test_filings_adapter.py",),
+    ),
+    "monitor": Domain(
+        "docs/operations/monitor-actions.md#daily-reconciliation",
+        "Preserve public evidence history and keep the private inventory local.",
+        ("scripts/analysis/monitor_actions.py",),
+        ("tests/python/test_monitor_actions.py",),
+    ),
+}
 
 DOMAINS = {
+    **SPECIFIC,
     "inputs": Domain(
         SPEC + "#12-field-ownership--schema-contracts",
         "Edit reviewed assumptions under valuation/. Regenerate data/. Check both source clocks.",
@@ -58,7 +103,7 @@ DOMAINS = {
         ("valuation_replay", "valuation_pit_controls", "forecast_eval", "valuation_ratchet"),
     ),
     "accounting": Domain(
-        "docs/data/twrr-data-pipeline.md",
+        "docs/data/twrr-data-pipeline.md#equity-returns-and-the-valuation-clock",
         "Neither external flows nor splits create returns. Verify FX dates and price coverage.",
         ("scripts/twrr/step06_compute_twrr.py", "scripts/twrr/step02_apply_splits.py"),
         ("step02_apply_splits_values", "step06_compute_twrr", "twrr_acceptance"),
@@ -67,6 +112,9 @@ DOMAINS = {
 
 
 def domains(path: str) -> set[str]:
+    for key, topic in SPECIFIC.items():
+        if path in topic.owners or path in topic.tests:
+            return {key}
     stem = Path(path).stem.removeprefix("test_")
     if path.startswith(("scripts/portfolio/", "scripts/pnl/", "scripts/twrr/")) or (
         path.startswith("tests/python/test_")
@@ -133,20 +181,4 @@ def domains(path: str) -> set[str]:
 
 def describe(paths: list[str]) -> dict[str, dict[str, Any]]:
     matched = set().union(*(domains(path) for path in paths))
-    return {
-        name: dict(
-            guide=domain.guide,
-            invariant=domain.invariant,
-            owners=[s if "/" in s else f"scripts/analysis/{s}.py" for s in domain.owners],
-            checks=[
-                (
-                    f"make test-js FILE={test}"
-                    if "/" in test
-                    else f"make test-py FILE=tests/python/test_{test}.py"
-                )
-                for test in domain.tests
-            ],
-        )
-        for name, domain in DOMAINS.items()
-        if name in matched
-    }
+    return {name: domain.details() for name, domain in DOMAINS.items() if name in matched}

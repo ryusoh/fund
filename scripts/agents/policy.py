@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
-from scripts.agents import review
+from scripts.agents import guide_context, review
 from scripts.agents.registry import States
 
 Row = dict[str, Any]
@@ -125,10 +125,13 @@ def route(rows: list[Row], paths: list[str], harness: str, limit: int) -> Row:
     from scripts.agents.financial_context import DECISIONS, describe
 
     finance = describe(paths)
+    topics = guide_context.topics(paths)
+    guides.extend(info["guide"].partition("#")[0] for info in topics.values())
     if finance:
         guides.extend([DECISIONS, "docs/agents/subsystem-landmines.md"])
         guides.extend(str(info["guide"]).split("#")[0] for info in finance.values())
     return dict(
+        **({"topics": topics} if topics else {}),
         **({"finance": finance} if finance else {}),
         risk=risk,
         guides=list(dict.fromkeys(guides)),
