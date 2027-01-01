@@ -33,8 +33,8 @@ replaces a private receipt.
    Use the inventory's comment, revision, batch and trigger verbatim.
    Include only public facts, a check date in UTC, an evidence reference
    and the next review date for open work. No private notes or raw comment
-   text. The next sync displays the latest row per comment and trigger.
-   Read `reportDelivery` after sync. MATCH confirms the published section.
+   text. The next sync groups current records by issuer and status.
+   Require `archiveCurrent` and read `reportDelivery` after sync. MATCH confirms the published section.
    For COMPACT check the linked ledger for the rest. AWAITING_SYNC or
    RECHECK requires reconciliation before reporting delivery. Always verify
    the successful run and comparable publication separately. Retain prior rows.
@@ -46,6 +46,47 @@ replaces a private receipt.
    on this prompt, SUPERSEDED a documented change in basis, and RECOVERED
    a successful workflow run. None resolves separate evidence requests.
    Reopen on new evidence. Update open records before their deadline.
+
+## Rolling report and follow-ups
+
+The issue keeps critical alerts, repairs and decisions visible. Expand the
+other tables to inspect every active warning, its IDs and progress. The
+action table shows counts, a representative latest finding and the earliest
+review for each issuer and status. The first ten groups are visible. Expand
+the rest or use the linked ledger. A digest covers grouped and hidden records.
+Show at most ten recent outcomes across the last seven UTC dates, giving
+verified alert fixes priority. Expiry only changes the report.
+
+Each successful write indexes all public receipts by UTC check month in
+`data/analysis/monitor-history/YYYY-MM.md`. The sync checks earlier entries
+before extending the index. Leave prior rows in this file intact, including
+repeat occurrences and same-day reviews. A missing month or changed prefix
+requires investigation. Never recreate the private journal from this index.
+
+On each daily pass read `followUp` for every occurrence. Check publication
+coverage, new filings and amendments, earnings, contrary news, changed
+claims, due dates and manual decisions before deferring any work.
+
+- **RESEARCH** covers new, edited, missing, changed, unfinished and due
+  work. Reconcile queued deliveries too. Share source checks across
+  matching triggers while retaining a separate disposition per occurrence.
+- **WATCH** means scan sources daily and resume full investigation on an
+  event, coverage gap, deadline or material change. A filing, earnings
+  event, changed prediction or alert disappearance stays flagged across
+  syncs until a new review. Expired or acknowledged filing flags alone
+  do not reopen work. Require a complete scan for the current UTC
+  date. Stale scans, missing coverage and issuer errors trigger rechecks.
+  Keep event identities across reviews of the same occurrence. Recheck an
+  unseen same-day filing when its timing relative to the review is uncertain.
+  Price noise within a zone or another day overdue alone does not require
+  repeating research.
+  Set the next date to the next expected disclosure or earlier required
+  deadline. For unknown timing use a seven-day fallback. Keep any earlier
+  mandatory check. Avoid duplicate receipts on quiet scans.
+- **TRACK_PR** follows checks, independent review and merge. **VERIFY**
+  requires comparable post-merge proof. **OWNER** preserves the decision.
+  **ARCHIVE** retains completed evidence. Reopen on contrary evidence,
+  recurrence or drift. Never settle a prediction on a clock alone.
 
 ## Public review history
 

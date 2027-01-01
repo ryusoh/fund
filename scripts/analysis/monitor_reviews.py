@@ -87,12 +87,16 @@ def progress(alert: Row, rows: Row, today: date) -> str:
 
 
 def verified(rows: Row, active: set[str], today: date) -> list[str]:
-    """Only reviewed fix receipts appear in the last 30 days of history."""
-    return [
-        f"- `{aid}` · `VERIFIED_FIXED` · {row['checked']} · #{row['pr']}"
-        for aid, row in sorted(rows.items())
+    """Only reviewed fix receipts appear in the last seven days of history."""
+    eligible = [
+        aid
+        for aid, row in rows.items()
         if aid not in active
         and valid(aid, row, today)
         and row["status"] == "VERIFIED_FIXED"
-        and (today - _day(row["checked"])).days < 30
+        and (today - _day(row["checked"])).days < 7
+    ]
+    return [
+        f"- `{aid}` · `VERIFIED_FIXED` · {rows[aid]['checked']} · #{rows[aid]['pr']}"
+        for aid in sorted(eligible, key=lambda key: (rows[key]["checked"], key), reverse=True)[:10]
     ]

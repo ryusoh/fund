@@ -789,20 +789,23 @@ def evaluate_prediction_alerts(stale_predictions: list[dict[str, Any]]) -> list[
         pid = str(pred.get("id") or "unknown")
         sym = str(pred.get("ticker") or "").upper() or None
         claim = str(pred.get("claim") or "").strip()
+        terms = monitor_actions.token(
+            json.dumps([claim, pred.get("target_date"), pred.get("probability")])
+        )
         if len(claim) > 120:
             claim = claim[:117] + "..."
         days_over = int(pred.get("days_overdue") or 0)
         target_date = str(pred.get("target_date") or "")
-        alerts.append(
-            _make_alert(
-                f"PRED_OVERDUE:{pid}",
-                "WARN",
-                "calibration",
-                sym,
-                f"{sym or ''} prediction {pid} overdue ({days_over}d)".strip(),
-                f"due {target_date} ({days_over}d overdue): {claim}",
-            )
+        alert = _make_alert(
+            f"PRED_OVERDUE:{pid}",
+            "WARN",
+            "calibration",
+            sym,
+            f"{sym or ''} prediction {pid} overdue ({days_over}d)".strip(),
+            f"due {target_date} ({days_over}d overdue): {claim}",
         )
+        alert["predictionDigest"] = terms
+        alerts.append(alert)
     return alerts
 
 
@@ -1297,6 +1300,51 @@ def alerts_body_changed(
     return _key(prev_alerts) != _key(current_alerts)
 
 
+def _alert_tables(
+    groups: list[list[dict[str, Any]]], reviews: dict[str, Any], today: datetime.date
+) -> list[str]:
+    header = [
+        "",
+        "| Severity | Handling | ID | Summary | Detail | Investigation · Last check · Blocker · Next review (UTC) |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    priority: list[str] = []
+    research: list[str] = []
+    for group in groups:
+        a = group[0]
+        route = monitor_warnings.route(a)
+        handling = f"`{route}`" if route else "—"
+        ids = "<br>".join(f"`{item['id']}`" for item in group)
+        detail = a["detail"].replace("|", "\\|")
+        title = a["title"].replace("|", "\\|")
+        progress = (
+            "<br>".join(monitor_reviews.progress(item, reviews, today) for item in group)
+            if route
+            else "—"
+        )
+        target = (
+            priority
+            if a["severity"] == "CRITICAL" or route in {"OWNER_DECISION", "AUTO_FIX"}
+            else research
+        )
+        target.append(
+            f"| `{a['severity']}` | {handling} | {ids} | {title} | {detail} | {progress} |"
+        )
+    lines = [*header, *priority] if priority else []
+    if research:
+        lines.extend(
+            [
+                "",
+                f"<details><summary>Research, monitoring and opportunities · {len(research)} rows</summary>",
+                *header,
+                *research,
+                "",
+                "</details>",
+            ]
+        )
+    return lines
+
+
 def render_issue_body(
     alerts: list[dict[str, Any]],
     as_of: str,
@@ -1332,32 +1380,11 @@ def render_issue_body(
                     "Grouped IDs share a diagnostic. Progress follows ID order. `AUTO_FIX` requires a tested repair before review.",
                 ]
             )
-        lines.extend(
-            [
-                "",
-                "| Severity | Handling | ID | Summary | Detail | Investigation · Last check · Blocker · Next review (UTC) |",
-                "| --- | --- | --- | --- | --- | --- |",
-            ]
-        )
-        for group in groups:
-            a = group[0]
-            route = monitor_warnings.route(a)
-            handling = f"`{route}`" if route else "—"
-            ids = "<br>".join(f"`{item['id']}`" for item in group)
-            detail = a["detail"].replace("|", "\\|")
-            title = a["title"].replace("|", "\\|")
-            progress = (
-                "<br>".join(monitor_reviews.progress(item, reviews, today) for item in group)
-                if route
-                else "—"
-            )
-            lines.append(
-                f"| `{a['severity']}` | {handling} | {ids} | {title} | {detail} | {progress} |"
-            )
+        lines.extend(_alert_tables(groups, reviews, today))
 
     verified = monitor_reviews.verified(reviews, {a["id"] for a in ordered}, today)
     if verified:
-        lines.extend(["", "### Verified fixes in the last 30 days", "", *verified])
+        lines.extend(["", "### Verified fixes in the last 7 days", "", *verified])
 
     if actions:
         lines.extend(["", *actions])
@@ -1365,7 +1392,18 @@ def render_issue_body(
     if snapshot is not None:
         snapshot_md = render_daily_snapshot_markdown(snapshot)
         if snapshot_md:
-            lines.extend(["", "---", "", snapshot_md])
+            lines.extend(
+                [
+                    "",
+                    "---",
+                    "",
+                    "<details><summary>Portfolio performance, catalysts and pipeline health</summary>",
+                    "",
+                    snapshot_md,
+                    "",
+                    "</details>",
+                ]
+            )
 
     if ordered or snapshot is not None:
         lines.extend(
@@ -1472,6 +1510,7 @@ def dependency_digest(analysis: Path, root: Path, policy: Path, events: Path, fa
         policy,
         events,
         factors,
+        analysis.parent.parent / monitor_actions.LEDGER,
         root / "fund_sector_allocations.json",
         root / "ticker_metadata.json",
         root / "historical_prices.json",
@@ -1656,19 +1695,31 @@ def evaluate_all_alerts(
     as_of_str = today.isoformat()
     stamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
     transitions = [*diff["new"], *diff["escalated"]]
+    reviews = monitor_reviews.load(valuation_dir(analysis_dir))
+    active = {a["id"] for a in current_alerts}
+    watch = monitor_actions.watch_signals(
+        analysis_dir.parent.parent / monitor_actions.LEDGER,
+        prev_state.get("actionWatch", {}),
+        current_alerts,
+        event_flags_data,
+        today,
+        expected=len(set(configs) - {"VT"}),
+    )
     queue, marker, actions = monitor_actions.progress(
-        root_data_dir.parent / monitor_actions.LEDGER,
+        analysis_dir.parent.parent / monitor_actions.LEDGER,
         prev_state.get("pendingActions", []),
         transitions,
         stamp,
         today,
-        {a["id"] for a in current_alerts},
+        active,
+        watch,
+        len(monitor_reviews.verified(reviews, active, today)),
     )
     issue_body = render_issue_body(
         current_alerts,
         as_of_str,
         snapshot=snapshot,
-        reviews=monitor_reviews.load(valuation_dir(analysis_dir)),
+        reviews=reviews,
         actions=actions,
     )
     transition_comment = render_transition_comment(diff, as_of_str)
@@ -1679,6 +1730,7 @@ def evaluate_all_alerts(
     payload = {
         "generatedAt": stamp,
         "pendingActions": queue,
+        "actionWatch": watch,
         "asOf": as_of_str,
         "consecutiveEdgarErrors": next_edgar_errors,
         "valuationDigest": fingerprint,
@@ -1757,6 +1809,12 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_only=args.snapshot_only,
     )
 
+    if args.write or args.check_inputs:
+        ledger = args.data_dir.parent.parent / monitor_actions.LEDGER
+        if ledger.exists() and not monitor_actions.archive(
+            ledger, args.data_dir / "monitor-history", write=args.write and not args.check_inputs
+        ):
+            raise SystemExit("Monitor archive is stale")
     if args.check_inputs:
         saved = _load_json_dict(alerts_path)
         if any(

@@ -205,7 +205,10 @@ def test_receipt_delivery_requires_published_report_and_matching_issue():
     report["pendingActions"] = [BATCH + "/" + ZONE]
     assert actions.delivery(live, report, [ROW], set()) == "AWAITING_SYNC"
     report["pendingActions"] = []
-    many = [replace(ROW, comment=str(i + 1)) for i in range(600)]
+    repeated = [replace(ROW, comment=str(i + 1)) for i in range(600)]
+    assert "| 600 |" in body(repeated)
+    assert actions.delivery(body(repeated), report, repeated, set()) == "MATCH"
+    many = [replace(r, trigger=f"ZONE:ABC{r.comment}:DEEP_VALUE") for r in repeated]
     assert actions.delivery(body(many), report, many, set()) == "COMPACT"
     # A same-day review outside the visible ten must invalidate the old summary.
     old = body(many)
@@ -214,3 +217,259 @@ def test_receipt_delivery_requires_published_report_and_matching_issue():
     assert revised[-1].summary not in body(revised)
     assert actions.delivery(old, report, revised, set()) == "RECHECK"
     assert actions.delivery(body(revised), report, revised, set()) == "COMPACT"
+
+
+def test_monthly_history_is_append_only_and_idempotent(tmp_path):
+    ledger = write(tmp_path / "actions.md", ROW)
+    root = tmp_path / "months"
+    jan = root / "2027-01.md"
+    assert not actions.archive(ledger, root) and not root.exists()
+    assert actions.archive(ledger, root, write=True)
+    original = jan.read_bytes()
+    feb = replace(ROW, checked="2027-02-01", result="NO_CHANGE", due="-")
+    write(ledger, ROW, replace(ROW, summary="Second review."), feb)
+    assert not actions.archive(ledger, root)
+    assert actions.archive(ledger, root, write=True)
+    assert jan.read_bytes().startswith(original) and jan.read_text().count("issuecomment-12") == 2
+    assert "NO_CHANGE" in (root / "2027-02.md").read_text()
+    assert actions.archive(ledger, root)
+    assert actions.archive(ledger, root, write=True)
+    write(ledger, ROW, feb)
+    with pytest.raises(ValueError, match="changed"):
+        actions.archive(ledger, root, write=True)
+    write(ledger, feb)
+    with pytest.raises(ValueError, match="Missing"):
+        actions.archive(ledger, root, write=True)
+    assert "Second review." in jan.read_text()
+
+
+def test_rolling_seven_utc_dates_shared_budget_and_no_loss():
+    closed = replace(ROW, due="-", result="REVIEWED")
+    rows = [replace(closed, comment=str(n + 1)) for n in range(22)]
+    output = "\n".join(actions._section(rows, [], date(2027, 1, 8), set()))
+    assert output.count("`REVIEWED`") == 10 and "22 completed" in output
+    assert "issuecomment-22" in output
+    assert "issuecomment-12" not in output
+    assert "\n".join(actions._section(rows, [], DAY, set(), fixes=4)).count("`REVIEWED`") == 6
+    aged = "\n".join(actions._section(rows, [], date(2027, 1, 9), set()))
+    assert "22 completed" in aged and "issuecomment" not in aged
+    assert "Monthly archive" in aged
+    grouped = actions._section(rows, [], DAY, set())
+    assert "<details>" not in "\n".join(actions.compact(grouped))
+    fixes = {
+        f"ABC:{i}": dict(pr=i + 1, status="VERIFIED_FIXED", checked="2027-01-02") for i in range(11)
+    }
+    assert len(actions.monitor_reviews.verified(fixes, set(), date(2027, 1, 8))) == 10
+    assert not actions.monitor_reviews.verified(fixes, set(), date(2027, 1, 9))
+
+
+def scan_flags(flags, day=DAY):
+    return dict(generatedAt=f"{day}T12:00:00Z", flags=flags, errors=[], edgarCheckedCount=2)
+
+
+def test_daily_watch_latches_disclosures_until_review(tmp_path):
+    pred = replace(ROW, trigger="PRED_OVERDUE:abc-growth")
+    path = write(tmp_path / "actions.md", ROW, pred, replace(ROW, comment="89", result="OWNER"))
+    alerts = [
+        dict(id=ZONE, severity="OPPORTUNITY", detail="weight 2%"),
+        dict(id=pred.trigger, severity="WARN", detail="due (1d overdue): growth"),
+    ]
+
+    def signals(previous, flags, day=DAY):
+        return actions.watch_signals(path, previous, alerts, scan_flags(flags, day), day)
+
+    initial = signals({}, [])
+    assert len(initial) == 2 and actions.observed(ROW, set(), initial) == "WAITING"
+    alerts[0]["detail"] = "weight 3%"
+    alerts[1]["detail"] = "due (2d overdue): growth"
+    assert signals(initial, [dict(ticker="XYZ", kind="filing")]) == initial
+    upcoming = dict(ticker="ABC", kind="earnings_upcoming", date="2027-01-04")
+    assert signals(initial, [upcoming]) == initial
+    release = signals(initial, [upcoming], date(2027, 1, 4))
+    assert actions.observed(pred, set(), release) == "RECHECK"
+    assert actions.observed(pred, set(), signals({}, [upcoming], date(2027, 1, 4))) == "RECHECK"
+    amendment = dict(ticker="ABC", kind="filing", form="8-K/A", url="a")
+    filing = signals(initial, [amendment])
+    assert actions.observed(ROW, set(), signals(filing, [])) == "RECHECK"
+    reviewed = replace(ROW, summary="New filing reviewed.")
+    write(path, ROW, reviewed, pred)
+    new = signals(filing, [amendment])
+    assert actions.observed(reviewed, set(), new) == "WAITING"
+    assert actions.observed(reviewed, set(), signals(new, [dict(amendment, url="b")])) == "RECHECK"
+    alerts[1]["detail"] = "due (3d overdue): new terms"
+    assert actions.observed(pred, set(), signals(initial, [])) == "RECHECK"
+    alerts.clear()
+    assert actions.observed(reviewed, set(), signals(new, [amendment])) == "RECHECK"
+
+
+def test_grouped_evidence_and_routing():
+    rows = [ROW, replace(ROW, comment="88", trigger="PRED_OVERDUE:abc-sales", due="2027-01-07")]
+    assert actions.issuer(rows[1].trigger) == "ABC"
+    rendered = "\n".join(actions._section(rows, [], DAY, set()))
+    assert "| 2 | `WAITING`" in rendered and "2027-01-03 **DUE**" in rendered
+    for status, route in {
+        "OWNER": "OWNER",
+        "WAITING": "WATCH",
+        "RESEARCHING": "RESEARCH",
+        "RECHECK": "RESEARCH",
+        "SOURCE_MISSING": "RESEARCH",
+        "NO_CHANGE": "ARCHIVE",
+        "UNASSESSED": "RESEARCH",
+        "PR_OPEN": "TRACK_PR",
+        "VERIFYING": "VERIFY",
+    }.items():
+        assert actions.follow_up(dict(status=status, due=False)) == route
+    assert actions.follow_up(dict(status="WAITING", due=True)) == "RESEARCH"
+    critical = dict(id="RISK:test", severity="CRITICAL", title="Stop", detail="urgent")
+    other = dict(id="RESEARCH:ABC", severity="WARN", title="Look", detail="detail")
+    body = risk_alerts.render_issue_body([critical, other], str(DAY))
+    assert (
+        body.index("RISK:test")
+        < body.index("<details>")
+        < body.index(other["id"])
+        < body.index("</details>")
+    )
+
+
+def test_prediction_uses_published_issuer_and_archive_check(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    actions.LEDGER.parent.mkdir(parents=True)
+    row = replace(ROW, trigger="PRED_OVERDUE:opaque")
+    write(actions.LEDGER, row)
+    alerts = [dict(id=row.trigger, ticker="XYZ", severity="WARN")]
+    signals = actions.watch_signals(actions.LEDGER, {}, alerts, scan_flags([]), DAY)
+    assert "[XYZ]" in "\n".join(actions._section([row], [], DAY, set(), signals))
+    monkeypatch.setattr(risk_alerts, "evaluate_all_alerts", lambda **kwargs: {})
+    with pytest.raises(SystemExit, match="archive is stale"):
+        risk_alerts.main(
+            ["--root-data-dir", "data", "--data-dir", "data/analysis", "--check-inputs"]
+        )
+
+
+def test_reviewed_filing_expiry_is_quiet_but_new_evidence_and_outages_latch(tmp_path):
+    row = replace(ROW, due="2027-02-01")
+    path = write(tmp_path / "actions.md", row)
+    alerts = [dict(id=ZONE, severity="OPPORTUNITY")]
+    filing = dict(ticker="ABC", kind="filing", date="2027-01-01", url="a", form="8-K")
+    scanned = scan_flags([filing])
+    prior = actions.watch_signals(path, {}, alerts, scanned, DAY)
+    later = date(2027, 1, 16)
+    scanned = scan_flags([filing], later)
+    quiet = dict(scanned, flags=[])
+    expired = actions.watch_signals(path, prior, alerts, quiet, later)
+    assert actions.observed(row, {ZONE}, expired) == "WAITING"
+    assert actions.watch_signals(path, expired, alerts, scanned, later) == prior
+    other = dict(quiet, errors=[dict(ticker="XYZ", error="timeout")])
+    assert actions.watch_signals(path, prior, alerts, other, later) == prior
+    for event in (
+        dict(scanned, flags=[dict(filing, form="8-K/A")]),
+        dict(scanned, flags=[dict(filing, url="b")]),
+        dict(quiet, errors=[dict(ticker="ABC", error="timeout")]),
+        dict(quiet, edgarSkippedReason="offline"),
+        dict(quiet, edgarCheckedCount=0),
+        {},
+    ):
+        changed = actions.watch_signals(path, expired, alerts, event, later)
+        assert actions.observed(row, {ZONE}, changed) == "RECHECK"
+        assert (
+            actions.observed(
+                row, {ZONE}, actions.watch_signals(path, changed, alerts, quiet, later)
+            )
+            == "RECHECK"
+        )
+
+
+def test_unseen_same_day_filing_survives_syncs_and_receipt_rollover(tmp_path):
+    morning = replace(ROW, checked=str(DAY), due="2027-01-10")
+    path = write(tmp_path / "actions.md", morning)
+    alerts = [dict(id=ZONE, severity="OPPORTUNITY")]
+    filing = dict(ticker="ABC", kind="filing", date=str(DAY), url="a", form="8-K")
+
+    def sync(old, *flags):
+        data = scan_flags(list(flags))
+        return actions.watch_signals(path, old, alerts, data, DAY)
+
+    for previous in ({}, sync({})):
+        first = sync(previous, filing)
+        second = sync(first, filing)
+        for state in (first, second, sync(second)):
+            assert actions.observed(morning, {ZONE}, state) == "RECHECK"
+    reviewed = replace(morning, summary="Checked filing a.")
+    write(path, morning, reviewed)
+    assert actions.observed(reviewed, {ZONE}, sync(second, filing)) == "WAITING"
+    amended = sync(second, filing, dict(filing, url="b"))
+    assert actions.observed(reviewed, {ZONE}, sync(amended)) == "RECHECK"
+
+
+def test_review_before_sync_resets_claim_baseline_but_keeps_event_history(tmp_path):
+    pred = replace(ROW, trigger="PRED_OVERDUE:abc-growth")
+    path = write(tmp_path / "actions.md", pred)
+    alert = dict(id=pred.trigger, severity="WARN", detail="due (1d overdue): original")
+    filing = dict(ticker="ABC", kind="filing", date="2027-01-02", url="a")
+    events = scan_flags([filing])
+    initial = actions.watch_signals(path, {}, [alert], events, DAY)
+    alert.update(severity="CRITICAL", detail="due (2d overdue): revised")
+    stale = actions.watch_signals(path, initial, [alert], events, DAY)
+    assert actions.observed(pred, set(), stale) == "RECHECK"
+    reviewed = replace(pred, checked=str(DAY), due="2027-01-10", summary="Reviewed revision.")
+    write(path, pred, reviewed)
+    first = actions.watch_signals(path, initial, [alert], events, DAY)
+    quiet = actions.watch_signals(path, first, [alert], events, DAY)
+    for state in (first, quiet):
+        assert actions.observed(reviewed, set(), state) == "WAITING"
+    alert["detail"] = "due (2d overdue): further change"
+    changed = actions.watch_signals(path, quiet, [alert], events, DAY)
+    assert actions.observed(reviewed, set(), changed) == "RECHECK"
+
+
+def test_watch_compares_complete_prediction_terms_independently_of_display(tmp_path):
+    row = replace(ROW, trigger="PRED_OVERDUE:abc-growth")
+    path = write(tmp_path / "actions.md", row)
+    prefix = "Projected revenue growth " * 6
+    pred = dict(
+        id="abc-growth",
+        ticker="ABC",
+        claim=prefix + "10%",
+        target_date="2026-12-31",
+        probability=0.6,
+        days_overdue=3,
+    )
+    events = scan_flags([])
+    alerts = risk_alerts.evaluate_prediction_alerts([pred])
+    initial = actions.watch_signals(path, {}, alerts, events, DAY)
+    assert alerts[0]["detail"].endswith("...") and "10%" not in alerts[0]["detail"]
+    aged = risk_alerts.evaluate_prediction_alerts([dict(pred, days_overdue=4)])
+    assert actions.watch_signals(path, initial, aged, events, DAY) == initial
+    for edit in (dict(claim=prefix + "30%"), dict(target_date="2026-12-30"), dict(probability=0.5)):
+        revised = risk_alerts.evaluate_prediction_alerts([{**pred, **edit}])
+        if "claim" in edit:
+            assert alerts[0]["detail"] == revised[0]["detail"]
+        changed = actions.watch_signals(path, initial, revised, events, DAY)
+        assert actions.observed(row, {row.trigger}, changed) == "RECHECK"
+
+
+def test_stale_or_incomplete_scan_latches_even_for_unchanged_predictions(tmp_path):
+    row = replace(ROW, trigger="PRED_OVERDUE:abc-growth", due="2027-02-01")
+    path = write(tmp_path / "actions.md", row)
+    alerts = [dict(id=row.trigger, ticker="ABC", severity="WARN")]
+    day = date(2027, 1, 20)
+    scan = dict(generatedAt="2027-01-03T12:00:00Z", flags=[], errors=[], edgarCheckedCount=1)
+    current = dict(scan, generatedAt="2027-01-20T12:00:00Z")
+    first = actions.watch_signals(path, {}, alerts, scan, DAY)
+    assert actions.observed(row, set(), first) == "WAITING"
+    assert actions.watch_signals(path, first, alerts, current, day) == first
+    partial = actions.watch_signals(path, first, alerts, current, day, expected=2)
+    assert actions.observed(row, set(), partial) == "RECHECK"
+    for invalid in (
+        scan,
+        dict(current, generatedAt=None),
+        dict(current, generatedAt="bad"),
+        dict(current, generatedAt="2027-01-21T00:00:00Z"),
+        dict(current, generatedAt="2027-01-20T00:00:00"),
+        dict(current, edgarCheckedCount=None),
+        dict(current, errors=None),
+    ):
+        changed = actions.watch_signals(path, first, alerts, invalid, day)
+        assert actions.observed(row, set(), changed) == "RECHECK"
+        restored = actions.watch_signals(path, changed, alerts, current, day)
+        assert actions.observed(row, set(), restored) == "RECHECK"
