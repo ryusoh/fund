@@ -122,3 +122,22 @@ def test_revision_log_preserves_missing_days_and_original_numbers(tmp_path):
     new.write_text(new.read_text() + "2026-01-03,5\n")
     with pytest.raises(ValueError, match="Duplicate"):
         compare(old, new, "split", result)
+
+
+def test_aligning_a_carried_fx_row_twice_does_not_reset_its_age():
+    from scripts.utils.fx_history import align_fx
+
+    dates = pd.date_range("2026-01-01", periods=6)
+    history = pd.DataFrame({"CNY": [7.0], "CNY_AGE": [0]}, index=dates[:1])
+    through_day_four = align_fx(history, dates[:5])
+    assert through_day_four.CNY_AGE.tolist() == [0, 1, 2, 3, 4]
+    with pytest.raises(ValueError, match="FX"):
+        align_fx(through_day_four, dates)
+
+
+@pytest.mark.parametrize("age", [-1, 0.25, np.nan, np.inf, 5])
+def test_invalid_observation_age_stops_the_calendar(age):
+    v, c, f, t = fixture()
+    f["CNY_AGE"] = age
+    with pytest.raises(ValueError, match="FX"):
+        pnl.daily_report(v, c, f, t)

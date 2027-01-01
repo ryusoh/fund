@@ -85,3 +85,27 @@ def test_bad_funding_and_missing_shard_fail_before_manifest(monkeypatch):
     )
     with pytest.raises(ValueError, match="shard"):
         gate.check_series(report, fx)
+
+
+def test_release_pins_carry_ages_only_through_the_closed_window(monkeypatch):
+    expected = gate.read(gate.MANIFEST)
+    source = gate.DATA / "fx_daily_rates.csv"
+    original = gate.pd.read_csv
+    through = gate.pd.Timestamp(expected["through"])
+    history = original(source, index_col="date", parse_dates=True)
+    # Preserve the real currency ages already bound by the published manifest.
+    history["TEST_AGE"] = 0
+    history.loc[through + gate.pd.Timedelta(days=1), "TEST_AGE"] = 1
+
+    def read_csv(path, *args, **kwargs):
+        if path == source:
+            return history.copy()
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(gate.pd, "read_csv", read_csv)
+    key = "fx_daily_rates.csv@through"
+    assert gate.release()["inputs"][key] == expected["inputs"][key]
+    closed = history.loc[:through].index
+    consecutive = closed[1:] - closed[:-1] == gate.pd.Timedelta(days=1)
+    history.loc[closed[:-1][consecutive][-1], "TEST_AGE"] = 1
+    assert gate.release()["inputs"][key] != expected["inputs"][key]

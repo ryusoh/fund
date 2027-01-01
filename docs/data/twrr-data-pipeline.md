@@ -103,6 +103,13 @@ before `make twrr-validate` in a fresh checkout.
 - The independent FX snapshot records the oldest observation date, retrieval
   time and each currency's carry status. Reject observations older than four
   calendar days and do not roll a failed quote into a new snapshot.
+  The historical CSV stores the calendar age of each non-USD rate in
+  `<currency>_AGE`. The original quote date equals the row date minus that age.
+  Backfilled rows and daily snapshots retain the days already used. The
+  calendar, balance backfill and ratio pipeline add the distance to the
+  requested date before applying the four-day limit. For legacy rows the
+  only available date is the recorded row date. Chart payloads contain
+  only rates.
   A later FX row can publish independently. A revision inside the closed
   window requires a new ledger release.
 - The valuation snapshot owns its own inputs and output digests.

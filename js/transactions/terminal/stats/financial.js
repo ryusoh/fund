@@ -20,7 +20,7 @@ function resolveCurrency(market) {
 }
 
 function resolveForwardPe(market, symbol, globalForwardPeMap, getFallbackValue) {
-    let forwardPe = Number(market.forwardPe);
+    let forwardPe = Number(market.forwardPe ?? NaN);
     if (!Number.isFinite(forwardPe)) {
         const fallback = getFallbackValue(globalForwardPeMap[symbol]);
         if (fallback !== null) {
@@ -31,12 +31,12 @@ function resolveForwardPe(market, symbol, globalForwardPeMap, getFallbackValue) 
 }
 
 function resolveEvToEbitda(market = {}) {
-    const directValue = Number(market.evToEbitda);
+    const directValue = Number(market.evToEbitda ?? NaN);
     if (Number.isFinite(directValue)) {
         return formatNumeric(directValue, 2);
     }
-    const enterpriseValue = Number(market.enterpriseValue);
-    const ebitda = Number(market.ebitda);
+    const enterpriseValue = Number(market.enterpriseValue ?? NaN);
+    const ebitda = Number(market.ebitda ?? NaN);
     if (Number.isFinite(enterpriseValue) && Number.isFinite(ebitda) && ebitda !== 0) {
         return formatNumeric(enterpriseValue / ebitda, 2);
     }

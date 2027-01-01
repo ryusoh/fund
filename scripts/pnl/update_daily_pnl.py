@@ -12,6 +12,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from scripts.twrr.step06_compute_twrr import compute_twrr
+from scripts.utils.fx_history import align_fx
 from scripts.utils.market_sessions import is_session
 
 CURRENCIES = ("USD", "CNY", "JPY", "KRW")
@@ -33,9 +34,7 @@ def daily_report(
         raise ValueError("Published performance does not reconcile to the equity ledger")
     if not fx.index.is_unique or not fx.index.is_monotonic_increasing:
         raise ValueError("Duplicate or unordered FX dates")
-    rates = fx.loc[:, list(CURRENCIES)].reindex(
-        days, method="ffill", tolerance=pd.Timedelta(days=4)
-    )
+    rates = align_fx(fx, days).loc[:, list(CURRENCIES)]
     if (
         not np.isfinite(rates.to_numpy()).all()
         or (rates <= 0).any().any()

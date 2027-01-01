@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -11,6 +12,9 @@ import numpy as np
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.append(str(PROJECT_ROOT))
+from scripts.utils.fx_history import align_fx  # noqa: E402
+
 DATA_DIR = PROJECT_ROOT / 'data'
 MARKET_VALUE_PATH = DATA_DIR / 'daily_market_value.parquet'
 FX_HISTORY_PATH = DATA_DIR / 'fx_daily_rates.csv'
@@ -64,18 +68,19 @@ def load_fx_history() -> pd.DataFrame:
             f'FX history missing required columns: {missing}. Expected {list(REQUIRED_COLUMNS)}.'
         )
     try:
+        ages = fx.filter(regex="_AGE$")
         fx = fx[list(REQUIRED_COLUMNS)].astype(float)
     except (TypeError, ValueError) as exc:
         raise ValueError('FX history rates must be finite positive numbers.') from exc
     values = fx.to_numpy()
     if not bool((np.isfinite(values) & (values > 0)).all()):
         raise ValueError('FX history rates must be finite positive numbers.')
-    return fx
+    return fx.join(ages)
 
 
 def compute_portfolio_values(portfolio_mv: pd.Series, fx_history: pd.DataFrame) -> pd.DataFrame:
     date_index = portfolio_mv.index
-    fx_history = fx_history.reindex(date_index).ffill()
+    fx_history = align_fx(fx_history, date_index)
     required = ['CNY', 'JPY', 'KRW']
     if fx_history[required].isna().any().any():
         raise ValueError('Portfolio dates have missing FX rates.')

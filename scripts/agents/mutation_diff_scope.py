@@ -35,7 +35,7 @@ def parse_js_diff_ranges(diff_text: str) -> list[str]:
             rel_path = target[2:]
             if (
                 rel_path.startswith("js/vendor/")
-                or not rel_path.startswith("js/")
+                or not (rel_path.startswith(("js/", "worker/src/")) or rel_path == "sw.js")
                 or not rel_path.endswith(".js")
             ):
                 current_file = None
@@ -57,7 +57,18 @@ def parse_js_diff_ranges(diff_text: str) -> list[str]:
 def js_scope_from_git(base: str, head: str = "HEAD") -> str:
     """Return comma-separated Stryker line-range patterns for ``base..head``."""
     diff = subprocess.check_output(
-        ["git", "diff", "-U0", base, head, "--", "js/*.js", "js/**/*.js"],
+        [
+            "git",
+            "diff",
+            "-U0",
+            base,
+            head,
+            "--",
+            "js/*.js",
+            "js/**/*.js",
+            "sw.js",
+            "worker/src/*.js",
+        ],
         text=True,
     )
     return ",".join(parse_js_diff_ranges(diff))

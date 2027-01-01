@@ -28,10 +28,16 @@ RATCHET_PATH = Path(__file__).resolve().parents[2] / 'mutation-ratchet.json'
 
 
 def _score_mutmut(score_file: Path) -> Optional[float]:
-    """Score from `mutmut export-cicd-stats` output: killed / (killed + survived)."""
+    """Score from `mutmut export-cicd-stats` output: uncovered mutants count as undetected."""
     data = json.loads(score_file.read_text(encoding='utf-8'))
     killed = int(data['killed'])
-    decisive = killed + int(data['survived'])
+    survived = int(data['survived'])
+    uncovered = int(data.get('no_tests', 0))
+    decisive = killed + survived + uncovered
+    print(
+        f"mutmut: killed={killed} survived={survived} no_tests={uncovered} "
+        f"timeout={data.get('timeout', 0)} scored={decisive}"
+    )
     if decisive == 0:
         return None
     return 100.0 * killed / decisive
@@ -82,13 +88,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f'{args.tool}: no decisive mutants in {args.score_file}; nothing to check.')
         return 0
 
+    # Persist and compare the same precision, including repeating fractions.
+    score = round(score, 2)
     ratchet = json.loads(args.ratchet.read_text(encoding='utf-8'))
     entry = ratchet.setdefault(args.tool, {})
     floor = entry.get('floor')
 
     if args.update:
         if floor is None or score > floor:
-            entry['floor'] = round(score, 2)
+            entry['floor'] = score
             entry['updated'] = date.today().isoformat()
             args.ratchet.write_text(json.dumps(ratchet, indent=4) + '\n', encoding='utf-8')
             print(f'{args.tool}: floor ratcheted up to {entry["floor"]} (was {floor}).')

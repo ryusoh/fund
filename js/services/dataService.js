@@ -347,7 +347,6 @@ export async function fetchMarketRatiosForTickers(tickers = []) {
 function processAndEnrichHoldings(holdingsDetails, prices, baselineMap = null) {
     let totalPortfolioValue = 0;
     let totalPnl = 0;
-    let totalDayChange = null;
     const enrichedHoldings = Object.entries(holdingsDetails).map(([ticker, details]) => {
         const shares = parseFloat(details.shares) || 0;
         const cost = parseFloat(details.average_price) || 0;
@@ -389,7 +388,6 @@ function processAndEnrichHoldings(holdingsDetails, prices, baselineMap = null) {
                 dayChangeValue = 0;
                 dayChangePercentage = 0;
             }
-            totalDayChange = (totalDayChange || 0) + dayChangeValue;
         }
 
         totalPortfolioValue += currentValue;
@@ -410,6 +408,12 @@ function processAndEnrichHoldings(holdingsDetails, prices, baselineMap = null) {
         };
     });
 
+    // Cached closes and the live basket can belong to different releases.
+    const open = enrichedHoldings.filter((holding) => holding.shares > 0);
+    const totalDayChange =
+        open.length && open.every((holding) => holding.dayChangeValue !== null)
+            ? open.reduce((sum, holding) => sum + holding.dayChangeValue, 0)
+            : null;
     const sortedHoldings = enrichedHoldings.sort((a, b) => b.currentValue - a.currentValue);
 
     return { sortedHoldings, totalPortfolioValue, totalPnl, totalDayChange };
