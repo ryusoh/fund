@@ -769,9 +769,10 @@ def fetch_market_metadata(
 
 
 def _market_observation(
-    symbol: str, prior: dict, publishing: bool, failures: list[str]
+    symbol: str, prior: dict, guarded: bool, failures: list[str]
 ) -> dict[str, Any]:
     """Retry incomplete Yahoo responses before any fields enter the candidate snapshot."""
+    split = 0.0
     for delay in (0, 2, 4):
         if delay:
             logging.warning("Incomplete market data for %s, retrying in %ds", symbol, delay)
@@ -781,12 +782,15 @@ def _market_observation(
         except Exception:
             logging.exception("Market refresh failed for %s", symbol)
             fresh = {}
-        if not publishing or (
+        if not guarded or (
             freshness.market_deadline(fresh, datetime.now(timezone.utc))
             and freshness.verified_yield(fresh)
             and (not prior.get("consensus") or fresh.get("consensus"))
         ):
             return fresh
+        epoch = fresh.get("splitEpoch")
+        if _is_finite_number(epoch) and epoch <= datetime.now(timezone.utc).timestamp():
+            split = max(split, epoch)
 
     failures.append(symbol)
     if len(failures) >= 2:
@@ -794,7 +798,8 @@ def _market_observation(
             f"Market refresh failed after retries for {', '.join(failures)}. "
             "Publication stopped. Retry the full sync when the feed recovers."
         )
-    return fresh
+    # A rejected response can still warn about a change in share units.
+    return {"splitEpoch": split}
 
 
 def _normalize_belief_state(belief_state: dict[str, Any]) -> dict[str, Any]:
@@ -1603,6 +1608,30 @@ def build_ticker_history(
     if not prices:
         prices = _load_legacy_weekly_prices(symbol_upper)
 
+    filing = _filing_history(symbol_upper, prices, xbrl_eps, existing_history, stages)
+    return {
+        "symbol": symbol_upper,
+        "asOf": datetime.now(timezone.utc).isoformat(),
+        "priceBasis": price_basis,
+        "priceBasisVerified": price_basis_verified,
+        "epsPointInTimeCertified": filing["epsPointInTimeCertified"],
+        **({"xbrlShareBasis": filing["xbrlShareBasis"]} if "xbrlShareBasis" in filing else {}),
+        "prices": prices,
+        "eps": filing["eps"],
+        "valuationHistoryFrozen": True,
+        "valuationHistory": valuation_history if valuation_history is not None else [],
+        "peReferenceHistory": filing["peReferenceHistory"],
+    }
+
+
+def _filing_history(
+    symbol_upper: str,
+    prices: list[dict[str, Any]],
+    xbrl_eps: list[dict[str, Any]] | None,
+    existing_history: dict[str, Any] | None,
+    stages: snapshot.Stages | None,
+) -> dict[str, Any]:
+    """Refresh certified EPS and P/E bands independently of the price feed."""
     pit_eps: list[dict[str, Any]] = []
     if isinstance(xbrl_eps, list):
         for item in xbrl_eps:
@@ -1656,16 +1685,9 @@ def build_ticker_history(
         pe_ref_history = []
 
     return {
-        "symbol": symbol_upper,
-        "asOf": datetime.now(timezone.utc).isoformat(),
-        "priceBasis": price_basis,
-        "priceBasisVerified": price_basis_verified,
         "epsPointInTimeCertified": eps_certified,
         **({"xbrlShareBasis": "USD/ADS"} if ads and (cached_ads or xbrl_eps is not None) else {}),
-        "prices": prices,
         "eps": eps_series,
-        "valuationHistoryFrozen": True,
-        "valuationHistory": valuation_history if valuation_history is not None else [],
         "peReferenceHistory": pe_ref_history,
     }
 
@@ -1957,8 +1979,13 @@ def main() -> None:
         price_override = overrides.get('price')
         price = fund_prices.get(symbol)
         guarded = args.guarded or "refresh" in config
-        market_metadata = _market_observation(symbol, market, publishing, market_failures)
-        if (
+        market_metadata = _market_observation(symbol, market, guarded, market_failures)
+        failed = symbol in market_failures
+        retain_history = False
+        if failed:
+            # A fund mark cannot replace the price of the retained Yahoo observation.
+            price = None
+        stale_fx = (
             guarded
             and symbol in CURRENCY_CONVERSION_TICKERS
             and not freshness.recent(
@@ -1966,7 +1993,8 @@ def main() -> None:
                 datetime.now(timezone.utc).date(),
                 3,
             )
-        ):
+        )
+        if stale_fx:
             for field in ("enterpriseValue", "ebitda", "consensus"):
                 market_metadata.pop(field, None)
 
@@ -2028,7 +2056,8 @@ def main() -> None:
         )
         fwd_eps = market.get('forwardEps')
         if (
-            overrides.get('epsBasis') != 'taxedOperating'
+            not failed
+            and overrides.get('epsBasis') != 'taxedOperating'
             and _is_finite_number(eff_eps)
             and float(eff_eps) > 0
             and _is_finite_number(fwd_eps)
@@ -2041,13 +2070,34 @@ def main() -> None:
 
         ev = market.get('enterpriseValue')
         ebitda = market.get('ebitda')
-        if isinstance(ev, (int, float)) and isinstance(ebitda, (int, float)) and abs(ebitda) > 1e-6:
+        if (
+            not failed
+            and isinstance(ev, (int, float))
+            and isinstance(ebitda, (int, float))
+            and abs(ebitda) > 1e-6
+        ):
             ratio = maybe_round(ev / ebitda)
             if market.get('evToEbitda') != ratio:
                 market['evToEbitda'] = ratio
                 changed = True
 
-        if guarded:
+        if failed:
+            manifest = previous or snapshot.read_manifest(ANALYSIS_DIR)
+            last = manifest.get("tickers", {}).get(symbol, {})
+            verified = last.get("config") == snapshot.digest(original)
+            retain_history = last.get("history") == snapshot.digest(existing_history)
+            if stale_fx:
+                for field in ("enterpriseValue", "ebitda", "consensus", "evToEbitda"):
+                    market.pop(field, None)
+            freshness.retain_market(
+                config,
+                datetime.now(timezone.utc),
+                previous_earnings,
+                market_metadata.get("splitEpoch"),
+                verified=verified,
+            )
+            changed = True
+        elif guarded:
             freshness.record(
                 config,
                 market_metadata,
@@ -2094,27 +2144,37 @@ def main() -> None:
 
         if changed:
             config["meta"]["asOf"] = datetime.now(timezone.utc).isoformat()
-        valuation_history = build_valuation_history(
-            symbol,
-            config,
-            existing_history=existing_history,
-            include_git=(ANALYSIS_DIR == _DEFAULT_ANALYSIS_DIR),
-        )
-        history_payload = build_ticker_history(
-            symbol,
-            xbrl_eps=xbrl_eps,
-            existing_history=existing_history,
-            valuation_history=valuation_history,
-            stages=stages,
-        )
-        if guarded and history_payload.get("priceBasisVerified") and yf is not None:
-            from scripts.analysis.daily_bars import attach
-
-            attach(history_payload, yf.Ticker)
-        if config.get("valuation_restatements"):
-            history_payload["restatedValuationHistory"] = build_valuation_history(
-                symbol, config, existing_history=history_payload, include_git=False, restated=True
+        if retain_history and existing_history and not share_mismatch:
+            filing = _filing_history(
+                symbol, existing_history["prices"], xbrl_eps, existing_history, stages
             )
+            history_payload = {**existing_history, **filing}
+        else:
+            valuation_history = build_valuation_history(
+                symbol,
+                config,
+                existing_history=existing_history,
+                include_git=(ANALYSIS_DIR == _DEFAULT_ANALYSIS_DIR),
+            )
+            history_payload = build_ticker_history(
+                symbol,
+                xbrl_eps=xbrl_eps,
+                existing_history=existing_history,
+                valuation_history=valuation_history,
+                stages=stages,
+            )
+            if guarded and history_payload.get("priceBasisVerified") and yf is not None:
+                from scripts.analysis.daily_bars import attach
+
+                attach(history_payload, yf.Ticker)
+            if config.get("valuation_restatements"):
+                history_payload["restatedValuationHistory"] = build_valuation_history(
+                    symbol,
+                    config,
+                    existing_history=history_payload,
+                    include_git=False,
+                    restated=True,
+                )
         if (
             symbol in ADS_RATIOS
             and xbrl_bundle is None

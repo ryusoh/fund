@@ -1545,7 +1545,7 @@ def _filter_stale_opportunities(
             ).days
         except ValueError:
             age = -1
-        if not 0 <= age <= 7:
+        if not 0 <= age <= 7 or (cfg.get("refresh") or {}).get("marketRefreshFailed"):
             stale.add(symbol)
 
     def eligible(a: dict[str, Any]) -> bool:
