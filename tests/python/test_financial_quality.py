@@ -172,6 +172,32 @@ def test_bounded_cost_discrepancy_and_anchor(monkeypatch, tmp_path):
         quality.cost_differences(tmp_path)
 
 
+def test_anet_broker_correction_bounds_estimated_lot_difference(monkeypatch, tmp_path):
+    # Frozen at the 2026-12-31 close. The broker and estimated lots have different precision.
+    shares = Decimal("1956.0234")
+    average = Decimal("56.96")
+    anchor = lots.BaselineLot("ANET", shares, Decimal("111415.092864"))
+    estimate = lots.Position(
+        shares=Decimal("1956.02341"),
+        total_cost=Decimal("135114.70529146867"),
+        cost_quality="ESTIMATED",
+    )
+    monkeypatch.setattr(lots, "load_baseline", lambda _: SimpleNamespace(lots={"ANET": anchor}))
+    monkeypatch.setattr(lots, "load_transactions", lambda _: [])
+    monkeypatch.setattr(lots, "load_splits", lambda _: {})
+    book = {"ANET": {"shares": shares, "average_price": average}}
+    monkeypatch.setattr(lots, "load_holdings", lambda _: book)
+    monkeypatch.setattr(
+        lots,
+        "reconcile_anchored",
+        lambda *args: lots.ReconciliationReport(positions={"ANET": estimate}),
+    )
+    assert quality.cost_differences(tmp_path) == {"ANET": "23699.611737"}
+    estimate.total_cost += Decimal("0.000001")
+    with pytest.raises(ValueError, match="ANET: unreviewed cost discrepancy"):
+        quality.cost_differences(tmp_path)
+
+
 def test_reporting_does_not_depend_on_or_mutate_callers_precision():
     from scripts.ratios import calculate_ratios as ratios
 
