@@ -1,10 +1,68 @@
 {
-  "generatedAt": "2027-01-01T13:37:21.250972+00:00",
+  "generatedAt": "2027-01-01T15:14:26.142311+00:00",
   "pendingActions": [],
+  "actionWatch": {
+    "e94decacbca82cd4": {
+      "occurrence": "5bad74b36ec4d038",
+      "condition": "4d06ed431922d03e",
+      "changed": false,
+      "events": [],
+      "issuer": "PDD"
+    },
+    "c706696d0ae0abe5": {
+      "occurrence": "8496cebf1f311860",
+      "condition": "3e8911ec400d2761",
+      "changed": false,
+      "events": [],
+      "issuer": "NVDA"
+    },
+    "93d57d91f113def4": {
+      "occurrence": "ac8329dc76401e75",
+      "condition": "4d06ed431922d03e",
+      "changed": false,
+      "events": [],
+      "issuer": "PDD"
+    },
+    "0afe425d53971334": {
+      "occurrence": "b9ea96244c6bced2",
+      "condition": "f90bedfd8752c541",
+      "changed": false,
+      "events": [],
+      "issuer": "GOOG"
+    },
+    "0fdad5978efb917e": {
+      "occurrence": "b10b5dffaecc6c02",
+      "condition": "6e6e2906e0a80da6",
+      "changed": false,
+      "events": [],
+      "issuer": "GOOG"
+    },
+    "5a22ff67c8fe0c07": {
+      "occurrence": "5c28998f64c7c409",
+      "condition": "d2651e499f9f71f0",
+      "changed": false,
+      "events": [],
+      "issuer": "GOOG"
+    },
+    "217b7cdac8d68cbe": {
+      "occurrence": "1ae2c2664e62d2d5",
+      "condition": "c25d2c6b4627938e",
+      "changed": false,
+      "events": [],
+      "issuer": "GOOG"
+    },
+    "8d92e27bb2cf6b98": {
+      "occurrence": "623da9c5c143bef1",
+      "condition": "a34d05be91da2992",
+      "changed": false,
+      "events": [],
+      "issuer": "PDD"
+    }
+  },
   "asOf": "2027-01-01",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "1619545403c6aa0d50df6c061f07af31034eabe176ed898b0ee8c6f879efcf36",
-  "dependencyDigest": "9d30708aeb180a7e9fbab5614b9193cf49387c5203a64d1e66a7c5694d53a9b8",
+  "valuationDigest": "a85b4bd81bae86cc26cbe5f2bd306c33a2827526502664ecd46205be1e73ef63",
+  "dependencyDigest": "ef0ae3220b6872b0a36e1c432f0445e3e10d9016eae7aee3429a4dd08703bbfa",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -173,7 +231,8 @@
       "category": "calibration",
       "ticker": "GOOG",
       "title": "GOOG prediction goog-inventory-q4 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): December 2026 inventory on the consolidated balance sheet exceeds $15B."
+      "detail": "due 2026-12-31 (1d overdue): December 2026 inventory on the consolidated balance sheet exceeds $15B.",
+      "predictionDigest": "6f68698f70c42ace"
     },
     {
       "id": "PRED_OVERDUE:goog-q4-paid-mix-26",
@@ -181,7 +240,8 @@
       "category": "calibration",
       "ticker": "GOOG",
       "title": "GOOG prediction goog-q4-paid-mix-26 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Q4 2026 Google Search and other paid clicks grow at least 8% year over year and cost per click grows at least 4%."
+      "detail": "due 2026-12-31 (1d overdue): Q4 2026 Google Search and other paid clicks grow at least 8% year over year and cost per click grows at least 4%.",
+      "predictionDigest": "70453911813636e7"
     },
     {
       "id": "PRED_OVERDUE:goog-search-rev-growth-fy25",
@@ -189,7 +249,8 @@
       "category": "calibration",
       "ticker": "GOOG",
       "title": "GOOG prediction goog-search-rev-growth-fy25 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Google Search & Other revenue growth remains positive YoY throughout 2026"
+      "detail": "due 2026-12-31 (1d overdue): Google Search & Other revenue growth remains positive YoY throughout 2026",
+      "predictionDigest": "00ccfd9078bc598b"
     },
     {
       "id": "PRED_OVERDUE:goog-util-q4-26",
@@ -197,7 +258,8 @@
       "category": "calibration",
       "ticker": "GOOG",
       "title": "GOOG prediction goog-util-q4-26 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Q4 FY2026 Google Cloud revenue reaches $35B or more while Alphabet cash PP&E purchases exceed quarterly cash from ope..."
+      "detail": "due 2026-12-31 (1d overdue): Q4 FY2026 Google Cloud revenue reaches $35B or more while Alphabet cash PP&E purchases exceed quarterly cash from ope...",
+      "predictionDigest": "898f273ad5e68a77"
     },
     {
       "id": "PRED_OVERDUE:pdd-temu-profitability-2026",
@@ -205,7 +267,8 @@
       "category": "calibration",
       "ticker": "PDD",
       "title": "PDD prediction pdd-temu-profitability-2026 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Temu achieves EBITDA breakeven across major developed markets by end of 2026"
+      "detail": "due 2026-12-31 (1d overdue): Temu achieves EBITDA breakeven across major developed markets by end of 2026",
+      "predictionDigest": "9f597c906ebd1e85"
     },
     {
       "id": "REFERENCE:AEHR:basis",
