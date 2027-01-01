@@ -142,7 +142,7 @@ def test_cost_report_cannot_hide_estimates():
 
 
 def test_bounded_cost_discrepancy_and_anchor(monkeypatch, tmp_path):
-    lot = SimpleNamespace(quantity=Decimal(4), total_cost=Decimal(40))
+    lot = SimpleNamespace(quantity=Decimal(4), total_cost=Decimal(40), broker=None)
     monkeypatch.setattr(lots, "load_baseline", lambda _: SimpleNamespace(lots={"F": lot}))
     monkeypatch.setattr(lots, "load_transactions", lambda _: [])
     monkeypatch.setattr(lots, "load_splits", lambda _: {})

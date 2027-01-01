@@ -206,3 +206,11 @@ def test_other_holding_cannot_lose_precision(repo):
     path.write_text(path.read_text().replace("5.100000000000", "5.1000000000001"))
     with pytest.raises(ValueError, match="lose precision"):
         command._prepare(repo / "data", "ABC", Decimal("12.23"))
+
+
+@pytest.mark.parametrize("quantity", ["0", "-5", "NaN", "Infinity", "abc", "sNaN", "3.12"])
+def test_confirmed_shares_must_match_exactly(repo, quantity):
+    before = snapshot(repo)
+    with pytest.raises(SystemExit):
+        invoke("ABC", "12.22", "--confirm-shares", quantity)
+    assert snapshot(repo) == before

@@ -19,6 +19,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
+from itertools import islice
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -321,7 +322,7 @@ def adjacent_split_dates(first: date, second: date) -> bool:
     return later <= session_on_or_after(earlier + timedelta(days=1))
 
 
-def load_splits(path: Path) -> Dict[str, List[Split]]:
+def load_splits(path: Path, *, row_limit: Optional[int] = None) -> Dict[str, List[Split]]:
     if not path.exists():
         return {}
     with path.open('r', encoding='utf-8', newline='') as handle:
@@ -331,7 +332,7 @@ def load_splits(path: Path) -> Dict[str, List[Split]]:
             raise LotReplayError(f'{path}: missing required columns: {", ".join(sorted(missing))}')
         splits: Dict[str, List[Split]] = defaultdict(list)
         seen: set[Tuple[str, date, Decimal]] = set()
-        for row_number, row in enumerate(reader, 2):
+        for row_number, row in enumerate(islice(reader, row_limit), 2):
             security = _normalize_security(row['Symbol'], row_number)
             raw_date = (row['Split Date'] or '').strip()
             try:
@@ -726,10 +727,22 @@ class SourcePrefix:
 
 
 @dataclass(frozen=True)
+class BrokerConfirmation:
+    """Statement values at the confirmed ledger prefix, before subsequent fills."""
+
+    ticker: str
+    quantity: Decimal
+    average_price: Decimal
+    transactions: SourcePrefix
+    splits: SourcePrefix
+
+
+@dataclass(frozen=True)
 class BaselineLot:
     ticker: str
     quantity: Decimal
     total_cost: Decimal
+    broker: Optional[BrokerConfirmation] = None
 
 
 @dataclass(frozen=True)
@@ -822,6 +835,19 @@ def baseline_to_dict(baseline: Baseline) -> Dict[str, object]:
             'sha256': source.sha256,
         }
 
+    def confirmation(lot: BaselineLot) -> Dict[str, object]:
+        if lot.broker is None:
+            return {}
+        return {
+            'broker_confirmation': {
+                'ticker': lot.broker.ticker,
+                'quantity': format_decimal(lot.broker.quantity),
+                'average_price': format_decimal(lot.broker.average_price),
+                'transactions': source_to_dict(lot.broker.transactions),
+                'splits': source_to_dict(lot.broker.splits),
+            }
+        }
+
     return {
         'version': baseline.version,
         'as_of': baseline.as_of.isoformat(),
@@ -832,6 +858,7 @@ def baseline_to_dict(baseline: Baseline) -> Dict[str, object]:
                 'lot_id': AGGREGATE_LOT_ID,
                 'quantity': format_decimal(lot.quantity),
                 'total_cost': format_decimal(lot.total_cost),
+                **confirmation(lot),
             }
             for ticker, lot in sorted(baseline.lots.items())
         },
@@ -841,6 +868,26 @@ def baseline_to_dict(baseline: Baseline) -> Dict[str, object]:
 def save_baseline(baseline: Baseline, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(baseline_to_dict(baseline), indent=2) + '\n', encoding='utf-8')
+
+
+def _broker_confirmation(raw: object) -> BrokerConfirmation:
+    if (
+        not isinstance(raw, dict)
+        or not isinstance(raw.get('transactions'), dict)
+        or not isinstance(raw.get('splits'), dict)
+    ):
+        raise LotReplayError('Invalid broker confirmation')
+    quantity = _decimal_from_json(raw.get('quantity'), 'broker quantity')
+    average = _decimal_from_json(raw.get('average_price'), 'broker average')
+    if any(not v.is_finite() or v <= 0 for v in (quantity, average)):
+        raise LotReplayError('Invalid broker quantity or average price')
+    return BrokerConfirmation(
+        str(raw.get('ticker', '')),
+        quantity,
+        average,
+        _source_prefix_from_dict(raw['transactions'], 'transactions'),
+        _source_prefix_from_dict(raw['splits'], 'splits'),
+    )
 
 
 def load_baseline(path: Path) -> Baseline:
@@ -875,6 +922,11 @@ def load_baseline(path: Path) -> Baseline:
             ticker=ticker,
             quantity=_decimal_from_json(raw_lot.get('quantity', '0'), 'quantity'),
             total_cost=_decimal_from_json(raw_lot.get('total_cost', '0'), 'total_cost'),
+            broker=(
+                _broker_confirmation(raw_lot['broker_confirmation'])
+                if 'broker_confirmation' in raw_lot
+                else None
+            ),
         )
     return Baseline(
         version=version,

@@ -266,6 +266,10 @@ def _prepare_apply(data: Path, work: Path, book: manager.HoldingsType) -> None:
     baseline = lots.create_baseline(
         lots.load_holdings(work / BOOK), work / LEDGER, work / SPLITS, manager.market_today()
     )
+    previous = lots.load_baseline(data / ANCHOR)
+    for symbol, lot in previous.lots.items():
+        if lot.broker and symbol in baseline.lots:
+            baseline.lots[symbol] = replace(baseline.lots[symbol], broker=lot.broker)
     lots.save_baseline(
         replace(
             baseline,
