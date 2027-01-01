@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import monitor_reviews, monitor_warnings, research_monitor
+from scripts.analysis import monitor_actions, monitor_reviews, monitor_warnings, research_monitor
 from scripts.analysis.belief_gap import (
     _parse_single_outcome,
     _resolve_dividend_rate,
@@ -1303,6 +1303,7 @@ def render_issue_body(
     *,
     snapshot: dict[str, Any] | None = None,
     reviews: dict[str, Any] | None = None,
+    actions: list[str] | None = None,
 ) -> str:
     """Render the rolling GitHub Issue body (never includes dollar balances)."""
     ordered = sort_alerts(alerts)
@@ -1358,6 +1359,9 @@ def render_issue_body(
     if verified:
         lines.extend(["", "### Verified fixes in the last 30 days", "", *verified])
 
+    if actions:
+        lines.extend(["", *actions])
+
     if snapshot is not None:
         snapshot_md = render_daily_snapshot_markdown(snapshot)
         if snapshot_md:
@@ -1371,7 +1375,11 @@ def render_issue_body(
                 "Inspect diagnostics locally via `make belief-gap` or `/thesis-update <TICKER> gap`.",
             ]
         )
-    return "\n".join(lines) + "\n"
+    body = "\n".join(lines) + "\n"
+    if actions and len(body) > 64000:
+        reduced = monitor_actions.compact(actions)
+        return body.replace("\n".join(actions), "\n".join(reduced), 1)
+    return body
 
 
 def render_transition_comment(diff: dict[str, list[dict[str, Any]]], as_of: str) -> str:
@@ -1646,17 +1654,31 @@ def evaluate_all_alerts(
         raise ValueError("Dependencies changed during alert calculation")
     diff = diff_alerts(prev_alerts, current_alerts)
     as_of_str = today.isoformat()
+    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    transitions = [*diff["new"], *diff["escalated"]]
+    queue, marker, actions = monitor_actions.progress(
+        root_data_dir.parent / monitor_actions.LEDGER,
+        prev_state.get("pendingActions", []),
+        transitions,
+        stamp,
+        today,
+        {a["id"] for a in current_alerts},
+    )
     issue_body = render_issue_body(
         current_alerts,
         as_of_str,
         snapshot=snapshot,
         reviews=monitor_reviews.load(valuation_dir(analysis_dir)),
+        actions=actions,
     )
     transition_comment = render_transition_comment(diff, as_of_str)
+    if marker:
+        transition_comment += "\n" + marker + "\n"
     digest_comment = render_weekly_digest(current_alerts, as_of_str)
 
     payload = {
-        "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generatedAt": stamp,
+        "pendingActions": queue,
         "asOf": as_of_str,
         "consecutiveEdgarErrors": next_edgar_errors,
         "valuationDigest": fingerprint,
@@ -1676,7 +1698,7 @@ def evaluate_all_alerts(
         "newCount": len(diff["new"]),
         "escalatedCount": len(diff["escalated"]),
         "resolvedCount": len(diff["resolved"]),
-        "transitionAlerts": [*diff["new"], *diff["escalated"]],
+        "transitionAlerts": transitions,
     }
     return {
         "payload": payload,

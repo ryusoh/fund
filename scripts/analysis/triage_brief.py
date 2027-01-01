@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis import watchlist_news
+from scripts.analysis import monitor_actions, watchlist_news
 from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
 from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
@@ -38,22 +38,12 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
 DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
 
-TRIAGE_ALERT_PREFIXES: tuple[str, ...] = ("FILING:", "PRED_OVERDUE:", "GATE1:")
-TRIAGE_ZONE_SUFFIXES: tuple[str, ...] = (":DEEP_VALUE", ":OVERVALUED")
-
-
-def _is_triage_alert(alert: dict[str, Any]) -> bool:
-    alert_id = str(alert.get("id") or "")
-    if alert_id.startswith(TRIAGE_ALERT_PREFIXES):
-        return True
-    return alert_id.startswith("ZONE:") and alert_id.endswith(TRIAGE_ZONE_SUFFIXES)
-
 
 def extract_triage_triggers(alerts: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """Filter and group qualifying transition alerts by uppercase ticker."""
     grouped: dict[str, list[dict[str, Any]]] = {}
     for alert in alerts:
-        if not isinstance(alert, dict) or not _is_triage_alert(alert):
+        if not isinstance(alert, dict) or not monitor_actions.triage(str(alert.get("id") or "")):
             continue
         raw_ticker = alert.get("ticker")
         if not isinstance(raw_ticker, str) or not raw_ticker.strip():
@@ -182,7 +172,7 @@ def _valid_trigger(aid: str, ticker: Any, symbols: set[str]) -> bool:
     if prefix in ("FILING", "REFERENCE"):
         return suffix.startswith(ticker + ":")
     if prefix == "ZONE":
-        return suffix in (ticker + zone for zone in TRIAGE_ZONE_SUFFIXES)
+        return suffix in (ticker + zone for zone in monitor_actions.ZONES)
     return prefix == "PRED_OVERDUE" or suffix == ticker
 
 
