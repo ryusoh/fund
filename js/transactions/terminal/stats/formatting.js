@@ -37,6 +37,23 @@ function calculateWidths(headers, rows, columnCount) {
     return widths;
 }
 
+function expandWidthsForTitle(widths, totalWidth, title, cellPad) {
+    if (!title) {
+        return totalWidth;
+    }
+    const minTotalWidth = displayWidth(String(title)) + 2 + cellPad * 2;
+    if (minTotalWidth <= totalWidth) {
+        return totalWidth;
+    }
+    const extra = minTotalWidth - totalWidth;
+    const base = Math.floor(extra / widths.length);
+    const remainder = extra % widths.length;
+    for (let index = 0; index < widths.length; index += 1) {
+        widths[index] += base + (index < remainder ? 1 : 0);
+    }
+    return minTotalWidth;
+}
+
 function renderTitle(title, totalWidth, widths, lines, cellPad = 1) {
     const text = String(title);
     const padding = Math.max(totalWidth - 2 - displayWidth(text), 0);
@@ -96,8 +113,8 @@ export function renderAsciiTable({
 
     const cellPad = compact ? 0 : 1;
     const widths = calculateWidths(headers, rows, columnCount);
-    const totalWidth =
-        widths.reduce((sum, width) => sum + width + cellPad * 2, 0) + columnCount + 1;
+    const baseWidth = widths.reduce((sum, width) => sum + width + cellPad * 2, 0) + columnCount + 1;
+    const totalWidth = expandWidthsForTitle(widths, baseWidth, title, cellPad);
 
     const lines = buildTableLines(
         title,

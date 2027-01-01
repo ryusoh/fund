@@ -15,6 +15,48 @@ import {
     formatDurationLabel,
     formatYearsValue,
 } from '../../../../../js/transactions/terminal/stats/formatting.js';
+import { displayWidth } from '../../../../../js/transactions/terminal/textWrap.js';
+
+/**
+ * Assert every line in an ASCII box table shares the same display width and
+ * that internal border/column dividers align vertically.
+ * @param {string} table
+ * @param {{ title?: string, cellPad?: number }} [options]
+ */
+function expectAlignedBox(table, { title, cellPad = 1 } = {}) {
+    const lines = table.split('\n');
+    const widths = new Set(lines.map(displayWidth));
+    expect(widths.size).toBe(1);
+    const borderLines = lines.filter((line) => line.startsWith('+'));
+    const expectedDividers = borderLines[0]
+        .split('')
+        .flatMap((ch, idx) => (ch === '+' ? [idx] : []));
+    for (const border of borderLines) {
+        expect(border.split('').flatMap((ch, idx) => (ch === '+' ? [idx] : []))).toEqual(
+            expectedDividers
+        );
+    }
+    if (title !== undefined) {
+        const titleLine = lines[1];
+        expect(titleLine.startsWith(`|${' '.repeat(cellPad)}`)).toBe(true);
+        expect(titleLine.endsWith(`${' '.repeat(cellPad)}|`)).toBe(true);
+        expect(titleLine).toContain(title);
+    }
+    const rowLines = lines.filter(
+        (line, idx) => line.startsWith('|') && !(title !== undefined && idx === 1)
+    );
+    for (const row of rowLines) {
+        let col = 0;
+        const pipeCols = [];
+        for (const ch of row) {
+            if (ch === '|') {
+                pipeCols.push(col);
+            }
+            col += displayWidth(ch);
+        }
+        expect(pipeCols).toEqual(expectedDividers);
+    }
+}
 
 describe('terminal stats formatting', () => {
     describe('formatVolume', () => {
@@ -149,13 +191,59 @@ describe('terminal stats formatting', () => {
             expect(table).toContain('   ');
         });
         it('renders with long title', () => {
+            const title = 'A VERY LONG TITLE THAT EXCEEDS';
             const table = renderAsciiTable({
-                title: 'A VERY LONG TITLE THAT EXCEEDS',
+                title,
                 headers: ['A'],
                 rows: [['B']],
                 alignments: ['left'],
             });
-            expect(table).toContain('A VERY LONG TITLE');
+            expectAlignedBox(table, { title });
+        });
+        it('expands multi-column tables evenly for long titles like PERFORMANCE CAGR', () => {
+            const title = 'PERFORMANCE CAGR (2020-06-25 → 2026-12-31, 6.52y)';
+            const table = renderAsciiTable({
+                title,
+                headers: ['Series', 'Total Return (%)', 'CAGR (%)'],
+                rows: [
+                    ['^LZ', '252.56%', '21.33%'],
+                    ['^SSEC', '21.00%', '2.97%'],
+                ],
+                alignments: ['left', 'right', 'right'],
+            });
+            expectAlignedBox(table, { title });
+            const lines = table.split('\n');
+            expect(lines[0]).toBe('+-------------+----------------------+--------------+');
+            expect(lines[1]).toBe(`| ${title} |`);
+        });
+        it('expands tables when title fits only without horizontal padding', () => {
+            const title = '12345678901234';
+            const table = renderAsciiTable({
+                title,
+                headers: ['Col 1', 'Col 2'],
+                rows: [['a', 'b']],
+                alignments: ['left', 'right'],
+            });
+            expectAlignedBox(table, { title });
+        });
+        it('aligns compact tables when title exceeds column widths', () => {
+            const title = 'LONG COMPACT TITLE';
+            const table = renderAsciiTable({
+                title,
+                headers: ['A', 'B'],
+                rows: [['1', '2']],
+                compact: true,
+            });
+            expectAlignedBox(table, { title, cellPad: 0 });
+        });
+        it('aligns tables when title contains wide CJK characters', () => {
+            const title = '東京市場 · PERFORMANCE';
+            const table = renderAsciiTable({
+                title,
+                headers: ['A', 'B'],
+                rows: [['1', '2']],
+            });
+            expectAlignedBox(table, { title });
         });
         it('handles empty strings in cells', () => {
             const table = renderAsciiTable({
@@ -178,7 +266,7 @@ describe('terminal stats formatting', () => {
                 headers: ['A'],
                 alignments: ['left'],
             });
-            expect(table).toContain('T');
+            expectAlignedBox(table, { title: 'T' });
         });
         it('renders compact tables without cell padding', () => {
             const table = renderAsciiTable({
@@ -188,6 +276,7 @@ describe('terminal stats formatting', () => {
                 alignments: ['left', 'right'],
                 compact: true,
             });
+            expectAlignedBox(table, { title: 'HI', cellPad: 0 });
             expect(table).toContain('+----+----+');
             expect(table).toContain('|Tkr | Val|');
             expect(table).toContain('|ANET|1.23|');

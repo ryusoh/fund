@@ -197,7 +197,7 @@ In our agentic harness, **Adaptive Context & Tool Routing (Agent OCS)** dynamica
 
 ```text
 +--------------------------------------------------------------------+
-|               DYNAMIC AGENT OCS ROUTING (GATE-SPECIFIC)             |
+|              DYNAMIC AGENT OCS ROUTING (GATE-SPECIFIC)             |
 |                                                                    |
 |   Active Gate: "Format CSS & Polish Glass Rim in css/terminal/"    |
 |                                                                    |

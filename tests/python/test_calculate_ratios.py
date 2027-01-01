@@ -224,6 +224,44 @@ class TestCalculateRatios(unittest.TestCase):
         self.assertEqual(table_hint, expected_hint)
         self.assertEqual(width_hint, 10)
 
+        # Long title expands columns evenly and keeps all borders aligned with padding
+        long_title = 'PERFORMANCE CAGR (2020-06-25 → 2026-12-31, 6.52y)'
+        long_table, long_width = render_box_table(
+            title=long_title,
+            headers=['Series', 'Total Return (%)', 'CAGR (%)'],
+            rows=[['^LZ', '252.56%', '21.33%']],
+            alignments=['left', 'right', 'right'],
+        )
+        long_lines = long_table.splitlines()
+        self.assertEqual(long_width, len(long_title) + 4)
+        self.assertEqual({len(line) for line in long_lines}, {long_width})
+        self.assertEqual(long_lines[1], f'| {long_title} |')
+        self.assertEqual(
+            long_lines[0],
+            '+-------------+----------------------+--------------+',
+        )
+
+        # Long title overrides smaller width_hint
+        hint_table, hint_width = render_box_table(
+            title='A VERY LONG TITLE',
+            headers=['A', 'B'],
+            rows=[['1', '2']],
+            width_hint=10,
+        )
+        self.assertEqual(hint_width, len('A VERY LONG TITLE') + 4)
+        self.assertEqual({len(line) for line in hint_table.splitlines()}, {hint_width})
+
+        # Title that only fits without spaces expands to keep 1-space padding on both sides
+        tight_title = '1234567890123'
+        tight_table, tight_width = render_box_table(
+            title=tight_title,
+            headers=['Col1', 'Col2'],
+            rows=[['a', 'b']],
+        )
+        self.assertEqual(tight_width, len(tight_title) + 4)
+        self.assertEqual(tight_table.splitlines()[1], f'| {tight_title} |')
+        self.assertEqual({len(line) for line in tight_table.splitlines()}, {tight_width})
+
         # Incorrect number of columns in row
         with self.assertRaises(ValueError):
             render_box_table(headers=['Col1', 'Col2'], rows=[['Val1']])
