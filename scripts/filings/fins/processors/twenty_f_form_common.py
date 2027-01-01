@@ -2384,6 +2384,16 @@ def _find_first_valid_twenty_f_heading_position(
     for match in pattern.finditer(full_text, normalized_start):
         position = int(match.start())
         matched_text = str(match.group(0) or "")
+        if token == "18":
+            line_start, line_end = _extract_twenty_f_line_bounds(full_text, position)
+            line = full_text[line_start:line_end]
+            numbered_item = re.match(
+                r"(?i)^\s*(?:part\s+(?:i{1,3}|iv)\s*[-—:]\s*)?"
+                r"(?:item\s+)?(16[A-J]|4A|1[0-9]|[1-9])\b",
+                line,
+            )
+            if numbered_item and numbered_item.group(1).upper() != token:
+                continue
         # a real Item 18 heading is often followed by a body locator like "starting on page F-1",
         # generic ToC detection would misclassify it as a ToC line; whitelist it here using body-text characteristics.
         is_real_item18_heading_with_body = False
