@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T09:00:36.531486+00:00",
+  "generatedAt": "2027-01-02T15:27:21.346898+00:00",
   "pendingActions": [],
   "actionWatch": {
     "2136c9e2629f76ca": {
@@ -68,8 +68,8 @@
   },
   "asOf": "2027-01-02",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "7741ba6a856001aa8772745c63fe3c3dcf102f32dcab4d8290e19cc7773c0029",
-  "dependencyDigest": "b928a3829f26a7346910618b332ad5e7187302d20c73c87d0312a713989b6ca6",
+  "valuationDigest": "3ef060f029425c835055f7cf86db141c82c7260ff7102bc8d4ebbd622ae181e6",
+  "dependencyDigest": "4faa8a04186ca1528cb78643d14daa57eb168bcfb5f15ce4348141994794c166",
   "priceBasis": "snapshot",
   "alerts": [
     {
