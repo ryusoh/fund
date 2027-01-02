@@ -19571,5 +19571,13 @@
     "market_value": 1460360.46,
     "daily_dividend": 0.0,
     "daily_dividends_by_ticker": {}
+  },
+  {
+    "date": "2027-01-01",
+    "forward_yield": 0.5363,
+    "ttm_income": 7205.36,
+    "market_value": 1460360.46,
+    "daily_dividend": 0.0,
+    "daily_dividends_by_ticker": {}
   }
 ]

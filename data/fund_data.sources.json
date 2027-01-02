@@ -1,45 +1,45 @@
 {
     "VT": {
-        "provider": "Yahoo",
+        "provider": "Alpaca",
         "session": "2026-12-31",
-        "retrievedAt": "2026-12-31T16:41:11.893772-05:00",
-        "price": 148.17999267578125,
+        "retrievedAt": "2027-01-01T20:57:34.597970-05:00",
+        "price": 148.04,
         "currency": "USD",
         "basis": "regular close",
         "carried": false
     },
     "ANET": {
-        "provider": "Yahoo",
+        "provider": "Alpaca",
         "session": "2026-12-31",
-        "retrievedAt": "2026-12-31T16:41:11.893772-05:00",
-        "price": 228.02000427246094,
+        "retrievedAt": "2027-01-01T20:57:34.597970-05:00",
+        "price": 228.005,
         "currency": "USD",
         "basis": "regular close",
         "carried": false
     },
     "GOOG": {
-        "provider": "Yahoo",
+        "provider": "Alpaca",
         "session": "2026-12-31",
-        "retrievedAt": "2026-12-31T16:41:11.893772-05:00",
-        "price": 277.67999267578125,
+        "retrievedAt": "2027-01-01T20:57:34.597970-05:00",
+        "price": 277.8,
         "currency": "USD",
         "basis": "regular close",
         "carried": false
     },
     "PDD": {
-        "provider": "Yahoo",
+        "provider": "Alpaca",
         "session": "2026-12-31",
-        "retrievedAt": "2026-12-31T16:41:11.893772-05:00",
-        "price": 86.4800033569336,
+        "retrievedAt": "2027-01-01T20:57:34.597970-05:00",
+        "price": 86.45,
         "currency": "USD",
         "basis": "regular close",
         "carried": false
     },
     "NVDA": {
-        "provider": "Yahoo",
+        "provider": "Alpaca",
         "session": "2026-12-31",
-        "retrievedAt": "2026-12-31T16:41:11.893772-05:00",
-        "price": 134.85000610351562,
+        "retrievedAt": "2027-01-01T20:57:34.597970-05:00",
+        "price": 134.77,
         "currency": "USD",
         "basis": "regular close",
         "carried": false
