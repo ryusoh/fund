@@ -396,6 +396,50 @@ describe('Additional branch coverage and error paths', () => {
         expect(row['EV/EB']).toBe('10.00');
     });
 
+    test.each(['1e309', '-1e309'])(
+        'withholds EV/EB for an overflowing JSON denominator %s',
+        async (token) => {
+            const row = await snapshotRow(JSON.parse(`{"enterpriseValue":1000,"ebitda":${token}}`));
+            expect(row['EV/EB']).toBe('–');
+            expect(row.EBITDA).toBe('–');
+        }
+    );
+
+    test.each(['', '  ', false, true, [], [10], null])(
+        'treats a malformed EV/EB input %j as unavailable, preserving the fallback',
+        async (invalid) => {
+            const row = await snapshotRow({
+                evToEbitda: invalid,
+                enterpriseValue: 1200,
+                ebitda: 100,
+            });
+            expect(row['EV/EB']).toBe('12.00');
+        }
+    );
+
+    test.each(['', ' ', false, true, [], [10], null])(
+        'does not invent enterprise value from %j',
+        async (invalid) => {
+            const row = await snapshotRow({ enterpriseValue: invalid, ebitda: 100 });
+            expect(row['EV/EB']).toBe('–');
+            expect(row.EV).toBe('–');
+        }
+    );
+
+    test.each(['', ' ', false, true, [], [10], null])(
+        'does not invent EBITDA from %j',
+        async (invalid) => {
+            const row = await snapshotRow({ enterpriseValue: 1000, ebitda: invalid });
+            expect(row['EV/EB']).toBe('–');
+            expect(row.EBITDA).toBe('–');
+        }
+    );
+
+    test('keeps decimal strings and negative EBITDA usable', async () => {
+        const row = await snapshotRow({ enterpriseValue: ' 1200.50 ', ebitda: '-100' });
+        expect(row['EV/EB']).toBe('-12.01');
+    });
+
     test.each([
         [null, null, '18.50'],
         [null, [], '18.50'],

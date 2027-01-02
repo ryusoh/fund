@@ -1,3 +1,4 @@
+import { calculatePortfolioPE } from '../../../../../js/transactions/realtimeData.js';
 import { buildPESeries } from '../../../../../js/transactions/chart/renderers/pe.js';
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
@@ -24,6 +25,7 @@ describe('loadPEData', () => {
         };
 
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
@@ -69,6 +71,7 @@ describe('loadPEData', () => {
         };
 
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
@@ -83,6 +86,32 @@ describe('loadPEData', () => {
         expect(data.forward_pe.portfolio_forward_pe).toBe(18);
         expect(data.forward_pe.target_date).toBe('2024-12-31');
     });
+
+    it.each([1e-308, Number.MAX_VALUE])(
+        'keeps the last closed chart point if the live harmonic mean is invalid for %s',
+        async (multiple) => {
+            jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+                calculatePortfolioPE,
+                fetchRealTimeData: jest.fn().mockResolvedValue({
+                    date: '2026-01-05',
+                    pe: null,
+                    forwardPe: 16,
+                    holdings: { AAA: { shares: '2' } },
+                    prices: { AAA: 1 },
+                    tickerPEs: { AAA: multiple },
+                }),
+            }));
+            mockGlobalFetch(async () => ({
+                ok: true,
+                json: async () => ({ dates: ['2026-01-02'], portfolio_pe: [15] }),
+            }));
+            const { loadPEData } =
+                await import('../../../../../js/transactions/chart/renderers/pe.js');
+            const data = await loadPEData();
+            expect(data.dates).toEqual(['2026-01-02']);
+            expect(data.portfolio_pe).toEqual([15]);
+        }
+    );
 
     it('scales realtime PEs to the historical EPS basis using ticker_prices', async () => {
         const mockPEData = {
@@ -104,6 +133,7 @@ describe('loadPEData', () => {
         };
 
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
@@ -136,6 +166,7 @@ describe('loadPEData', () => {
         };
 
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockResolvedValue({
                 date: '2026-12-21',
                 pe: 17.5,
@@ -165,6 +196,7 @@ describe('loadPEData', () => {
 
     it('retries historical fetch after network/HTTP failures and tolerates rejected quotes', async () => {
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockRejectedValue(new Error('rt unavailable')),
             fetchRealtimeBenchmarks: jest.fn().mockRejectedValue(new Error('bmk unavailable')),
         }));
@@ -196,6 +228,7 @@ describe('loadPEData', () => {
 
     it('returns cached data even when realtime merging throws internally', async () => {
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: jest.fn().mockResolvedValue({
                 date: '2023-01-02',
                 pe: 18,
@@ -262,6 +295,7 @@ describe('drawPEChart progressive loading', () => {
         benchmarkImpl = jest.fn(() => new Promise(() => {}));
 
         jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            calculatePortfolioPE,
             fetchRealTimeData: () => realtimeImpl(),
             fetchRealtimeBenchmarks: () => benchmarkImpl(),
         }));
@@ -824,6 +858,15 @@ describe('_calcPortfolioForwardPEValue & helpers', () => {
             25
         );
     });
+
+    it.each([1e-308, Number.MAX_VALUE])(
+        'uses the published forward multiple if the recomputed multiple is invalid for %s',
+        (multiple) => {
+            const forward = { portfolio_forward_pe: 18, msci_pe_ratio: { ratio: 1 } };
+            const point = { tickerPEs: { VT: multiple }, tickerWeights: { VT: 2 } };
+            expect(__test_only__._calcPortfolioForwardPEValue(forward, point)).toBe(18);
+        }
+    );
 
     it('_calcPortfolioForwardPEValue works correctly', () => {
         const forwardPE = {

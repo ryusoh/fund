@@ -271,6 +271,69 @@ describe('realtimeData', () => {
             expect(await fetchRealTimeData()).toMatchObject({ pe: null, forwardPe: null });
         });
 
+        it('ignores a quoted zero-share position without dropping the funded holding', async () => {
+            mockFetchPortfolioData.mockResolvedValueOnce({
+                holdingsDetails: { HELD: { shares: '2' }, SOLD: { shares: '0' } },
+                prices: { HELD: 100, SOLD: 50 },
+            });
+            mockFx();
+            await loadModule();
+            const result = await fetchRealTimeData();
+            expect(result.balance).toBe(200);
+            expect(result.tickerWeights).toEqual({ HELD: 200 });
+            expect(result.composition).toEqual([{ ticker: 'HELD', value: 200, percent: 100 }]);
+        });
+
+        it.each([
+            // The implied earnings round to zero, overflow, or leave an overflowing ratio.
+            ['0.00000000000000001', 1, 1e308],
+            ['1', 100, 1e-308],
+            ['2', 1, Number.MAX_VALUE],
+        ])(
+            'withholds an unrepresentable P/E for %s shares at %s and multiple %s',
+            async (shares, price, multiple) => {
+                const {
+                    fetchMarketRatiosForTickers,
+                    _calculateDynamicPeValues,
+                } = require('@services/dataService.js');
+                const snapshot = { trailingValue: multiple, forwardValue: 16 };
+                jest.mocked(fetchMarketRatiosForTickers).mockResolvedValueOnce(
+                    new Map([['A', snapshot]])
+                );
+                jest.mocked(_calculateDynamicPeValues).mockReturnValueOnce(snapshot);
+                mockFetchPortfolioData.mockResolvedValueOnce({
+                    holdingsDetails: { A: { shares } },
+                    prices: { A: price },
+                });
+                mockFx();
+                await loadModule();
+                expect(await fetchRealTimeData()).toMatchObject({ pe: null, forwardPe: 16 });
+            }
+        );
+
+        it.each([
+            { shares: '2', price: Number.MAX_VALUE },
+            { shares: '0.1', price: Number.MIN_VALUE },
+            { shares: '1', price: 1e308 },
+        ])(
+            'rejects a basket with unrepresentable position or total values ($shares × $price)',
+            async ({ shares, price }) => {
+                mockFetchPortfolioData.mockResolvedValueOnce({
+                    holdingsDetails: { A: { shares }, B: { shares } },
+                    prices: { A: price, B: price },
+                });
+                mockFx();
+                await loadModule();
+                expect(await fetchRealTimeData()).toBeNull();
+                // A caught TypeError also returns null but signals a broken calculation.
+                const { logger } = require('@utils/logger.js');
+                expect(logger.warn).not.toHaveBeenCalledWith(
+                    expect.any(String),
+                    expect.any(TypeError)
+                );
+            }
+        );
+
         it('should return null if holdings data is missing', async () => {
             mockFetchPortfolioData.mockResolvedValueOnce({
                 holdingsDetails: null,

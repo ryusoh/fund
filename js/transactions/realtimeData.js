@@ -24,8 +24,10 @@ async function fetchJSON(url) {
  * @param {number} yieldSum
  * @returns {number | null}
  */
-function _calculatePortfolioPE(weightSum, yieldSum) {
-    return weightSum > 0 && yieldSum > 0 ? weightSum / yieldSum : null;
+export function calculatePortfolioPE(weightSum, yieldSum) {
+    // Even finite inputs can overflow implied earnings or the final multiple.
+    const multiple = weightSum / yieldSum;
+    return Number.isFinite(multiple) && multiple > 0 ? multiple : null;
 }
 
 /**
@@ -34,7 +36,7 @@ function _calculatePortfolioPE(weightSum, yieldSum) {
  * @param {Object} holdings
  * @param {Object} prices
  * @param {Map} marketRatiosByTicker
- * @returns {Object}
+ * @returns {Object | null}
  */
 function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
     let trailingWeight = 0;
@@ -49,11 +51,14 @@ function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
     for (let i = 0; i < tickers.length; i++) {
         const ticker = tickers[i];
         const details = holdings[ticker];
-        const shares = parseFloat(details.shares) || 0;
-        const price = parseFloat(prices[ticker]) || 0;
+        const shares = Number(details.shares);
+        const price = Number(prices[ticker]);
         if (shares > 0 && price > 0) {
             const value = shares * price;
             balanceDelta += value;
+            if (value === 0 || !Number.isFinite(balanceDelta)) {
+                return null;
+            }
             newCompositionItems.push({
                 ticker,
                 value,
@@ -81,8 +86,8 @@ function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
     }
 
     return {
-        pe: _calculatePortfolioPE(trailingWeight, weightedYieldSum),
-        forwardPe: _calculatePortfolioPE(forwardWeight, weightedFwdYieldSum),
+        pe: calculatePortfolioPE(trailingWeight, weightedYieldSum),
+        forwardPe: calculatePortfolioPE(forwardWeight, weightedFwdYieldSum),
         tickerPEs,
         tickerWeights,
         balanceDelta,
@@ -159,8 +164,6 @@ async function fetchRealTimeDataUncached() {
             return null;
         }
 
-        let totalBalanceUSD = 0;
-        const composition = [];
         const tickers = Object.keys(holdings);
 
         if (
@@ -179,11 +182,18 @@ async function fetchRealTimeDataUncached() {
         }
         const marketRatiosByTicker = await fetchMarketRatiosForTickers(tickers);
 
-        const { pe, forwardPe, tickerPEs, tickerWeights, balanceDelta, newCompositionItems } =
-            _processHoldings(tickers, holdings, prices, marketRatiosByTicker);
-
-        totalBalanceUSD += balanceDelta;
-        composition.push(...newCompositionItems);
+        const summary = _processHoldings(tickers, holdings, prices, marketRatiosByTicker);
+        if (!summary) {
+            return null;
+        }
+        const {
+            pe,
+            forwardPe,
+            tickerPEs,
+            tickerWeights,
+            balanceDelta: totalBalanceUSD,
+            newCompositionItems: composition,
+        } = summary;
 
         // 2. Add Composition Percentages
         if (totalBalanceUSD > 0) {

@@ -18,7 +18,11 @@ import { updateCrosshairUI, updateLegend, drawCrosshairOverlay } from '../intera
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import { getChartColors, createTimeInterpolator, clampTime, parseLocalDate } from '../helpers.js';
 
-import { fetchRealTimeData, fetchRealtimeBenchmarks } from '../../realtimeData.js';
+import {
+    calculatePortfolioPE,
+    fetchRealTimeData,
+    fetchRealtimeBenchmarks,
+} from '../../realtimeData.js';
 
 // Data cache
 let peDataCache = null;
@@ -92,11 +96,10 @@ function _scaleRealtimePeToHistoricalBasis(data, realtime) {
 
     // If we couldn't scale any ticker (missing holdings/prices or no historical
     // data), fall back to the original realtime values so the merge still works.
-    if (weightSum <= 0 || weightedYieldSum <= 0) {
+    const portfolioPE = calculatePortfolioPE(weightSum, weightedYieldSum);
+    if (portfolioPE === null) {
         return realtime;
     }
-
-    const portfolioPE = weightSum / weightedYieldSum;
 
     return {
         ...realtime,
@@ -458,15 +461,12 @@ function _calcPortfolioForwardPEValue(forwardPE, lastPt) {
         }
         const fwdPe = _getTickerForwardPE(ticker, vtDerivedFwdPE, tickerFwdPE, lastPt);
         if (Number.isFinite(fwdPe) && fwdPe > 0) {
-            weightedYieldSum += weight * (1 / fwdPe);
+            weightedYieldSum += weight / fwdPe;
             weightSum += weight;
         }
     }
 
-    if (weightedYieldSum > 0 && weightSum > 0) {
-        return 1 / (weightedYieldSum / weightSum);
-    }
-    return forwardPE.portfolio_forward_pe;
+    return calculatePortfolioPE(weightSum, weightedYieldSum) ?? forwardPE.portfolio_forward_pe;
 }
 
 function _computePEForwardTime(series, forwardPE, filterTo, maxTime) {
