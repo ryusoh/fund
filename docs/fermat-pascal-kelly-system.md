@@ -507,6 +507,9 @@ original reference.
 
 For ticker scenarios, growth and exit assumptions determine terminal wealth.
 Conflicting stored multiples or annualized returns invalidate the scenario.
+The diagnostic checks cached multiples and annual returns against the
+authored scenario before repricing a counterfactual. A held position with
+missing shares or an unavailable mark blocks normalization of the book.
 Standalone event outcomes can supply a precomputed multiple, with its
 annualized return derived from the same horizon.
 
@@ -522,7 +525,11 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    consecutive returns across names on the scheduled US equity calendar.
    Intersect these dates with the unfilled `^GSPC` observations. A missing
    asset or reference price invalidates both adjacent returns. Reject gaps
-   in the fitted window and a stale endpoint. For single-name volatility
+   in the fitted window and a stale endpoint. Use the most recently completed
+   New York session by default. For historical inputs pass `--as-of YYYY-MM-DD`
+   with the matching archived snapshot. The reference must be present.
+   The risk backtest also checks the scheduled sessions independently of VT,
+   including the training period. For single-name volatility
    use only the latest uninterrupted run. Recenter each risky gross column
    multiplicatively to mean $(1+\sum_i p_i r_i)^{1/252}$ and add cash.
    Correlations and contemporaneous shock dates are preserved. Volatility
@@ -539,6 +546,10 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    clusters with Dykstra alternating-projection fallback for overlapping
    clusters) and bisection on
    $\nu \ge 0$ (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
+   The policy must declare a list of clusters. An empty list explicitly
+   opts out. Supply unique identifiers, unique members within each group
+   and fractional thresholds with `0 <= warn <= critical <= 1`. Invalid or
+   unreadable inputs stop the optimizer before a constrained result is emitted.
    The step-size estimate removes the gradient component normal to the
    simplex. The solver checks projected stationarity before returning and
    reports an error when it cannot certify a feasible allocation.
@@ -547,7 +558,9 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    annualized geometric growth, volatility, exact empirical 5% expected
    shortfall (including fractional tail observations), the initial wealth
    floor bound, PCA concentration, theme exposure and shared macro stress.
-   Five-year comparisons compound each state at its annual rate. A sum of
+   For repeated macro states, compute the conditional probability-weighted
+   five-year wealth and derive its annual equivalent. A repeated state
+   with no probability mass is undefined. A sum of
    standalone targets has its own risk bound.
 4. **Re-optimization.** The `robust` block compares fixed and refitted
    allocations under initial turnover costs, adverse means, then an extra
@@ -1098,7 +1111,25 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
 
 ---
 
+### Filing and risk input checks
+
+Use filing dates on or after the fiscal close, one unambiguous value per
+fact and non-overlapping consecutive periods. A partial latest filing
+cannot silently supply older free cash flow. The share growth rate uses
+elapsed fiscal years. An ambiguous unit change or conflicting latest
+disclosure invalidates the prior dilution estimate. Collapse identical
+daily quotes before computing P/E percentiles and reject conflicting dates.
+
+Drawdown compares the latest dated wealth with its peak through the cutoff.
+Thresholds include equality. Zero wealth after a positive peak is a total
+loss. Duplicate dates, invalid levels and missing held marks are errors.
+
 ## 6. Portfolio Risk, Performance & Factor Attribution
+
+Month-end factor samples require observed closes. Keep calendar labels for
+already monthly account exports. For ill-conditioned designs use the
+design matrix directly for covariance propagation. Rank-deficient designs
+remain unavailable.
 
 - **Terminal `stats ratio` (`scripts/ratios/calculate_ratios.py`):** Computes
   portfolio and benchmark risk metrics from adjacent US trading sessions,

@@ -7,6 +7,8 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
+US_PRICE_INDICES = frozenset({"^GSPC", "^IXIC", "^DJI"})
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -119,7 +121,9 @@ def price_returns(
     }
 
 
-def session_returns(levels: pd.Series, *, latest_run: bool = False) -> pd.Series:
+def session_returns(
+    levels: pd.Series, *, latest_run: bool = False, wealth: bool = False
+) -> pd.Series:
     """Compound across closures only. A missing quote invalidates both adjacent returns."""
     import numpy as np
     import pandas as pd
@@ -136,6 +140,10 @@ def session_returns(levels: pd.Series, *, latest_run: bool = False) -> pd.Series
         # calibration at the last reported observation, keeping interior gaps.
         # A reported zero, negative or infinite price must still break the run.
         series = series.loc[: series.last_valid_index()]
+    if wealth:
+        previous = series.shift()
+        valid = np.isfinite(series) & series.ge(0) & np.isfinite(previous) & previous.gt(0)
+        return (series[valid] / previous[valid] - 1).dropna()
     series = series.where(np.isfinite(series) & (series > 0))
     if latest_run and series.isna().any():
         # A rolling calibration block may not jump over a missing price.

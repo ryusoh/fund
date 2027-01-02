@@ -39,7 +39,7 @@ def _universe() -> tuple[list[str], list[float], risk.Caps]:
     marked, _ = pk._mark_universe(configs, prices, holdings)
     current = pk._compute_portfolio_weights(marked, prices, holdings, False)
     names, _, limits, _, _ = pk._select_active_tickers(marked, current, None)
-    policy = json.loads((pk.DEFAULT_ANALYSIS_DIR / "risk_policy.json").read_text())
+    policy = pk._load_json_dict(pk.DEFAULT_ANALYSIS_DIR / "risk_policy.json")
     caps, _ = pk._extract_cluster_caps(policy, names)
     return names, limits, caps
 

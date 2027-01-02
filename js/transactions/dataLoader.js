@@ -1,4 +1,4 @@
-import { liveWealth } from './performanceCurrency.js';
+import { liveWealth, performanceLevel } from './performanceCurrency.js';
 import { matchesLiveSession } from '@services/dataService.js';
 import { liveFxRates } from '@utils/fxObservation.js';
 import { nextSessionAfter } from './sessionReturns.js';
@@ -871,10 +871,11 @@ export function _parsePerformancePayload(payload) {
         const normalizedPoints = [];
         for (let i = 0; i < points.length; i++) {
             const point = points[i];
-            if (typeof point.date === 'string' && Number.isFinite(Number(point.value))) {
+            const value = performanceLevel(point?.value);
+            if (typeof point?.date === 'string' && Number.isFinite(value)) {
                 normalizedPoints.push({
                     date: point.date,
-                    value: Number(point.value),
+                    value,
                     ...(point.carried === true ? { carried: true } : {}),
                     ...(rawKey === '^LZ' && point.wealth
                         ? { wealth: point.wealth, closingFx: point.closingFx }

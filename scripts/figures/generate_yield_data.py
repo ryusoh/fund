@@ -50,7 +50,6 @@ PRICES_PATH = DATA_DIR / "historical_prices.parquet"
 DIVIDEND_CACHE_PATH = CHECKPOINT_DIR / "dividend_cache.json"
 DELISTED_TICKERS_FILE = DATA_DIR / "delisted_tickers.csv"
 OUTPUT_FILE = DATA_DIR / "yield_data.json"
-HELD_SHARE_FLOOR = 0.01
 
 TICKER_MAP = {
     'BRKB': 'BRK-B',
@@ -98,14 +97,14 @@ def load_delisted_tickers() -> FrozenSet[str]:
 
 
 def _held_tickers_from_holdings(holdings_df: pd.DataFrame) -> FrozenSet[str]:
-    """Return tickers with net shares above HELD_SHARE_FLOOR on the latest row."""
+    """Return tickers with positive shares on the latest row."""
     if holdings_df.empty:
         return frozenset()
     last_row = holdings_df.iloc[-1]
     return frozenset(
         str(col).upper()
         for col, val in last_row.items()
-        if col != "date" and pd.notna(val) and abs(float(val)) > HELD_SHARE_FLOOR
+        if col != "date" and pd.notna(val) and float(val) > 0
     )
 
 
@@ -206,7 +205,7 @@ def build_ledger(
         source=Path(archive_quotes) if archive_quotes else None,
     )
     if aligned is not payments:
-        opening = holdings.shift(fill_value=0.0).where(lambda frame: frame > HELD_SHARE_FLOOR, 0.0)
+        opening = holdings.shift(fill_value=0.0).clip(lower=0.0)
         income = aligned.reindex_like(holdings).fillna(0.0) * opening
     return marks, income, aligned
 
@@ -217,9 +216,7 @@ def write_yield_data(
     """Cash belongs to the opening holder, including positions sold on the ex-date."""
     dates = holdings.index
     annual = payments.reindex(payments.index.union(dates), fill_value=0.0).rolling("365D").sum()
-    projected = (holdings.where(holdings > HELD_SHARE_FLOOR, 0.0) * annual.reindex(dates)).sum(
-        axis=1
-    )
+    projected = (holdings.where(holdings > 0, 0.0) * annual.reindex(dates)).sum(axis=1)
     yields = (100 * projected / market_value.where(market_value > 0)).fillna(0)
     daily = income.sum(axis=1)
     trailing = daily.rolling("365D").sum()
@@ -253,7 +250,7 @@ def calculate_yield_data():
     marks, income, payments = build_ledger(
         holdings, prices, offline=os.getenv("TWRR_OFFLINE") == "1"
     )
-    held = holdings > HELD_SHARE_FLOOR
+    held = holdings > 0
     if (held & (~np.isfinite(marks) | marks.le(0))).any().any():
         raise ValueError("Missing or invalid price for a held position.")
     market_value = (holdings * marks).where(held, 0.0).sum(axis=1)

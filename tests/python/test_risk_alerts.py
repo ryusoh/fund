@@ -1117,3 +1117,93 @@ def test_alerts_use_adjacent_sessions_and_ignore_later_closes(tmp_path):
     assert monitor_report.build_performance_summary(levels, path, day.replace(day=1)) == {}
     assert not risk_alerts.evaluate_portfolio_drawdown_alerts(levels, _base_policy(), day)
     assert risk_alerts.evaluate_portfolio_drawdown_alerts(levels, _base_policy())
+
+
+@pytest.mark.parametrize(
+    ("peak", "latest", "expected"),
+    [
+        (1, 0.8000000000000002, []),
+        (1, 0.8, ["WARN"]),
+        (1, 0.7999, ["WARN"]),
+        (100, 70.01, ["WARN"]),
+        (100, 70, ["CRITICAL"]),
+        (0.1, 0.07, ["CRITICAL"]),
+        (1, 0, ["CRITICAL"]),
+    ],
+)
+def test_drawdown_includes_exact_boundaries_and_total_loss(peak, latest, expected):
+    rows = [{"date": "2026-01-05", "value": peak}, {"date": "2026-01-06", "value": latest}]
+    for points in (rows, rows[::-1]):
+        alerts = risk_alerts.evaluate_portfolio_drawdown_alerts({"^LZ": points}, {})
+        assert [a["severity"] for a in alerts] == expected
+
+
+def test_drawdown_uses_latest_as_of_and_historical_peak():
+    policy = {"portfolioDrawdown": {"warn": 0.25, "critical": 0.40}}
+    points = {
+        "^LZ": [
+            {"date": "2026-01-08", "value": 2},
+            {"date": "2026-01-07", "value": 1.5},
+            {"date": "2026-01-06", "value": 2},
+            {"date": "2026-01-05", "value": 1},
+        ]
+    }
+    assert not risk_alerts.evaluate_portfolio_drawdown_alerts(points, policy)
+    alerts = risk_alerts.evaluate_portfolio_drawdown_alerts(
+        points, policy, datetime.date(2026, 1, 7)
+    )
+    assert [a["severity"] for a in alerts] == ["WARN"]
+
+
+@pytest.mark.parametrize("bad", [None, True, -0.1, float("inf"), float("nan")])
+def test_drawdown_invalid_wealth_cannot_fall_back_to_previous_level(bad):
+    with pytest.raises(ValueError, match="wealth"):
+        risk_alerts.evaluate_portfolio_drawdown_alerts({"^LZ": [{"value": 1}, {"value": bad}]}, {})
+
+
+@pytest.mark.parametrize("date", ["2026-01-05", "2026-02-31", None])
+def test_drawdown_rejects_duplicate_or_invalid_dates(date):
+    first = {"date": "2026-01-05", "value": 1}
+    last = {"date": date, "value": 0.7} if date else {"value": 0.7}
+    with pytest.raises(ValueError, match="date"):
+        risk_alerts.evaluate_portfolio_drawdown_alerts({"^LZ": [first, last]}, {})
+
+
+@pytest.mark.parametrize("points", [[None], [{"value": 0}, {"value": 0}], "bad"])
+def test_drawdown_requires_valid_observations_and_a_positive_peak(points):
+    with pytest.raises(ValueError, match="wealth"):
+        risk_alerts.evaluate_portfolio_drawdown_alerts({"^LZ": points}, {})
+
+
+@pytest.mark.parametrize("warn, critical", [(20, 30), (0.3, 0.1), (False, 1), (float("nan"), 1)])
+def test_drawdown_rejects_invalid_limits(warn, critical):
+    policy = {"portfolioDrawdown": {"warn": warn, "critical": critical}}
+    with pytest.raises(ValueError, match="thresholds"):
+        risk_alerts.evaluate_portfolio_drawdown_alerts(
+            {"^LZ": [{"value": 1}, {"value": 0.5}]}, policy
+        )
+
+
+def test_drawdown_alert_and_snapshot_agree_on_total_loss(tmp_path):
+    from scripts.analysis.monitor_report import build_performance_summary
+
+    path = tmp_path / "ratios.txt"
+    day = datetime.date(2026, 1, 6)
+    rows = [
+        {"date": "2026-01-05", "value": 1.0},
+        {"date": "2026-01-06", "value": 0.0},
+        {"date": "2026-01-07", "value": 1.0},
+    ]
+    levels = {"^LZ": rows, "^GSPC": rows}
+    alerts = risk_alerts.evaluate_portfolio_drawdown_alerts(levels, {}, day)
+    assert [a["severity"] for a in alerts] == ["CRITICAL"]
+    snapshot = build_performance_summary(levels, path, day)
+    assert snapshot["lz"]["asOf"] == day.isoformat()
+    assert snapshot["lz"]["drawdown"] == 1.0
+    assert snapshot["lz"]["ret1d"] == snapshot["lz"]["cumReturn"] == -1.0
+    assert not snapshot["gspc"]
+    assert build_performance_summary(levels, path)["lz"]["ret1d"] is None
+    assert not build_performance_summary({"^LZ": rows[1:2]}, path)
+    for invalid in (None, False, True, "", -1):
+        partial = [rows[0], {**rows[1], "value": invalid}]
+        assert build_performance_summary({"^LZ": partial}, path)["lz"]["asOf"] == "2026-01-05"

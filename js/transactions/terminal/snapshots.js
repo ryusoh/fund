@@ -742,7 +742,9 @@ export function getVolatilitySnapshotLine({ includeHidden = false } = {}) {
 
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
         const rolling = rollingVolatility(
-            performancePoints(rawPoints, sourceCurrency, selectedCurrency)
+            performancePoints(rawPoints, sourceCurrency, selectedCurrency),
+            undefined,
+            key === '^LZ'
         );
         const visible = rolling.filter((point) => {
             const date = parseLocalDate(point.date);

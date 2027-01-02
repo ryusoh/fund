@@ -165,3 +165,31 @@ def test_research_respects_information_cutoff_and_preserves_source():
     _, owner = annual_cash(issuer, date(2026, 1, 7))
     assert owner == pytest.approx(2)
     assert issuer == before
+
+
+@pytest.mark.parametrize(
+    "alias", ["multiple", "precomputedMultiple", "precomputedCagr", "scenarioCagr"]
+)
+def test_diagnostic_core_and_dashboard_share_scenario_contract(alias):
+    from scripts.analysis.belief_gap import analyze_ticker_gap
+
+    cfg = example()
+    cfg["scenarios"][0][alias] = 0.75 if "multiple" in alias.lower() else -0.25
+
+    def check():
+        core = sync._compute_scenario_metrics(cfg)
+        metrics, _ = board(cfg)
+        diagnostic = analyze_ticker_gap(
+            "EXAMPLE", {"EXAMPLE": cfg}, {}, {}, snapshot_only=True, as_of=date(2026, 1, 7)
+        )["valuation"]
+        return core, metrics, diagnostic
+
+    core, metrics, diagnostic = check()
+    assert core[0] == metrics["expectedMultiple"] == diagnostic["expectedMultiple"] == 1.125
+    assert diagnostic["recommendedWeight"] == pytest.approx(0.10)
+    assert diagnostic["bands"]["strongBuy"] == pytest.approx(112.5 / 1.15)
+    cfg["scenarios"][0][alias] += 0.1
+    core, metrics, diagnostic = check()
+    assert core is None
+    assert metrics["expectedMultiple"] is None
+    assert diagnostic is None

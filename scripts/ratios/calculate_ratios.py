@@ -22,6 +22,7 @@ from scripts.ratios.series_slices import write_compressed_series, write_series_s
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
 from scripts.utils.fx_history import align_fx  # noqa: E402
 from scripts.utils.market_sessions import (  # noqa: E402
+    US_PRICE_INDICES,
     is_session,
     session_on_or_before,
     session_returns,
@@ -36,7 +37,6 @@ HAC_LAGS = 21
 DEFAULT_RISK_FREE_RATE = 0.04
 TRADING_DAYS_PER_YEAR = 252
 MIN_EXCESS_STD = 1e-12
-US_PRICE_INDICES = frozenset({"^GSPC", "^IXIC", "^DJI"})
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -529,14 +529,39 @@ def get_performance_series():
     return series
 
 
-def compute_cagr(series, years):
-    if not series or len(series) < 2 or years <= 0:
+def _observed_level(value):
+    if isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool):
+        return value if np.isfinite(value) else np.nan
+    return np.nan
+
+
+def _valid_span(series, wealth):
+    if len(series) < 2 or not _observed_level(series[0]["value"]) > 0:
+        return False
+    end = _observed_level(series[-1]["value"])
+    return end > 0 or (wealth and end == 0)
+
+
+def compute_cagr(series, years, *, wealth=False):
+    if not series or years <= 0 or not _valid_span(series, wealth):
         return None
     start_val = series[0]['value']
     end_val = series[-1]['value']
-    if start_val <= 0 or end_val <= 0:
-        return None
     return (end_val / start_val) ** (1 / years) - 1
+
+
+def _valid_endpoints(name, series):
+    if not _valid_span(series, name == PORTFOLIO_SERIES_KEY):
+        return False
+    if name not in US_PRICE_INDICES:
+        return True
+    # Weekend padding is usable only when backed by the scheduled close.
+    cutoff = session_on_or_before(date.fromisoformat(series[-1]["date"]))
+    end = next((p for p in reversed(series) if p["date"] == cutoff.isoformat()), None)
+    return bool(
+        end
+        and not any(p.get("carried") or p.get("provisional") for p in (series[0], end, series[-1]))
+    )
 
 
 def calculate_cagr(series_map):
@@ -555,11 +580,10 @@ def calculate_cagr(series_map):
     other_ranges = []
     for name in order_series_names(series_map.keys()):
         series = series_map[name]
-        total_return = (
-            (series[-1]['value'] / series[0]['value']) - 1
-            if len(series) > 1 and series[0]['value'] > 0
-            else None
-        )
+        if not _valid_endpoints(name, series):
+            data_rows.append([name, "N/A", "N/A"])
+            continue
+        total_return = series[-1]["value"] / series[0]["value"] - 1
         span = years
         if len(series) > 1 and (series[0]["date"], series[-1]["date"]) != (
             base_series[0]["date"],
@@ -568,9 +592,15 @@ def calculate_cagr(series_map):
             left, right = series[0]["date"], series[-1]["date"]
             span = (pd.to_datetime(right) - pd.to_datetime(left)).days / 365.25
             other_ranges.append(f"{name} {left} → {right}")
-        cagr = compute_cagr(series, span)
+        cagr = compute_cagr(series, span, wealth=name == PORTFOLIO_SERIES_KEY)
 
-        data_rows.append([name, format_percent(total_return), format_percent(cagr)])
+        data_rows.append(
+            [
+                name,
+                format_percent(total_return),
+                format_percent(cagr if cagr is not None else np.nan),
+            ]
+        )
 
     data_table, data_width = render_box_table(
         headers=['Series', 'Total Return (%)', 'CAGR (%)'],
@@ -633,8 +663,9 @@ def calculate_annual_returns(series_map):
         df = pd.DataFrame(points)
         df['date'] = pd.to_datetime(df['date'])
         df = df.sort_values('date')
-        df['value'] = pd.to_numeric(df['value'], errors='coerce')
-        df = df[np.isfinite(df['value']) & df['value'].gt(0)]
+        df['value'] = df['value'].map(_observed_level)
+        usable = df["value"].ge(0) if name == PORTFOLIO_SERIES_KEY else df["value"].gt(0)
+        df = df[np.isfinite(df["value"]) & usable]
         if df.empty:
             return {}
 
@@ -652,7 +683,7 @@ def calculate_annual_returns(series_map):
                 cutoff = date(year, 12, 31) if year < last_year else day
                 day = session_on_or_before(cutoff)
             value = levels.get(day, np.nan)
-            result[str(year)] = value / base - 1
+            result[str(year)] = value / base - 1 if base > 0 else np.nan
             base = value
         return result
 
@@ -686,7 +717,7 @@ def calculate_annual_returns(series_map):
     return '\n' + table + '\n'
 
 
-def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
+def _compute_weekday_daily_returns(points: List[Dict[str, Any]], *, wealth: bool = False) -> Any:
     """Return adjacent US session changes, excluding market holidays."""
     if not points or len(points) < 2:
         return pd.Series(dtype=float)
@@ -694,10 +725,10 @@ def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
     df = pd.DataFrame(points)
     df['date'] = pd.to_datetime(df['date'])
     df = df.set_index('date').sort_index()
-    levels = df['value']
+    levels = df['value'].map(_observed_level)
     if "carried" in df:
         levels = levels.mask(df["carried"].eq(True))
-    return session_returns(levels)
+    return session_returns(levels, wealth=wealth)
 
 
 def load_rf_rates(rf_path: Path = RF_DAILY_RATES_PATH) -> Any:
@@ -818,10 +849,11 @@ def benchmark_comparison(
     levels = pd.DataFrame(
         {t: raw[t] for t in CAPM_MARKETS}, index=calendar.strftime("%Y-%m-%d"), dtype=float
     )
-    levels[PORTFOLIO_SERIES_KEY] = pd.Series({point["date"]: point["value"] for point in portfolio})
     levels.index = pd.to_datetime(levels.index)
     valid = levels.where(np.isfinite(levels) & levels.gt(0))
-    daily = valid.pct_change(fill_method=None).dropna()
+    daily = valid.pct_change(fill_method=None)
+    daily[PORTFOLIO_SERIES_KEY] = _compute_weekday_daily_returns(portfolio, wealth=True)
+    daily = daily.dropna()
     if len(daily) <= HAC_LAGS + 2:
         return {"status": "insufficient"}
     rows = {
@@ -841,6 +873,7 @@ def benchmark_comparison(
             .dropna()
         )
         relative[name] = _matched_model(returns, daily.loc[returns.index, BENCHMARK_SERIES_KEY], rf)
+    observed = {p["date"]: p["value"] for p in portfolio}
     return {
         "status": "ok",
         "primary": BENCHMARK_SERIES_KEY,
@@ -850,7 +883,7 @@ def benchmark_comparison(
         "n": len(daily),
         "portfolio": rows,
         "relative": relative,
-        "endLevel": float(valid.loc[daily.index[-1], PORTFOLIO_SERIES_KEY]),
+        "endLevel": float(observed[daily.index[-1].date().isoformat()]),
         "portfolioAsOf": dates[-1],
         "portfolioLevel": portfolio[-1]["value"],
     }
@@ -943,7 +976,8 @@ def calculate_ratios(
         effective_rf = risk_free_rate
 
     weekday_returns = {
-        name: _compute_weekday_daily_returns(points) for name, points in series_map.items()
+        name: _compute_weekday_daily_returns(points, wealth=name == PORTFOLIO_SERIES_KEY)
+        for name, points in series_map.items()
     }
     bench_returns = weekday_returns.get(benchmark_key)
 

@@ -102,14 +102,16 @@
             "required": ["id", "label", "tickers", "warn", "critical"],
             "additionalProperties": true,
             "properties": {
-                "id": { "type": "string" },
-                "label": { "type": "string" },
+                "id": { "type": "string", "pattern": "\\S" },
+                "label": { "type": "string", "pattern": "\\S" },
                 "tickers": {
                     "type": "array",
-                    "items": { "type": "string" }
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "pattern": "\\S" }
                 },
-                "warn": { "type": "number" },
-                "critical": { "type": "number" }
+                "warn": { "type": "number", "minimum": 0, "maximum": 1 },
+                "critical": { "type": "number", "minimum": 0, "maximum": 1 }
             }
         }
     }

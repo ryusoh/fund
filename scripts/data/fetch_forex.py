@@ -25,7 +25,8 @@ FX_DAILY_RATES_FILE = os.path.join(DATA_DIR, "fx_daily_rates.csv")
 DEFAULT_CURRENCIES = ["CNY", "JPY", "KRW"]
 
 
-def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> None:
+def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> bool:
+    """Return False without publishing if a retry would age an existing quote."""
     today = on_date or datetime.now(timezone.utc).date().strftime("%Y-%m-%d")
 
     if os.path.exists(FX_DAILY_RATES_FILE):
@@ -54,7 +55,14 @@ def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> 
     ordered_columns = ["date"] + [col for col in currency_order if col != "date"]
     df = df[ordered_columns]
 
-    df = df[df["date"].astype(str) != today]
+    existing = df["date"].astype(str).eq(today)
+    for key, age in rates.items():
+        if key.endswith("_AGE") and existing.any():
+            previous = df.loc[existing & df[key[:-4]].notna(), key]
+            if not previous.empty and age > previous.min():
+                print(f"Rejecting an older USD/{key[:-4]} observation for {today}")
+                return False
+    df = df[~existing]
 
     # Initialize new row with proper types
     new_row: dict = {}
@@ -89,6 +97,7 @@ def update_fx_daily_csv(rates: dict[str, float], on_date: str | None = None) -> 
         df.to_csv(stream, index=False, float_format="%.6f")
     os.replace(stream.name, FX_DAILY_RATES_FILE)
     print(f"Forex daily rates updated in {FX_DAILY_RATES_FILE}")
+    return True
 
 
 def _load_previous_rates() -> dict[str, float]:
@@ -113,16 +122,23 @@ def _load_previous_rates() -> dict[str, float]:
         return {}
 
 
-def _observation(series: pd.Series) -> tuple[float, date] | None:
-    if series.empty or not isinstance(series.index, pd.DatetimeIndex):
+def _observation(series: pd.Series, through: date | None = None) -> tuple[float, date] | None:
+    """Select the most recent eligible daily close, rejecting ambiguous observations."""
+    if series.empty or not isinstance(series.index, pd.DatetimeIndex) or series.index.hasnans:
         return None
-    value = float(series.iloc[-1])
-    observed = series.index[-1].date()
-    if (
-        not math.isfinite(value)
-        or value <= 0
-        or not 0 <= (datetime.now(timezone.utc).date() - observed).days <= 4
-    ):
+    target = through or datetime.now(timezone.utc).date()
+    dates = series.index.date
+    eligible = dates[dates <= target]
+    if not len(eligible):
+        return None
+    observed = max(eligible)
+    quotes = series[dates == observed]
+    if (target - observed).days > 4 or quotes.nunique(dropna=False) != 1:
+        return None
+    if quotes.dtype.kind not in "iuf" or quotes.hasnans:
+        return None
+    value = float(quotes.iloc[0])
+    if not math.isfinite(value) or value <= 0:
         return None
     return value, observed
 
@@ -178,6 +194,22 @@ def _fetch_historical_close(
     return None
 
 
+def _backfill_observation(
+    series: pd.Series, target: date, latest: pd.Series, currency: str
+) -> tuple[float, date] | None:
+    """Keep a more recent archived close when a provider is missing that session."""
+    quote = _observation(series, target)
+    last_day = latest["date"].date()
+    if quote is None or not quote[1] < last_day < target:
+        return quote
+    age = float(latest.get(f"{currency}_AGE", 0))
+    rate = float(latest[currency])
+    if not age.is_integer() or not 0 <= age <= 4 or not math.isfinite(rate) or rate <= 0:
+        return None
+    observed = last_day - timedelta(days=int(age))
+    return (rate, observed) if observed > quote[1] else quote
+
+
 def backfill_missing_daily_rates(today: date | None = None) -> None:
     """Fill the latest trailing or interior calendar-day gap from daily closes.
 
@@ -217,24 +249,24 @@ def backfill_missing_daily_rates(today: date | None = None) -> None:
         if series is not None:
             history[currency] = series
 
+    latest = df.iloc[-1]
+    existing = {day.date() for day in dates}
     recovered = 0
     for timestamp in pd.date_range(first_missing, today - timedelta(days=1), freq="D"):
         target_date = timestamp.date()
+        if target_date in existing:
+            continue
         rates: dict[str, float] = {"USD": 1.0}
         ages: dict[str, float] = {}
         for currency in currencies:
             series = history.get(currency)
             if series is None:
                 continue
-            eligible = series[cast(pd.DatetimeIndex, series.index).date <= target_date]
-            if (
-                not eligible.empty
-                and (target_date - eligible.index[-1].date()).days <= 4
-                and math.isfinite(eligible.iloc[-1])
-                and eligible.iloc[-1] > 0
-            ):
-                rates[currency] = round(float(eligible.iloc[-1]), 6)
-                ages[f"{currency}_AGE"] = (target_date - eligible.index[-1].date()).days
+            quote = _backfill_observation(series, target_date, latest, currency)
+            if quote is not None:
+                value, observed = quote
+                rates[currency] = round(value, 6)
+                ages[f"{currency}_AGE"] = (target_date - observed).days
         if len(rates) != len(currencies) + 1:
             print(f"Warning: incomplete historical rates for {target_date}; leaving a gap")
             continue
@@ -342,7 +374,8 @@ def fetch_forex_data() -> bool:
         snapshot.write("\n")
     try:
         csv_rates.update({f"{code}_AGE": (now.date() - day).days for code, day in observed.items()})
-        update_fx_daily_csv(csv_rates, on_date=now.date().isoformat())
+        if not update_fx_daily_csv(csv_rates, on_date=now.date().isoformat()):
+            return False
         os.replace(snapshot.name, FX_DATA_FILE)
     finally:
         Path(snapshot.name).unlink(missing_ok=True)

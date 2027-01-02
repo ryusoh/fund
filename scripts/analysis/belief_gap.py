@@ -32,6 +32,7 @@ from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
+from scripts.analysis.scenario_math import compute_scenario_metrics
 from scripts.analysis.valuation_consensus import Row, eps_issue
 from scripts.analysis.valuation_freshness import permitted
 from scripts.utils import strict_json
@@ -168,42 +169,14 @@ def _resolve_effective_price(
     return (market_price, "config_snapshot") if market_price is not None else (None, "unavailable")
 
 
-def _values_from_holdings(
-    configs: dict[str, dict[str, Any]],
-    fund_prices: dict[str, Any],
-    holdings: dict[str, Any],
-    snapshot_only: bool,
-) -> dict[str, float]:
-    values: dict[str, float] = {}
-    for sym, details in holdings.items():
-        if not isinstance(details, dict):
-            continue
-        shares = _to_positive_finite(details.get("shares")) or (
-            float(details["shares"])
-            if isinstance(details.get("shares"), str) and details["shares"].strip()
-            else 0.0
-        )
-        if shares <= 0:
-            continue
-        cfg = configs.get(sym.upper(), {"symbol": sym.upper()})
-        price, _ = _resolve_effective_price(cfg, fund_prices, snapshot_only)
-        if price is not None:
-            values[sym.upper()] = shares * price
-    return values
-
-
-def _values_from_configs(
-    configs: dict[str, dict[str, Any]],
-    fund_prices: dict[str, Any],
-    snapshot_only: bool,
-) -> dict[str, float]:
-    values: dict[str, float] = {}
-    for sym, cfg in configs.items():
-        shares = _to_positive_finite((cfg.get("position") or {}).get("shares"))
-        price, _ = _resolve_effective_price(cfg, fund_prices, snapshot_only)
-        if shares is not None and price is not None:
-            values[sym] = shares * price
-    return values
+def _long_only_shares(raw: Any, symbol: str) -> float:
+    try:
+        shares = float(raw)
+    except (ValueError, TypeError, OverflowError):
+        raise ValueError(f"Missing or invalid shares for {symbol}") from None
+    if isinstance(raw, bool) or not math.isfinite(shares) or shares < 0:
+        raise ValueError(f"Invalid long-only shares for {symbol}")
+    return shares
 
 
 def _compute_portfolio_weights(
@@ -212,11 +185,27 @@ def _compute_portfolio_weights(
     holdings: dict[str, Any],
     snapshot_only: bool,
 ) -> dict[str, float]:
-    if isinstance(holdings, dict) and holdings:
-        values = _values_from_holdings(configs, fund_prices, holdings, snapshot_only)
-    else:
-        values = _values_from_configs(configs, fund_prices, snapshot_only)
+    """Require a complete marked book before normalizing any holding."""
+    positions = holdings or {sym: _dict(cfg, "position") for sym, cfg in configs.items()}
+    values: dict[str, float] = {}
+    for ticker, details in positions.items():
+        sym = ticker.upper()
+        raw = details.get("shares", None if holdings else 0) if isinstance(details, dict) else None
+        shares = _long_only_shares(raw, sym)
+        if shares == 0:
+            continue
+        if sym in values:
+            raise ValueError(f"Duplicate held position {sym}")
+        price, _ = _resolve_effective_price(configs.get(sym, {}), fund_prices, snapshot_only)
+        if price is None:
+            raise ValueError(f"Missing config or price for held position {sym}")
+        value = shares * price
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Invalid market value for held position {sym}")
+        values[sym] = value
     total = sum(values.values())
+    if not math.isfinite(total):
+        raise ValueError("Invalid portfolio market value")
     if total <= 0:
         return {sym: 0.0 for sym in configs}
     return {sym: values.get(sym, 0.0) / total for sym in configs}
@@ -481,6 +470,10 @@ def _build_scenario_outcomes(
 ) -> list[dict[str, Any]] | None:
     active = _active_scenarios(config)
     if not active or eps <= 0 or price <= 0:
+        return None
+    # Check the authored state before applying counterfactual prices, EPS or horizons.
+    aliases = {"multiple", "precomputedMultiple", "scenarioCagr", "precomputedCagr"}
+    if any(aliases.intersection(s) for s in active) and compute_scenario_metrics(config) is None:
         return None
     adjustments = _resolve_balance_adjustments(
         _dict(_dict(config, "model"), "preferences"), _dict(config, "market"), horizon
@@ -1928,6 +1921,8 @@ def analyze_ticker_gap(
     config = configs[sym]
     w_curr = _compute_portfolio_weights(configs, fund_prices, holdings, snapshot_only).get(sym, 0.0)
     price, price_source = _resolve_effective_price(config, fund_prices, snapshot_only)
+    if price_source == "static_fund_data":
+        config = {**config, "market": {**_dict(config, "market"), "price": price}}
     if price_override is not None:
         price = price_override
         price_source = "counterfactual"

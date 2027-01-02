@@ -372,3 +372,88 @@ def test_as_of_excludes_even_invalid_later_months(tmp_path):
         load_portfolio_monthly_returns(path, as_of=date(2026, 1, 1))
     path.write_text(json.dumps({"^LZ": points}))
     pd.testing.assert_series_equal(prior, load_portfolio_monthly_returns(path))
+
+
+@pytest.mark.parametrize("flag", ["carried", "provisional"])
+@pytest.mark.parametrize("key", ["^GSPC", "^LZ"])
+def test_monthly_return_rejects_unobserved_close_even_after_weekend(tmp_path, key, flag):
+    path = tmp_path / "perf.json"
+    rows = [
+        {"date": "2024-01-31", "value": 100},
+        {"date": "2024-02-29", "value": 120},
+        {"date": "2024-03-28", "value": 125},
+        {"date": "2024-03-31", "value": 125},
+        {"date": "2024-04-30", "value": 130},
+    ]
+    for i in (1, 2):
+        bad = [dict(p) for p in rows]
+        bad[i][flag] = True
+        path.write_text(json.dumps({key: bad}))
+        with pytest.raises(ValueError, match="month-end"):
+            load_portfolio_monthly_returns(path, key)
+
+
+def test_monthly_index_uses_observed_us_close_and_ignores_closed_day_print(tmp_path):
+    path = tmp_path / "perf.json"
+    rows = [
+        {"date": "2024-02-29", "value": 100},
+        {"date": "2024-03-28", "value": 125},
+        {"date": "2024-03-31", "value": 300},
+        {"date": "2024-04-30", "value": 150},
+    ]
+    path.write_text(json.dumps({"^IXIC": rows}))
+    assert load_portfolio_monthly_returns(path, "^IXIC").to_dict() == pytest.approx(
+        {"2024-03": 0.25, "2024-04": 0.20}
+    )
+    path.write_text(json.dumps({"^IXIC": [rows[0], *rows[2:]]}))
+    with pytest.raises(ValueError, match="month-end"):
+        load_portfolio_monthly_returns(path, "^IXIC")
+
+
+@pytest.mark.parametrize("spread", [1e-3, 1e-9, 1e-11])
+def test_factor_uncertainty_matches_orthogonalized_reference(spread):
+    rng = np.random.default_rng(138)
+    n = 96
+    a = rng.normal(0, 0.04, n)
+    b = a + rng.normal(0, spread, n)
+    y = 0.003 + 0.5 * a + rng.normal(0, 0.02, n)
+
+    # In the well-scaled basis [1, b, (a-b)/spread], the last coefficient
+    # is spread times the original A coefficient, with the same t-statistic.
+    z = np.column_stack((np.ones(n), b, (a - b) / spread))
+    coef = np.linalg.lstsq(z, y, rcond=None)[0]
+    resid = y - z @ coef
+    influence = np.linalg.solve(z.T @ z, z.T)[2]
+    scores = influence * resid
+    lags = 3
+    bartlett = np.maximum(0, 1 - np.abs(np.subtract.outer(np.arange(n), np.arange(n))) / (lags + 1))
+    hac_se = np.sqrt(scores @ bartlett @ scores * n / (n - 3))
+    sigma = np.linalg.norm(resid) / np.sqrt(n - 3)
+    result = run_factor_regression(y, np.column_stack((a, b)), ["A", "B"])
+    assert result["hac_lags"] == lags
+    assert result["resid_vol_annual"] == pytest.approx(sigma * np.sqrt(12), rel=1e-6)
+    assert result["betas"]["A"]["t_hac"] == pytest.approx(coef[2] / hac_se, abs=1e-5)
+    assert result["betas"]["A"]["t_ols"] == pytest.approx(
+        coef[2] / (np.linalg.norm(influence) * sigma), abs=1e-5
+    )
+
+
+def test_hac_recovers_from_unreliable_normal_equations_inverse():
+    from scripts.analysis.factor_attribution import _newey_west_se
+
+    design = np.column_stack((np.ones(6), np.arange(6)))
+    resid = np.array([0.01, -0.02, 0.01] * 2)
+    expected = np.linalg.norm(np.linalg.pinv(design) * resid, axis=1) * np.sqrt(6 / 4)
+    for inverse in (np.linalg.inv(design.T @ design), np.zeros((2, 2))):
+        assert _newey_west_se(design, resid, inverse, lag_count=0) == pytest.approx(expected)
+
+
+def test_appending_partial_daily_series_preserves_monthly_portfolio_labels(tmp_path):
+    path = tmp_path / "perf.json"
+    rows = [
+        {"date": "2024-02-29", "value": 100},
+        {"date": "2024-03-31", "value": 125},
+        {"date": "2024-04-01", "value": 110},
+    ]
+    path.write_text(json.dumps({"^LZ": rows}))
+    assert load_portfolio_monthly_returns(path).to_dict() == pytest.approx({"2024-03": 0.25})

@@ -137,7 +137,7 @@ def replay(days: pd.DatetimeIndex) -> dict[str, Any]:
     positions.validate_reinvestments(adjusted, income)
     active = holdings.iloc[-1]
     shares = {k: float(v["shares"]) for k, v in read("holdings_details.json").items()}
-    require(set(active[active > 0.01].index) == set(shares), "Held symbol mismatch")
+    require(set(active[active > 0].index) == set(shares), "Held symbol mismatch")
     require(
         all(abs(active[k] - v) <= float(ACTIVE_SHARE_TOLERANCE) for k, v in shares.items()),
         "Current share mismatch",

@@ -16,6 +16,29 @@ from scripts.utils.market_sessions import is_session
 _FROZEN_OPENINGS = {"LLAP": (pd.Timestamp("2023-12-17"), 0.86)}
 
 
+def position_changes(trades: pd.DataFrame, signed: pd.Series) -> pd.Series:
+    """Closing quantity at each trade date, independent of the adjusted share scale."""
+    daily = (
+        trades.assign(net=signed, volume=signed.abs(), sale=signed.lt(0))
+        .groupby(["security", "trade_date"])
+        .agg(net=("net", "sum"), volume=("volume", "sum"), sale=("sale", "any"))
+    )
+    balances: list[float] = []
+    for _, group in daily.groupby(level=0, sort=False):
+        balance = volume = 0.0
+        for net, turnover, sale in group.itertuples(index=False, name=None):
+            # A legacy oversale is still visible on its trade date for review.
+            # Unmatched sales are independently bounded by financial_quality.
+            if -0.01 <= balance < 0 and net > 0:
+                balance = volume = 0.0
+            balance += net
+            volume += turnover
+            if sale and abs(balance) <= 8 * np.finfo(float).eps * volume:
+                balance = volume = 0.0
+            balances.append(balance)
+    return pd.Series(balances, index=daily.index, dtype=float)
+
+
 def distributions(cache: dict[str, Any], symbols: pd.Index) -> pd.DataFrame:
     """One non-negative, split-adjusted cash distribution per symbol and ex-date."""
     series: dict[str, pd.Series] = {}
@@ -101,11 +124,11 @@ def equity_ledger(
     sessions = pd.Series([is_session(day.date()) for day in holdings.index], index=holdings.index)
     panel = observations.reindex_like(holdings)
     daily = payments.reindex_like(holdings).fillna(0.0)
-    opening = holdings.shift(fill_value=0.0).where(lambda frame: frame > 0.01, 0.0)
+    opening = holdings.shift(fill_value=0.0).clip(lower=0.0)
     income = daily * opening
     marks: dict[str, pd.Series] = {}
     for symbol in holdings:
-        active = (holdings[symbol] > 0.01) | opening[symbol].gt(0)
+        active = (holdings[symbol] > 0) | opening[symbol].gt(0)
         quotes = _session_quotes(
             symbol, panel[symbol], active, sessions, income[symbol], symbol in delisted
         )

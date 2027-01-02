@@ -128,6 +128,7 @@ describe('static stats', () => {
                 ],
                 '^GSPC': [
                     { date: '2024-01-01', value: 1.0 },
+                    { date: '2024-12-31', value: 1.1 },
                     { date: '2025-01-01', value: 1.1 },
                 ],
             };
@@ -442,4 +443,44 @@ describe('static stats', () => {
             ).toEqual(parseTableRows(ratiosExpected));
         });
     });
+});
+
+test('only observed US closes support CAGR, even with weekend padding', () => {
+    const points = [
+        { date: '2023-12-28', value: 1 },
+        { date: '2023-12-29', value: 1.2, carried: true },
+        { date: '2023-12-31', value: 1.2 },
+    ];
+    const portfolio = points.map(({ date }) => ({ date, value: 1 }));
+    for (const n of [2, 3]) {
+        const reports = { '^LZ': portfolio.slice(0, n), '^DJI': points.slice(0, n) };
+        expect(buildCagrTextFromSeries(reports).match(/N\/A/g)).toHaveLength(2);
+    }
+    points[1].carried = false;
+    expect(buildCagrTextFromSeries({ '^LZ': portfolio, '^DJI': points })).toContain('20.00%');
+});
+
+test('loss to zero counts once in wealth CAGR and annual returns', () => {
+    const series = {
+        '^LZ': [
+            { date: '2023-12-29', value: 1 },
+            { date: '2024-12-30', value: 1.2 },
+            { date: '2024-12-31', value: 0 },
+            { date: '2025-01-02', value: 0 },
+        ],
+    };
+    expect(buildCagrTextFromSeries(series).match(/-100\.00%/g)).toHaveLength(2);
+    const annual = buildAnnualReturnTextFromSeries(series);
+    expect(annual).toContain('-100.00%');
+    expect(annual).toContain('N/A');
+});
+
+test('zero prices and nonpositive opening wealth cannot establish CAGR', () => {
+    const pair = (start, end) => [
+        { date: '2026-01-05', value: start },
+        { date: '2026-01-06', value: end },
+    ];
+    const text = buildCagrTextFromSeries({ '^LZ': pair(0, 1), '^GSPC': pair(1, 0) });
+    expect(text.match(/N\/A/g)).toHaveLength(4);
+    expect(text).not.toContain('-100.00%');
 });

@@ -662,3 +662,48 @@ def test_zero_cost_legacy_sell_marks_cost_indeterminate() -> None:
     assert position.shares == Decimal('6')
     assert position.total_cost == Decimal('0')
     assert position.cost_quality == 'INDETERMINATE'
+
+
+def test_a_funded_fractional_position_needs_a_matching_book_entry():
+    positions = {"XYZ": reconcile.Position(shares=Decimal("0.001"), total_cost=Decimal("0.01"))}
+    book = {"XYZ": {"shares": Decimal("0.001"), "average_price": Decimal("10")}}
+    assert reconcile.compare_holdings(positions, book) == []
+    assert [i.code for i in reconcile.compare_holdings(positions, {})] == ["EXTRA_POSITION"]
+    assert [i.code for i in reconcile.compare_holdings({}, book)] == ["MISSING_POSITION"]
+    empty = {"XYZ": {"shares": Decimal("0"), "average_price": Decimal("0")}}
+    assert not reconcile.compare_holdings({}, empty)
+    assert reconcile.compare_holdings(positions, empty)
+
+
+@pytest.mark.parametrize("new_quantity", ["0.0005", "1"])
+def test_reopening_a_closed_legacy_pool_uses_only_the_new_funding(new_quantity):
+    transactions = [
+        _transaction(1, "2025-01-09", "BUY", "1", "100", security="COST"),
+        _transaction(2, "2025-01-10", "SELL", "1.00074", "100", security="COST"),
+    ]
+    assert _replay(transactions)["COST"].shares == Decimal("-0.00074")
+    transactions.append(_transaction(3, "2025-01-13", "BUY", new_quantity, "200", security="COST"))
+    reopened = _replay(transactions)["COST"]
+    assert reopened.shares == Decimal(new_quantity)
+    assert reopened.average_price == 200
+    assert reopened.cost_quality == "EXACT"
+    assert len(reopened.lots) == 1
+
+
+def test_an_existing_positive_fraction_retains_its_cost_on_a_new_purchase():
+    p = _replay(
+        [
+            _transaction(1, "2025-01-09", "BUY", "1", "100"),
+            _transaction(2, "2025-01-10", "SELL", "0.9995", "100"),
+            _transaction(3, "2025-01-13", "BUY", "0.0005", "200"),
+        ]
+    )["XYZ"]
+    assert p.shares == Decimal(".001") and p.average_price == 150
+    assert p.cost_quality == "ESTIMATED"
+
+
+def test_roundoff_alone_never_promotes_estimated_cost_to_exact():
+    lot = reconcile.OpenLot("fraction", Decimal("-1e-48"), Decimal("-1e-46"))
+    position = reconcile.Position(cost_quality="ESTIMATED", lots={"fraction": lot})
+    reconcile._add_buy_lot(_transaction(2, "2025-01-13", "BUY", "1", "200"), position, 1)
+    assert position.cost_quality == "ESTIMATED"

@@ -44,11 +44,13 @@ def test_blocks_preserve_cross_section_and_exclude_holdout():
 def test_stability_cli_refits_frozen_means_without_live_data(monkeypatch, capsys):
     import json
     import sys
+    from datetime import date
 
     import pandas as pd
 
     pk = stability.pk
     days = pd.bdate_range("2024-01-02", periods=340).strftime("%Y-%m-%d")
+    monkeypatch.setattr(pk, "_latest_completed_session", lambda: date.fromisoformat(days[-1]))
     prices = {s: dict.fromkeys(days, 10.0) for s in ["ABC", "^GSPC"]}
     report = {
         "tickers": ["ABC"],
@@ -58,7 +60,9 @@ def test_stability_cli_refits_frozen_means_without_live_data(monkeypatch, capsys
     }
     monkeypatch.setattr(pk, "analyze_portfolio_kelly", lambda **kw: report)
     monkeypatch.setattr(
-        pk, "_load_json_dict", lambda p: prices if p.name == "historical_prices.json" else {}
+        pk,
+        "_load_json_dict",
+        lambda p: prices if p.name == "historical_prices.json" else {"thematicClusters": []},
     )
     monkeypatch.setattr(sys, "argv", ["stability", "--samples", "1", "--trade-cost-bps", "5"])
     stability.main()

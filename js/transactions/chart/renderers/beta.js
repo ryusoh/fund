@@ -79,7 +79,9 @@ function enforceSingleBenchmarkRule() {
 function computeDailyReturnsForKey(key, points, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
     return sessionReturns(
-        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency)
+        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency),
+        undefined,
+        key === '^LZ'
     );
 }
 

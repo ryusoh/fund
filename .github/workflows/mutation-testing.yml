@@ -2,7 +2,7 @@ name: Mutation Testing (weekly, non-blocking)
 
 # Diff-scoped mutation testing (docs/agents/agentic-quality-gates.md §2). Runs the
 # Stryker (JS, changed line ranges) and mutmut (Python, changed modules)
-# incremental passes over the last 7 days in independent jobs so a failure or
+# over the last 7 days plus weekly financial rotation. Jobs are independent so a failure or
 # timeout in one ecosystem never blocks or freezes the other's cache.
 #
 # Ratchet: scores are compared against mutation-ratchet.json floors. While a
@@ -98,6 +98,20 @@ jobs:
               if: steps.scope.outputs.js_scope != ''
               run: python scripts/agents/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
 
+            - name: Restore JS first-seen dates
+              if: github.event_name == 'schedule' && steps.scope.outputs.js_scope != ''
+              uses: actions/cache@v6
+              with:
+                  path: .mutation-state/stryker.json
+                  key: mutation-history-v1-stryker-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: mutation-history-v1-stryker-
+
+            - name: Summarize current JS observations
+              if: github.event_name == 'schedule' && steps.scope.outputs.js_scope != ''
+              env:
+                  JS_SCOPE: ${{ steps.scope.outputs.js_scope }}
+              run: python scripts/agents/mutation_history.py stryker
+
             - name: Upload JS mutation reports
               if: always() && steps.scope.outputs.js_scope != ''
               uses: actions/upload-artifact@v7
@@ -156,6 +170,7 @@ jobs:
                       PY_SCOPE=$(git diff --diff-filter=ACMRT --name-only "$base" HEAD -- 'scripts/*.py' |
                           sed -E '/^scripts\/diagnostics\/probe_.*_scrape\.py$/d; /^scripts\/vendor\//d; s|/|.|g; s|\.py$|.*|' |
                           paste -sd' ' -)
+                      PY_SCOPE=$(PY_SCOPE="$PY_SCOPE" python scripts/agents/mutation_diff_scope.py --python --base "$base")
                   fi
                   if [ -n "$PY_SCOPE" ]; then
                       export PY_SCOPE
@@ -261,6 +276,25 @@ jobs:
             - name: Ratchet check (report-only until floors are seeded)
               run: python scripts/agents/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
 
+            - name: Read the verified plan's function fingerprints
+              if: github.event_name == 'schedule'
+              uses: actions/download-artifact@v8
+              with:
+                  name: mutmut-plan
+                  path: mutants
+
+            - name: Restore Python first-seen dates
+              if: github.event_name == 'schedule'
+              uses: actions/cache@v6
+              with:
+                  path: .mutation-state/mutmut.json
+                  key: mutation-history-v1-mutmut-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: mutation-history-v1-mutmut-
+
+            - name: Summarize current Python observations
+              if: github.event_name == 'schedule'
+              run: python scripts/agents/mutation_history.py mutmut
+
             - name: Upload Python mutation reports
               if: always() && steps.merge.outcome == 'success'
               uses: actions/upload-artifact@v7
@@ -272,3 +306,4 @@ jobs:
                   path: |
                       mutants/mutmut-cicd-stats.json
                       mutants/mutmut-results.txt
+                      mutants/observations.json

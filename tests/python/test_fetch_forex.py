@@ -781,3 +781,113 @@ def test_latest_batch_with_one_carried_currency_keeps_its_age(tmp_path, monkeypa
     assert daily_report(values, flows, recovered, wealth).value_cny.tolist() == pytest.approx(
         [700, 710]
     )
+
+
+def test_fx_observation_uses_latest_eligible_day_and_rejects_conflicting_quotes():
+    from datetime import timedelta
+
+    from scripts.data.fetch_forex import _observation
+
+    now = today()
+    past = now - timedelta(days=1)
+    future = now + timedelta(days=1)
+    prices = pd.Series([8.0, 7.0, 8.0, 99.0], index=pd.DatetimeIndex([now, past, now, future]))
+    for rows in (prices, prices[::-1]):
+        assert _observation(rows) == (8.0, now)
+
+    conflict = prices.iloc[:3].copy()
+    conflict.iloc[0] = 9
+    for rows in (conflict, conflict[::-1]):
+        assert _observation(rows) is None
+    assert _observation(prices.iloc[-1:]) is None
+    assert _observation(pd.Series([1], index=pd.DatetimeIndex([pd.NaT]))) is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_fx_backfill_does_not_replace_observed_close(tmp_path, monkeypatch, reverse):
+    from datetime import date
+
+    from scripts.data import fetch_forex as fx
+
+    path = tmp_path / "fx.csv"
+    path.write_text("date,USD,CNY\n2026-01-05,1,7\n2026-01-07,1,8\n")
+    prices = pd.Series([7.0, 7.1], index=pd.date_range("2026-01-05", periods=2))
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(
+        fx, "_fetch_historical_close", lambda *_: prices[::-1] if reverse else prices
+    )
+    fx.backfill_missing_daily_rates(date(2026, 1, 8))
+    saved = path.read_bytes()
+    df = pd.read_csv(path)
+    assert df["date"].tolist() == ["2026-01-05", "2026-01-06", "2026-01-07"]
+    assert df.CNY.tolist() == [7.0, 7.1, 8.0]
+    assert df.CNY_AGE.tolist() == [0, 0, 0]
+    fx.backfill_missing_daily_rates(date(2026, 1, 8))
+    assert path.read_bytes() == saved
+
+
+def test_fx_backfill_skips_conflicting_day_and_its_carries(tmp_path, monkeypatch):
+    from datetime import date
+
+    from scripts.data import fetch_forex as fx
+
+    path = tmp_path / "fx.csv"
+    path.write_text("date,USD,CNY\n2026-01-05,1,7\n")
+    prices = pd.Series(
+        [7.1, 7.2, 7.3, 8.0],
+        index=pd.DatetimeIndex(["2026-01-06", "2026-01-07", "2026-01-07", "2026-01-09"]),
+    )
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(fx, "_fetch_historical_close", lambda *_: prices)
+    fx.backfill_missing_daily_rates(date(2026, 1, 11))
+    df = pd.read_csv(path)
+    assert df["date"].tolist() == ["2026-01-05", "2026-01-06", "2026-01-09", "2026-01-10"]
+    assert df.CNY.tolist() == [7.0, 7.1, 8.0, 8.0]
+    assert df.CNY_AGE.tolist() == [0, 0, 0, 1]
+
+
+def test_older_quote_cannot_replace_a_fresher_same_day_snapshot(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from scripts.data import fetch_forex as fx
+
+    path = tmp_path / "fx.csv"
+    snapshot = tmp_path / "fx.json"
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(fx, "FX_DATA_FILE", str(snapshot))
+    quotes = _make_close_df(["USDCNY=X", "USDJPY=X", "USDKRW=X"], [8, 150, 1300])
+    quotes.index = pd.DatetimeIndex([today()])
+    monkeypatch.setattr(fx.yf, "download", lambda *_a, **_kw: pd.concat({"Close": quotes}, axis=1))
+    assert fx.fetch_forex_data()
+    original = path.read_bytes(), snapshot.read_bytes()
+    quotes.index = pd.DatetimeIndex([today() - timedelta(days=1)])
+    quotes.iloc[0, 0] = 7
+    assert not fx.fetch_forex_data()
+    assert original == (path.read_bytes(), snapshot.read_bytes())
+
+
+@pytest.mark.parametrize("value", [True, 0, -1, float("inf"), pd.NA])
+def test_invalid_fx_observations_are_not_published(value):
+    from scripts.data.fetch_forex import _observation
+
+    assert _observation(pd.Series([value], index=pd.DatetimeIndex([today()]))) is None
+
+
+@pytest.mark.parametrize("age", [0, 1, 0.5])
+def test_backfill_after_existing_row_cannot_revert_to_an_older_quote(tmp_path, monkeypatch, age):
+    from datetime import date
+
+    from scripts.data import fetch_forex as fx
+
+    path = tmp_path / "fx.csv"
+    path.write_text(f"date,USD,CNY,CNY_AGE\n2026-01-05,1,7,0\n2026-01-08,1,8,{age}\n")
+    prices = pd.Series([7.1], index=pd.DatetimeIndex(["2026-01-06"]))
+    monkeypatch.setattr(fx, "FX_DAILY_RATES_FILE", str(path))
+    monkeypatch.setattr(fx, "_fetch_historical_close", lambda *_: prices)
+    fx.backfill_missing_daily_rates(date(2026, 1, 10))
+    df = pd.read_csv(path).set_index("date")
+    if age == 0.5:
+        assert "2026-01-09" not in df.index
+        return
+    assert df.loc["2026-01-09", "CNY"] == 8.0
+    assert df.loc["2026-01-09", "CNY_AGE"] == age + 1

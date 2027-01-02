@@ -61,7 +61,6 @@ MANUAL_PATCH_PATH = DATA_DIR / "manual_eps_patch.json"
 SPLIT_HISTORY_PATH = DATA_DIR / "split_history.csv"
 BENCHMARK_HISTORY_PATH = DATA_DIR / "benchmark_history.json"
 DELISTED_TICKERS_PATH = DATA_DIR / "delisted_tickers.csv"
-HELD_SHARE_FLOOR = 0.01
 
 # Tickers classified as ETFs
 ETF_TICKERS = frozenset(
@@ -553,16 +552,14 @@ def load_split_history() -> pd.DataFrame:
 
 
 def _held_tickers_from_holdings(holdings_df: pd.DataFrame) -> frozenset[str]:
-    """Return tickers with net shares above HELD_SHARE_FLOOR on the latest row."""
+    """Return tickers with positive shares on the latest row."""
     if holdings_df.empty:
         return frozenset()
     last_row = holdings_df.iloc[-1]
     return frozenset(
         str(col).upper()
         for col, val in last_row.items()
-        if col not in ("date", "total_value", "Others")
-        and pd.notna(val)
-        and abs(float(val)) > HELD_SHARE_FLOOR
+        if col not in ("date", "total_value", "Others") and pd.notna(val) and float(val) > 0
     )
 
 
@@ -1456,7 +1453,7 @@ def _held_dates_by_ticker(holdings_df: Optional[pd.DataFrame]) -> Dict[str, set[
     date_strs = pd.to_datetime(holdings_df.index).strftime("%Y-%m-%d")
     held: Dict[str, set[str]] = {}
     for col in holdings_df.columns:
-        mask = pd.to_numeric(holdings_df[col], errors="coerce").abs() > 0.01
+        mask = pd.to_numeric(holdings_df[col], errors="coerce") > 0
         held[str(col)] = set(date_strs[mask.to_numpy()])
     return held
 
@@ -1776,7 +1773,7 @@ def main() -> None:
         total_mv = 0.0
         for t in all_tickers:
             shares = holdings_df.loc[dt, t]
-            if shares <= HELD_SHARE_FLOOR:
+            if shares <= 0:
                 continue
             price = float(prices_df.at[dt, t]) if t in prices_df else 0.0
             if not math.isfinite(price) or price <= 0:

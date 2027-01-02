@@ -42,3 +42,30 @@ test('benchmarks still follow their own exchange rates', () => {
     const prices = series.map(({ date, value }) => ({ date, value }));
     expect(sessionReturns(performancePoints(prices, 'USD', 'CNY'))[0].value).toBeCloseTo(1 / 7, 12);
 });
+
+describe('total loss and unavailable performance marks', () => {
+    const pair = (value) => [series[0], { ...series[1], value }];
+
+    test.each([null, false, true, '', '   ', [], ['0'], {}, NaN].map((value) => [value]))(
+        'does not report invalid %j as a wealth observation',
+        (value) => {
+            const data = pair(value);
+            const loaded = _parsePerformancePayload({ '^LZ': data })['^LZ'];
+            expect(loaded).toEqual([series[0]]);
+            expect(sessionReturns(loaded, undefined, true)).toEqual([]);
+            expect(sessionReturns(performancePoints(data, 'USD', 'USD'), undefined, true)).toEqual(
+                []
+            );
+            expect(
+                liveWealth({ wealth: { CNY: value }, closingFx: { CNY: 7 } }, 1, { CNY: 7 })
+            ).toEqual({ wealth: {} });
+        }
+    );
+    test.each([0, '0', ' 0.0 '])('respects a genuine terminal zero %j', (value) => {
+        const loaded = _parsePerformancePayload({ '^LZ': pair(value) })['^LZ'];
+        expect(sessionReturns(performancePoints(loaded, 'USD', 'USD'), undefined, true)).toEqual([
+            { date: '2026-01-06', value: -1, run: 1 },
+        ]);
+        expect(sessionReturns(loaded)).toEqual([]);
+    });
+});

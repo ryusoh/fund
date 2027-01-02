@@ -84,3 +84,16 @@ test('a forward-filled display level invalidates both adjacent session changes',
     expect(publishedPoints(data)[1]).toEqual({ date: '2026-01-21', value: 1, carried: true });
     expect(sessionReturns(data).map((p) => p.date)).toEqual(['2026-01-23']);
 });
+
+test('only wealth can lose 100%, and zero cannot start the following return', () => {
+    const days = observations(['2026-01-05', 1], ['2026-01-06', 0], ['2026-01-07', 1]);
+    expect(sessionReturns(days, undefined, true)).toEqual([
+        { date: '2026-01-06', value: -1, run: 1 },
+    ]);
+    expect(sessionReturns(days)).toEqual([]);
+    for (const value of [false, null, -1, NaN]) {
+        expect(sessionReturns([days[0], { date: '2026-01-06', value }], undefined, true)).toEqual(
+            []
+        );
+    }
+});

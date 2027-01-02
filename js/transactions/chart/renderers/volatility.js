@@ -62,7 +62,9 @@ function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
     const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
     return rollingVolatility(
-        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency)
+        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency),
+        undefined,
+        key === '^LZ'
     );
 }
 

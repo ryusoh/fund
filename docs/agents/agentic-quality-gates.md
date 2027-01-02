@@ -128,6 +128,27 @@ Ratchet: `mutation-ratchet.json` floors + `scripts/agents/check_mutation_ratchet
 (report-only) until seeded from real scheduled runs via
 `make mutate-ratchet-update`.
 
+The scheduled jobs add a rotating financial module in each language
+outside the recent diff when one is available. The manual overrides keep
+their original scope. The two reports include `observations.json` for the
+current scope. Filter by `riskDomain` to review performance, FX, portfolio
+and valuation separately. Unclassified modules remain visible as `other`.
+Cached history records the first survival and age by stable
+identity. Missing coverage, skips and timeouts cannot clear an unresolved
+survivor. A kill clears it. Changes to source identity or eviction can start
+a new history. Check `historyAvailable` before inferring when a gap began.
+The `singleTest` field identifies a single mapped or covering test. Confirm
+the actual failing assertion before relying on it as the only protection.
+
+The separate `make financial-mutations` PR gate exercises fixed financial
+counterexamples from clean copies. Run the unchanged controls first. A
+mutation must fail its designated numeric assertion. An exception, stale
+target or unexecuted test cannot count as a kill. The controls cover
+cash flows, stock units, ex-date income, yield windows, valuation thresholds,
+risk units, expected shortfall, running peaks, correlation, factor residuals
+and probability estimates. Keep the expected numbers independent of the
+production implementation and include final reporting fields.
+
 For Python, [the planner](../../scripts/agents/mutation_shards.py) generates
 mutants and maps tests once. It applies the seven-day module filters or the
 manual `mutate_py` override. The progress counter in an ordinary filtered

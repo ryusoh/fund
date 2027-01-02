@@ -21,6 +21,7 @@ import numpy as np
 
 from scripts.analysis import portfolio_kelly as pk
 from scripts.analysis.sync_configs import yf
+from scripts.utils.market_sessions import is_session
 
 Row = dict[str, Any]
 Caps = list[tuple[tuple[int, ...], float]]
@@ -102,13 +103,16 @@ def _stats(nav: list[float], traded: list[float], errors: list[float]) -> Row:
     }
 
 
+def _check_sessions(days: list[str]) -> None:
+    if not is_session(date.fromisoformat(days[0])) or not pk._contiguous(days):
+        raise ValueError("Session gap or off-session quote in price history")
+
+
 def replay(days: list[str], levels: np.ndarray, upper: np.ndarray, caps: Caps, bps: float) -> Row:
     """Train through prior close. Rebalance on first session closes, then let weights drift."""
     if not days or len(days) != len(levels) or days != sorted(set(days)) or levels.ndim != 2:
         raise ValueError("Invalid session grid")
-    sessions = [date.fromisoformat(day) for day in days]
-    if any((b - a).days > 7 for a, b in zip(sessions[:-1], sessions[1:], strict=True)):
-        raise ValueError("Session gap")
+    _check_sessions(days)
     if (
         not np.isfinite(levels).all()
         or levels.min() <= 0
@@ -200,6 +204,7 @@ def download(names: list[str]) -> tuple[list[str], np.ndarray]:
         days = [day for day in days if day <= last]
     if not days or any(not set(days).issubset(series[s]) for s in names):
         raise ValueError("Unmatched sessions in price history")
+    _check_sessions(days)
     return days, np.array([[series[s][day] for s in names] for day in days])
 
 
@@ -211,7 +216,7 @@ def main() -> None:
     marked, _ = pk._mark_universe(configs, prices, holdings)
     current = pk._compute_portfolio_weights(marked, prices, holdings, False)
     names, _, limits, _, _ = pk._select_active_tickers(marked, current, None)
-    policy = json.loads((pk.DEFAULT_ANALYSIS_DIR / "risk_policy.json").read_text())
+    policy = pk._load_json_dict(pk.DEFAULT_ANALYSIS_DIR / "risk_policy.json")
     caps, _ = pk._extract_cluster_caps(policy, names)
     days, levels = download(names)
     report: Row = {

@@ -185,7 +185,7 @@ def unmatched_sales(adjusted: pd.DataFrame) -> list[dict[str, Any]]:
 def check_coverage(holdings: pd.DataFrame, history: dict) -> None:
     """Include the liquidation session and reject imputed delisted prices."""
     days = sessions(holdings.index[0].date(), holdings.index[-1].date())
-    held = holdings.gt(0.01)
+    held = holdings.gt(0)
     needed = (held | held.shift(fill_value=False)).loc[days]
     labels = days.strftime("%Y-%m-%d")
     for name in needed:

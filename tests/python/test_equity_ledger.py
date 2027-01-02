@@ -16,7 +16,7 @@ def test_figure_values_reconcile_after_fractional_position_closes(monkeypatch):
     from scripts.figures import generate_geography_data as geography
 
     dates = pd.date_range("2026-01-05", periods=2)
-    h = pd.DataFrame({"A-B": [1.0, 0.0005], "C": [0.5, 0.5]}, index=dates)
+    h = pd.DataFrame({"A-B": [1.0, -0.0005], "C": [0.5, 0.5]}, index=dates)
     prices = pd.DataFrame({"A-B": [1000, np.nan], "C": [2, 3]}, index=dates)
     closes = step04.holding_closes(h, prices)
     expected = step04.compute_market_value(h, prices).tolist()

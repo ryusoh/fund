@@ -17,6 +17,7 @@ from typing import Any
 
 from scripts.analysis.belief_gap import (
     _active_scenarios,
+    _to_finite,
     evaluate_terminal_peg,
     extract_two_stage_growth,
 )
@@ -79,8 +80,8 @@ def _series_points(
         if not isinstance(row, dict) or row.get("carried") or row.get("provisional"):
             continue
         dt = _parse_iso_date(row.get("date"))
-        val = _to_pos_float(row.get("value"))
-        if dt is not None and val is not None:
+        val = _to_finite(row.get("value"))
+        if dt is not None and val is not None and (val > 0 or (key == "^LZ" and val == 0)):
             pts.append((dt, val))
     pts.sort(key=lambda item: item[0])
     return pts
@@ -114,7 +115,9 @@ def _compute_series_metrics(pts: list[tuple[datetime.date, float]]) -> dict[str,
     month_start = latest_dt.replace(day=1)
     year_start = latest_dt.replace(month=1, day=1)
     peak = max(v for _, v in pts)
-    drawdown = 1.0 - (latest_val / peak) if peak > 0 else 0.0
+    if peak <= 0:
+        return {}
+    drawdown = 1.0 - (latest_val / peak)
     return {
         "asOf": latest_dt.isoformat(),
         "cumReturn": latest_val - 1.0,

@@ -115,3 +115,37 @@ def test_weekly_financial_rotation_preserves_diff_and_skips_already_touched(monk
     monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
     mutation_diff_scope.main(["--base", "HEAD"])
     assert capsys.readouterr().out.strip() == sample
+
+
+def test_unchanged_financial_modules_rotate_in_both_languages(monkeypatch, capsys):
+    from datetime import date, timedelta
+    from pathlib import Path
+
+    assert {"js/transactions/sessionReturns.js", "js/pages/analysis/eventModel.js"} <= set(
+        mutation_diff_scope.FINANCIAL_ROTATION
+    )
+    targets = mutation_diff_scope.PY_FINANCIAL_ROTATION
+    assert {"scripts.analysis.portfolio_kelly.*", "scripts.twrr.step04_compute_holdings.*"} <= set(
+        targets
+    )
+    assert all(Path(key[:-2].replace(".", "/") + ".py").is_file() for key in targets)
+    first = date(2026, 12, 27)
+    cycle = [
+        mutation_diff_scope.rotate_financial("", first + timedelta(weeks=i), python=True)
+        for i in range(len(targets))
+    ]
+    assert set(cycle) == set(targets)
+    assert mutation_diff_scope.rotate_financial(cycle[0], first, python=True) == " ".join(cycle[:2])
+    all_touched = " ".join(targets)
+    assert mutation_diff_scope.rotate_financial(all_touched, first, python=True) == all_touched
+
+    args = ["--base", "base", "--python"]
+    monkeypatch.setenv("PY_SCOPE", "scripts.one.* scripts.two.*")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    mutation_diff_scope.main(args)
+    assert capsys.readouterr().out.strip() == "scripts.one.* scripts.two.*"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    mutation_diff_scope.main(args)
+    one, two, selected = capsys.readouterr().out.split()
+    assert (one, two) == ("scripts.one.*", "scripts.two.*")
+    assert selected in targets
