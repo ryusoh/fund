@@ -1,6 +1,6 @@
 {
     "symbol": "TSM",
-    "asOf": "2027-01-01T03:14:30.016279+00:00",
+    "asOf": "2027-01-02T02:05:11.488912+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -524,19 +524,19 @@
             "fair": 416.6091,
             "sell": 469.1483,
             "eps": 17.1381
+        },
+        {
+            "d": "2027-01-02",
+            "strongBuy": 260.4726,
+            "buy": 324.042,
+            "fair": 416.815,
+            "sell": 469.3801,
+            "eps": 17.1381
         }
     ],
     "peReferenceHistory": [],
     "daily": {
         "bars": [
-            {
-                "d": "2024-09-13",
-                "o": 172.24,
-                "h": 174.77,
-                "l": 171.45,
-                "c": 172.5,
-                "weekEnd": true
-            },
             {
                 "d": "2024-09-16",
                 "o": 169.91,

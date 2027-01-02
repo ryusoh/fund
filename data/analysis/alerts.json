@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T18:39:02.844917+00:00",
+  "generatedAt": "2027-01-02T02:05:13.785946+00:00",
   "pendingActions": [
     "a4e1c19b94457117/ZONE:CLS:DEEP_VALUE"
   ],
@@ -61,10 +61,10 @@
       "issuer": "PDD"
     }
   },
-  "asOf": "2027-01-01",
+  "asOf": "2027-01-02",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "1270fe0e261087995a72e60ac65e1c75bcc0d0095ac8a850fe0a2fc01bca105f",
-  "dependencyDigest": "d1bf41c9a146be6fd76341fe81cffaf362f60dde2109ba3fa849b07281f8508b",
+  "valuationDigest": "bf15086c71b6836db4a6ce19cc6e6bd5ff2036d956d44c91d73ec0c746c661b0",
+  "dependencyDigest": "3b34a041ec9f965be40cbe38d7ca08f1b3132068122315084cc3bac353c4cae2",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -232,8 +232,8 @@
       "severity": "WARN",
       "category": "calibration",
       "ticker": "GOOG",
-      "title": "GOOG prediction goog-inventory-q4 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): December 2026 inventory on the consolidated balance sheet exceeds $15B.",
+      "title": "GOOG prediction goog-inventory-q4 overdue (2d)",
+      "detail": "due 2026-12-31 (2d overdue): December 2026 inventory on the consolidated balance sheet exceeds $15B.",
       "predictionDigest": "6f68698f70c42ace"
     },
     {
@@ -241,8 +241,8 @@
       "severity": "WARN",
       "category": "calibration",
       "ticker": "GOOG",
-      "title": "GOOG prediction goog-q4-paid-mix-26 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Q4 2026 Google Search and other paid clicks grow at least 8% year over year and cost per click grows at least 4%.",
+      "title": "GOOG prediction goog-q4-paid-mix-26 overdue (2d)",
+      "detail": "due 2026-12-31 (2d overdue): Q4 2026 Google Search and other paid clicks grow at least 8% year over year and cost per click grows at least 4%.",
       "predictionDigest": "70453911813636e7"
     },
     {
@@ -250,8 +250,8 @@
       "severity": "WARN",
       "category": "calibration",
       "ticker": "GOOG",
-      "title": "GOOG prediction goog-search-rev-growth-fy25 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Google Search & Other revenue growth remains positive YoY throughout 2026",
+      "title": "GOOG prediction goog-search-rev-growth-fy25 overdue (2d)",
+      "detail": "due 2026-12-31 (2d overdue): Google Search & Other revenue growth remains positive YoY throughout 2026",
       "predictionDigest": "00ccfd9078bc598b"
     },
     {
@@ -259,8 +259,8 @@
       "severity": "WARN",
       "category": "calibration",
       "ticker": "GOOG",
-      "title": "GOOG prediction goog-util-q4-26 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Q4 FY2026 Google Cloud revenue reaches $35B or more while Alphabet cash PP&E purchases exceed quarterly cash from ope...",
+      "title": "GOOG prediction goog-util-q4-26 overdue (2d)",
+      "detail": "due 2026-12-31 (2d overdue): Q4 FY2026 Google Cloud revenue reaches $35B or more while Alphabet cash PP&E purchases exceed quarterly cash from ope...",
       "predictionDigest": "898f273ad5e68a77"
     },
     {
@@ -268,8 +268,8 @@
       "severity": "WARN",
       "category": "calibration",
       "ticker": "PDD",
-      "title": "PDD prediction pdd-temu-profitability-2026 overdue (1d)",
-      "detail": "due 2026-12-31 (1d overdue): Temu achieves EBITDA breakeven across major developed markets by end of 2026",
+      "title": "PDD prediction pdd-temu-profitability-2026 overdue (2d)",
+      "detail": "due 2026-12-31 (2d overdue): Temu achieves EBITDA breakeven across major developed markets by end of 2026",
       "predictionDigest": "9f597c906ebd1e85"
     },
     {
@@ -552,7 +552,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
-      "detail": "buys90d=8, sells90d=0 (asOf 2027-01-01)"
+      "detail": "buys90d=8, sells90d=0 (asOf 2027-01-02)"
     },
     {
       "id": "ZONE:CLS:DEEP_VALUE",

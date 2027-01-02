@@ -1,6 +1,6 @@
 {
     "symbol": "CLS",
-    "asOf": "2027-01-01T03:11:23.884417+00:00",
+    "asOf": "2027-01-02T02:02:04.168440+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -597,6 +597,14 @@
             "fair": 363.0967,
             "sell": 408.8873,
             "eps": 10.35
+        },
+        {
+            "d": "2027-01-02",
+            "strongBuy": 226.9034,
+            "buy": 282.2801,
+            "fair": 363.0967,
+            "sell": 408.8873,
+            "eps": 10.35
         }
     ],
     "peReferenceHistory": [
@@ -1029,14 +1037,6 @@
     ],
     "daily": {
         "bars": [
-            {
-                "d": "2024-09-13",
-                "o": 45.81,
-                "h": 46.25,
-                "l": 45.43,
-                "c": 45.87,
-                "weekEnd": true
-            },
             {
                 "d": "2024-09-16",
                 "o": 45.07,

@@ -1,6 +1,6 @@
 {
     "symbol": "AVGO",
-    "asOf": "2027-01-01T03:10:41.680291+00:00",
+    "asOf": "2027-01-02T02:01:22.174721+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -649,6 +649,14 @@
             "fair": 444.4385,
             "sell": 500.4872,
             "eps": 10.33
+        },
+        {
+            "d": "2027-01-02",
+            "strongBuy": 277.8727,
+            "buy": 345.6887,
+            "fair": 444.6591,
+            "sell": 500.7357,
+            "eps": 10.33
         }
     ],
     "peReferenceHistory": [
@@ -1135,14 +1143,6 @@
     ],
     "daily": {
         "bars": [
-            {
-                "d": "2024-09-13",
-                "o": 166.74,
-                "h": 168.08,
-                "l": 164.04,
-                "c": 167.69,
-                "weekEnd": true
-            },
             {
                 "d": "2024-09-16",
                 "o": 165.19,

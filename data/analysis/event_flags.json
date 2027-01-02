@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2027-01-01T18:33:17.583193+00:00",
+  "generatedAt": "2027-01-02T01:59:29.700523+00:00",
   "flags": [
     {
       "ticker": "TSM",
       "kind": "earnings_upcoming",
       "date": "2027-01-14",
-      "daysUntil": 13
+      "daysUntil": 12
     }
   ],
   "errors": [],

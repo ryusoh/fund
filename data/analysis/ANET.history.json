@@ -1,6 +1,6 @@
 {
     "symbol": "ANET",
-    "asOf": "2027-01-01T03:10:21.144425+00:00",
+    "asOf": "2027-01-02T02:01:00.919453+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -2965,6 +2965,14 @@
             "fair": 247.8808,
             "sell": 292.7229,
             "eps": 4.04
+        },
+        {
+            "d": "2027-01-02",
+            "strongBuy": 128.348,
+            "buy": 174.2465,
+            "fair": 247.8808,
+            "sell": 292.7229,
+            "eps": 4.04
         }
     ],
     "peReferenceHistory": [
@@ -3601,14 +3609,6 @@
     ],
     "daily": {
         "bars": [
-            {
-                "d": "2024-09-13",
-                "o": 89.9875,
-                "h": 91.0072,
-                "l": 89.2625,
-                "c": 89.94,
-                "weekEnd": true
-            },
             {
                 "d": "2024-09-16",
                 "o": 88.7825,
