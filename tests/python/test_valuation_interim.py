@@ -7,6 +7,7 @@ import pytest
 
 from scripts.analysis import valuation_daily
 from scripts.analysis import valuation_interim as m
+from tests.python.test_valuation_drivers import facts as annual_facts
 
 
 def utc(day):
@@ -14,6 +15,7 @@ def utc(day):
 
 
 NOW = utc("2024-05-01")
+BASE_CONCEPTS = {k: k for k in ("revenue", "income", "cash", "capex", "sbc")}
 BASE = dict(
     start="2023-01-01",
     end="2023-12-31",
@@ -23,7 +25,7 @@ BASE = dict(
     margin=0.1,
     cashMargin=0.16,
     sbcMargin=0.02,
-    concepts={k: k for k in ("revenue", "income", "cash", "capex", "sbc")},
+    concepts=BASE_CONCEPTS,
 )
 
 
@@ -313,3 +315,60 @@ def test_overdue_revision_uses_frozen_forecast_distances(tmp_path, active):
     m._save(path, plan, replace=True)
     _, _, unknown, bounds = m._history(state, annual, origins, utc("2025-09-01"))
     assert not bounds and unknown[1]["eps"] == {"X"}
+
+
+@pytest.mark.parametrize(
+    "change, eligible",
+    [
+        ({}, True),
+        ({"revenue": 101}, False),
+        ({"accession": "other"}, False),
+        ({"margin": 0.12}, False),
+        ({"concepts": BASE_CONCEPTS | {"income": "other"}}, False),
+        ({"concepts": BASE_CONCEPTS | {"unknown": "new"}}, False),
+    ],
+)
+def test_legacy_annual_basis_with_new_operating_income(
+    tmp_path, active, monkeypatch, change, eligible
+):
+    key, frozen = origin(tmp_path)
+    current = BASE | change
+    current["concepts"] = current["concepts"] | {"operatingIncome": "OperatingIncomeLoss"}
+    monkeypatch.setattr(m.drivers, "statements", lambda *_: [current])
+    report = asyncio.run(m.run(tmp_path))
+    assert report["registered"] == int(eligible)
+    if eligible:
+        plan = m._read(tmp_path / "valuation_interim/plans" / f"{key}-1.json")
+        assert plan["snapshot"]["concepts"] == BASE["concepts"]
+    else:
+        assert report["excluded"][key] == "changed annual basis"
+    assert m._read(tmp_path / "valuation_forward/origins" / f"{key}.json") == frozen
+
+
+def test_preserve_existing_operating_concept_and_reject_unexpected_additions():
+    raw = annual_facts()
+    frozen = m.drivers.statements(raw, NOW.date(), [])[-1]
+    gaap = raw["facts"]["us-gaap"]
+    income = gaap[frozen["concepts"]["income"]]["units"]["USD"][-1]
+    gaap["OperatingIncomeLoss"] = {"units": {"USD": [income | {"val": 50}]}}
+    current = m.drivers.statements(raw, NOW.date(), [])[-1]
+    assert current["concepts"] == frozen["concepts"] | {"operatingIncome": "OperatingIncomeLoss"}
+    assert m._same_basis(frozen, current)
+    assert m._same_basis(current, current)
+    assert not m._same_basis(current, frozen)
+    other = frozen | {"concepts": frozen["concepts"] | {"operatingIncome": "other"}}
+    assert not m._same_basis(other, current)
+    assert not m._same_basis(frozen, other)
+    gaap[frozen["concepts"]["cash"]]["units"]["USD"][-1]["val"] += 1
+    revised = m.drivers.statements(raw, NOW.date(), [])[-1]
+    assert not m._same_basis(frozen, revised)
+
+
+def test_legacy_compatibility_still_requires_a_matching_quarter(tmp_path, active, monkeypatch):
+    key, frozen = origin(tmp_path, "EMPTY")
+    refreshed = BASE | {"concepts": BASE_CONCEPTS | {"operatingIncome": "OperatingIncomeLoss"}}
+    monkeypatch.setattr(m.drivers, "statements", lambda *_: [refreshed])
+    report = asyncio.run(m.run(tmp_path))
+    assert report["excluded"] == {key: "no comparable current disclosure"}
+    assert report["registered"] == report["scored"] == 0
+    assert m._read(tmp_path / "valuation_forward/origins" / f"{key}.json") == frozen
