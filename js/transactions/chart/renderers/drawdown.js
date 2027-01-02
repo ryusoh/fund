@@ -3,7 +3,7 @@ import { publishedPoints } from '../../sessionReturns.js';
 import { chartLayouts } from '../state.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
 import { BENCHMARK_GRADIENTS, PERFORMANCE_SERIES_CURRENCY, getChartPadding } from '../config.js';
-import { convertBetweenCurrencies } from '../../utils.js';
+import { performancePoints } from '../../performanceCurrency.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
     getChartColors,
@@ -117,20 +117,7 @@ function ensureDrawdownVisibilityDefaults(orderedKeys) {
 
 function convertAndBuildDrawdownSeries(key, points, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-    const convertedPoints = new Array(points.length);
-    for (let j = 0; j < points.length; j++) {
-        const point = points[j];
-        convertedPoints[j] = {
-            date: point.date,
-            value: convertBetweenCurrencies(
-                Number(point.value),
-                sourceCurrency,
-                point.date,
-                selectedCurrency
-            ),
-        };
-    }
-    return buildDrawdownSeries(convertedPoints);
+    return buildDrawdownSeries(performancePoints(points, sourceCurrency, selectedCurrency));
 }
 
 function buildVisibleDrawdownSeries(

@@ -499,6 +499,17 @@ verify the conditional assumption for future markets.
   `brbDrawdownBound` (evaluated at `scaledKelly`) are diagnostic risk readouts
   and prerequisites for any future `cap > 1.0` levered sizing.
 
+With negative cash returns, the raw constraint may fail at zero and
+at full Kelly but hold between them. Both engines first search the convex
+moment for a feasible point, then solve toward full Kelly. Infeasible cases
+return an unavailable diagnostic. Cash-relative constraints keep their
+original reference.
+
+For ticker scenarios, growth and exit assumptions determine terminal wealth.
+Conflicting stored multiples or annualized returns invalidate the scenario.
+Standalone event outcomes can supply a precomputed multiple, with its
+annualized return derived from the same horizon.
+
 ### 3.4 Joint Multi-Asset BRB Portfolio Optimizer
 
 Single-ticker sizing treats each holding against cash in isolation and misses

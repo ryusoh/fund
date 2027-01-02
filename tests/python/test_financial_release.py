@@ -109,3 +109,27 @@ def test_release_pins_carry_ages_only_through_the_closed_window(monkeypatch):
     consecutive = closed[1:] - closed[:-1] == gate.pd.Timedelta(days=1)
     history.loc[closed[:-1][consecutive][-1], "TEST_AGE"] = 1
     assert gate.release()["inputs"][key] != expected["inputs"][key]
+
+
+def test_reject_currency_chain_even_when_dollars_and_closing_balances_agree(monkeypatch):
+    original = gate.read
+    report = gate.from_ledger(gate.DATA)
+    rates = gate.pd.read_csv(
+        gate.DATA / "fx_daily_rates.csv", index_col="date", parse_dates=True
+    ).loc[: report.index[-1], list(gate.CURRENCIES)]
+    name = "output/performance_series.json"
+    series = original(name)
+    series["^LZ"][10].setdefault("wealth", {})["CNY"] = 999
+    monkeypatch.setattr(gate, "read", lambda path: series if path == name else original(path))
+    with pytest.raises(ValueError, match="CNY wealth"):
+        gate.check_series(report, rates)
+
+
+def test_independent_fx_bridge_rejects_consistent_but_wrong_calendar_and_chart():
+    report = gate.from_ledger(gate.DATA)
+    rates = gate.pd.read_csv(
+        gate.DATA / "fx_daily_rates.csv", index_col="date", parse_dates=True
+    ).loc[: report.index[-1], list(gate.CURRENCIES)]
+    report.loc[report.index[1], "pnl_cny"] += 1
+    with pytest.raises(ValueError, match="CNY cash bridge"):
+        gate.check_series(report, rates)

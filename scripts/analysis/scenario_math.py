@@ -41,6 +41,21 @@ def is_retired_scenario(scenario: dict[str, Any]) -> bool:
     return str(scenario.get('name') or '').strip().upper().startswith('RETIRED')
 
 
+def _consistent_returns(scenario: dict[str, Any], multiple: float, annual_return: float) -> bool:
+    """An optional cached return must agree with the current price and horizon."""
+    for key, expected in (
+        ("multiple", multiple),
+        ("precomputedMultiple", multiple),
+        ("precomputedCagr", annual_return),
+        ("scenarioCagr", annual_return),
+    ):
+        if key in scenario:
+            value = scenario[key]
+            if not _is_finite_number(value) or not math.isclose(value, expected, abs_tol=1e-12):
+                return False
+    return True
+
+
 def compute_scenario_metrics(
     config: dict,
 ) -> tuple[float, float, list[tuple[float, float]]] | None:
@@ -127,9 +142,12 @@ def compute_scenario_metrics(
         multiple = terminal_price / price_value * (1 + dividend_rate) ** horizon_value
         if not math.isfinite(multiple) or multiple <= 0:
             return None
+        annual_return = multiple ** (1 / horizon_value) - 1
+        if not _consistent_returns(scenario, multiple, annual_return):
+            return None
         expected_multiple += prob_val * multiple
         probability_total += prob_val
-        scenario_returns.append((prob_val, multiple ** (1 / horizon_value) - 1))
+        scenario_returns.append((prob_val, annual_return))
 
     if not math.isclose(probability_total, 1.0, rel_tol=0.0, abs_tol=1e-9):
         return None

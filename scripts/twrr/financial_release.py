@@ -195,6 +195,29 @@ def check_series(report: pd.DataFrame, rates: pd.DataFrame) -> None:
     compare(
         [[row[c] for c in CURRENCIES] for row in chart_fx.values()], rates.to_numpy(), "FX series"
     )
+    closes = rates.reindex(report.index, method="ffill")
+    for currency in CURRENCIES[1:]:
+        # The FX move applies to yesterday's equity only. Reconcile independently
+        # of the projection's gross cash-flow arithmetic.
+        fx = closes[currency]
+        bridge = report.pnl_usd * fx + report.value_usd.shift(fill_value=0) * fx.diff().fillna(0)
+        # Cancellation error scales with the two marked balances, even on a flat day.
+        balance = report["value_" + currency.lower()]
+        scale = np.maximum(balance, balance.shift(fill_value=0))
+        tolerance = np.maximum(1e-8, 8 * np.spacing(scale))
+        difference = (report["pnl_" + currency.lower()] - bridge).abs()
+        require(bool(difference.le(tolerance).all()), currency + " cash bridge mismatch")
+        expected = (1 + report["return_" + currency.lower()]).cumprod()
+        compare(
+            [row.get("wealth", {}).get(currency, np.nan) for row in perf],
+            expected,
+            currency + " wealth",
+        )
+        compare(
+            perf[-1].get("closingFx", {}).get(currency, np.nan),
+            closes[currency].iloc[-1],
+            currency + " closing FX",
+        )
     balances = read("output/balance_series.json")
     funding = read("output/contribution_series.json")
     stats = read("output/transaction_stats.json")["currency_values"]

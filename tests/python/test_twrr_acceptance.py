@@ -147,11 +147,11 @@ def test_post_exit_split_and_reinvested_income_are_neutral(factor):
     """A $10 distribution pays for two fills, alongside a separate $9 contribution."""
     raw = pd.DataFrame(
         [
-            ('01/01/2024', 'Buy', 10, 10, '', '', '', ''),
-            ('01/02/2024', 'Buy', 1, 9, '', '', '', ''),
-            ('01/02/2024', 'Buy', 0.5, 9, 'Internal', '2024-01-02', 'Inferred', ''),
-            ('01/03/2024', 'Buy', 0.5, 9.1, 'Internal', '2024-01-02', 'Broker', '4.50'),
-            ('01/04/2024', 'Sell', 12, 9, '', '', '', ''),
+            ('01/08/2024', 'Buy', 10, 10, '', '', '', ''),
+            ('01/09/2024', 'Buy', 1, 9, '', '', '', ''),
+            ('01/09/2024', 'Buy', 0.5, 9, 'Internal', '2024-01-09', 'Inferred', ''),
+            ('01/10/2024', 'Buy', 0.5, 9.1, 'Internal', '2024-01-09', 'Broker', '4.50'),
+            ('01/11/2024', 'Sell', 12, 9, '', '', '', ''),
         ],
         columns=[
             'Trade Date',
@@ -166,8 +166,8 @@ def test_post_exit_split_and_reinvested_income_are_neutral(factor):
     )
     raw['Security'] = 'FUNDX'
     clean = step01.clean_transactions(raw)
-    trades = step02.apply_split_adjustments(clean, _splits([('FUNDX', '2024-01-05', factor)]))
-    days = pd.date_range('2024-01-01', periods=4)
+    trades = step02.apply_split_adjustments(clean, _splits([('FUNDX', '2024-01-12', factor)]))
+    days = pd.date_range('2024-01-08', periods=4)
     holdings = step04.build_holdings(trades, days)
     closes = pd.DataFrame({'FUNDX': [10, 9, 9, 9]}, index=days) / factor
     payouts = pd.DataFrame({'FUNDX': [0, 1, 0, 0]}, index=days) / factor
@@ -183,6 +183,51 @@ def test_post_exit_split_and_reinvested_income_are_neutral(factor):
     # Ex day (103.5 + 10 - 4.5) / (100 + 9), next day (108 - 4.5) / 103.5.
     result = step06.compute_twrr(value, income=income['FUNDX'], **dict(legs.items()))
     assert result.tolist() == pytest.approx([1, 1, 1, 1])
+
+
+@pytest.mark.parametrize('saturday, archived', [(None, None), (150, None), (150, 150)])
+def test_weekend_quote_cannot_turn_a_monday_deposit_into_a_gain(saturday, archived):
+    days = pd.date_range('2026-01-30', periods=4)
+    trades = _transactions(
+        [('2026-01-30', 'Buy', 'AAA', 1, 100), ('2026-02-02', 'Buy', 'AAA', 1, 100)]
+    )
+    holdings = step04.build_holdings(step02.apply_split_adjustments(trades, _splits([])), days)
+    quotes = pd.DataFrame({'AAA': [100, saturday, None, 100]}, index=days)
+    closes = pd.DataFrame({'AAA': [100, archived, None, 100]}, index=days)
+    marks, _ = equity_ledger(holdings, quotes, holdings * 0, quoted_closes=closes)
+    values = step04.compute_market_value(holdings, marks)
+    legs = step05.compute_flow_legs(trades).reindex(days, fill_value=0.0)
+    wealth = step06.compute_twrr(values, **dict(legs.items()))
+    # Monday's $200 equals Friday's $100 plus the new $100 contribution.
+    assert wealth.tolist() == pytest.approx([1, 1, 1, 1])
+    assert values.tolist() == [100, 100, 100, 200]
+
+
+@pytest.mark.parametrize('factor', [0.5, 1.0, 2.0])
+@pytest.mark.parametrize('scale', [1, 5])
+def test_split_and_ex_date_cash_preserve_wealth_across_a_holiday(factor, scale):
+    days = pd.date_range('2026-01-16', periods=6)
+    trades = _transactions(
+        [
+            ('2026-01-16', 'Buy', 'AAA', scale, 100),
+            ('2026-01-20', 'Buy', 'AAA', scale * factor, 98 / factor),
+            ('2026-01-21', 'Sell', 'AAA', 2 * scale * factor, 107.8 / factor),
+        ]
+    )
+    adjusted = step02.apply_split_adjustments(trades, _splits([('AAA', '2026-01-20', factor)]))
+    holdings = step04.build_holdings(adjusted, days)
+    # Monday is a US holiday. Only Friday's adjusted close backs out the $2 distribution.
+    quotes = pd.DataFrame({'AAA': [98, None, None, 150, 98, 107.8]}, index=days) / factor
+    payments = pd.DataFrame({'AAA': [0, 0, 0, 0, 2, 0]}, index=days) / factor
+    marks, income = equity_ledger(holdings, quotes, payments)
+    values = step04.compute_market_value(holdings, marks)
+    legs = step05.compute_flow_legs(adjusted).reindex(days, fill_value=0.0)
+    wealth = step06.compute_twrr(values, income=income['AAA'], **dict(legs.items()))
+    # Per opening share Tuesday closes at $196 plus $2 cash on $100 + $98 capital.
+    # Wednesday's $215.60 liquidation leaves a 10% return at every scale.
+    assert (values / scale).tolist() == pytest.approx([100, 100, 100, 100, 196, 0])
+    assert (income['AAA'] / scale).tolist() == [0, 0, 0, 0, 2, 0]
+    assert wealth.tolist() == pytest.approx([1, 1, 1, 1, 1, 1.1])
 
 
 def test_an_external_deposit_is_not_counted_as_investment_return():
@@ -454,6 +499,10 @@ def test_settled_files_reconcile_across_returns_charts_and_stats(tmp_path, monke
         == json.loads((out / "series/contribution_series-CNY.json").read_text())[-1]["amount"]
         == 100 * 8 + 100 * 9 - 190 * 50
     )
+    perf = json.loads((out / "performance_series.json").read_text())["^LZ"]
+    assert perf[1]["wealth"]["CNY"] == pytest.approx(1800 / 1700)
+    assert perf[-1]["wealth"]["CNY"] == pytest.approx((1800 / 1700) * (50 / 9))
+    assert perf[-1]["closingFx"]["CNY"] == 50
     assert "2026-01-08" not in json.loads((out / "fx_daily_rates.json").read_text())["rates"]
     rates.iloc[0, 0] = 0
     rates.to_csv(folder / "fx_daily_rates.csv", index_label="date")

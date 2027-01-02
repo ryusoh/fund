@@ -1,4 +1,5 @@
 import { publishedPoints as settledPoints, sessionReturns } from '../../sessionReturns.js';
+import { isTradingDay, toLocalIsoDate } from '../../../utils/date.js';
 import { logger } from '../../../utils/logger.js';
 import { transactionState } from '../../state.js';
 import { ensurePerformanceSeries, whenPerformanceRealtimeReady } from '../../dataLoader.js';
@@ -96,7 +97,17 @@ export function buildCagrTextFromSeries(seriesMap) {
     return ['', dataTable, ...otherRanges, ''].join('\n');
 }
 
-function _annualReturnsForSeries(points) {
+const US_PRICE_INDICES = new Set(['^GSPC', '^IXIC', '^DJI']);
+
+function _usSessionOnOrBefore(iso) {
+    const date = new Date(`${iso}T12:00:00`);
+    while (Number.isFinite(date.getTime()) && !isTradingDay(date)) {
+        date.setDate(date.getDate() - 1);
+    }
+    return toLocalIsoDate(date);
+}
+
+function _annualReturnsForSeries(name, points) {
     if (!Array.isArray(points) || points.length < 2) {
         return {};
     }
@@ -107,27 +118,23 @@ function _annualReturnsForSeries(points) {
         return {};
     }
 
-    const firstByYear = new Map();
-    const lastByYear = new Map();
-    for (let i = 0; i < valid.length; i += 1) {
-        const year = valid[i].date.slice(0, 4);
-        if (!firstByYear.has(year)) {
-            firstByYear.set(year, valid[i].value);
-        }
-        lastByYear.set(year, valid[i].value);
+    const usIndex = US_PRICE_INDICES.has(name);
+    const levels = new Map();
+    const ends = new Map();
+    for (const point of valid) {
+        levels.set(point.date, usIndex && point.carried ? NaN : point.value);
+        ends.set(point.date.slice(0, 4), point.date);
     }
 
-    const years = [...lastByYear.keys()].sort();
+    const lastYear = valid[valid.length - 1].date.slice(0, 4);
     const result = {};
-    let prevValue = null;
-    for (let i = 0; i < years.length; i += 1) {
-        const year = years[i];
-        const value = lastByYear.get(year);
-        const base = prevValue === null ? firstByYear.get(year) : prevValue;
-        if (Number.isFinite(base) && base > 0) {
-            result[year] = value / base - 1;
-        }
-        prevValue = value;
+    let base = levels.get(valid[0].date);
+    for (const [year, last] of ends) {
+        // A missing US closing session also invalidates its weekend padding.
+        const cutoff = year < lastYear ? `${year}-12-31` : last;
+        const value = levels.get(usIndex ? _usSessionOnOrBefore(cutoff) : last) ?? NaN;
+        result[year] = value / base - 1;
+        base = value;
     }
     return result;
 }
@@ -140,7 +147,7 @@ export function buildAnnualReturnTextFromSeries(seriesMap) {
     const yearSet = new Set();
     const orderedNames = _orderSeriesNames(Object.keys(seriesMap));
     for (const name of orderedNames) {
-        const returns = _annualReturnsForSeries(seriesMap[name]);
+        const returns = _annualReturnsForSeries(name, seriesMap[name]);
         annualData[name] = returns;
         for (const year of Object.keys(returns)) {
             yearSet.add(year);
@@ -205,6 +212,7 @@ const TRADING_DAYS_PER_YEAR = 252;
 const SQRT_TRADING_DAYS = Math.sqrt(TRADING_DAYS_PER_YEAR);
 const SQRT_2 = Math.SQRT2;
 const BENCHMARK_SERIES_KEY = 'SPY';
+const MIN_EXCESS_STD = 1e-12;
 let rfDailyRatesPromise = null;
 
 function _erf(x) {
@@ -319,7 +327,7 @@ function _computePsr(excessVals) {
     }
     const sampleSd = Math.sqrt(stats.sampleVar);
     const popSd = Math.sqrt(stats.popVar);
-    if (sampleSd <= 1e-12 || popSd <= 1e-12) {
+    if (sampleSd <= MIN_EXCESS_STD || popSd <= MIN_EXCESS_STD) {
         return null;
     }
     const srPeriod = stats.mean / sampleSd;
@@ -367,7 +375,10 @@ function _computeRelativeMetrics(returns, benchReturns, rfEntries) {
         covSum += (portExcess[i] - portStats.mean) * (benchExcess[i] - benchStats.mean);
     }
     const cov = covSum / (alignedDates.length - 1);
-    const beta = benchStats.sampleVar > 0 ? cov / benchStats.sampleVar : null;
+    // For [1, market], det(X.T @ X / n) is the population variance.
+    const trace = 1 + benchStats.mean ** 2 + benchStats.popVar;
+    const beta =
+        benchStats.popVar > 2 * Number.EPSILON * trace ** 2 ? cov / benchStats.sampleVar : null;
     const alpha =
         beta !== null
             ? portStats.mean * TRADING_DAYS_PER_YEAR -
@@ -388,7 +399,8 @@ function _computeSeriesRatios(returns, benchReturns, rfEntries) {
     const excessStats = _sampleStats(excessDaily);
     const excessReturn = excessStats.mean * TRADING_DAYS_PER_YEAR;
     const excessStd = Math.sqrt(excessStats.sampleVar);
-    const sharpe = excessStd > 0 ? excessReturn / (excessStd * SQRT_TRADING_DAYS) : null;
+    const sharpe =
+        excessStd > MIN_EXCESS_STD ? excessReturn / (excessStd * SQRT_TRADING_DAYS) : null;
 
     let downsideSq = 0;
     for (let i = 0; i < excessDaily.length; i += 1) {

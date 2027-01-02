@@ -1,4 +1,5 @@
 import {
+    getPerformanceSnapshotLine,
     getYieldSnapshotLine,
     getFxSnapshotLine,
     getDrawdownSnapshotLine,
@@ -38,6 +39,19 @@ describe('snapshots.js', () => {
         jest.clearAllMocks();
         transactionState.chartDateRange = { from: null, to: null };
         transactionState.selectedCurrency = 'USD';
+    });
+
+    it('reports the linked local return instead of repricing new money overnight', () => {
+        transactionState.activeChart = 'performance';
+        transactionState.selectedCurrency = 'CNY';
+        transactionState.chartVisibility = {};
+        transactionState.performanceSeries = {
+            '^LZ': [
+                { date: '2026-01-05', value: 1, wealth: { CNY: 1 } },
+                { date: '2026-01-06', value: 1, wealth: { CNY: 1600 / 1500 } },
+            ],
+        };
+        expect(getPerformanceSnapshotLine()).toContain('6.67%');
     });
 
     describe('getFxSnapshotLine', () => {

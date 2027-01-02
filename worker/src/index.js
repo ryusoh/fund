@@ -25,10 +25,7 @@ const TTL = {
 };
 
 // Returns 'regular', 'extended', 'overnight', 'pause', or 'closed'
-function getTradingSession() {
-    const now = new Date();
-    const etString = now.toLocaleString('en-US', { timeZone: 'America/New_York' });
-    const et = new Date(etString);
+function getTradingSession(et) {
     const day = et.getDay(); // 0=Sun, 6=Sat
     const t = et.getHours() * 60 + et.getMinutes();
     if (day === 6) {
@@ -51,6 +48,42 @@ function getTradingSession() {
         return 'closed';
     }
     return t < 21 * 60 ? 'pause' : 'overnight';
+}
+
+// A KV entry can physically outlive a market transition. Both the normal
+// cache and its last-known-good sibling belong to one dated trading window.
+function getCacheWindow() {
+    const et = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    const session = getTradingSession(et);
+    const hour = et.getHours();
+    if (session === 'overnight' && hour >= 21) {
+        et.setDate(et.getDate() + 1);
+    } else if (session === 'closed') {
+        // The weekend closure starts on Friday and spans two midnights.
+        const daysSinceFriday = et.getDay() === 0 ? 2 : et.getDay() - 5;
+        et.setDate(et.getDate() - daysSinceFriday);
+    }
+    const date = Date.UTC(et.getFullYear(), et.getMonth(), et.getDate());
+    const period = session === 'extended' ? (hour < 12 ? 'pre' : 'post') : session;
+    return { session, scope: `${new Date(date).toISOString().slice(0, 10)}:${period}` };
+}
+
+async function getCacheKey(endpoint, scope, symbols) {
+    const prefix = `${endpoint}:${scope}:`;
+    const key = prefix + symbols.sort().join(',');
+    // Reserve the fallback suffix under KV's 512-byte limit. Each UTF-16
+    // code unit needs at most three UTF-8 bytes, so small baskets always fit.
+    const limit = 512 - ':lkg'.length;
+    if (key.length * 3 <= limit) {
+        return key;
+    }
+    const bytes = new globalThis.TextEncoder().encode(key);
+    if (bytes.byteLength <= limit) {
+        return key;
+    }
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}sha256:${hex}`;
 }
 
 function corsHeaders(origin) {
@@ -302,8 +335,18 @@ async function fetchFromYahoo(symbols, env) {
 }
 
 async function fetchYahooQuotes(symbols, env) {
-    const results = await _fetchYahooRawQuotes(symbols, env);
-    return _parseYahooQuotes(results);
+    try {
+        const results = await _fetchYahooRawQuotes(symbols, env);
+        return _parseYahooQuotes(results);
+    } catch (err) {
+        const safeMsg = scrubSecrets(err.message || String(err), [
+            env.ALPACA_API_KEY,
+            env.ALPACA_API_SECRET,
+        ]);
+        // eslint-disable-next-line no-console
+        console.error('Error fetching quotes from Yahoo:', safeMsg);
+        return { error: 'Failed to fetch quotes', detail: safeMsg };
+    }
 }
 
 async function _resolvePricesFallback(env, missingFromAlpaca, prices) {
@@ -409,95 +452,46 @@ function _parseAndValidateSymbols(symbolsParam, origin) {
     return { symbols };
 }
 
-async function _handleFetchError(resolvedResult, env, cacheKey, origin) {
+const LKG_TTL = 3600;
+
+async function _fallbackResponse(result, missing, env, cacheKey, scope, origin) {
     const stale = await env.PRICE_CACHE.get(`${cacheKey}:lkg`, { type: 'json' });
-    if (stale) {
-        return jsonResponse(stale, 200, origin, { 'X-Cache': 'STALE' });
+    const age = Date.now() - stale?.storedAt;
+    if (!stale?.data || !Number.isFinite(stale.storedAt) || age < 0 || age >= LKG_TTL * 1000) {
+        return result.error
+            ? jsonResponse(result, 502, origin)
+            : jsonResponse(result, 200, origin, { 'X-Cache': 'MISS' });
     }
-    return jsonResponse(resolvedResult, 502, origin);
+
+    // Only complete baskets are saved. Keep any fresh symbols and report
+    // the original fallback time without renewing its TTL on partial data.
+    const data = result.error ? {} : { ...result };
+    for (const symbol of missing) {
+        data[symbol] = stale.data[symbol];
+    }
+    return jsonResponse(data, 200, origin, {
+        'X-Cache': 'STALE',
+        'X-Cache-Session': scope,
+        'X-Cache-Stored-At': new Date(stale.storedAt).toISOString(),
+    });
 }
 
-async function _backfillFromLkg(prices, symbols, env, cacheKey) {
-    let complete = symbols.every((s) => prices[s] > 0);
-    if (!complete) {
-        const lkg = await env.PRICE_CACHE.get(`${cacheKey}:lkg`, { type: 'json' });
-        if (lkg) {
-            prices = { ...prices };
-            for (const s of symbols) {
-                if (!(prices[s] > 0) && lkg[s] > 0) {
-                    prices[s] = lkg[s];
-                }
-            }
-            complete = symbols.every((s) => prices[s] > 0);
-        }
-    }
-    return { prices, complete };
-}
-
-function _updateCache(ctx, env, cacheKey, prices, ttl) {
-    const pricesJson = JSON.stringify(prices);
+function _updateCache(ctx, env, cacheKey, data, ttl) {
+    const storedAt = Date.now();
     const lkgKey = `${cacheKey}:lkg`;
     ctx.waitUntil(
         Promise.all([
-            // Short-lived cache entry (respects market-hours TTL)
-            env.PRICE_CACHE.put(cacheKey, pricesJson, { expirationTtl: ttl }),
-            // Last-known-good: only write when expired (1h TTL) — at most 24 writes/key/day
+            env.PRICE_CACHE.put(cacheKey, JSON.stringify(data), { expirationTtl: ttl }),
+            // Last-known-good: only write when expired (1h TTL).
             env.PRICE_CACHE.get(lkgKey).then((existing) => {
                 if (!existing) {
-                    return env.PRICE_CACHE.put(lkgKey, pricesJson, { expirationTtl: 3600 });
+                    return env.PRICE_CACHE.put(lkgKey, JSON.stringify({ storedAt, data }), {
+                        expirationTtl: LKG_TTL,
+                    });
                 }
             }),
         ])
     );
-}
-
-async function _backfillQuotesFromLkg(quotes, symbols, env, cacheKey) {
-    let complete = symbols.every((s) => quotes[s]?.price > 0);
-    if (!complete) {
-        const lkg = await env.PRICE_CACHE.get(`${cacheKey}:lkg`, { type: 'json' });
-        if (lkg) {
-            quotes = { ...quotes };
-            for (const s of symbols) {
-                if (!(quotes[s]?.price > 0) && lkg[s]?.price > 0) {
-                    quotes[s] = lkg[s];
-                }
-            }
-            complete = symbols.every((s) => quotes[s]?.price > 0);
-        }
-    }
-    return { quotes, complete };
-}
-
-async function _handleQuotesRequest(symbols, env, ctx, ttl, origin) {
-    const cacheKey = `quotes:${symbols.sort().join(',')}`;
-    const cached = await env.PRICE_CACHE.get(cacheKey, { type: 'json' });
-    if (cached) {
-        return jsonResponse(cached, 200, origin, { 'X-Cache': 'HIT' });
-    }
-
-    let resolved;
-    try {
-        resolved = await fetchYahooQuotes(symbols, env);
-    } catch (err) {
-        const safeMsg = scrubSecrets(err.message || String(err), [
-            env.ALPACA_API_KEY,
-            env.ALPACA_API_SECRET,
-        ]);
-        // eslint-disable-next-line no-console
-        console.error('Error fetching quotes from Yahoo:', safeMsg);
-        return _handleFetchError(
-            { error: 'Failed to fetch quotes', detail: safeMsg },
-            env,
-            cacheKey,
-            origin
-        );
-    }
-
-    const { quotes, complete } = await _backfillQuotesFromLkg(resolved, symbols, env, cacheKey);
-    if (complete) {
-        _updateCache(ctx, env, cacheKey, quotes, ttl);
-    }
-    return jsonResponse(quotes, 200, origin, { 'X-Cache': 'MISS' });
 }
 
 export default {
@@ -523,40 +517,23 @@ export default {
         }
         const symbols = parsed.symbols;
 
-        const session = getTradingSession();
-        const ttl = TTL[session];
-
-        if (url.pathname === '/quotes') {
-            return _handleQuotesRequest(symbols, env, ctx, ttl, origin);
-        }
-
-        const cacheKey = `prices:${symbols.sort().join(',')}`;
-
-        // 1. Try KV cache
+        const { session, scope } = getCacheWindow();
+        const cacheKey = await getCacheKey(url.pathname.slice(1), scope, symbols);
         const cached = await env.PRICE_CACHE.get(cacheKey, { type: 'json' });
         if (cached) {
             return jsonResponse(cached, 200, origin, { 'X-Cache': 'HIT' });
         }
 
-        // 2. Fetch prices: Alpaca first, Yahoo Finance for any gaps
-        const resolvedResult = await _fetchPricesWithFallback(symbols, env, session);
-
-        if (resolvedResult && resolvedResult.error) {
-            return _handleFetchError(resolvedResult, env, cacheKey, origin);
+        const quotes = url.pathname === '/quotes';
+        const result = quotes
+            ? await fetchYahooQuotes(symbols, env)
+            : await _fetchPricesWithFallback(symbols, env, session);
+        const missing = symbols.filter((s) => !(quotes ? result[s]?.price > 0 : result[s] > 0));
+        if (result.error || missing.length) {
+            return _fallbackResponse(result, missing, env, cacheKey, scope, origin);
         }
 
-        // 3. Partial map: a requested symbol missing here renders as 0
-        //    downstream. Backfill gaps from the last-known-good entry —
-        //    a stale real price beats an absent one.
-        const { prices, complete } = await _backfillFromLkg(resolvedResult, symbols, env, cacheKey);
-
-        // 4. Write to KV after response is sent — only when every requested
-        //    symbol has a real price; a partial map must not poison the cache
-        //    or the LKG entry.
-        if (complete) {
-            _updateCache(ctx, env, cacheKey, prices, ttl);
-        }
-
-        return jsonResponse(prices, 200, origin, { 'X-Cache': 'MISS' });
+        _updateCache(ctx, env, cacheKey, result, TTL[session]);
+        return jsonResponse(result, 200, origin, { 'X-Cache': 'MISS' });
     },
 };

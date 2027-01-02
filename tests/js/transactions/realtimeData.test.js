@@ -107,7 +107,7 @@ describe('realtimeData', () => {
             expect(result).toBeNull();
         });
 
-        it('should handle fetchJSON throwing error due to !response.ok', async () => {
+        it('keeps the USD balance available when the FX snapshot returns 404', async () => {
             mockFetchPortfolioData.mockResolvedValueOnce({
                 holdingsDetails: { VT: { shares: '100', average_price: '100' } },
                 prices: { VT: 100 },
@@ -121,7 +121,33 @@ describe('realtimeData', () => {
             await loadModule();
             const result = await fetchRealTimeData();
 
-            expect(result).toBeNull();
+            expect(result).toMatchObject({ balance: 10000, fxRates: { USD: 1 } });
+        });
+
+        it('checks each original FX date against the effective session, even overnight', async () => {
+            const { getNyDate } = require('@utils/date.js');
+            jest.mocked(getNyDate).mockReturnValueOnce(new Date('2026-01-04T21:30:00'));
+            mockFetchPortfolioData.mockResolvedValueOnce({
+                holdingsDetails: { VT: { shares: '1' } },
+                prices: { VT: 110 },
+            });
+            mockFetch.mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    rates: { USD: 1, CNY: 7, JPY: 150, KRW: 1300 },
+                    retrievedAt: '2026-01-04T05:00:00Z',
+                    last_updated: '2025-12-31T00:00:00Z',
+                    observations: {
+                        CNY: { date: '2025-12-31' },
+                        JPY: { date: '2026-01-01' },
+                    },
+                }),
+            });
+            await loadModule();
+            const result = await fetchRealTimeData();
+            expect(result.date).toBe('2026-01-05');
+            expect(result.balance).toBe(110);
+            expect(result.fxRates).toEqual({ USD: 1, JPY: 150 });
         });
 
         it('does not stamp a closed session with a live value', async () => {
@@ -203,8 +229,46 @@ describe('realtimeData', () => {
             const result = await fetchRealTimeData();
 
             expect(result).not.toBeNull();
-            expect(result.pe).not.toBeNull();
-            expect(result.forwardPe).not.toBeNull();
+            expect(result.pe).toBeCloseTo(12800 / (11000 / 10 + 1800 / 15), 8);
+            expect(result.forwardPe).toBeCloseTo(12800 / (11000 / 12 + 1800 / 18), 8);
+        });
+
+        it.each([null, 0, -5, NaN, Infinity])(
+            'uses independent covered market values when a multiple is %s',
+            async (missing) => {
+                const {
+                    fetchMarketRatiosForTickers,
+                    _calculateDynamicPeValues,
+                } = require('@services/dataService.js');
+                const ratios = new Map([
+                    ['A', { trailingValue: missing, forwardValue: 20 }],
+                    ['B', { trailingValue: 10, forwardValue: missing }],
+                ]);
+                jest.mocked(fetchMarketRatiosForTickers).mockResolvedValueOnce(ratios);
+                jest.mocked(_calculateDynamicPeValues).mockImplementation((snapshot) => snapshot);
+                mockFetchPortfolioData.mockResolvedValueOnce({
+                    holdingsDetails: { A: { shares: '1' }, B: { shares: '2' }, C: { shares: '2' } },
+                    prices: { A: 100, B: 100, C: 50 },
+                });
+                mockFx();
+                await loadModule();
+                expect(await fetchRealTimeData()).toMatchObject({
+                    pe: 10,
+                    forwardPe: 20,
+                    balance: 400,
+                    tickerWeights: { A: 100, B: 200, C: 100 },
+                });
+            }
+        );
+
+        it('keeps both multiples unavailable when no holding has a valid estimate', async () => {
+            mockFetchPortfolioData.mockResolvedValueOnce({
+                holdingsDetails: { A: { shares: '1' } },
+                prices: { A: 100 },
+            });
+            mockFx();
+            await loadModule();
+            expect(await fetchRealTimeData()).toMatchObject({ pe: null, forwardPe: null });
         });
 
         it('should return null if holdings data is missing', async () => {

@@ -1,6 +1,7 @@
 import {
     computeIsoCagrBands,
     computeMetrics,
+    computeScenarioOutcome,
     computeResidualVolatility,
     evaluateTickerDecision,
     getLatestJournalEntry,
@@ -1009,7 +1010,7 @@ describe('decision engine (WO3)', () => {
         expect(rawZeroRf).toBeGreaterThan(0.7);
         expect(rawZeroRf).toBeCloseTo(excZeroRf, 9);
 
-        // Negative risk-free rate fails raw moment at f=0 -> 0; flat return -> 0 drawdown bound
+        // An infeasible raw bound has no solution. A flat return has no drawdown.
         expect(
             solveBrbKelly(
                 [
@@ -1019,7 +1020,7 @@ describe('decision engine (WO3)', () => {
                 0.2,
                 { riskFreeRate: -0.02, excessOnly: false }
             )
-        ).toBe(0);
+        ).toBeNull();
         expect(
             computeBrbDrawdownBound([{ prob: 1, ret: 0 }], 0, 1, {
                 riskFreeRate: 0,
@@ -1299,4 +1300,63 @@ test('dated operating forecast separates mean hurdle and geometric trigger and e
     config.market.eps = 1;
     config.model.preferences.researchHold = '';
     expect(evaluate().verdictCode).toBe('BUY_INITIATE');
+});
+
+it('locates the upper feasible BRB fraction when cash alone violates the bound', () => {
+    const states = [
+        { prob: 0.5, ret: 0.5 },
+        { prob: 0.5, ret: -0.2 },
+    ];
+    const options = { riskFreeRate: -0.01 };
+    const result = solveBrbKelly(states, 0, options);
+    expect(result).toBeCloseTo(0.21450394840382747, 10);
+    expect(computeBrbDrawdownBound(states, 0, result, options)).toBeCloseTo(0.05, 10);
+    expect(solveBrbKelly(states, 0, { ...options, cap: 0.15 })).toBe(0.15);
+    expect(solveBrbKelly(states, 0, { ...options, cap: 0.05 })).toBeNull();
+    expect(solveBrbKelly([{ prob: 1, ret: -0.1 }], 0, options)).toBeNull();
+    expect(solveBrbKelly([{ prob: 1, ret: -0.1 }], 0, { ...options, excessOnly: true })).toBe(0);
+});
+
+it('withholds actions on conflicting scenario values and keeps derived prices on agreement', () => {
+    const base = { prob: 1, growth: { epsCagr: 0 }, valuation: { exitPe: 20 } };
+    const config = {
+        model: { preferences: { horizon: 1 } },
+        market: { price: 100, eps: 4, marketDataUpdatedAt: '2026-11-20' },
+        risk: { volatility: 0 },
+    };
+    const options = { nowMs: SNAPSHOT_NOW_MS, currentWeight: 0.1 };
+    for (const extra of [
+        { multiple: 1.5 },
+        { precomputedMultiple: 0.8, precomputedCagr: 0.5 },
+        { scenarioCagr: 0.5 },
+    ]) {
+        const cfg = { ...config, scenarios: [{ ...base, ...extra }] };
+        const m = computeMetrics(cfg);
+        expect(m.expectedCagr).toBeNull();
+        expect(m.fullKelly).toBeNull();
+        expect(evaluateTickerDecision(cfg, m, options)).toMatchObject({
+            verdictCode: 'HOLD_DATA',
+            targetWeight: null,
+            nextTrigger: null,
+        });
+    }
+    for (const extra of [{}, { multiple: 0.8, precomputedCagr: -0.2 }]) {
+        const cfg = { ...config, scenarios: [{ ...base, ...extra }] };
+        const m = computeMetrics(cfg);
+        expect(m.outcomes[0].terminalPrice).toBe(80);
+        expect(m.expectedCagr).toBeCloseTo(-0.2, 12);
+        expect(evaluateTickerDecision(cfg, m, options)).toMatchObject({
+            verdictLabel: 'SELL / TRIM',
+            targetWeight: 0,
+        });
+    }
+});
+
+it('validates the CAGR of a standalone precomputed outcome against its horizon', () => {
+    const inputs = { price: 100, eps: 4, horizon: 2 };
+    const base = { prob: 1, precomputedMultiple: 1.21 };
+    expect(computeScenarioOutcome(base, inputs).totalReturnCagr).toBeCloseTo(0.1, 12);
+    expect(
+        computeScenarioOutcome({ ...base, scenarioCagr: 0.21 }, inputs).totalReturnCagr
+    ).toBeNull();
 });

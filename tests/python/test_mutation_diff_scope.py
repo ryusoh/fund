@@ -54,7 +54,8 @@ def test_parse_js_diff_ranges_skips_vendor_deleted_and_non_js() -> None:
     assert mutation_diff_scope.parse_js_diff_ranges(diff) == ["js/app.js:5-6"]
 
 
-def test_js_scope_from_git_and_main(capsys) -> None:
+def test_js_scope_from_git_and_main(capsys, monkeypatch) -> None:
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
     sample_diff = "+++ b/js/cursor-init.js\n@@ -18 +18,2 @@\n"
     with patch.object(
         mutation_diff_scope.subprocess, "check_output", return_value=sample_diff
@@ -85,3 +86,32 @@ def test_service_worker_and_quote_worker_are_mutation_targets():
         "sw.js:141-141",
         "worker/src/index.js:29-29",
     ]
+
+
+def test_weekly_financial_rotation_preserves_diff_and_skips_already_touched(monkeypatch, capsys):
+    from datetime import date, timedelta
+    from pathlib import Path
+
+    sample = "js/services/dataService.js:10-10"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setattr(mutation_diff_scope, "js_scope_from_git", lambda *_: sample)
+    mutation_diff_scope.main(["--base", "HEAD"])
+    selected = capsys.readouterr().out.strip().split(",")
+    assert len(selected) == 2 and selected[0] == sample
+
+    first = date(2026, 12, 27)
+    targets = mutation_diff_scope.FINANCIAL_ROTATION
+    assert all(Path(name).is_file() for name in targets)
+    weekly = [
+        mutation_diff_scope.rotate_financial("", first + timedelta(weeks=i))
+        for i in range(len(targets))
+    ]
+    assert set(weekly) == set(targets)
+    assert selected[1] in targets
+    touched = f"{weekly[0]}:1-8"
+    assert mutation_diff_scope.rotate_financial(touched, first) == f"{touched},{weekly[1]}"
+    all_touched = ",".join(f"{path}:1-3" for path in targets)
+    assert mutation_diff_scope.rotate_financial(all_touched, first) == all_touched
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    mutation_diff_scope.main(["--base", "HEAD"])
+    assert capsys.readouterr().out.strip() == sample

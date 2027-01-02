@@ -19,6 +19,17 @@
                 "date": { "type": "string" },
                 "value": { "type": "number" },
                 "carried": { "type": "boolean" },
+                "wealth": {
+                    "type": "object",
+                    "description": "Portfolio wealth linked using funding at each transaction date.",
+                    "required": ["CNY", "JPY", "KRW"],
+                    "additionalProperties": { "type": "number", "minimum": 0 }
+                },
+                "closingFx": {
+                    "type": "object",
+                    "required": ["CNY", "JPY", "KRW"],
+                    "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+                },
                 "closingPrices": {
                     "type": "object",
                     "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }

@@ -81,6 +81,21 @@ while cumulative investment sums external flows at their individual dates.
 Holdings costs use the separate holdings-detail anchor. Missing fees are
 assumed zero. The reports cannot establish tax basis.
 
+The portfolio points in `performance_series.json` carry a USD index and
+`wealth` levels linked separately in CNY, JPY and KRW. The last point also
+holds `closingFx`. A live price estimate scales each prior local level by
+the price factor and the ratio of live to closing FX. If FX expires, the
+foreign series stops at the last close. Benchmark levels still convert at
+the observation rate. The release reconciles daily local P&L independently
+as USD P&L at today's FX plus yesterday's equity times the change in FX.
+
+Ignore off-session quotes before restoring dividends, including for delisted
+stocks. LLAP's frozen opening on 2023-12-17 at 0.86 is the single exception
+when it is both the first holding and the first archived quote. A disposal
+consumes FIFO lots even if fees eat all the proceeds. A carried US index
+close is unavailable as an annual boundary. Constant excess returns have
+no Sharpe ratio and a singular market fit has no beta or alpha.
+
 Generate each release in a clean checkout. The nightly job uses an isolated
 runner. A successful Git push switches the entire dataset and Pages uploads
 only a checked revision. `make financial-release` replays the trades,
@@ -585,6 +600,13 @@ are intentionally split:
   `js/utils/date.js` rolls Sun–Thu `>= 21:00 ET` forward one calendar day so
   `/position/` day-change, `/calendar/` live PnL, and `/terminal/` realtime
   points light up when the 23/5 week opens on Sunday at `21:00 ET`.
+
+Both Worker caches, including last-known-good prices, belong to one dated
+ET trading window. A weekend shares one closure key. The overnight window
+uses the following session date on the evening before midnight. Crossing
+a session boundary requires a fresh quote. A partial fallback never refreshes
+the stored observation. The live dashboard checks each FX observation's age
+at the target session before using its rate.
 
 ## The gate
 

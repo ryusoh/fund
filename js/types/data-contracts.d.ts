@@ -539,6 +539,8 @@ export interface PerformancePoint {
     date: string;
     value: number;
     carried?: boolean;
+    wealth?: Record<string, number>;
+    closingFx?: Record<string, number>;
     closingPrices?: Record<string, number>;
     closingWeights?: Record<string, number>;
     [key: string]: unknown;

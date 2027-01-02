@@ -323,6 +323,29 @@ describe('dataService', () => {
             );
         });
 
+        it.each([
+            [{ ticker_forward_pe: { VT: 20 } }, '24.00/20.00'],
+            [{ msci_pe_ratio: { ratio: 1.5 } }, '24.00/16.00'],
+            [null, '24.00'],
+        ])('uses nullable estimates and the available fallback %j', async (sidecar, expected) => {
+            const responses = {
+                'holdings_details.json': { VT: { shares: '1', average_price: '100' } },
+                'fund_data.json': { VT: 120 },
+                'index.json': { tickers: [{ symbol: 'VT', path: 'VT.json' }] },
+                'ticker_metadata.json': { VT: { quoteType: 'ETF' } },
+                'VT.json': { market: { pe: 24, forwardPe: null, eps: null, forwardEps: null } },
+                'forward_pe.json': sidecar,
+            };
+            jest.mocked(fetch).mockImplementation(async (url) => {
+                const data = responses[url.split('/').pop()];
+                return { ok: Boolean(data), json: async () => data };
+            });
+            await loadAndDisplayPortfolioData('USD', { USD: 1 }, { USD: '$' });
+            expect(document.querySelector('tr[data-ticker="VT"] td.per').textContent).toBe(
+                expected
+            );
+        });
+
         it('reads forward PE from the compact sidecar, not the full pe_ratio.json', async () => {
             const mockHoldings = {
                 VT: { shares: '10', average_price: '100.00', name: 'Vanguard Total World' },
@@ -1244,7 +1267,7 @@ describe('dataService', () => {
                 { date: '2024-01-01', value_usd: '10000' },
                 { date: '2024-01-02', value_usd: '10200' },
             ];
-            const mockFx = { rates: { USD: 1.0, EUR: 0.85 } };
+            const mockFx = { last_updated: '2024-01-14T00:00:00Z', rates: { USD: 1.0, EUR: 0.85 } };
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '160.00' };
 
@@ -1814,6 +1837,7 @@ describe('dataService', () => {
             jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({
+                        last_updated: '2024-01-15T00:00:00Z',
                         rates: { USD: 1.0, CNY: 7, JPY: 110, KRW: 1200 },
                     });
                 }
@@ -1890,6 +1914,13 @@ describe('dataService', () => {
             const todayEntry = result.processedData[result.processedData.length - 1];
             expect(todayEntry.dailyChange).toBeCloseTo(0.02, 10);
             expect(todayEntry.isFlat).toBe(false);
+            expect(todayEntry.totalCNY).toBeNull();
+            expect(todayEntry.dailyChangeCNY).toBeNull();
+            expect(todayEntry.valueCNY).toBeNull();
+            expect(result.monthlyPnl.get('2024-01')).toMatchObject({
+                absoluteChangeCNY: null,
+                percentChangeCNY: null,
+            });
         });
 
         it('covers allocation 100% and triggers pnl calc (lines 52,57,101)', async () => {
@@ -2608,6 +2639,35 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
         expect(fallbackCall).toBeDefined();
     });
 
+    it('keeps valid forward earnings during a sidecar outage, then includes the recovered holding', async () => {
+        const now = Date.parse('2026-01-05T16:30:00Z');
+        jest.useFakeTimers().setSystemTime(now);
+        __testables.resetAnalysisTickerCache();
+        __testables.resetAnalysisDetailCache();
+        __testables.resetPeRatioDataCache();
+        const quote = { date: '2026-01-05', marketTime: now / 1000, price: 100 };
+        const responses = {
+            'holdings_details.json': { A: { shares: 1 }, B: { shares: 1 } },
+            'index.json': {
+                tickers: ['A', 'B'].map((symbol) => ({ symbol, path: symbol + '.json' })),
+            },
+            'A.json': { market: { pe: 10, forwardPe: 20 } },
+            'B.json': { market: { pe: null, forwardPe: null } },
+            'forward_pe.json': null,
+        };
+        fetch.mockImplementation(async (url) => {
+            const data = url.includes('/quotes?')
+                ? { A: quote, B: quote }
+                : responses[url.split('/').pop()];
+            return { ok: Boolean(data), json: async () => data };
+        });
+        expect(await fetchRealTimeData()).toMatchObject({ balance: 200, pe: 10, forwardPe: 20 });
+        responses['forward_pe.json'] = { ticker_forward_pe: { B: 10 } };
+        const recovered = await fetchRealTimeData();
+        expect(recovered.pe).toBe(10);
+        expect(recovered.forwardPe).toBeCloseTo(200 / (100 / 20 + 100 / 10), 8);
+    });
+
     it('accepts Sunday 21:30 ET quotes for Monday but rejects a pre-open or future leg', async () => {
         const now = Date.parse('2026-01-05T02:30:00Z');
         jest.useFakeTimers().setSystemTime(now);
@@ -2722,6 +2782,33 @@ describe('closed ledger calendar', () => {
         expect(month.absoluteChangeUSD).toBe(8);
         expect(month.percentChange).toBeCloseTo(-0.01, 12);
         expect(month.percentChangeJPY).toBeCloseTo(-0.01, 12);
+    });
+    test('monthly returns link each currency independently and the default is USD', () => {
+        const rows = [
+            ledgerRow('2026-01-02', 100, 0, 0, 100),
+            {
+                ...ledgerRow('2026-01-05', 110, 10, 0.1, 0),
+                return_cny: 0.02,
+                pnl_cny: 2,
+                return_krw: -0.03,
+                pnl_krw: -3,
+            },
+            {
+                ...ledgerRow('2026-01-06', 110, 0, 0, 0),
+                return_cny: 0.1,
+                pnl_cny: 10.2,
+                return_krw: 0.1,
+                pnl_krw: 9.7,
+            },
+        ];
+        const month = __testables
+            .computeMonthlyPnl(__testables.processHistoricalData(rows))
+            .get('2026-01');
+        expect(month.percentChange).toBeCloseTo(0.1, 12);
+        expect(month.percentChangeCNY).toBeCloseTo(0.122, 12);
+        expect(month.absoluteChangeCNY).toBeCloseTo(12.2, 12);
+        expect(month.percentChangeKRW).toBeCloseTo(0.067, 12);
+        expect(month.absoluteChangeKRW).toBeCloseTo(6.7, 12);
     });
     test('missing foreign amounts stop the report', () => {
         expect(() =>
@@ -2859,7 +2946,9 @@ describe('closed ledger calendar', () => {
                     return { '^LZ': [close] };
                 }
                 // Another price provider can legitimately differ by a cent.
-                return url === paths.fx ? { rates } : { VT: 25.01, ANET: 50 };
+                return url === paths.fx
+                    ? { rates, last_updated: '2026-01-02T00:00:00Z' }
+                    : { VT: 25.01, ANET: 50 };
             });
         });
 
@@ -2892,6 +2981,32 @@ describe('closed ledger calendar', () => {
                 expect.stringContaining('/quotes?'),
                 expect.anything()
             );
+        });
+
+        test('a carried rate expires on day five, then a fresh observation restores the estimate', async () => {
+            setSession('2026-01-05T12:00:00-05:00');
+            jest.mocked(d3.csv).mockResolvedValue([{ ...friday, value_cny: 700 }]);
+            const snapshot = (date) => ({
+                rates,
+                retrievedAt: '2026-01-04T05:00:00Z',
+                last_updated: date + 'T00:00:00Z',
+                observations: {
+                    CNY: { date },
+                    JPY: { date: '2026-01-02' },
+                    KRW: { date: '2026-01-02' },
+                },
+            });
+            for (const date of ['2026-01-01', '2025-12-31', '2026-01-02']) {
+                jest.mocked(d3.json).mockResolvedValueOnce(snapshot(date));
+                const cell = (await getCalendarData(paths)).byDate.get(monday);
+                if (date === '2025-12-31') {
+                    expect(cell).toBeUndefined();
+                } else {
+                    expect(cell).toMatchObject({ totalCNY: 770, dailyChangeCNY: 70 });
+                }
+            }
+            jest.mocked(d3.json).mockResolvedValueOnce({ rates });
+            expect((await getCalendarData(paths)).byDate.has(monday)).toBe(false);
         });
 
         test('a provisional cell applies the same cutoff independently in each currency', async () => {
@@ -3001,6 +3116,32 @@ describe('closed ledger calendar', () => {
             }
         );
 
+        test('a live gain of exactly one cent is not flat', async () => {
+            setSession('2026-01-05T12:00:00-05:00', 0.02);
+            positions = [{ security: 'VT', shares: 1 }];
+            close = { date: friday.date, closingPrices: { VT: 0.01 }, closingWeights: { VT: 1 } };
+            jest.mocked(d3.csv).mockResolvedValue([ledgerRow(friday.date, 0.01, 0, 0, 0.01)]);
+            const cell = (await getCalendarData(paths)).byDate.get(monday);
+            expect(cell.dailyChangeUSD).toBe(0.01);
+            expect(cell.valueUSD).toBe(1);
+        });
+
+        test.each([
+            [24.002, 98, 0],
+            [25, 100, 2],
+        ])('counts ex-date income exactly once at a quote of %s', async (price, total, gain) => {
+            setSession('2026-01-05T12:00:00-05:00', price);
+            dividends.VT = [[monday, 1]];
+            jest.mocked(d3.csv).mockResolvedValue([
+                { ...friday, value_cny: 700, value_jpy: 15000, value_krw: 130000 },
+            ]);
+            const cell = (await getCalendarData(paths)).byDate.get(monday);
+            expect(cell.totalUSD).toBeCloseTo(total, 10);
+            expect(cell.dailyChangeUSD).toBeCloseTo(gain, 10);
+            expect(cell.dailyChangeJPY).toBeCloseTo(150 * gain, 10);
+            expect(cell.dailyChangeKRW).toBeCloseTo(1300 * gain, 10);
+        });
+
         test('credits opening shares on the ex-date without inflating the equity value', async () => {
             setSession('2026-01-04T21:30:00-05:00', 24);
             dividends.VT = [
@@ -3080,7 +3221,10 @@ describe('closed ledger calendar', () => {
             delete partial.ANET;
             expect((await getCalendarData(paths)).processedData).toEqual(closed);
             setSession('2026-01-05T08:00:00-05:00');
-            jest.mocked(d3.json).mockResolvedValueOnce({ rates: { ...rates, KRW: 0 } });
+            jest.mocked(d3.json).mockResolvedValueOnce({
+                last_updated: '2026-01-05T00:00:00Z',
+                rates: { ...rates, KRW: 0 },
+            });
             expect((await getCalendarData(paths)).processedData).toEqual(closed);
             fetch.mockRejectedValueOnce(new Error('offline'));
             expect((await getCalendarData(paths)).processedData).toEqual(closed);

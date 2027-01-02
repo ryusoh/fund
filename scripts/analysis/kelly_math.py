@@ -207,6 +207,29 @@ def _brb_moment(
     return total
 
 
+def _brb_feasible_point(
+    states: list[tuple[float, float]], rate: float, hi: float, lam: float
+) -> float | None:
+    """Search the convex raw moment when negative cash makes both endpoints infeasible."""
+    lo = 0.0
+    worst = min(ret for _, ret in states)
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if _brb_moment(states, rate, mid, lam, False) <= 1:
+            return mid
+        # Scale the negative derivative by the smallest gross return to avoid overflow.
+        floor = 1 + rate + mid * (worst - rate)
+        descent = sum(
+            prob * (ret - rate) * (floor / (1 + rate + mid * (ret - rate))) ** (lam + 1)
+            for prob, ret in states
+        )
+        if descent > 0:
+            lo = mid
+        else:
+            hi = mid
+    return None
+
+
 def solve_brb_kelly(
     scenario_returns: list[tuple[float, float]],
     sigma: Any,
@@ -226,23 +249,25 @@ def solve_brb_kelly(
     if states is None:
         return None
     full_kelly = solve_gh7_kelly(scenario_returns, sigma, risk_free_rate, cap)
-    if full_kelly is None or full_kelly == 0.0:
-        return full_kelly
-
+    if full_kelly is None:
+        return None
     rate = float(risk_free_rate)
+    negative_cash = not excess_only and rate < 0.0
+    if full_kelly == 0.0:
+        return None if negative_cash else 0.0
     if _brb_moment(states, rate, full_kelly, lam, excess_only) <= 1.0:
         return full_kelly
-    if not excess_only and rate < 0.0:
-        return 0.0
-
-    lo, hi = 0.0, full_kelly
+    lo = _brb_feasible_point(states, rate, full_kelly, lam) if negative_cash else 0.0
+    if lo is None:
+        return None
+    hi = full_kelly
     for _ in range(80):
         midpoint = (lo + hi) / 2.0
         if _brb_moment(states, rate, midpoint, lam, excess_only) <= 1.0:
             lo = midpoint
         else:
             hi = midpoint
-    return (lo + hi) / 2.0
+    return lo
 
 
 def _brb_state_ratios(

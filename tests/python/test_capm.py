@@ -277,3 +277,170 @@ def test_display_carry_never_becomes_a_return_or_a_dated_index_move(tmp_path, mo
     np.testing.assert_allclose(changes, [0.02, 111 / 110 - 1])
     points = monitor_report._series_points({"^GSPC": series[:-1]}, "^GSPC")
     assert monitor_report._compute_series_metrics(points)["ret1d"] is None
+
+
+@pytest.mark.parametrize(("fee", "gain"), [(0.99, -1.99), (1.00, -2.00), (1.01, -2.01)])
+def test_fifo_sale_consumes_lot_even_when_fees_exhaust_proceeds(monkeypatch, fee, gain):
+    trades = pd.DataFrame(
+        {
+            "trade_date": pd.date_range("2026-01-05", periods=4),
+            "security": ["ABC"] * 4,
+            "order_type": ["Buy", "Sell", "Buy", "Sell"],
+            "trade_value": [2, 1, 8, 11],
+            "executed_price": [2, 1, 8, 11],
+            "adjusted_quantity": [1] * 4,
+            "fee": [0, fee, 0, 0],
+        }
+    )
+    for size, expected in ((2, gain), (4, gain + 3)):
+        monkeypatch.setattr(ratios.pd, "read_parquet", lambda _, n=size: trades.iloc[:n])
+        _, stats = ratios.calculate_stats({"USD": 1})
+        assert stats["currency_values"]["USD"]["realized_gain"] == pytest.approx(expected)
+        assert stats["accounting"]["unmatchedDustSales"] == 0
+
+
+def test_fifo_preserves_fractional_unit_cost_before_realized_gain_fx(monkeypatch):
+    trades = pd.DataFrame(
+        {
+            "trade_date": ["2026-01-05", "2026-01-06"],
+            "security": ["ABC", "ABC"],
+            "order_type": ["Buy", "Sell"],
+            "trade_value": [30, 36],
+            "executed_price": [10, 12],
+            "adjusted_quantity": [3, 3],
+            "fee": [0.01, 0],
+        }
+    )
+    monkeypatch.setattr(ratios.pd, "read_parquet", lambda _: trades)
+    _, stats = ratios.calculate_stats({"USD": 1, "JPY": 150}, {"JPY": -898.50})
+    values = stats["currency_values"]
+    assert values["USD"]["realized_gain"] == pytest.approx(5.99, abs=1e-12)
+    assert values["JPY"]["realized_gain"] == pytest.approx(898.50, abs=1e-10)
+
+
+@pytest.mark.parametrize("count", [3, 30, 265])
+def test_constant_excess_returns_have_no_sharpe_or_capm_but_defined_sortino(count):
+    days = ratios.sessions(pd.Timestamp("2025-01-02").date(), pd.Timestamp("2026-03-01").date())
+    dates = days[: count + 1].strftime("%Y-%m-%d")
+    points = [{"date": day, "value": 1.0} for day in dates]
+    raw = {symbol: dict.fromkeys(dates, 1.0) for symbol in ratios.CAPM_MARKETS}
+    comparison = ratios.benchmark_comparison(points, raw, 0.04)
+    if count == 3:
+        assert comparison["status"] == "insufficient"
+    else:
+        assert comparison["status"] == "ok"
+        for fit in comparison["portfolio"].values():
+            assert fit["beta"] is fit["alpha"] is fit["alpha95"] is None
+    table = ratios.calculate_ratios({"^LZ": points}, 0.04, comparison=comparison)
+    row = next(line for line in table.splitlines() if "^LZ" in line)
+    assert [cell.strip() for cell in row.split("|")[2:-1]] == [
+        "N/A",
+        "-15.875",
+        "N/A",
+        "N/A",
+        "N/A",
+        "N/A",
+    ]
+
+
+@pytest.mark.parametrize("carried", [True, False])
+def test_year_end_observation_controls_annual_and_monitor_returns(tmp_path, carried):
+    dates = ["2024-12-27", "2024-12-30", "2024-12-31", "2025-01-02"]
+    benchmark = [
+        {"date": d, "value": v, "carried": carried and i == 2}
+        for i, (d, v) in enumerate(zip(dates, [1, 1.1, 1.1, 1.32], strict=True))
+    ]
+    series = {
+        "^LZ": [{"date": d, "value": 1.0} for d in dates],
+        "^GSPC": benchmark,
+        "^N225": benchmark,
+    }
+    view = monitor_report.build_performance_summary(series, tmp_path / "ratios.txt")
+    index = view["gspc"]
+    assert index["retWtd"] == pytest.approx(0.32)
+    for key in ("ret1d", "retMtd", "retYtd"):
+        assert index[key] == (None if carried else pytest.approx(0.2))
+    rows = ratios.calculate_annual_returns(series).splitlines()
+    for year, observed in (("2024", "10.00%"), ("2025", "20.00%")):
+        row = next(line for line in rows if year in line)
+        assert [v.strip() for v in row.split("|")[2:-1]] == [
+            "0.00%",
+            "N/A" if carried else observed,
+            observed,
+        ]
+
+
+def test_year_end_holiday_padding_preserves_missing_us_close():
+    days = ["2023-12-28", "2023-12-29", "2023-12-31", "2024-12-31", "2025-01-02"]
+    levels = [
+        {"date": d, "value": v, "carried": i == 1}
+        for i, (d, v) in enumerate(zip(days, [1, 1, 1, 1.2, 1.32], strict=True))
+    ]
+    table = ratios.calculate_annual_returns({"^DJI": levels})
+    assert table.count("N/A") == 2
+    assert "10.00%" in table
+
+
+def test_stale_us_benchmark_is_not_shown_as_current_in_monitor(tmp_path):
+    dates = ["2024-12-27", "2024-12-30", "2024-12-31"]
+    series = {
+        "^LZ": [{"date": d, "value": 1.0} for d in dates],
+        "^GSPC": [
+            {"date": dates[0], "value": 1.0},
+            {"date": dates[1], "value": 1.1},
+            {"date": dates[2], "value": 1.1, "carried": True},
+        ],
+    }
+    view = monitor_report.build_performance_summary(series, tmp_path / "ratios.txt")
+    assert view["lz"]["asOf"] == dates[-1]
+    assert not view["gspc"]
+
+
+def test_singular_market_regression_withholds_point_estimates_and_preserves_active_risk():
+    index = pd.date_range("2025-01-02", periods=30)
+    market = pd.Series([0.0, 1e-15] * 15, index=index)
+    portfolio = pd.Series([0.02, -0.01] * 15, index=index)
+    fit = ratios._matched_model(portfolio, market, 0)
+    assert fit["beta"] is fit["alpha"] is fit["alpha95"] is None
+    assert fit["info_ratio"] == pytest.approx(0.005 / np.std(portfolio, ddof=1) * np.sqrt(252))
+
+
+def test_ill_conditioned_market_withholds_capm_and_preserves_information_ratio():
+    dates = ratios.sessions(pd.Timestamp("2025-01-02").date(), pd.Timestamp("2025-03-01").date())
+    days = dates[:31].strftime("%Y-%m-%d")
+    levels = np.cumprod([1, *[1 + v for v in [0.0005, 0.0005 + 3e-12] * 15]])
+    prices = dict(zip(days, levels, strict=True))
+    points = [{"date": d, "value": 1.0} for d in days]
+    report = ratios.benchmark_comparison(points, {k: prices for k in ratios.CAPM_MARKETS}, 0)
+    active = 1 - levels[1:] / levels[:-1]
+    expected = np.mean(active) / np.std(active, ddof=1) * np.sqrt(252)
+    for fit in report["portfolio"].values():
+        assert fit["beta"] is fit["alpha"] is fit["alpha95"] is None
+        assert fit["info_ratio"] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("missing", ["2023-12-29", "2024-12-31"])
+def test_omitted_last_us_session_cannot_bridge_a_year_boundary(missing):
+    end = pd.Timestamp(missing)
+    days = pd.date_range(end - pd.Timedelta(days=3), f"{end.year+1}-01-02")
+    points = [
+        {"date": day.strftime("%Y-%m-%d"), "value": 1 if day.year == end.year else 1.2}
+        for day in days
+        if day != end
+    ]
+    text = ratios.calculate_annual_returns({"^GSPC": points, "^N225": points})
+    rows = [
+        [s.strip() for s in line.split("|")[2:-1]] for line in text.splitlines() if "| 20" in line
+    ]
+    assert rows == [["N/A", "0.00%"], ["N/A", "20.00%"]]
+
+
+def test_hac_inverse_failure_does_not_publish_partial_capm(monkeypatch):
+    def unavailable(_):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    monkeypatch.setattr(np.linalg, "inv", unavailable)
+    market = pd.Series([0.02, -0.01] * 15)
+    fit = ratios._matched_model(2 * market, market, 0)
+    assert fit["beta"] is fit["alpha"] is fit["alpha95"] is None
+    assert fit["info_ratio"] == pytest.approx(0.005 / np.std(market, ddof=1) * np.sqrt(252))

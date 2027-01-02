@@ -196,9 +196,7 @@ export function getLatestJournalEntry(journal) {
 }
 
 function buildPrecomputedOutcome(scenario, base, precomputedMultiple, price, safeHorizon) {
-    const preCagr = pickFiniteNumber([scenario.precomputedCagr, scenario.scenarioCagr]);
-    const totalReturnCagr =
-        preCagr !== null ? preCagr : precomputedMultiple ** (1 / safeHorizon) - 1;
+    const totalReturnCagr = precomputedMultiple ** (1 / safeHorizon) - 1;
     const terminalTotalValue =
         isFiniteNumber(price) && price > 0 ? precomputedMultiple * price : null;
     return {
@@ -306,6 +304,27 @@ function buildDerivedOutcome(
     };
 }
 
+function consistentReturns(item, { multiple, totalReturnCagr }) {
+    const expected = {
+        multiple,
+        precomputedMultiple: multiple,
+        precomputedCagr: totalReturnCagr,
+        scenarioCagr: totalReturnCagr,
+    };
+    return Object.entries(expected).every(([key, value]) => {
+        if (!(key in item)) {
+            return true;
+        }
+        const raw = item[key];
+        return (
+            isFiniteNumber(raw) &&
+            isFiniteNumber(value) &&
+            Math.abs(raw - value) <=
+                Math.max(1e-12, 1e-9 * Math.max(Math.abs(raw), Math.abs(value)))
+        );
+    });
+}
+
 export function computeScenarioOutcome(
     scenario,
     { price, eps, horizon, divRate = 0, dilutionRate = 0, netCashPerShare = 0, cashHaircut = 0 }
@@ -321,14 +340,16 @@ export function computeScenarioOutcome(
     };
 
     const precomputedMultiple = pickFiniteNumber([item.precomputedMultiple, item.multiple]);
-    if (precomputedMultiple !== null && precomputedMultiple > 0) {
-        return buildPrecomputedOutcome(item, base, precomputedMultiple, price, safeHorizon);
-    }
-    return buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate, {
-        dilutionRate,
-        netCashPerShare,
-        cashHaircut,
-    });
+    const derived = ['growth', 'valuation', 'epsCagr', 'exitPe'].some((key) => key in item);
+    const outcome =
+        !derived && precomputedMultiple !== null && precomputedMultiple > 0
+            ? buildPrecomputedOutcome(item, base, precomputedMultiple, price, safeHorizon)
+            : buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate, {
+                  dilutionRate,
+                  netCashPerShare,
+                  cashHaircut,
+              });
+    return consistentReturns(item, outcome) ? outcome : buildInvalidDerivedOutcome(base, null);
 }
 
 export function computeGeometricCagr(kellyReturns) {
@@ -553,9 +574,31 @@ function areBrbBaseParamsValid(sigma, riskFreeRate, extraNonNegative) {
     return isFiniteNumber(extraNonNegative) && extraNonNegative >= 0;
 }
 
-function bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly) {
+// With negative cash the convex raw moment can exceed one at both endpoints.
+function brbFeasiblePoint(states, rate, hi, lam) {
     let lo = 0;
-    let hi = fullKelly;
+    const worst = states.reduce((min, { ret }) => Math.min(min, ret), Infinity);
+    for (let i = 0; i < 80; i++) {
+        const mid = (lo + hi) / 2;
+        if (computeBrbMoment(states, rate, mid, lam, false) <= 1) {
+            return mid;
+        }
+        // Scaling the negative derivative by the smallest gross return prevents overflow.
+        const floor = 1 + rate + mid * (worst - rate);
+        const descent = states.reduce((sum, { prob, ret }) => {
+            const excess = ret - rate;
+            return sum + prob * excess * (floor / (1 + rate + mid * excess)) ** (lam + 1);
+        }, 0);
+        if (descent > 0) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return null;
+}
+
+function bisectBrbFraction(states, riskFreeRate, lo, hi, lam, excessOnly) {
     for (let i = 0; i < 80; i++) {
         const mid = (lo + hi) / 2;
         if (computeBrbMoment(states, riskFreeRate, mid, lam, excessOnly) <= 1) {
@@ -564,7 +607,7 @@ function bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly) {
             hi = mid;
         }
     }
-    return (lo + hi) / 2;
+    return lo;
 }
 
 export function solveBrbKelly(
@@ -584,16 +627,20 @@ export function solveBrbKelly(
     }
     const states = expandGh7States(kellyReturns, sigma);
     const fullKelly = states ? solveGh7Kelly(kellyReturns, sigma, riskFreeRate, cap) : null;
-    if (fullKelly === null || fullKelly === 0) {
-        return fullKelly;
+    if (fullKelly === null) {
+        return null;
+    }
+    const negativeCash = !excessOnly && riskFreeRate < 0;
+    if (fullKelly === 0) {
+        return negativeCash ? null : 0;
     }
     if (computeBrbMoment(states, riskFreeRate, fullKelly, lam, excessOnly) <= 1) {
         return fullKelly;
     }
-    if (!excessOnly && riskFreeRate < 0) {
-        return 0;
-    }
-    return bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly);
+    const lo = negativeCash ? brbFeasiblePoint(states, riskFreeRate, fullKelly, lam) : 0;
+    return lo === null
+        ? null
+        : bisectBrbFraction(states, riskFreeRate, lo, fullKelly, lam, excessOnly);
 }
 
 function collectBrbStateRatios(states, riskFreeRate, fraction, excessOnly) {

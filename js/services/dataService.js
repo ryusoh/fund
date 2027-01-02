@@ -1,4 +1,5 @@
 import { getEffectiveTradingDate, getNyDate, isTradingDay, toLocalIsoDate } from '@utils/date.js';
+import { liveFxRates } from '@utils/fxObservation.js';
 import { nextSessionAfter } from '../transactions/sessionReturns.js';
 import { formatCurrency } from '@utils/formatting.js';
 import { getBlueColorForSlice, hexToRgba } from '@utils/colors.js';
@@ -213,6 +214,11 @@ function isEtfFromMetadata(symbol, metadata) {
     return quoteType === 'ETF' || quoteType === 'MUTUALFUND';
 }
 
+function optionalMarketNumber(value) {
+    const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
 export async function fetchMarketRatiosForTickers(tickers = []) {
     if (!Array.isArray(tickers) || tickers.length === 0) {
         return new Map();
@@ -273,14 +279,6 @@ export async function fetchMarketRatiosForTickers(tickers = []) {
             }
         };
 
-        const _getMarketFallback = (forwardPe, globalFwdPe) => {
-            if (!Number.isFinite(forwardPe)) {
-                const fallback = getFallbackValue(globalFwdPe);
-                return fallback !== null ? fallback : forwardPe;
-            }
-            return forwardPe;
-        };
-
         const processTickerRatio = async (symbol) => {
             const globalFwdPe = globalForwardPeMap[symbol];
             const analysisPath = tickerPaths.get(symbol);
@@ -296,10 +294,9 @@ export async function fetchMarketRatiosForTickers(tickers = []) {
                     analysisDetailCache.set(analysisPath, detail);
                 }
                 const market = detail?.market || {};
-                const trailingPe = Number(market.pe);
-                let forwardPe = Number(market.forwardPe);
-
-                forwardPe = _getMarketFallback(forwardPe, globalFwdPe);
+                const trailingPe = optionalMarketNumber(market.pe);
+                let forwardPe =
+                    optionalMarketNumber(market.forwardPe) ?? getFallbackValue(globalFwdPe);
 
                 // For VT: derive forward PE from trailing PE using MSCI ratio
                 if (
@@ -312,14 +309,11 @@ export async function fetchMarketRatiosForTickers(tickers = []) {
                     forwardPe = trailingPe / msciPeRatio.ratio;
                 }
 
-                const eps = Number(market.eps);
-                const forwardEps = Number(market.forwardEps);
-
                 const snapshot = {
-                    pe: Number.isFinite(trailingPe) ? trailingPe : null,
+                    pe: trailingPe,
                     forwardPe: Number.isFinite(forwardPe) ? forwardPe : null,
-                    eps: Number.isFinite(eps) ? eps : null,
-                    forwardEps: Number.isFinite(forwardEps) ? forwardEps : null,
+                    eps: optionalMarketNumber(market.eps),
+                    forwardEps: optionalMarketNumber(market.forwardEps),
                     isEtf: isEtfFromMetadata(symbol, tickerMetadata),
                 };
 
@@ -864,13 +858,8 @@ async function fetchProvisionalCell(paths, baseline, liveDate) {
             series?.['^LZ']?.at(-1),
             baseline
         );
-        const rates = fx?.rates;
-        if (
-            !holdingsDetails ||
-            !['CNY', 'JPY', 'KRW'].every(
-                (code) => Number.isFinite(rates?.[code]) && rates[code] > 0
-            )
-        ) {
+        const rates = liveFxRates(fx, liveDate);
+        if (!holdingsDetails || !['CNY', 'JPY', 'KRW'].every((code) => rates[code] > 0)) {
             return null;
         }
         const income = calendarIncome(holdingsDetails, dividends, liveDate);
@@ -1102,6 +1091,9 @@ function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {},
     }
 
     const quotedUSD = _calculateCurrentTotalUSD(holdingsData, fundData);
+    if (!Number.isFinite(quotedUSD)) {
+        return null;
+    }
     const baselineTotals = _extractBaselineTotals(baselineEntry);
 
     // Remove sub-cent quote residue before conversion so a flat USD day
@@ -1110,58 +1102,35 @@ function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {},
     // Income contributes to return but is not part of the quoted equity value.
     const endingUSD = isFlat ? baselineTotals.totalUSD : quotedUSD + income;
     const currentTotalValueUSD = isFlat ? endingUSD - income : quotedUSD;
-    const currentTotalValueCNY = currentTotalValueUSD * (rates.CNY || 1);
-    const currentTotalValueJPY = currentTotalValueUSD * (rates.JPY || 1);
-    const currentTotalValueKRW = currentTotalValueUSD * (rates.KRW || 1);
-
-    // Legacy rows may lack foreign totals. Keep their flat-day behavior.
-    const flatLegacyDay = isFlat && !baselineEntry?.closed;
     const dailyChangeUSD = endingUSD - baselineTotals.totalUSD;
-    const dailyChangeCNY = flatLegacyDay
-        ? 0
-        : endingUSD * (rates.CNY || 1) - baselineTotals.totalCNY;
-    const dailyChangeJPY = flatLegacyDay
-        ? 0
-        : endingUSD * (rates.JPY || 1) - baselineTotals.totalJPY;
-    const dailyChangeKRW = flatLegacyDay
-        ? 0
-        : endingUSD * (rates.KRW || 1) - baselineTotals.totalKRW;
-
-    const calculatePnlPercentage = (change, previous) => {
-        if (!Number.isFinite(change) || !Number.isFinite(previous) || previous === 0) {
-            return 0;
-        }
-        return change / previous;
-    };
-
-    const pnlUSD = calculatePnlPercentage(dailyChangeUSD, baselineTotals.totalUSD);
-    const pnlCNY = calculatePnlPercentage(dailyChangeCNY, baselineTotals.totalCNY);
-    const pnlJPY = calculatePnlPercentage(dailyChangeJPY, baselineTotals.totalJPY);
-    const pnlKRW = calculatePnlPercentage(dailyChangeKRW, baselineTotals.totalKRW);
-
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
-    return {
-        date: todayStr,
+    const pnlUSD = baselineTotals.totalUSD ? dailyChangeUSD / baselineTotals.totalUSD : 0;
+    const entry = {
+        date: toLocalIsoDate(today),
         value: pnlUSD,
-        valueUSD: pnlUSD,
-        valueCNY: pnlCNY,
-        valueJPY: pnlJPY,
-        valueKRW: pnlKRW,
-        // Backwards compatibility
         total: currentTotalValueUSD,
         dailyChange: dailyChangeUSD,
-        // Multi-currency support
+        valueUSD: pnlUSD,
         totalUSD: currentTotalValueUSD,
-        totalCNY: currentTotalValueCNY,
-        totalJPY: currentTotalValueJPY,
-        totalKRW: currentTotalValueKRW,
-        dailyChangeUSD: dailyChangeUSD,
-        dailyChangeCNY: dailyChangeCNY,
-        dailyChangeJPY: dailyChangeJPY,
-        dailyChangeKRW: dailyChangeKRW,
-        isFlat: isFlat,
+        dailyChangeUSD,
+        isFlat,
     };
+    // Legacy rows may lack foreign totals. Keep their flat-day behavior.
+    const flatLegacyDay = isFlat && !baselineEntry?.closed;
+    for (const code of ['CNY', 'JPY', 'KRW']) {
+        const rate = rates[code];
+        const previous = baselineTotals['total' + code];
+        if (!rate) {
+            entry['total' + code] = null;
+            entry['dailyChange' + code] = null;
+            entry['value' + code] = null;
+            continue;
+        }
+        const change = flatLegacyDay ? 0 : endingUSD * rate - previous;
+        entry['total' + code] = currentTotalValueUSD * rate;
+        entry['dailyChange' + code] = change;
+        entry['value' + code] = previous ? change / previous : 0;
+    }
+    return entry;
 }
 
 function combineData(historicalData, realtimeData) {
@@ -1271,33 +1240,19 @@ function _calculateCurrencyChanges(baseEntry, lastEntry) {
         return null;
     }
 
-    const getSafeVal = (entry, key) => (entry && entry[key]) || 0;
-
     const absoluteChangeUSD = lastTotal - baseTotal;
-    const absoluteChangeCNY = getSafeVal(lastEntry, 'totalCNY') - getSafeVal(baseEntry, 'totalCNY');
-    const absoluteChangeJPY = getSafeVal(lastEntry, 'totalJPY') - getSafeVal(baseEntry, 'totalJPY');
-    const absoluteChangeKRW = getSafeVal(lastEntry, 'totalKRW') - getSafeVal(baseEntry, 'totalKRW');
-
-    return {
-        absoluteChangeUSD,
-        absoluteChangeCNY,
-        absoluteChangeJPY,
-        absoluteChangeKRW,
-        percentChange: _calculatePercentChange(absoluteChangeUSD, baseTotal),
-        percentChangeUSD: _calculatePercentChange(absoluteChangeUSD, baseTotal),
-        percentChangeCNY: _calculatePercentChange(
-            absoluteChangeCNY,
-            getSafeVal(baseEntry, 'totalCNY')
-        ),
-        percentChangeJPY: _calculatePercentChange(
-            absoluteChangeJPY,
-            getSafeVal(baseEntry, 'totalJPY')
-        ),
-        percentChangeKRW: _calculatePercentChange(
-            absoluteChangeKRW,
-            getSafeVal(baseEntry, 'totalKRW')
-        ),
-    };
+    const percentChangeUSD = _calculatePercentChange(absoluteChangeUSD, baseTotal);
+    const changes = { absoluteChangeUSD, percentChangeUSD, percentChange: percentChangeUSD };
+    for (const code of ['CNY', 'JPY', 'KRW']) {
+        const previous = baseEntry['total' + code];
+        const current = lastEntry['total' + code];
+        const change =
+            Number.isFinite(previous) && Number.isFinite(current) ? current - previous : null;
+        changes['absoluteChange' + code] = change;
+        changes['percentChange' + code] =
+            change === null ? null : _calculatePercentChange(change, previous);
+    }
+    return changes;
 }
 
 /* istanbul ignore next: defensive monthly PnL computation function */
@@ -1618,7 +1573,6 @@ export async function getCalendarData(dataPaths) {
         return getLedgerCalendar(dataPaths);
     }
     const allData = await fetchData(dataPaths);
-    const rates = allData.fx.rates;
 
     const historicalData = processHistoricalData(allData.historical);
     if (historicalData.length === 0) {
@@ -1626,7 +1580,8 @@ export async function getCalendarData(dataPaths) {
     }
 
     const today = getEffectiveTradingDate(getNyDate());
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayStr = toLocalIsoDate(today);
+    const rates = liveFxRates(allData.fx, todayStr);
 
     const lastHistoricalData = historicalData[historicalData.length - 1];
     const baselineEntry =

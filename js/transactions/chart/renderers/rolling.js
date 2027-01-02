@@ -16,7 +16,7 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
-import { convertBetweenCurrencies } from '../../utils.js';
+import { performancePoints } from '../../performanceCurrency.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
     getChartColors,
@@ -64,8 +64,7 @@ function computeRollingSeriesForKey(key, rawPoints, selectedCurrency) {
     // Pre-parse dates to avoid repeated Date object creation
     // Bolt: Replaced chained .map().filter() with a single inline loop
     const points = [];
-    for (let i = 0; i < rawPoints.length; i++) {
-        const p = rawPoints[i];
+    for (const p of performancePoints(rawPoints, sourceCurrency, selectedCurrency)) {
         const parsedDate = parseLocalDate(p.date);
         if (parsedDate !== null) {
             points.push({
@@ -95,19 +94,7 @@ function computeRollingSeriesForKey(key, rawPoints, selectedCurrency) {
         const startPoint = points[j] && points[j].parsedDate <= oneYearAgo ? points[j] : null;
 
         if (startPoint && startPoint.value !== 0) {
-            const startVal = convertBetweenCurrencies(
-                Number(startPoint.value),
-                sourceCurrency,
-                startPoint.date,
-                selectedCurrency
-            );
-            const endVal = convertBetweenCurrencies(
-                Number(currentPoint.value),
-                sourceCurrency,
-                currentPoint.date,
-                selectedCurrency
-            );
-            const rollingReturn = (endVal / startVal - 1) * 100;
+            const rollingReturn = (currentPoint.value / startPoint.value - 1) * 100;
             rollingData.push({
                 date: currentPoint.date,
                 value: rollingReturn,

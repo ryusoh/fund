@@ -135,6 +135,10 @@ precommit:
 precommit-fix:
 	@$(PY) -m scripts.agents.gate_guard run $@
 
+.PHONY: financial-mutations
+financial-mutations:
+	$(PY) tests/financial_mutations.py
+
 test:
 	@$(PY) -m scripts.agents.gate_guard run $@
 
@@ -177,6 +181,7 @@ _locked-precommit-fix:
 	@# verify-calendar-build first: confirm cal-heatmap-src/*.ts still compiles
 	@# (autonomous agents edit it; the shipped bundle is otherwise only mocked).
 	@$(MAKE) verify-calendar-build
+	@$(MAKE) financial-mutations
 ifeq ($(CI_PARALLEL),1)
 	@rm -f coverage/lcov.info scratch/coverage.xml
 	@$(MAKE) -j3 _js-all-tests _pytest _ci-verify
@@ -502,7 +507,7 @@ screenshot:
 # surface only as console text while the effect they power silently dies).
 # Requires the Chromium binary: run `make ensure-playwright` once.
 smoke:
-	node --test tests/browser/browser_runtime.test.mjs tests/browser/browser_checkout.test.mjs tests/browser/position_cache.test.mjs
+	node --test tests/browser/browser_runtime.test.mjs tests/browser/browser_checkout.test.mjs tests/browser/position_cache.test.mjs tests/browser/financial_replay.test.mjs
 	node tests/browser/page_smoke.mjs
 
 # Deterministic analysis-pane viewport-fit gate: drives every function view

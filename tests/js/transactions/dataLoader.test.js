@@ -1250,6 +1250,7 @@ describe('dataLoader real-time integration', () => {
             const out = mod.mergeRealtimeIntoPortfolioSeries(series, {
                 balance: 1100,
                 date: '2024-12-05',
+                fxObservedAt: '2024-12-05T00:00:00Z',
                 fxRates: { USD: 1, CNY: 7.2, JPY: 0.0067 },
             });
             expect(Object.keys(out)).toEqual(['CNY']);
@@ -1270,7 +1271,10 @@ describe('dataLoader real-time integration', () => {
                     createMockResponse({ VT: { shares: '100', average_price: '100' } })
                 )
                 .mockResolvedValueOnce(
-                    createMockResponse({ rates: { USD: 1.0, CNY: 7.2, JPY: 0.0067 } })
+                    createMockResponse({
+                        last_updated: '2026-12-09T00:00:00Z',
+                        rates: { USD: 1.0, CNY: 7.2, JPY: 0.0067 },
+                    })
                 )
                 .mockResolvedValueOnce(createMockResponse({ VT: liveQuote(110) }));
 
@@ -1427,7 +1431,115 @@ describe('dataLoader real-time integration', () => {
         });
     });
 
+    const snapshotFx = {
+        rates: { USD: 1, CNY: 7, JPY: 150, KRW: 1300 },
+        last_updated: '2026-12-09T00:00:00Z',
+    };
+
+    async function loadSnapshotFxMaps() {
+        const { setFxRatesByCurrency } = await import('../../../js/transactions/state.js');
+        setFxRatesByCurrency(
+            Object.fromEntries(
+                Object.keys(snapshotFx.rates).map((code) => [code, { map: new Map(), sorted: [] }])
+            )
+        );
+    }
+
+    describe('FX coverage for shared realtime snapshots', () => {
+        it.each(['404', 'expired', 'partial', 'no currency map'])(
+            'keeps all four snapshots closed through %s and retries after recovery',
+            async (failure) => {
+                await loadModule();
+                const { setFxRatesByCurrency, setSelectedCurrency, transactionState } =
+                    await import('../../../js/transactions/state.js');
+                const { convertValueToCurrency } =
+                    await import('../../../js/transactions/utils.js');
+                const { fetchRealTimeData } =
+                    await import('../../../js/transactions/realtimeData.js');
+                const session = '2026-12-09';
+                const prior = '2026-12-04';
+                const rates = { CNY: 7.5, JPY: 150, KRW: 1300 };
+                const currencyMaps = Object.fromEntries(
+                    Object.keys(rates).map((code) => [
+                        code,
+                        {
+                            map: new Map([[prior, 7]]),
+                            sorted: [{ date: prior, ts: Date.parse(prior) }],
+                        },
+                    ])
+                );
+                setFxRatesByCurrency(failure === 'no currency map' ? {} : currencyMaps);
+                setSelectedCurrency('USD');
+                let healthy = false;
+                mockFetch.mockImplementation(async (url) => {
+                    if (url.includes('/figures/')) {
+                        return createMockResponse({
+                            dates: [prior],
+                            total_values: [100],
+                            series: { VT: [100] },
+                        });
+                    }
+                    if (url.includes('holdings_details')) {
+                        return createMockResponse({ VT: { shares: 1 } });
+                    }
+                    if (url.includes('/quotes?')) {
+                        return createMockResponse({ VT: liveQuote(110) });
+                    }
+                    if (url.includes('fx_data.json')) {
+                        const snapshot = {
+                            rates:
+                                !healthy && failure === 'partial' ? { CNY: 7.5, JPY: 150 } : rates,
+                            observations: {
+                                CNY: {
+                                    date: !healthy && failure === 'expired' ? prior : '2026-12-05',
+                                },
+                                JPY: { date: session },
+                                KRW: { date: session },
+                            },
+                        };
+                        return createMockResponse(snapshot, healthy || failure !== '404');
+                    }
+                    if (url.includes('analysis/index.json')) {
+                        return createMockResponse({ tickers: [{ symbol: 'VT', path: 'VT.json' }] });
+                    }
+                    return createMockResponse({ market: { pe: 20, forwardPe: 15 } });
+                });
+                const update = jest.fn();
+                const read = () =>
+                    Promise.all([
+                        loadCompositionSnapshotData({ onRealtimeUpdate: update }),
+                        loadSectorsSnapshotData({ onRealtimeUpdate: update }),
+                        loadGeographySnapshotData({ onRealtimeUpdate: update }),
+                        loadMarketcapSnapshotData({ onRealtimeUpdate: update }),
+                    ]);
+                const snapshots = await read();
+                expect(await fetchRealTimeData()).toMatchObject({
+                    balance: 110,
+                    pe: 20,
+                    forwardPe: 15,
+                });
+                expect(update).not.toHaveBeenCalled();
+                setSelectedCurrency('CNY');
+                for (const data of snapshots) {
+                    expect(data.dates).toEqual([prior]);
+                    expect(data.total_values).toEqual([100]);
+                }
+                healthy = true;
+                setFxRatesByCurrency(currencyMaps);
+                const recovered = await read();
+                expect(update).toHaveBeenCalledTimes(4);
+                expect(transactionState.fxRatesByCurrency.CNY.map.get(session)).toBe(7.5);
+                for (const data of recovered) {
+                    expect(data.dates).toEqual([prior, session]);
+                    expect(convertValueToCurrency(data.total_values[1], session)).toBe(825);
+                }
+            }
+        );
+    });
+
     describe('loadCompositionSnapshotData with real-time data', () => {
+        beforeEach(loadSnapshotFxMaps);
+
         it('should append real-time composition to historical snapshot', async () => {
             mockFetch
                 .mockResolvedValueOnce(
@@ -1445,11 +1557,7 @@ describe('dataLoader real-time integration', () => {
                         GOOG: { shares: '10', average_price: '150' },
                     })
                 )
-                .mockResolvedValueOnce(
-                    createMockResponse({
-                        rates: { USD: 1.0 },
-                    })
-                )
+                .mockResolvedValueOnce(createMockResponse(snapshotFx))
                 .mockResolvedValueOnce(
                     createMockResponse({
                         VT: liveQuote(100), // 100 * 100 = 10000
@@ -1523,11 +1631,7 @@ describe('dataLoader real-time integration', () => {
                         GOOG: { shares: '10', average_price: '150' },
                     })
                 )
-                .mockResolvedValueOnce(
-                    createMockResponse({
-                        rates: { USD: 1.0 },
-                    })
-                )
+                .mockResolvedValueOnce(createMockResponse(snapshotFx))
                 .mockResolvedValueOnce(
                     createMockResponse({
                         VT: liveQuote(100), // 100 * 100 = 10000
@@ -1566,11 +1670,7 @@ describe('dataLoader real-time integration', () => {
                         VT: { shares: '100', average_price: '100' },
                     })
                 )
-                .mockResolvedValueOnce(
-                    createMockResponse({
-                        rates: { USD: 1.0 },
-                    })
-                )
+                .mockResolvedValueOnce(createMockResponse(snapshotFx))
                 .mockResolvedValueOnce(
                     createMockResponse({
                         'BRK-B': liveQuote(200), // 10 * 200 = 2000
@@ -1616,11 +1716,7 @@ describe('dataLoader real-time integration', () => {
                         GOOG: { shares: '10', average_price: '150' },
                     })
                 )
-                .mockResolvedValueOnce(
-                    createMockResponse({
-                        rates: { USD: 1.0 },
-                    })
-                )
+                .mockResolvedValueOnce(createMockResponse(snapshotFx))
                 .mockResolvedValueOnce(
                     createMockResponse({
                         VT: liveQuote(120), // 100 * 120 = 12000
@@ -1664,11 +1760,7 @@ describe('dataLoader real-time integration', () => {
                             GOOG: { shares: '10', average_price: '150' },
                         })
                     )
-                    .mockResolvedValueOnce(
-                        createMockResponse({
-                            rates: { USD: 1.0 },
-                        })
-                    )
+                    .mockResolvedValueOnce(createMockResponse(snapshotFx))
                     .mockResolvedValueOnce(
                         createMockResponse({
                             VT: liveQuote(120),
@@ -1727,7 +1819,7 @@ describe('dataLoader real-time integration', () => {
                         return Promise.resolve(createMockResponse({ AAPL: liveQuote(120) }));
                     }
                     if (url.includes('fx_data.json')) {
-                        return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));
+                        return Promise.resolve(createMockResponse(snapshotFx));
                     }
                     return Promise.resolve(createMockResponse({}));
                 });
@@ -1750,6 +1842,31 @@ describe('dataLoader real-time integration', () => {
     });
 
     describe('mergeRealtimeIntoFxRates and _estimateRealtimePerformance', () => {
+        it('does not re-date old observations or fabricate converted balances', async () => {
+            const mod = await import('../../../js/transactions/dataLoader.js');
+            const realtime = {
+                date: '2026-01-05',
+                balance: 110,
+                fxRates: { USD: 1, CNY: 7, JPY: 150, KRW: 1300 },
+                fxObservedAt: '2025-12-31T00:00:00Z',
+                fxObservations: { CNY: { date: '2025-12-31' }, JPY: { date: '2026-01-01' } },
+            };
+            const series = { USD: [], CNY: [{ date: '2026-01-02', value: 700 }], JPY: [], KRW: [] };
+            expect(mod.mergeRealtimeIntoPortfolioSeries(series, realtime)).toEqual({
+                USD: [{ date: '2026-01-05', value: 110 }],
+                CNY: [{ date: '2026-01-02', value: 700 }],
+                JPY: [{ date: '2026-01-05', value: 16500 }],
+                KRW: [],
+            });
+            const history = Object.fromEntries(
+                ['CNY', 'JPY', 'KRW'].map((code) => [code, { map: new Map(), sorted: [] }])
+            );
+            const merged = mod.mergeRealtimeIntoFxRates(history, realtime);
+            expect(merged.JPY.map.get(realtime.date)).toBe(150);
+            expect(merged.CNY.map.size).toBe(0);
+            expect(merged.KRW.map.size).toBe(0);
+        });
+
         it('mergeRealtimeIntoFxRates appends new date, updates same date, and ignores stale dates', async () => {
             await loadModule();
             const fxRatesByCurrency = {
@@ -1761,6 +1878,7 @@ describe('dataLoader real-time integration', () => {
 
             const appended = mergeRealtimeIntoFxRates(fxRatesByCurrency, {
                 date: '2026-12-09',
+                fxObservedAt: '2026-12-09T00:00:00Z',
                 fxRates: { cny: 7.25, INVALID: -1 },
             });
             expect(appended).not.toBe(fxRatesByCurrency);
@@ -1769,6 +1887,7 @@ describe('dataLoader real-time integration', () => {
 
             const updated = mergeRealtimeIntoFxRates(appended, {
                 date: '2026-12-09',
+                fxObservedAt: '2026-12-09T00:00:00Z',
                 fxRates: { CNY: 7.3 },
             });
             expect(updated).not.toBe(appended);
@@ -1777,6 +1896,7 @@ describe('dataLoader real-time integration', () => {
 
             const unchanged = mergeRealtimeIntoFxRates(updated, {
                 date: '2026-12-08',
+                fxObservedAt: '2026-12-08T00:00:00Z',
                 fxRates: { CNY: 7.0 },
             });
             expect(unchanged).toBe(updated);
@@ -1800,6 +1920,7 @@ describe('dataLoader real-time integration', () => {
 
             const merged = mergeRealtimeIntoFxRates(fxRatesByCurrency, {
                 date: '2026-12-09',
+                fxObservedAt: '2026-12-09T00:00:00Z',
                 fxRates: { CNY: 7.25 },
             });
             expect(merged).not.toBe(fxRatesByCurrency);
@@ -1839,6 +1960,8 @@ describe('dataLoader real-time integration', () => {
     });
 
     describe('category snapshot realtime merges (sectors, geography, marketcap)', () => {
+        beforeEach(loadSnapshotFxMaps);
+
         function mockCategoryRealtimeFetch() {
             mockFetch.mockImplementation((url) => {
                 if (url.includes('sectors.json')) {
@@ -1902,7 +2025,7 @@ describe('dataLoader real-time integration', () => {
                     );
                 }
                 if (url.includes('fx_data.json')) {
-                    return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));
+                    return Promise.resolve(createMockResponse(snapshotFx));
                 }
                 return Promise.resolve(createMockResponse({}));
             });

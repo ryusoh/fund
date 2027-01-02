@@ -15,8 +15,8 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
-import { sessionReturns } from '../../sessionReturns.js';
-import { convertBetweenCurrencies } from '../../utils.js';
+import { publishedPoints, sessionReturns } from '../../sessionReturns.js';
+import { performancePoints } from '../../performanceCurrency.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
     getChartColors,
@@ -78,8 +78,8 @@ function enforceSingleBenchmarkRule() {
 
 function computeDailyReturnsForKey(key, points, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-    return sessionReturns(points, (value, date) =>
-        convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+    return sessionReturns(
+        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency)
     );
 }
 
