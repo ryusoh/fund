@@ -13,6 +13,17 @@ multiple can use the sidecar. With no eligible holdings the result is
 unavailable. A partial universe must never add unpriced earnings to the
 denominator or missing holdings to the numerator.
 
+Check the final harmonic mean as well as its inputs. Implied earnings
+can underflow to zero or overflow even with finite prices and multiples.
+Only publish a positive, finite result. The chart keeps its last close
+when neither historical rescaling nor live data supplies a valid multiple.
+An invalid position value or portfolio total invalidates the live basket.
+
+In the terminal financial snapshot, EV/EBITDA uses a finite direct
+multiple first, including zero. Otherwise it requires finite enterprise
+value and finite, nonzero EBITDA. Decimal strings are accepted. Blank
+strings, booleans, arrays and missing amounts display as unavailable.
+
 ## Data flow
 
 [`write_pe_outputs`](../../scripts/figures/generate_pe_data.py) publishes two
