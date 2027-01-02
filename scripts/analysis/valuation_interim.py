@@ -360,6 +360,19 @@ def _summary(scores: list[Row], field: str = "errors", *, paired: bool = False) 
     }
 
 
+def _same_basis(base: Row, current: Row) -> bool:
+    fields = ("start", "end", "filed", "accession", "revenue", "margin", "cashMargin", "sbcMargin")
+    if any(base[k] != current[k] for k in fields):
+        return False
+    # Older origins predate the operating margin series, which the 10-Q update never uses.
+    frozen = base["concepts"]
+    observed = current["concepts"]
+    return observed == frozen or (
+        "operatingIncome" not in frozen
+        and observed == {**frozen, "operatingIncome": "OperatingIncomeLoss"}
+    )
+
+
 def _utc() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -390,20 +403,7 @@ async def run(root: Path) -> Row:
             errors[p["symbol"]] = type(exc).__name__
             continue
         rows = drivers.statements(facts, today, sec._split_events(p["symbol"]))
-        if not rows or any(
-            rows[-1][k] != p["base"][k]
-            for k in (
-                "start",
-                "end",
-                "filed",
-                "accession",
-                "revenue",
-                "margin",
-                "cashMargin",
-                "sbcMargin",
-                "concepts",
-            )
-        ):
+        if not rows or not _same_basis(p["base"], rows[-1]):
             excluded[key] = "changed annual basis"
             continue
         pair = _disclosure(p["base"], facts, today)
