@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,7 @@ def test_cli_json_and_text_roundtrip_and_privacy(
     root_data = tmp_path / "data"
     analysis_dir = root_data / "analysis"
     analysis_dir.mkdir(parents=True)
+    (analysis_dir / "risk_policy.json").write_text('{"schemaVersion":"1.0","thematicClusters":[]}')
 
     (root_data / "fund_data.json").write_text(
         json.dumps({"AAA": 100.0, "BBB": 50.0}), encoding="utf-8"
@@ -81,9 +83,7 @@ def test_cli_json_and_text_roundtrip_and_privacy(
 
     # Generate 45 weekday prices with mild negative correlation
     days: list[str] = []
-    from datetime import date, timedelta
-
-    cur = date(2026, 9, 1)
+    cur = date(2024, 9, 1)
     while len(days) < 45:
         if cur.weekday() < 5:
             days.append(cur.isoformat())
@@ -99,7 +99,7 @@ def test_cli_json_and_text_roundtrip_and_privacy(
         prices_a[day] = round(pa, 4)
         prices_b[day] = round(pb, 4)
     (root_data / "historical_prices.json").write_text(
-        json.dumps({"AAA": prices_a, "BBB": prices_b}), encoding="utf-8"
+        json.dumps({"AAA": prices_a, "BBB": prices_b, "^GSPC": prices_a}), encoding="utf-8"
     )
 
     for sym, cagr, vol in [("AAA", 0.14, 0.25), ("BBB", 0.12, 0.20)]:
@@ -133,6 +133,8 @@ def test_cli_json_and_text_roundtrip_and_privacy(
             str(analysis_dir),
             "--root-data-dir",
             str(root_data),
+            "--as-of",
+            days[-1],
             "--json",
             "--trade-cost-bps",
             "10",
@@ -141,6 +143,15 @@ def test_cli_json_and_text_roundtrip_and_privacy(
     assert rc == 0
     raw_json = capsys.readouterr().out
     payload = json.loads(raw_json)
+    assert payload["history"] == {
+        "status": "complete",
+        "asOf": days[-1],
+        "observedThrough": days[-1],
+        "currency": "USD",
+        "benchmark": "^GSPC",
+        "carried": False,
+        "policySchemaVersion": "1.0",
+    }
     assert payload["transition"]["costFraction"] > 0
     stress = payload["robust"]
     assert stress["annualHaircut"] == 0.03
@@ -168,6 +179,8 @@ def test_cli_json_and_text_roundtrip_and_privacy(
             str(analysis_dir),
             "--root-data-dir",
             str(root_data),
+            "--as-of",
+            days[-1],
         ]
     )
     assert rc_text == 0
@@ -185,6 +198,7 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     root_data = tmp_path / "data"
     analysis_dir = root_data / "analysis"
     analysis_dir.mkdir(parents=True)
+    (analysis_dir / "risk_policy.json").write_text('{"thematicClusters":[]}')
 
     (root_data / "fund_data.json").write_text(
         json.dumps({"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}), encoding="utf-8"
@@ -199,11 +213,10 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
         ),
         encoding="utf-8",
     )
-    from datetime import date, timedelta
 
     def _build_weekday_prices(rets: list[float]) -> dict[str, float]:
         out: dict[str, float] = {}
-        cur = date(2026, 9, 1)
+        cur = date(2024, 9, 1)
         px = 100.0
         idx = 0
         while idx <= len(rets):
@@ -224,6 +237,7 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
                 "AAA": _build_weekday_prices(rets_a),
                 "BBB": _build_weekday_prices(rets_b),
                 "CCC": _build_weekday_prices(rets_c),
+                "^GSPC": _build_weekday_prices(rets_a),
             }
         ),
         encoding="utf-8",
@@ -285,7 +299,15 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     )
 
     rc = portfolio_kelly.main(
-        ["--data-dir", str(analysis_dir), "--root-data-dir", str(root_data), "--json"]
+        [
+            "--data-dir",
+            str(analysis_dir),
+            "--root-data-dir",
+            str(root_data),
+            "--json",
+            "--as-of",
+            max(_build_weekday_prices(rets_a)),
+        ]
     )
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
@@ -368,6 +390,7 @@ def _weekday_prices(start: str, values: list[float]) -> dict[str, float]:
 
 def test_aligned_returns_use_shared_dates_before_applying_lookback() -> None:
     prices = {
+        "^GSPC": _weekday_prices("2026-01-05", [10, 10, 10, 10, 10]),
         "A": _weekday_prices("2026-01-05", [100, 101, 102, 103, 104]),
         "B": _weekday_prices("2026-01-06", [200, 202, 206, 210]),
     }
@@ -383,6 +406,7 @@ def test_aligned_returns_use_shared_dates_before_applying_lookback() -> None:
 
 def test_zero_lookback_keeps_all_common_return_dates() -> None:
     prices = {
+        "^GSPC": _weekday_prices("2026-01-05", [10, 10, 10, 10]),
         "A": _weekday_prices("2026-01-05", [100, 101, 102, 103]),
         "B": _weekday_prices("2026-01-05", [200, 201, 202, 203]),
     }
@@ -432,6 +456,7 @@ def test_weekday_returns_ignore_invalid_and_non_positive_prices() -> None:
 
 def test_aligned_returns_reject_symbols_without_common_dates() -> None:
     prices = {
+        "^GSPC": _weekday_prices("2026-01-05", [10, 10, 10, 10, 10]),
         "A": _weekday_prices("2026-01-05", [100, 101]),
         "B": _weekday_prices("2026-01-08", [200, 202]),
     }
@@ -549,8 +574,6 @@ def test_project_constrained_simplex_respects_overlapping_cluster_caps() -> None
 def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from datetime import date, timedelta
-
     root_data = tmp_path / "data"
     analysis_dir = root_data / "analysis"
     analysis_dir.mkdir(parents=True)
@@ -586,7 +609,7 @@ def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
     )
 
     days: list[str] = []
-    cur = date(2026, 9, 1)
+    cur = date(2024, 9, 1)
     while len(days) < 50:
         if cur.weekday() < 5:
             days.append(cur.isoformat())
@@ -603,6 +626,7 @@ def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
         vals["CCC"] *= 1.0 + r_c
         for sym in ("AAA", "BBB", "CCC"):
             prices[sym][day] = round(vals[sym], 4)
+    prices["^GSPC"] = prices["AAA"]
     (root_data / "historical_prices.json").write_text(json.dumps(prices), encoding="utf-8")
 
     for sym, cagr in [("AAA", 0.22), ("BBB", 0.20), ("CCC", 0.12)]:
@@ -628,10 +652,16 @@ def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
             encoding="utf-8",
         )
 
-    rc = portfolio_kelly.main(
-        ["--data-dir", str(analysis_dir), "--root-data-dir", str(root_data), "--json"]
-    )
-    assert rc == 0
+    args = [
+        "--data-dir",
+        str(analysis_dir),
+        "--root-data-dir",
+        str(root_data),
+        "--json",
+        "--as-of",
+        days[-1],
+    ]
+    assert portfolio_kelly.main(args) == 0
     payload = json.loads(capsys.readouterr().out)
     fk_w = payload["allocations"]["jointFullKellyCapped"]["weights"]
     brb_w = payload["allocations"]["jointBrbCapped"]["weights"]
@@ -644,6 +674,24 @@ def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
     text = portfolio_kelly.format_portfolio_kelly_report(payload)
     assert "Thematic Cluster Caps:" in text
     assert "AI Capex (ai_capex, cap <= 30%)" in text
+
+    prices_file = root_data / "historical_prices.json"
+    prices_file.write_text(
+        json.dumps({s: dict(list(data.items())[:-15]) for s, data in prices.items()})
+    )
+    assert portfolio_kelly.main(args) == 2
+    error = capsys.readouterr()
+    assert "Stale" in error.err and not error.out
+    assert json.loads(error.err)["status"] == "unavailable"
+    prices_file.write_text(json.dumps(prices))
+
+    (analysis_dir / "risk_policy.json").write_text(
+        json.dumps({"thematicClusters": [_cluster(warn=20)]})
+    )
+    assert portfolio_kelly.main(args) == 2
+    error = capsys.readouterr()
+    assert "cluster" in error.err and not error.out
+    assert "cluster" in json.loads(error.err)["reason"]
 
 
 def test_scaled_comparison_uses_scenario_residual_and_market_fallback() -> None:
@@ -807,12 +855,12 @@ def test_invalid_cluster_constraints_cannot_be_silently_dropped(cap):
 def test_joint_fit_does_not_reach_back_across_gaps_or_lag_the_benchmark():
     days = ["2026-01-16", "2026-01-20"]
     history = {"A": {days[-1]: 100}, "^GSPC": {"invalid-day": 300, "2026-01-24": 301}}
-    portfolio_kelly._require_current_window(days, history, ["A"])
+    portfolio_kelly._require_current_window(days, history, ["A"], as_of=date(2026, 1, 20))
     with pytest.raises(ValueError, match="Missing session"):
         portfolio_kelly._require_current_window(days + ["2026-01-22"], history, ["A"])
     history["^GSPC"]["2026-01-21"] = 302
     with pytest.raises(ValueError, match="ends before"):
-        portfolio_kelly._require_current_window(days, history, ["A"])
+        portfolio_kelly._require_current_window(days, history, ["A"], as_of=date(2026, 1, 20))
 
 
 def test_missing_reference_session_does_not_define_a_new_holiday():
@@ -875,8 +923,6 @@ def test_annualization_and_named_probability_sensitivities_are_pure():
 
 
 def test_fixed_and_refitted_sensitivity_obey_calendar_and_caps():
-    from datetime import date
-
     from scripts.utils.market_sessions import sessions
 
     pk = portfolio_kelly
@@ -913,3 +959,145 @@ def test_fixed_and_refitted_sensitivity_obey_calendar_and_caps():
     )
     assert all("unavailable" in gaps["cases"][f"{n}Sessions"] for n in (126, 252, 504))
     assert gaps["historical"]["optimized"]["peakToTroughLoss"] is None
+
+
+def _cluster(**changes):
+    return dict(id="ai", label="AI", tickers=["AAA", "BBB"], warn=0.20, critical=0.40) | changes
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"warn": 20},
+        {"warn": 10**400},
+        {"warn": -0.1},
+        {"warn": "0.2"},
+        {"warn": True},
+        {"critical": 1.01},
+        {"critical": 0.10},
+        {"critical": False},
+        {"id": ""},
+        {"label": None},
+        {"tickers": ["AAA", "aaa"]},
+        {"tickers": ["AAA", " "]},
+        {"tickers": []},
+        {"tickers": "AAA"},
+    ],
+)
+def test_malformed_cluster_cannot_remove_a_limit(changes):
+    with pytest.raises(ValueError, match="cluster"):
+        portfolio_kelly._extract_cluster_caps({"thematicClusters": [_cluster(**changes)]}, ["AAA"])
+
+
+def test_policy_schema_rejects_wrong_units_and_duplicate_members():
+    import jsonschema
+
+    schema = json.loads(Path("schemas/risk_policy.schema.json").read_text())
+    validate = jsonschema.Draft202012Validator(schema["$defs"]["ThematicCluster"])
+    validate.validate(_cluster())
+    for bad in [
+        _cluster(warn=-0.1),
+        _cluster(warn=20),
+        _cluster(critical=40),
+        _cluster(tickers=["A", "A"]),
+    ]:
+        assert not validate.is_valid(bad)
+
+
+def test_policy_requires_explicit_clusters_and_distinct_identifiers():
+    extract = portfolio_kelly._extract_cluster_caps
+    for policy in (
+        {},
+        {"thematicClusters": [None]},
+        {"thematicClusters": [_cluster(), _cluster()]},
+    ):
+        with pytest.raises(ValueError, match="cluster"):
+            extract(policy, ["AAA"])
+    assert extract({"thematicClusters": []}, ["AAA"]) == ([], [])
+    assert extract({"thematicClusters": [_cluster()]}, ["CCC"]) == ([], [])
+
+
+@pytest.mark.parametrize("text", [None, "{", "[]", '{"thematicClusters":[],"thematicClusters":[]}'])
+def test_bad_policy_input_stops_optimization_before_a_weight_is_published(tmp_path, text):
+    (tmp_path / "historical_prices.json").write_text("{}")
+    if text is not None:
+        (tmp_path / "risk_policy.json").write_text(text)
+    with pytest.raises(ValueError, match="risk_policy.json"):
+        portfolio_kelly.analyze_portfolio_kelly(analysis_dir=tmp_path, root_data_dir=tmp_path)
+
+
+@pytest.mark.parametrize("reference", [None, {}])
+def test_missing_reference_cannot_pass_for_a_complete_window(reference):
+    quotes = {"A": _weekday_prices("2026-01-05", [10, 11, 12])}
+    if reference is not None:
+        quotes["^GSPC"] = reference
+    with pytest.raises(ValueError, match="GSPC"):
+        portfolio_kelly.extract_aligned_daily_returns(quotes, ["A"], min_overlap_days=1)
+
+
+def test_joint_window_must_reach_the_latest_completed_session(monkeypatch):
+    prices = _weekday_prices("2026-01-05", [10, 11, 12, 13, 14])
+    history = {"A": prices, "^GSPC": prices}
+    days, _ = portfolio_kelly.extract_aligned_daily_returns(history, ["A"], min_overlap_days=1)
+    monkeypatch.setattr(portfolio_kelly, "_latest_completed_session", lambda: date(2026, 1, 30))
+    with pytest.raises(ValueError, match="Stale"):
+        portfolio_kelly._require_current_window(days, history, ["A"])
+    for as_of in (date(2026, 1, 9), date(2026, 1, 11)):
+        portfolio_kelly._require_current_window(days, history, ["A"], as_of=as_of)
+    with pytest.raises(ValueError, match="future"):
+        portfolio_kelly._require_current_window(days, history, ["A"], as_of=date(2027, 1, 1))
+
+
+@pytest.mark.parametrize(
+    ("instant", "closed"),
+    [
+        (datetime(2026, 1, 20, 15, 59), date(2026, 1, 16)),
+        (datetime(2026, 1, 20, 16), date(2026, 1, 20)),
+        (datetime(2026, 11, 27, 13), date(2026, 11, 27)),
+        (datetime(2026, 11, 29, 10), date(2026, 11, 27)),
+    ],
+)
+def test_close_clock_handles_weekends_holidays_and_early_closes(monkeypatch, instant, closed):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.replace(tzinfo=tz)
+
+    monkeypatch.setattr(portfolio_kelly, "datetime", Clock)
+    assert portfolio_kelly._latest_completed_session() == closed
+
+
+def test_macro_stress_conditions_on_wealth_and_not_scenario_order():
+    cfg = _stress_fixture()
+    cfg["model"]["preferences"]["horizon"] = 1
+    cfg["scenarios"] = [
+        dict(id=str(i), prob=p, macroState=state, epsCagr=0, exitPe=pe)
+        for i, (p, state, pe) in enumerate(
+            [(0.2, "slow", 4), (0.3, "slow", 16), (0.5, "steady", 10)]
+        )
+    ]
+    allocations = {"current": {"weights": {"AAA": 0.6, "BBB": 0.4}, "cashWeight": 0}}
+
+    def stress():
+        return portfolio_kelly.compute_macro_state_stress(
+            {"AAA": cfg, "BBB": cfg}, ["AAA", "BBB"], allocations
+        )
+
+    result = stress()
+    cfg["scenarios"].reverse()
+    assert stress() == result
+    slow = next(r["current"] for r in result if r["macroState"] == "slow")
+    multiple = (0.2 * 0.4**5 + 0.3 * 1.6**5) / 0.5
+    assert slow["stressedMultiple5y"] == pytest.approx(multiple, abs=5e-5)
+    assert slow["weightedStateCagr"] == pytest.approx(multiple**0.2 - 1, abs=5e-5)
+
+
+def test_unique_zero_probability_stress_remains_an_explicit_condition():
+    cfg = _stress_fixture()
+    cfg["scenarios"][0].update(prob=1.0)
+    cfg["scenarios"][1].update(prob=0.0, macroState="shock")
+    _, profile = portfolio_kelly._extract_ticker_macro_profile(cfg)
+    assert profile["shock"] == pytest.approx(0.5**0.2 - 1)
+    cfg["scenarios"].append(dict(cfg["scenarios"][1], id="other"))
+    with pytest.raises(ValueError, match="zero probability"):
+        portfolio_kelly._extract_ticker_macro_profile(cfg)

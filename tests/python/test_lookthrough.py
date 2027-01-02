@@ -144,7 +144,8 @@ def test_bundle_and_sync_drop_obsolete_or_unreconciled_reports(sync_sandbox, mon
     monkeypatch.setattr(sec, "_split_events", lambda _: [])
     bundle = sec.fetch_xbrl_fundamentals("XYZ")
     assert bundle and bundle["lookthrough"] == _extract(facts)
-    assert bundle["ttmShares"] == (200 if omit_ocf else 195)
+    assert bundle["ttmShares"] == 195
+    assert bundle["fcfPerShare"] == (None if omit_ocf else round(155 / 195, 4))
     market = {"price": 10, "marketCap": 1950, "currency": "USD"}
     monkeypatch.setattr(sync, "fetch_market_metadata", lambda _: dict(market))
     monkeypatch.setattr(sync, "fetch_xbrl_fundamentals", lambda _: bundle)
@@ -187,3 +188,11 @@ def test_ambiguous_filings_and_unsupported_durations_are_not_admitted():
         rows = next(iter(block["units"].values()))
         rows[2]["filed"] = "2027-01-01"
     assert _extract(facts, date(2027, 1, 15)) is None
+
+
+def test_ambiguous_dilution_does_not_reuse_a_stale_alert():
+    market = {"netShareChange3y": 0.10}
+    sync._apply_xbrl_fundamentals(market, [], {})
+    assert market["netShareChange3y"] == 0.10
+    assert sync._apply_xbrl_fundamentals(market, [], {"netShareChange3y": None})
+    assert "netShareChange3y" not in market

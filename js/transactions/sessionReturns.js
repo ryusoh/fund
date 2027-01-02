@@ -52,8 +52,9 @@ export function publishedPoints(points) {
  * adjacent returns and resets the observation count for rolling statistics.
  * @param {Array<{date:string,value:number,carried?:boolean,provisional?:boolean}>} points
  * @param {(value:number, date:string) => number} [convert]
+ * @param {boolean} [wealth] Accept a total loss only on a wealth index.
  */
-export function sessionReturns(points, convert = (value) => value) {
+export function sessionReturns(points, convert = (value) => value, wealth = false) {
     if (!Array.isArray(points) || points.length < 2) {
         return [];
     }
@@ -68,12 +69,12 @@ export function sessionReturns(points, convert = (value) => value) {
         if (previous?.date === date) {
             return [];
         }
-        const level = convert(Number(value), date);
+        const level = Number.isFinite(value) ? convert(value, date) : NaN;
         if (
             previous &&
             previous.value > 0 &&
             Number.isFinite(level) &&
-            level > 0 &&
+            (level > 0 || (wealth && value === 0 && level === 0)) &&
             date === nextSessionAfter(previous.date)
         ) {
             run += 1;
@@ -87,8 +88,8 @@ export function sessionReturns(points, convert = (value) => value) {
 }
 
 /** Annualized sample standard deviation in percent, using 90 consecutive returns. */
-export function rollingVolatility(points, convert) {
-    const returns = sessionReturns(points, convert);
+export function rollingVolatility(points, convert, wealth = false) {
+    const returns = sessionReturns(points, convert, wealth);
     const result = [];
     const size = 90;
     for (let i = size - 1; i < returns.length; i++) {

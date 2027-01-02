@@ -67,10 +67,8 @@ def held_tickers(holdings_daily: pd.DataFrame) -> FrozenSet[str]:
     if holdings_daily.empty:
         return frozenset()
     last_row = holdings_daily.iloc[-1]
-    # 0.01-share floor: fractional-share rounding leaves dust residues
-    # (e.g. -0.00074 shares) on sold-out tickers; those are not positions
-    # and must not demand live price coverage.
-    return frozenset(last_row[last_row.abs() > 0.01].index.astype(str).str.upper())
+    # The ledger removes cancellation error. Reviewed negative residuals are not assets.
+    return frozenset(last_row[last_row > 0].index.astype(str).str.upper())
 
 
 def check_held_ticker_coverage(

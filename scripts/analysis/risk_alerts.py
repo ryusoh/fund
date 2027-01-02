@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -893,6 +894,30 @@ def evaluate_calibration_alerts(
     return alerts
 
 
+def _wealth_levels(points: list[Any], as_of: datetime.date | None) -> list[Decimal]:
+    """Dated observations must be unique. Undated sequences retain their order."""
+    dated = as_of is not None or any(isinstance(p, dict) and "date" in p for p in points)
+    levels: dict[int, Decimal] = {}
+    for index, point in enumerate(points):
+        if not isinstance(point, dict):
+            raise ValueError("Invalid portfolio wealth observation")
+        if dated:
+            try:
+                day = datetime.date.fromisoformat(point.get("date", ""))
+            except (TypeError, ValueError):
+                raise ValueError("Invalid portfolio wealth date") from None
+            if as_of and day > as_of:
+                continue
+            index = day.toordinal()
+            if index in levels:
+                raise ValueError("Duplicate portfolio wealth date")
+        value = _to_finite(point.get("value"))
+        if value is None or value < 0:
+            raise ValueError("Invalid portfolio wealth level")
+        levels[index] = Decimal(str(value))
+    return [levels[key] for key in sorted(levels)]
+
+
 def evaluate_portfolio_drawdown_alerts(
     performance_series: dict[str, Any],
     policy: dict[str, Any],
@@ -900,28 +925,25 @@ def evaluate_portfolio_drawdown_alerts(
 ) -> list[dict[str, Any]]:
     """Emit portfolio peak-to-trough drawdown review alerts (freeze adds & audit, never auto-sell)."""
     dd_cfg = policy.get("portfolioDrawdown") or {}
-    warn_dd = float(dd_cfg.get("warn", 0.20))
-    crit_dd = float(dd_cfg.get("critical", 0.30))
+    warn = _to_finite(dd_cfg.get("warn", 0.20))
+    critical = _to_finite(dd_cfg.get("critical", 0.30))
+    if warn is None or critical is None or not 0 < warn <= critical <= 1:
+        raise ValueError("Invalid portfolio drawdown thresholds")
+    warn_dd, crit_dd = Decimal(str(warn)), Decimal(str(critical))
     series_key = str(dd_cfg.get("seriesKey") or "^LZ")
 
-    raw_points = performance_series.get(series_key)
-    if not isinstance(raw_points, list) or not raw_points:
-        return []
+    raw_points = performance_series.get(series_key, [])
+    if not isinstance(raw_points, list):
+        raise ValueError("Invalid portfolio wealth series")
 
-    values: list[float] = []
-    for row in raw_points:
-        if isinstance(row, dict):
-            if as_of and str(row.get("date") or "") > as_of.isoformat():
-                continue
-            val = _to_positive_float(row.get("value"))
-            if val is not None:
-                values.append(val)
+    values = _wealth_levels(raw_points, as_of)
     if len(values) < 2:
         return []
 
     peak = max(values)
-    latest = values[-1]
-    drawdown = 1.0 - (latest / peak)
+    if peak == 0:
+        raise ValueError("Portfolio wealth has no positive peak")
+    drawdown = (peak - values[-1]) / peak
     if drawdown < warn_dd:
         return []
 

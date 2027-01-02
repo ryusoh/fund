@@ -58,6 +58,22 @@ async function _getLivePerformanceSeries() {
     }
 }
 
+function validCagrEndpoints(name, series) {
+    if (series.length < 2 || !(series[0].value > 0)) {
+        return false;
+    }
+    const last = series[series.length - 1];
+    if (!(last.value > 0 || (name === '^LZ' && last.value === 0))) {
+        return false;
+    }
+    if (!US_PRICE_INDICES.has(name)) {
+        return true;
+    }
+    const cutoff = _usSessionOnOrBefore(last.date);
+    const close = series.find((p) => p.date === cutoff);
+    return Boolean(close && !close.carried && !series[0].carried && !last.carried);
+}
+
 export function buildCagrTextFromSeries(seriesMap) {
     const baseSeries = settledPoints(seriesMap?.['^LZ']);
     if (!Array.isArray(baseSeries) || baseSeries.length < 2) {
@@ -74,7 +90,7 @@ export function buildCagrTextFromSeries(seriesMap) {
     const otherRanges = [];
     const dataRows = orderedNames.map((name) => {
         const series = settledPoints(seriesMap[name]);
-        if (series.length < 2 || !(series[0].value > 0)) {
+        if (!validCagrEndpoints(name, series)) {
             return [name, 'N/A', 'N/A'];
         }
         const first = series[0];
@@ -84,7 +100,7 @@ export function buildCagrTextFromSeries(seriesMap) {
             otherRanges.push(`${name} ${first.date} → ${last.date}`);
         }
         const gross = last.value / first.value;
-        const cagr = span > 0 && gross > 0 ? Math.pow(gross, 1 / span) - 1 : NaN;
+        const cagr = span > 0 && gross >= 0 ? Math.pow(gross, 1 / span) - 1 : NaN;
         return [name, _formatPercent(gross - 1), _formatPercent(cagr)];
     });
 
@@ -112,7 +128,12 @@ function _annualReturnsForSeries(name, points) {
         return {};
     }
     const valid = settledPoints(points)
-        .filter((p) => typeof p.date === 'string' && Number.isFinite(p.value) && p.value > 0)
+        .filter(
+            (p) =>
+                typeof p.date === 'string' &&
+                Number.isFinite(p.value) &&
+                (p.value > 0 || (name === '^LZ' && p.value === 0))
+        )
         .sort((a, b) => a.date.localeCompare(b.date));
     if (valid.length === 0) {
         return {};
@@ -133,7 +154,7 @@ function _annualReturnsForSeries(name, points) {
         // A missing US closing session also invalidates its weekend padding.
         const cutoff = year < lastYear ? `${year}-12-31` : last;
         const value = levels.get(usIndex ? _usSessionOnOrBefore(cutoff) : last) ?? NaN;
-        result[year] = value / base - 1;
+        result[year] = base > 0 ? value / base - 1 : NaN;
         base = value;
     }
     return result;
@@ -460,7 +481,7 @@ export function buildRatioTextFromSeries(
     }
     const returnsBySeries = {};
     for (const [name, points] of Object.entries(seriesMap)) {
-        returnsBySeries[name] = sessionReturns(points);
+        returnsBySeries[name] = sessionReturns(points, undefined, name === '^LZ');
     }
     const benchReturns =
         benchmarkKey === BENCHMARK_SERIES_KEY ? null : returnsBySeries[benchmarkKey];

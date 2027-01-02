@@ -604,7 +604,7 @@ def calculate_daily_geography(
         for ticker, idx in ticker_indices.items():
             shares = row[idx]
 
-            if shares > 0.01:
+            if shares > 0:
                 price_ticker = map_ticker(ticker)
                 if price_ticker in prices_data:
                     price = prices_data[price_ticker].get(date_str)

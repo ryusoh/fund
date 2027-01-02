@@ -155,3 +155,24 @@ def test_single_artifact_download_extracts_directly_into_parts(tmp_path, monkeyp
         shards.merge(shards.fingerprint(["only", "missing"]))
     shards.merge(shards.fingerprint(["only"]))
     assert (shards.ROOT / shards.RESULTS).read_text() == "    only: survived\n"
+
+
+def test_plan_distinguishes_sole_test_mapping_from_actual_kill(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", "outputs")
+    source = SimpleNamespace(hash_by_function_name={}, exit_code_by_key={"a": None, "b": None})
+    mm = MagicMock()
+    mm.collect_source_file_mutation_data.return_value = (
+        [(source, "a", None), (source, "b", None)],
+        {"one.py": source},
+    )
+    mm.mangled_name_from_mutant_name.side_effect = lambda name: name
+    mm.state().tests_by_mangled_function_name = {
+        "a": {"test_a"},
+        "b": {"test_a", "test_b"},
+        "unselected": {"other"},
+    }
+    mm.estimated_worst_case_time.return_value = 1
+    with patch.object(shards, "import_module", return_value=mm):
+        shards.prepare(["a", "b"])
+    assert json.loads(shards.PLAN.read_text())["singleTests"] == {"a": "test_a"}

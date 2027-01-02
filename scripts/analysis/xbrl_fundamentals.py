@@ -108,6 +108,25 @@ def _fact_entries(
     return []
 
 
+class _Period(NamedTuple):
+    start: date
+    end: date
+    filed: date
+    accession: str
+    form: str
+
+
+def _reported_period(item: dict[str, Any]) -> _Period | None:
+    start, end, filed = (_parse_iso_day(item.get(k)) for k in ("start", "end", "filed"))
+    form = item.get("form")
+    if not isinstance(form, str):
+        return None
+    accession = item.get("accn", "")
+    if not (start and end and filed and start < end <= filed and isinstance(accession, str)):
+        return None
+    return _Period(start, end, filed, accession, form)
+
+
 def _parse_period_entries(
     entries: list[dict[str, Any]],
     *,
@@ -115,51 +134,43 @@ def _parse_period_entries(
     min_days: int,
     max_days: int,
     key_by_start_end: bool = False,
+    first_filing: bool = True,
 ) -> list[dict[str, Any]]:
-    by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    """Use the first filing for PIT earnings and the latest comparative for annual inputs."""
+    histories: dict[tuple[date | None, date], dict[date, set[tuple[_Period, float]]]] = {}
     for item in entries:
-        form = str(item.get("form") or "").strip().upper()
-        if form not in allowed_forms:
-            continue
-        start_d = _parse_iso_day(item.get("start"))
-        end_d = _parse_iso_day(item.get("end"))
-        filed_d = _parse_iso_day(item.get("filed"))
+        period = _reported_period(item)
         val = _to_finite(item.get("val"))
-        if start_d is None or end_d is None or filed_d is None or val is None:
+        if period is None or period.form not in allowed_forms or val is None:
             continue
-        span_days = (end_d - start_d).days
-        if not (min_days <= span_days <= max_days):
+        if not min_days <= (period.end - period.start).days + 1 <= max_days:
             continue
-        start_key = start_d.isoformat()
-        end_key = end_d.isoformat()
-        filed_key = filed_d.isoformat()
-        key = (start_key, end_key) if key_by_start_end else ("", end_key)
-        prev = by_key.get(key)
-        if prev is None:
-            by_key[key] = {
-                "start": start_key,
-                "end": end_key,
-                "filed": filed_key,
-                "_latestFiled": filed_key,
+        key = (period.start if key_by_start_end else None, period.end)
+        histories.setdefault(key, {}).setdefault(period.filed, set()).add((period, val))
+
+    rows = []
+    for history in histories.values():
+        reported = history[min(history) if first_filing else max(history)]
+        if len(reported) != 1:
+            continue
+        period, val = next(iter(reported))
+        rows.append(
+            {
+                "start": period.start.isoformat(),
+                "end": period.end.isoformat(),
+                "filed": period.filed.isoformat(),
+                "_latestFiled": period.filed.isoformat(),
                 "origVal": val,
-                "origForm": form,
+                "origForm": period.form,
                 "val": val,
-                "form": form,
-                "_startDate": start_d,
-                "_endDate": end_d,
-                "_spanDays": span_days,
+                "form": period.form,
+                "_period": period,
+                "_startDate": period.start,
+                "_endDate": period.end,
+                "_spanDays": (period.end - period.start).days,
             }
-            continue
-        # Preserve earliest filing date/value for PIT timing, and latest value for split-adjusted consistency.
-        if filed_key < prev["filed"]:
-            prev["filed"] = filed_key
-            prev["origVal"] = val
-            prev["origForm"] = form
-        if filed_key >= prev["_latestFiled"]:
-            prev["_latestFiled"] = filed_key
-            prev["val"] = val
-            prev["form"] = form
-    return sorted(by_key.values(), key=lambda row: (row["end"], row["_spanDays"]))
+        )
+    return sorted(rows, key=lambda row: (row["end"], row["_spanDays"]))
 
 
 def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -276,26 +287,20 @@ def _build_ytd_ttm_eps(
 
     for curr in ytd_rows:
         ann_prev = next(
-            (
-                ann
-                for ann in reversed(annuals)
-                if abs((curr["_startDate"] - ann["_endDate"]).days - 1) <= 5
-            ),
+            (ann for ann in reversed(annuals) if (curr["_startDate"] - ann["_endDate"]).days == 1),
             None,
         )
         if ann_prev is None:
             continue
-        ytd_prev = next(
-            (
-                row
-                for row in ytd_rows
-                if abs((row["_startDate"] - ann_prev["_startDate"]).days) <= 5
-                and abs(row["_spanDays"] - curr["_spanDays"]) <= 10
-            ),
-            None,
-        )
-        if ytd_prev is None:
+        prior = [
+            row
+            for row in ytd_rows
+            if row["_startDate"] == ann_prev["_startDate"]
+            and abs(row["_spanDays"] - curr["_spanDays"]) <= 10
+        ]
+        if len(prior) != 1:
             continue
+        ytd_prev = prior[0]
         ttm_val = float(ann_prev["val"]) + float(curr["val"]) - float(ytd_prev["val"])
         by_end[curr["end"]] = {
             "d": max(curr["filed"], ann_prev["filed"], ytd_prev["filed"]),
@@ -311,7 +316,10 @@ def _build_quarterly_ttm_eps(quarters: list[dict[str, Any]]) -> list[dict[str, A
     for idx in range(3, len(quarters)):
         window = quarters[idx - 3 : idx + 1]
         total_span = (window[-1]["_endDate"] - window[0]["_startDate"]).days
-        if total_span > 385:
+        if not 350 <= total_span + 1 <= 380 or any(
+            (right["_startDate"] - left["_endDate"]).days != 1
+            for left, right in zip(window[:-1], window[1:], strict=True)
+        ):
             continue
         ttm_val = sum(float(q["val"]) for q in window)
         filed_date = max(str(q["filed"]) for q in window)
@@ -389,88 +397,26 @@ def _concept_unit_entries(
     return []
 
 
-def _extract_period_series_merged(
-    companyfacts: dict[str, Any],
-    concepts: tuple[str, ...],
-    unit_keys: tuple[str, ...],
-    *,
-    allowed_forms: frozenset[str],
-    min_days: int,
-    max_days: int,
-    key_by_start_end: bool = False,
-) -> list[dict[str, Any]]:
-    us_gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
-    if not isinstance(us_gaap, dict):
-        return []
-    merged: dict[tuple[str, str], dict[str, Any]] = {}
-    for concept in concepts:
-        entries = _concept_unit_entries(us_gaap, concept, unit_keys)
-        if not entries:
-            continue
-        parsed = _parse_period_entries(
-            entries,
-            allowed_forms=allowed_forms,
-            min_days=min_days,
-            max_days=max_days,
-            key_by_start_end=key_by_start_end,
-        )
-        for row in parsed:
-            key = (row["start"], row["end"]) if key_by_start_end else ("", row["end"])
-            merged.setdefault(key, row)
-    return sorted(merged.values(), key=lambda row: (row["end"], row["_spanDays"]))
-
-
 def _extract_annual_series(
     companyfacts: dict[str, Any],
     concepts: tuple[str, ...],
     unit_keys: tuple[str, ...],
 ) -> list[dict[str, Any]]:
-    parsed = _extract_period_series_merged(
-        companyfacts,
-        concepts,
-        unit_keys,
-        allowed_forms=ANNUAL_FORMS,
-        min_days=350,
-        max_days=380,
-    )
-    return parsed[-10:]
-
-
-def _build_ytd_ttm_flow_map(
-    annuals: list[dict[str, Any]],
-    ytd_rows: list[dict[str, Any]],
-    *,
-    abs_value: bool = False,
-) -> dict[str, float]:
-    def _norm(val: Any) -> float:
-        num = float(val)
-        return abs(num) if abs_value else num
-
-    by_end: dict[str, float] = {ann["end"]: _norm(ann["val"]) for ann in annuals}
-    for curr in ytd_rows:
-        ann_prev = next(
-            (
-                ann
-                for ann in reversed(annuals)
-                if abs((curr["_startDate"] - ann["_endDate"]).days - 1) <= 5
-            ),
-            None,
+    us_gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
+    if not isinstance(us_gaap, dict):
+        return []
+    merged: dict[str, dict[str, Any]] = {}
+    for concept in concepts:
+        rows = _parse_period_entries(
+            _concept_unit_entries(us_gaap, concept, unit_keys),
+            allowed_forms=ANNUAL_FORMS,
+            min_days=350,
+            max_days=380,
+            first_filing=False,
         )
-        if ann_prev is None:
-            continue
-        ytd_prev = next(
-            (
-                row
-                for row in ytd_rows
-                if abs((row["_startDate"] - ann_prev["_startDate"]).days) <= 5
-                and abs(row["_spanDays"] - curr["_spanDays"]) <= 10
-            ),
-            None,
-        )
-        if ytd_prev is None:
-            continue
-        by_end[curr["end"]] = _norm(ann_prev["val"]) + _norm(curr["val"]) - _norm(ytd_prev["val"])
-    return by_end
+        for row in rows:
+            merged.setdefault(row["end"], row)
+    return sorted(merged.values(), key=lambda row: row["end"])[-10:]
 
 
 def _traded_shares(
@@ -486,46 +432,32 @@ def _traded_shares(
     return shares
 
 
-def _extract_latest_shares_map(
-    companyfacts: dict[str, Any], symbol: str = "", splits: list[tuple[date, float]] | None = None
-) -> dict[str, float]:
-    rows = _extract_period_series_merged(
-        companyfacts,
-        SHARES_CONCEPTS,
-        ("shares",),
-        allowed_forms=QUARTERLY_FORMS,
-        min_days=75,
-        max_days=380,
-        key_by_start_end=True,
-    )
-    by_end: dict[str, tuple[int, float]] = {}
-    for row in rows:
-        end_key = str(row["end"])
-        span = int(row["_spanDays"])
-        val = _traded_shares(row, symbol, splits)
-        prev = by_end.get(end_key)
-        if prev is None or span > prev[0]:
-            by_end[end_key] = (span, val)
-    return {end_key: val for end_key, (_span, val) in by_end.items()}
+def _trailing_cash_flow(
+    cells: _Cells, periods: list[_Period], concepts: tuple[str, ...]
+) -> float | None:
+    """Apply tag priority per leg so a change in CapEx tag can span fiscal years."""
+    if not periods:
+        return None
+    amounts = []
+    for period in periods:
+        value = _lookthrough_flow(cells, [period], concepts)
+        if value is None:
+            return None
+        amounts.append(value)
+    if len(amounts) == 1:
+        return amounts[0]
+    current, annual, prior = amounts
+    return _to_finite(annual + current - prior)
 
 
-def _extract_ttm_flow_map(
-    companyfacts: dict[str, Any],
-    concepts: tuple[str, ...],
-    annuals: list[dict[str, Any]],
-    *,
-    abs_value: bool = False,
-) -> dict[str, float]:
-    ytd_rows = _extract_period_series_merged(
-        companyfacts,
-        concepts,
-        ("USD",),
-        allowed_forms=QUARTERLY_FORMS,
-        min_days=75,
-        max_days=290,
-        key_by_start_end=True,
-    )
-    return _build_ytd_ttm_flow_map(annuals, ytd_rows, abs_value=abs_value)
+def _current_shares(
+    cells: _Cells, current: _Period, symbol: str, splits: list[tuple[date, float]] | None
+) -> float | None:
+    shares = _lookthrough_flow(cells, [current], SHARES_CONCEPTS)
+    if shares is None or shares <= 0:
+        return None
+    row = {"val": shares, "form": current.form, "_latestFiled": current.filed.isoformat()}
+    return _traded_shares(row, symbol, splits)
 
 
 def _rescale_share_unit_outlier(val: float, median_val: float) -> float:
@@ -547,7 +479,18 @@ def _compute_share_cagr_3y(
 ) -> float | None:
     if len(shares_series) < 2:
         return None
-    subset = shares_series[-4:]
+    # Fiscal years may contain 52 or 53 weeks. Missing rows do not shorten the elapsed horizon.
+    end = date.fromisoformat(shares_series[-1]["end"])
+    year_days, drift_days = 365.2425, 14
+    subset = [
+        row
+        for row in shares_series[-4:]
+        if (end - date.fromisoformat(row["end"])).days <= 3 * year_days + drift_days
+    ]
+    days = (end - date.fromisoformat(subset[0]["end"])).days
+    years = round(days / year_days)
+    if years < 1 or abs(days - years * year_days) > drift_days:
+        return None
     raw_vals = [_traded_shares(row, symbol, splits) for row in subset]
     if len(raw_vals) >= 3:
         median_val = statistics.median(raw_vals)
@@ -558,7 +501,9 @@ def _compute_share_cagr_3y(
         end_val = raw_vals[-1]
     if start_val <= 0 or end_val <= 0:
         return None
-    years = max(1, len(subset) - 1)
+    # Two disagreeing endpoints alone cannot establish which filing changed units.
+    if _rescale_share_unit_outlier(start_val, end_val) != start_val:
+        return None
     return round(float((end_val / start_val) ** (1.0 / years) - 1.0), 4)
 
 
@@ -573,43 +518,41 @@ def extract_annual_fundamentals(
     ni_rows = _extract_annual_series(companyfacts, NET_INCOME_CONCEPTS, ("USD",))
     ocf_rows = _extract_annual_series(companyfacts, OCF_CONCEPTS, ("USD",))
     capex_rows = _extract_annual_series(companyfacts, CAPEX_CONCEPTS, ("USD",))
-    sbc_rows = _extract_annual_series(companyfacts, SBC_CONCEPTS, ("USD",))
     shares_rows = _extract_annual_series(companyfacts, SHARES_CONCEPTS, ("shares",))
 
-    ocf_by_end = {row["end"]: row["val"] for row in ocf_rows}
-    capex_by_end = {row["end"]: abs(row["val"]) for row in capex_rows}
-    fcf_ends = sorted(set(ocf_by_end) & set(capex_by_end))
-    latest_annual_end = max(
-        (r["end"] for r in ocf_rows + rev_rows + ni_rows + shares_rows), default=""
+    ocf_by_period = {row["_period"]: row["val"] for row in ocf_rows}
+    capex_by_period = {row["_period"]: abs(row["val"]) for row in capex_rows}
+    fcf_periods = sorted(ocf_by_period.keys() & capex_by_period.keys(), key=lambda p: p.end)
+    # Select the reporting periods before discarding disputed amounts.
+    cells = _statement_cells(companyfacts, date.max, fundamentals=True)
+    latest_annual_end = max((p.end for p in cells if p.form in ANNUAL_FORMS), default=None)
+    dilution = (
+        _compute_share_cagr_3y(shares_rows, symbol, split_events)
+        if shares_rows and shares_rows[-1]["_endDate"] == latest_annual_end
+        else None
     )
     fcf_values = (
-        [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
-        if fcf_ends and fcf_ends[-1] == latest_annual_end
+        [ocf_by_period[p] - capex_by_period[p] for p in fcf_periods]
+        if fcf_periods and fcf_periods[-1].end == latest_annual_end
         else []
     )
 
-    ocf_ttm = _extract_ttm_flow_map(companyfacts, OCF_CONCEPTS, ocf_rows)
-    capex_ttm = _extract_ttm_flow_map(companyfacts, CAPEX_CONCEPTS, capex_rows, abs_value=True)
-    sbc_ttm = _extract_ttm_flow_map(companyfacts, SBC_CONCEPTS, sbc_rows, abs_value=True)
-    ni_ttm = _extract_ttm_flow_map(companyfacts, NET_INCOME_CONCEPTS, ni_rows)
-    shares_map = _extract_latest_shares_map(companyfacts, symbol, split_events)
-
-    ttm_fcf_ends = sorted(set(ocf_ttm) & set(capex_ttm))
-    latest_reporting_end = max([latest_annual_end, *ocf_ttm])
+    current = _current_period(cells)
+    periods = _lookthrough_periods(cells)
+    ocf = _trailing_cash_flow(cells, periods, OCF_CONCEPTS)
+    capex = _trailing_cash_flow(cells, periods, CAPEX_CONCEPTS)
+    sbc = _trailing_cash_flow(cells, periods, SBC_CONCEPTS)
+    latest_ni = _trailing_cash_flow(cells, periods, NET_INCOME_CONCEPTS)
+    ttm_shares = _current_shares(cells, current, symbol, split_events) if current else None
     fcf_per_share: float | None = None
     sbc_adj_fcf_per_share: float | None = None
     fcf_conversion: float | None = None
-    # The EPS unit check still needs the share count when CapEx is missing.
-    ttm_shares = shares_map.get(latest_reporting_end)
-
-    if ttm_fcf_ends and ttm_fcf_ends[-1] == latest_reporting_end:
-        latest_end = ttm_fcf_ends[-1]
-        latest_fcf = ocf_ttm[latest_end] - capex_ttm[latest_end]
-        if ttm_shares is not None and ttm_shares > 0:
+    if ocf is not None and capex is not None and capex >= 0:
+        latest_fcf = ocf - capex
+        if ttm_shares is not None:
             fcf_per_share = round(latest_fcf / ttm_shares, 4)
-            if latest_end in sbc_ttm:
-                sbc_adj_fcf_per_share = round((latest_fcf - sbc_ttm[latest_end]) / ttm_shares, 4)
-        latest_ni = ni_ttm.get(latest_end)
+            if sbc is not None:
+                sbc_adj_fcf_per_share = round((latest_fcf - sbc) / ttm_shares, 4)
         if latest_ni is not None and latest_ni > 0:
             fcf_conversion = round(latest_fcf / latest_ni, 4)
 
@@ -618,7 +561,7 @@ def extract_annual_fundamentals(
         "sbcAdjustedFcfPerShare": sbc_adj_fcf_per_share,
         "fcfConversion": fcf_conversion,
         "ttmShares": ttm_shares,
-        "netShareChange3y": _compute_share_cagr_3y(shares_rows, symbol, split_events),
+        "netShareChange3y": dilution,
         "fundamentalStability": {
             "revenue": _stability_score([row["val"] for row in rev_rows]),
             "netIncome": _stability_score([row["val"] for row in ni_rows]),
@@ -643,27 +586,8 @@ def compute_historical_multiples(
     prices: list[dict[str, Any]], pit_eps: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """Compute historical P/E quantiles by joining price closes to step-held PIT EPS."""
-    eps_points = sorted(
-        (
-            (str(item["d"])[:10], float(item["v"]))
-            for item in pit_eps
-            if isinstance(item, dict)
-            and isinstance(item.get("d"), str)
-            and _to_finite(item.get("v")) is not None
-        ),
-        key=lambda pair: pair[0],
-    )
-    price_points = sorted(
-        (
-            (str(item["d"])[:10], float(item["c"]))
-            for item in prices
-            if isinstance(item, dict)
-            and isinstance(item.get("d"), str)
-            and _to_finite(item.get("c")) is not None
-            and float(item["c"]) > 0
-        ),
-        key=lambda pair: pair[0],
-    )
+    eps_points = _parse_dated_series(pit_eps, "v")
+    price_points = _parse_dated_series(prices, "c")
     if not eps_points or not price_points:
         return None
 
@@ -674,6 +598,8 @@ def compute_historical_multiples(
         while eps_idx < len(eps_points) and eps_points[eps_idx][0] <= p_date:
             current_eps = eps_points[eps_idx][1]
             eps_idx += 1
+        if close is None:
+            return None
         if current_eps is not None and current_eps > 0:
             pe_series.append(close / current_eps)
 
@@ -693,17 +619,20 @@ def compute_historical_multiples(
     }
 
 
-def _parse_dated_series(rows: list[dict[str, Any]], value_key: str) -> list[tuple[date, float]]:
-    parsed: list[tuple[date, float]] = []
+def _parse_dated_series(
+    rows: list[dict[str, Any]], value_key: str
+) -> list[tuple[date, float | None]]:
+    """One observation per date. A conflicting duplicate invalidates that date."""
+    parsed: dict[date, float | None] = {}
     for item in rows:
         if not isinstance(item, dict):
             continue
         day = _parse_iso_day(item.get("d"))
         val = _to_finite(item.get(value_key))
         if day is not None and val is not None and (value_key == "v" or val > 0):
-            parsed.append((day, val))
-    parsed.sort(key=lambda pair: pair[0])
-    return parsed
+            if parsed.setdefault(day, val) != val:
+                parsed[day] = None
+    return sorted(parsed.items())
 
 
 def compute_pit_pe_reference_bands(
@@ -733,7 +662,7 @@ def compute_pit_pe_reference_bands(
         while eps_idx < len(eps_points) and eps_points[eps_idx][0] <= p_date:
             current_eps = eps_points[eps_idx][1]
             eps_idx += 1
-        if current_eps is None or current_eps <= 0:
+        if close is None or current_eps is None or current_eps <= 0:
             continue
         pe = close / current_eps
         if min_pe <= pe <= max_pe:
@@ -807,14 +736,6 @@ def _usable_ads_eps(facts: dict[str, Any], points: list[dict[str, Any]]) -> bool
     return True
 
 
-class _Period(NamedTuple):
-    start: date
-    end: date
-    filed: date
-    accession: str
-    form: str
-
-
 _FLOW_CONCEPTS = {
     "revenue": REVENUE_CONCEPTS,
     "operatingIncome": ("OperatingIncomeLoss",),
@@ -825,38 +746,40 @@ _FLOW_CONCEPTS = {
 _Cells = dict[_Period, dict[str, set[float | None]]]
 
 
-def _statement_period(fact: dict[str, Any], through: date) -> _Period | None:
-    form, accn = fact.get("form"), fact.get("accn")
-    if (
-        not isinstance(form, str)
-        or form not in QUARTERLY_FORMS
-        or not isinstance(accn, str)
-        or not accn
-    ):
+def _statement_period(
+    fact: dict[str, Any], through: date, *, allow_legacy: bool = False
+) -> _Period | None:
+    period = _reported_period(fact)
+    if period is None or period.form not in QUARTERLY_FORMS or period.filed > through:
         return None
-    start, end, filed = (_parse_iso_day(fact.get(k)) for k in ("start", "end", "filed"))
-    if not (start and end and filed and start < end <= filed <= through):
+    if not period.accession and not allow_legacy:
         return None
-    days = (end - start).days + 1
-    if form in ANNUAL_FORMS:
+    days = (period.end - period.start).days + 1
+    if period.form in ANNUAL_FORMS:
         if not 350 <= days <= 380:
             return None
     elif not any(abs(days - 91 * q) <= 10 for q in (1, 2, 3)):
         return None
-    return _Period(start, end, filed, accn, form)
+    return period
 
 
-def _statement_cells(companyfacts: dict[str, Any], through: date) -> _Cells:
+def _statement_cells(
+    companyfacts: dict[str, Any], through: date, *, fundamentals: bool = False
+) -> _Cells:
     """Keep conflicting values visible and never join different filing accessions."""
     gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
     cells: _Cells = {}
     concepts = [c for group in _FLOW_CONCEPTS.values() for c in group]
+    if fundamentals:
+        concepts.extend((*SBC_CONCEPTS, *EPS_CONCEPTS))
     for concept in (*concepts, *SHARES_CONCEPTS):
         units = ("shares",) if concept in SHARES_CONCEPTS else ("USD", "CNY")
+        if concept in EPS_CONCEPTS:
+            units = ("USD/shares",)
         for unit in units:
             key = concept if unit != "CNY" else "CNY:" + concept
             for fact in _concept_unit_entries(gaap, concept, (unit,)):
-                period = _statement_period(fact, through)
+                period = _statement_period(fact, through, allow_legacy=fundamentals)
                 if period:
                     cells.setdefault(period, {}).setdefault(key, set()).add(
                         _to_finite(fact.get("val"))
@@ -864,16 +787,24 @@ def _statement_cells(companyfacts: dict[str, Any], through: date) -> _Cells:
     return cells
 
 
-def _lookthrough_periods(cells: _Cells, through: date) -> list[_Period]:
-    """Use the latest FY or bridge FY and consecutive YTDs from one 10-Q."""
+def _current_period(cells: _Cells) -> _Period | None:
     if not cells:
-        return []
+        return None
     latest = max(p.end for p in cells)
     candidates = [p for p in cells if p.end == latest]
-    if len({p.accession for p in candidates}) != 1:
+    if len({(p.accession, p.filed, p.form) for p in candidates}) != 1:
+        return None
+    return min(candidates, key=lambda p: p.start)
+
+
+def _lookthrough_periods(cells: _Cells, through: date | None = None) -> list[_Period]:
+    """Use the latest FY or bridge FY and consecutive YTDs from one 10-Q."""
+    current = _current_period(cells)
+    if current is None:
         return []
-    current = min(candidates, key=lambda p: p.start)
-    if (through - current.filed).days > (400 if current.form == "20-F" else 135):
+    if through is not None and (through - current.filed).days > (
+        400 if current.form == "20-F" else 135
+    ):
         return []
     if (current.filed - current.end).days > 180:
         return []
@@ -892,7 +823,7 @@ def _lookthrough_periods(cells: _Cells, through: date) -> list[_Period]:
         for p in cells
         if p.start == annual.start
         and p.accession == current.accession
-        and p.filed == current.filed
+        and (p.filed == current.filed if current.accession else p.filed <= current.filed)
         and p.form == "10-Q"
         and abs((current.end - p.end).days - 365) <= 8
     ]
@@ -916,7 +847,7 @@ def _lookthrough_flow(
         local = cells[period].get("CNY:" + concept, set())
         if any(v and (v == usd or v * usd <= 0) for v in local):
             return None
-        amounts.append(abs(usd) if concepts == CAPEX_CONCEPTS else usd)
+        amounts.append(abs(usd) if concepts in (CAPEX_CONCEPTS, SBC_CONCEPTS) else usd)
     return _to_finite(amounts[0] if len(amounts) == 1 else amounts[0] + amounts[1] - amounts[2])
 
 

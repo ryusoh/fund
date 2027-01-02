@@ -23,6 +23,7 @@ from utils import append_changelog_entry, load_delisted_tickers
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.portfolio.dividend_sources import fetch_vanguard_dividends
+from scripts.portfolio.equity_ledger import position_changes
 from scripts.utils.security_utils import scrub_secrets
 
 try:
@@ -953,13 +954,13 @@ def compute_closed_position_windows(
     signed = df['adjusted_quantity'].where(
         df['order_type'].astype(str).str.upper() == 'BUY', -df['adjusted_quantity']
     )
-    df['signed_quantity'] = signed
+    df['trade_date'] = df['trade_date'].dt.normalize()
+    balances = position_changes(df, signed).groupby(level=0).last()
     grouped = df.groupby('security').agg(
-        net_shares=('signed_quantity', 'sum'),
         first_date=('trade_date', 'min'),
         last_date=('trade_date', 'max'),
     )
-    closed = grouped[grouped['net_shares'].abs() <= HELD_SHARE_FLOOR]
+    closed = grouped[balances.between(-HELD_SHARE_FLOOR, 0)]
     return {
         str(ticker): (pd.Timestamp(row['first_date']), pd.Timestamp(row['last_date']))
         for ticker, row in closed.iterrows()

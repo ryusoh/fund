@@ -170,7 +170,7 @@ def build_benchmark_traces(
         if series is None:
             continue
 
-        normalized = index_growth(series, date_index) * 100
+        normalized = index_growth(series.rename(name), date_index) * 100
         if normalized.empty:
             print(f'WARNING: Benchmark {symbol} could not align with portfolio dates; skipping.')
             continue

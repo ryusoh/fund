@@ -2,8 +2,8 @@
 
 Usage: python scripts/agents/mutation_diff_scope.py --base BASE --head HEAD
 
-Outputs comma-separated Stryker ``file.js:start-end`` ranges so the weekly
-mutation-testing workflow can combine the diff with one rotating financial module.
+Produce Stryker ranges or augment the changed mutmut modules in PY_SCOPE.
+Only scheduled runs add a rotating financial module for each language.
 """
 
 from __future__ import annotations
@@ -80,16 +80,36 @@ FINANCIAL_ROTATION = (
     "js/utils/fxObservation.js",
     "js/transactions/realtimeData.js",
     "js/transactions/terminal/stats/holdings.js",
+    "js/transactions/sessionReturns.js",
+    "js/pages/analysis/eventModel.js",
+    "js/pages/analysis/bayes.js",
+    "js/transactions/chart/renderers/drawdown.js",
+)
+PY_FINANCIAL_ROTATION = (
+    "scripts.analysis.portfolio_kelly.*",
+    "scripts.twrr.step04_compute_holdings.*",
+    "scripts.analysis.valuation_risk.*",
+    "scripts.analysis.risk_alerts.*",
+    "scripts.data.fetch_forex.*",
+    "scripts.analysis.scenario_math.*",
+    "scripts.analysis.xbrl_fundamentals.*",
+    "scripts.utils.sharpe_stats.*",
+    "scripts.analysis.factor_attribution.*",
+    "scripts.portfolio.equity_ledger.*",
+    "scripts.twrr.step06_compute_twrr.*",
+    "scripts.analysis.belief_gap.*",
 )
 
 
-def rotate_financial(scope: str, today: date) -> str:
-    """Add one unchanged financial module to the scheduled Stryker run."""
-    touched = {entry.partition(":")[0] for entry in scope.split(",")}
-    start = ((today.toordinal() - 1) // 7) % len(FINANCIAL_ROTATION)
-    for path in FINANCIAL_ROTATION[start:] + FINANCIAL_ROTATION[:start]:
+def rotate_financial(scope: str, today: date, *, python: bool = False) -> str:
+    """Preserve changed targets and rotate one additional module each week."""
+    targets = PY_FINANCIAL_ROTATION if python else FINANCIAL_ROTATION
+    sep = " " if python else ","
+    touched = {entry.partition(":")[0] for entry in scope.split(sep)}
+    start = ((today.toordinal() - 1) // 7) % len(targets)
+    for path in targets[start:] + targets[:start]:
         if path not in touched:
-            return f"{scope},{path}" if scope else path
+            return f"{scope}{sep}{path}" if scope else path
     return scope
 
 
@@ -97,10 +117,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Base git ref/SHA")
     parser.add_argument("--head", default="HEAD", help="Head git ref/SHA")
+    parser.add_argument("--python", action="store_true", help="Read changed modules from PY_SCOPE")
     args = parser.parse_args(argv)
-    scope = js_scope_from_git(args.base, args.head)
+    scope = os.environ["PY_SCOPE"] if args.python else js_scope_from_git(args.base, args.head)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
-        scope = rotate_financial(scope, datetime.now(timezone.utc).date())
+        scope = rotate_financial(scope, datetime.now(timezone.utc).date(), python=args.python)
     print(scope)
     return 0
 

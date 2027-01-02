@@ -1558,7 +1558,7 @@ def test_offline_replay_preserves_cached_benchmarks_and_uses_nominal_prices(tmp_
 
     monkeypatch.setenv("TWRR_OFFLINE", "1")
     days = pd.date_range("2025-01-02", periods=2)
-    holdings = pd.DataFrame({"VT": [1, 1], "AAPL": [1, 1], "OLD": [1, 0.0004]}, index=days)
+    holdings = pd.DataFrame({"VT": [1, 1], "AAPL": [1, 1], "OLD": [1, -0.0004]}, index=days)
     prices = {
         "VT": {"2025-01-02": 100, "2025-01-03": 100},
         "AAPL": {"2025-01-02": 100, "2025-01-03": 200},

@@ -397,10 +397,19 @@ same `holding_closes.json`. A missing held mark ends the series at its
 last verifiable date. Net cash returned for appreciation includes internal
 settlements, so reinvestment does not add a second dividend.
 Balances use the last available FX rate on or before each valuation date.
+For each currency the updater chooses the latest eligible observation by
+date, rejects conflicting same-day values and counts calendar days from
+the original observation. A gap fill cannot replace an existing row or
+restart the four-day limit. A same-day retry cannot regress freshness.
 Contributions convert each cash flow at its own as-of rate before summing.
 An FX move alone cannot change historical net funding. Price index overlays
 start on the first available as-of close. Each CAGR uses its own date span
-and reports any difference from the portfolio window. For matched CAPM and HAC intervals
+and reports any difference from the portfolio window. For the S&P 500,
+Nasdaq Composite and Dow, ignore off-session prints and require a real
+scheduled closing observation beneath any weekend padding. A carried close
+cannot establish CAGR or a year-end return. Account wealth can reach zero
+and records a total loss. A zero opening level cannot start another return.
+For matched CAPM and HAC intervals
 see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-performance--factor-attribution).
 
 ## Silent-failure modes (all produce wrong data with no error)
@@ -412,7 +421,7 @@ see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-
    wiped ANET's entire history → balance understated ~45%.)
 2. **Missing price during valuation** — `step04` forward-fills only from a
    previously observed quote; it never backfills from the future. If a
-   position above 0.01 shares still has a missing, non-finite, or non-positive
+   positive position still has a missing, non-finite, or non-positive
    price, the run fails before writing either holdings or market-value
    checkpoint instead of silently valuing the position at $0.
 3. **Flat-lining staleness** — `ffill().bfill()` in step03/step04 carries a
@@ -480,14 +489,13 @@ see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-
      fresh response is missing or collapsed (`_is_collapsed_history`), so an
      unannounced delisting never wipes committed history or breaks the pipeline.
    - `step03` (`select_live_and_frozen_tickers`) also automatically freezes
-     closed positions (`abs(net_shares) <= 0.01`) once committed raw prices or
+     closed positions (zero or a bounded negative residue) once raw prices or
      overrides cover their `[first_trade_date, last_trade_date]` window
      (with a 7-day buffer on exit, and `nunique > 1`). Only currently held
      tickers, benchmarks, and uncovered/recently closed positions are fetched
      live from Yahoo — preventing future delisting failures on closed
      micro-positions and protecting historical TWRR from retroactive post-exit
-     stock splits. Re-buying a closed ticker raises net shares above `0.01` and
-     automatically resumes live fetching.
+     stock splits. Any positive reopening resumes live fetching.
    - Downstream generators extend the same closed-position / cache protection:
      `generate_yield_data.py` skips delisted and already-cached closed tickers
      without overwriting non-empty cached dividends on transient errors;
@@ -506,9 +514,15 @@ see [performance attribution](../fermat-pascal-kelly-system.md#6-portfolio-risk-
      post-first-trade-truncated series, searches `historical_prices.json` git
      history newest-first, and purges stale prior override rows for re-frozen
      tickers before concatenating.
-6. **Fractional-share dust** — checkpoints carry tiny negative residues
-   (e.g. `-0.00074` shares) on sold-out tickers. "Held" means `> 0.01` shares;
-   don't use a tighter floor or dust demands live price coverage.
+6. **Fractional positions and closure** — the price and valuation steps
+   use the same trade-date balances. Include positive shares even after a
+   reverse split. On sales, cancel roundoff relative to gross share turnover
+   since the previous closure. Preserve the review of unmatched proceeds
+   independently. A bounded legacy oversale (for example, `-0.00074` shares)
+   does not need live quotes and cannot consume the next funded purchase.
+   The lot replay retains estimated or indeterminate cost flags when a
+   positive legacy lot remains. Check daily marks, distributions and the
+   entire linked path after a split, including positions already sold.
 7. **Bot data commits carry `[skip ci]`** — the generated-data commit bypasses
    the CI gate entirely; only `twrr-refresh.yaml`'s own steps guard it.
 8. **Generated-but-not-committed artifacts freeze silently** — a data file the

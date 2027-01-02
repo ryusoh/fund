@@ -16,7 +16,7 @@ import json
 import math
 import sys
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ from scripts.analysis.belief_gap import (
     _resolve_effective_price,
     load_analysis_universe,
 )
+from scripts.analysis.daily_bars import _hours
 from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
@@ -39,8 +40,14 @@ from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
 from scripts.analysis.scenario_math import compute_scenario_metrics
-from scripts.analysis.valuation_freshness import permitted
-from scripts.utils.market_sessions import is_session, price_returns, session_on_or_after
+from scripts.analysis.valuation_freshness import NY, permitted
+from scripts.utils import strict_json
+from scripts.utils.market_sessions import (
+    is_session,
+    price_returns,
+    session_on_or_after,
+    session_on_or_before,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -49,13 +56,13 @@ TRADING_DAYS_PER_YEAR = 252
 
 
 def _load_json_dict(path: Path) -> dict[str, Any]:
-    if not path.is_file():
-        return {}
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return raw if isinstance(raw, dict) else {}
+        raw = strict_json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot read valid JSON from {path.name}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"Expected an object in {path.name}")
+    return raw
 
 
 def _brb_lambda(max_drawdown: float, drawdown_tolerance: float) -> float:
@@ -80,18 +87,17 @@ def extract_aligned_daily_returns(
     """Return aligned US equity session daily returns (M x N) for the requested symbols."""
     if not symbols:
         raise ValueError("At least one symbol is required")
-    reference = historical_prices.get("^GSPC")
+    observed = price_returns(historical_prices.get("^GSPC"))
+    if not observed:
+        raise ValueError("Missing ^GSPC reference returns for the joint window")
     per_symbol = {sym: _weekday_simple_returns(historical_prices.get(sym)) for sym in symbols}
     missing = [sym for sym, series in per_symbol.items() if not series]
     if missing:
         raise ValueError(f"Missing weekday return history for: {', '.join(missing)}")
 
-    common_dates = sorted(set.intersection(*(set(per_symbol[sym]) for sym in symbols)))
-    if isinstance(reference, dict) and reference:
-        observed = price_returns(reference)
-        common_dates = [day for day in common_dates if day in observed]
-        if not observed or (common_dates and common_dates[-1] != max(observed)):
-            raise ValueError("Stale joint return window at the US session close")
+    common_dates = sorted(set(observed).intersection(*per_symbol.values()))
+    if common_dates and common_dates[-1] != max(observed):
+        raise ValueError("Stale joint return window at the US session close")
     if lookback_days < 0 or min_overlap_days < 1:
         raise ValueError("Invalid joint return window")
     if lookback_days > 0:
@@ -779,10 +785,26 @@ def _contiguous(days: list[str]) -> bool:
     )
 
 
-def _require_current_window(days: list[str], prices: dict[str, Any], selected: list[str]) -> None:
-    """Never move the optimization back in time to conceal a missing close."""
-    if not _contiguous(days):
+def _latest_completed_session() -> date:
+    now = datetime.now(NY)
+    day = now.date()
+    if now < datetime.fromisoformat(_hours(day)["closeAt"]):
+        day -= timedelta(days=1)
+    return session_on_or_before(day)
+
+
+def _require_current_window(
+    days: list[str], prices: dict[str, Any], selected: list[str], *, as_of: date | None = None
+) -> None:
+    """Require a complete window through the independently scheduled close."""
+    if not days or not _contiguous(days):
         raise ValueError("Missing session within the joint return window")
+    latest = _latest_completed_session()
+    expected = session_on_or_before(as_of) if as_of else latest
+    if expected > latest:
+        raise ValueError("Cannot use a future US session")
+    if days[-1] != expected.isoformat():
+        raise ValueError(f"Stale or mismatched joint return window, expected {expected}")
     for symbol in [*selected, "^GSPC"]:
         for key in prices.get(symbol, {}):
             if not isinstance(key, str) or key[:10] <= days[-1]:
@@ -907,11 +929,23 @@ def _extract_ticker_macro_profile(
     if metrics is None:
         raise ValueError(f"Missing stress valuation for {cfg.get('symbol')}")
     _, exp_cagr, scen_returns = metrics
-    by_state: dict[str, float] = {}
-    for scen, (_prob, r_ann) in zip(_active_scenarios(cfg), scen_returns, strict=True):
-        raw_state = scen.get("macroState")
-        if isinstance(raw_state, str) and raw_state.strip():
-            by_state[raw_state.strip()] = r_ann
+    grouped: dict[str, list[tuple[float, float]]] = {}
+    for scen, (prob, r_ann) in zip(_active_scenarios(cfg), scen_returns, strict=True):
+        state = scen.get("macroState")
+        if isinstance(state, str) and state.strip():
+            grouped.setdefault(state.strip(), []).append((prob, r_ann))
+
+    # Condition five-year wealth on the macro state before converting back to CAGR.
+    by_state = {}
+    for state, rows in grouped.items():
+        if len(rows) == 1:
+            by_state[state] = rows[0][1]
+            continue
+        mass = math.fsum(p for p, _ in rows)
+        if not mass:
+            raise ValueError(f"Ambiguous macro state {state} with zero probability")
+        wealth = math.fsum((p / mass) * (1 + r) ** 5 for p, r in rows if p)
+        by_state[state] = wealth ** (1 / 5) - 1
     return exp_cagr, by_state
 
 
@@ -996,6 +1030,30 @@ def compute_macro_state_stress(
     return out
 
 
+def _cluster_members(tickers: Any) -> list[str]:
+    if not isinstance(tickers, list) or not tickers:
+        raise ValueError("Missing thematic cluster members")
+    if any(not isinstance(t, str) or not t.strip() for t in tickers):
+        raise ValueError("Invalid thematic cluster member")
+    members = [t.strip().upper() for t in tickers]
+    if len(set(members)) != len(members):
+        raise ValueError("Duplicate thematic cluster member")
+    return members
+
+
+def _cluster_limit(cluster: dict[str, Any]) -> float:
+    warn, critical = cluster.get("warn"), cluster.get("critical")
+    if (
+        not isinstance(warn, (int, float))
+        or not isinstance(critical, (int, float))
+        or isinstance(warn, bool)
+        or isinstance(critical, bool)
+        or not 0 <= warn <= critical <= 1
+    ):
+        raise ValueError("Invalid thematic cluster thresholds, expected 0 <= warn <= critical <= 1")
+    return float(warn)
+
+
 def _extract_cluster_caps(
     policy: dict[str, Any],
     selected: list[str],
@@ -1003,22 +1061,22 @@ def _extract_cluster_caps(
     index_by_sym = {sym: idx for idx, sym in enumerate(selected)}
     caps: list[tuple[tuple[int, ...], float]] = []
     meta: list[dict[str, Any]] = []
-    raw_clusters = policy.get("thematicClusters")
+    raw_clusters = policy.get("thematicClusters") if isinstance(policy, dict) else None
     if not isinstance(raw_clusters, list):
-        return caps, meta
+        raise ValueError("Expected an explicit list of thematic clusters")
+    seen: set[str] = set()
     for cluster in raw_clusters:
         if not isinstance(cluster, dict):
-            continue
-        cid = str(cluster.get("id") or "").strip()
-        raw_cap = cluster.get("warn")
-        if not cid or not is_finite_number(raw_cap):
-            continue
-        cap = float(raw_cap)
-        if not 0.0 <= cap < 1.0:
-            continue
-        members = [
-            str(t).upper() for t in (cluster.get("tickers") or []) if str(t).upper() in index_by_sym
-        ]
+            raise ValueError("Invalid thematic cluster")
+        cid, label = cluster.get("id"), cluster.get("label")
+        if not isinstance(cid, str) or not cid.strip() or cid.strip().casefold() in seen:
+            raise ValueError("Missing or duplicate thematic cluster ID")
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("Missing thematic cluster label")
+        cid = cid.strip()
+        seen.add(cid.casefold())
+        cap = _cluster_limit(cluster)
+        members = [t for t in _cluster_members(cluster.get("tickers")) if t in index_by_sym]
         if not members:
             continue
         idxs = tuple(index_by_sym[sym] for sym in members)
@@ -1026,7 +1084,7 @@ def _extract_cluster_caps(
         meta.append(
             {
                 "id": cid,
-                "label": str(cluster.get("label") or cid),
+                "label": label.strip(),
                 "cap": cap,
                 "tickers": members,
             }
@@ -1146,6 +1204,7 @@ def analyze_portfolio_kelly(
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
     root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
     policy_path: Path | None = None,
+    as_of: date | None = None,
     max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
     drawdown_tolerance: float = DEFAULT_DRAWDOWN_TOLERANCE,
     lookback_days: int = TRADING_DAYS_PER_YEAR,
@@ -1177,7 +1236,7 @@ def analyze_portfolio_kelly(
     common_dates, daily_returns = dates[-span:], history[-span:]
     if len(common_dates) < 30:
         raise ValueError(f"Only {len(common_dates)} overlapping trading days (< 30)")
-    _require_current_window(common_dates, historical_prices, selected)
+    _require_current_window(common_dates, historical_prices, selected, as_of=as_of)
     means, adverse, diagnostics = _scenario_assumptions(
         configs, selected, probability_mass, stress_haircut
     )
@@ -1263,6 +1322,15 @@ def analyze_portfolio_kelly(
     cluster_summary = _summarize_cluster_caps(cluster_meta, allocations)
     return {
         "tickers": selected,
+        "history": {
+            "status": "complete",
+            "asOf": as_of.isoformat() if as_of else common_dates[-1],
+            "observedThrough": common_dates[-1],
+            "currency": "USD",
+            "benchmark": "^GSPC",
+            "carried": False,
+            "policySchemaVersion": policy.get("schemaVersion"),
+        },
         "windowStart": common_dates[0],
         "windowEnd": common_dates[-1],
         "tradingDays": len(common_dates),
@@ -1448,6 +1516,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
     parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
+    parser.add_argument(
+        "--as-of",
+        type=date.fromisoformat,
+        help="Expected end date for an archived price snapshot (default: latest completed US close)",
+    )
     parser.add_argument("--max-drawdown", type=float, default=DEFAULT_MAX_DRAWDOWN)
     parser.add_argument("--tolerance", type=float, default=DEFAULT_DRAWDOWN_TOLERANCE)
     parser.add_argument("--lookback-days", type=int, default=TRADING_DAYS_PER_YEAR)
@@ -1478,6 +1551,7 @@ def main(argv: list[str] | None = None) -> int:
         result = analyze_portfolio_kelly(
             analysis_dir=args.data_dir,
             root_data_dir=args.root_data_dir,
+            as_of=args.as_of,
             max_drawdown=args.max_drawdown,
             drawdown_tolerance=args.tolerance,
             lookback_days=args.lookback_days,
@@ -1488,7 +1562,10 @@ def main(argv: list[str] | None = None) -> int:
             probability_mass=args.probability_mass,
         )
     except ValueError as exc:
-        sys.stderr.write(f"Error: {exc}\n")
+        if args.json:
+            print(json.dumps({"status": "unavailable", "reason": str(exc)}), file=sys.stderr)
+        else:
+            sys.stderr.write(f"Error: {exc}\n")
         return 2
     print(json.dumps(result, indent=2) if args.json else format_portfolio_kelly_report(result))
     return 0

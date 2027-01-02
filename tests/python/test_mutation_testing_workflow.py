@@ -119,19 +119,24 @@ def test_cloud_review_receives_only_current_run_reports() -> None:
                     "reports/stryker-incremental.json",
                     "mutants/mutmut-stats.json",
                     "mutants/scripts/**/*.meta",
+                    ".mutation-state/mutmut.json",
+                    ".mutation-state/stryker.json",
                 }
                 if step["with"]["path"] == "mutants/mutmut-stats.json":
                     assert "${{ github.sha }}" in step["with"]["key"]
                     assert "restore-keys" not in step["with"]
     js = jobs["mutation-js"]["steps"]
-    assert js[-2]["if"] == "steps.scope.outputs.js_scope != ''"
-    assert "--score-file reports/mutation/mutation.json" in js[-2]["run"]
+    js_ratchet = next(s for s in js if "check_mutation_ratchet.py" in s.get("run", ""))
+    assert js_ratchet["if"] == "steps.scope.outputs.js_scope != ''"
+    assert "--score-file reports/mutation/mutation.json" in js_ratchet["run"]
     assert js[-1]["if"] == "always() && steps.scope.outputs.js_scope != ''"
     assert jobs["mutation-py-shard"]["if"] == "needs.mutation-py-plan.outputs.shards != ''"
     report = jobs["mutation-py"]
     assert report["needs"] == ["mutation-py-plan", "mutation-py-shard"]
     assert "if" not in report
-    merge, ratchet, upload = report["steps"][-3:]
+    merge = next(s for s in report["steps"] if s.get("id") == "merge")
+    ratchet = next(s for s in report["steps"] if "check_mutation_ratchet.py" in s.get("run", ""))
+    upload = report["steps"][-1]
     assert "mutation_shards.py merge" in merge["run"]
     assert "--score-file mutants/mutmut-cicd-stats.json" in ratchet["run"]
     assert upload["if"] == "always() && steps.merge.outcome == 'success'"
@@ -139,6 +144,7 @@ def test_cloud_review_receives_only_current_run_reports() -> None:
     assert upload["with"]["path"].splitlines() == [
         "mutants/mutmut-cicd-stats.json",
         "mutants/mutmut-results.txt",
+        "mutants/observations.json",
     ]
 
 
@@ -172,3 +178,30 @@ def test_worker_suites_collect_coverage_in_jest_and_stryker():
         "@jest-environment @stryker-mutator/jest-runner/jest-env/node"
         in Path("tests/js/worker/index.test.js").read_text()
     )
+
+
+def test_schedule_augments_diff_and_records_only_successful_current_observations():
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    plan = next(s["run"] for s in jobs["mutation-py-plan"]["steps"] if s.get("id") == "plan")
+    assert plan.index('if [ -z "$PY_SCOPE" ]') < plan.index("git diff --diff-filter=ACMRT")
+    assert plan.index("mutation_diff_scope.py --python") < plan.index("mutation_shards.py prepare")
+    assert 'PY_SCOPE="$PY_SCOPE"' in plan
+    for job, tool in (("mutation-js", "stryker"), ("mutation-py", "mutmut")):
+        steps = jobs[job]["steps"]
+        cache = next(
+            s for s in steps if s.get("with", {}).get("path") == f".mutation-state/{tool}.json"
+        )
+        history = next(s for s in steps if "mutation_history.py" in s.get("run", ""))
+        ratchet = next(s for s in steps if "check_mutation_ratchet.py" in s.get("run", ""))
+        assert steps.index(ratchet) < steps.index(cache) < steps.index(history) < len(steps) - 1
+        assert cache["if"] == history["if"]
+        assert "github.event_name == 'schedule'" in history["if"]
+        assert "always()" not in history["if"]
+        assert tool in history["run"]
+        assert cache["with"]["restore-keys"] == f"mutation-history-v1-{tool}-"
+        assert cache["with"]["key"].endswith("${{ github.run_id }}-${{ github.run_attempt }}")
+        if tool == "stryker":
+            assert "steps.scope.outputs.js_scope != ''" in history["if"]
+            assert history["env"] == {"JS_SCOPE": "${{ steps.scope.outputs.js_scope }}"}
+        else:
+            assert any(step.get("with", {}).get("name") == "mutmut-plan" for step in steps)

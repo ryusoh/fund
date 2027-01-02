@@ -18,7 +18,11 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from utils import append_changelog_entry
 
 from scripts.figures.generate_yield_data import build_ledger, write_yield_data
-from scripts.portfolio.equity_ledger import validate_reinvestments, validate_split_basis
+from scripts.portfolio.equity_ledger import (
+    position_changes,
+    validate_reinvestments,
+    validate_split_basis,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -93,14 +97,8 @@ def build_holdings(transactions: pd.DataFrame, date_index: pd.DatetimeIndex) -> 
         raise ValueError("Adjusted quantities must be finite and nonnegative.")
     signed_quantity = quantity.where(order_type == 'BUY', -quantity)
 
-    delta = transactions.assign(trade_date=trade_dates, delta_quantity=signed_quantity)
-
-    pivot = delta.groupby(['trade_date', 'security'])['delta_quantity'].sum().unstack(fill_value=0)
-
-    pivot = pivot.reindex(date_index, fill_value=0.0)
-
-    holdings = pivot.cumsum().ffill().fillna(0.0)
-    return holdings
+    closing = position_changes(transactions.assign(trade_date=trade_dates), signed_quantity)
+    return closing.unstack("security").reindex(date_index).ffill().fillna(0.0)
 
 
 def compute_market_value(holdings: pd.DataFrame, prices: pd.DataFrame) -> pd.Series:
@@ -118,7 +116,7 @@ def compute_market_value(holdings: pd.DataFrame, prices: pd.DataFrame) -> pd.Ser
 
     aligned_prices = prices.reindex(holdings.index).reindex(columns=holdings.columns).ffill()
     aligned_prices = aligned_prices.apply(pd.to_numeric, errors='coerce')
-    held = holdings.abs() > 0.01
+    held = holdings > 0
     valid_prices = aligned_prices.notna() & np.isfinite(aligned_prices) & (aligned_prices > 0)
     invalid_held_prices = held & ~valid_prices
     if invalid_held_prices.any().any():
@@ -132,7 +130,7 @@ def compute_market_value(holdings: pd.DataFrame, prices: pd.DataFrame) -> pd.Ser
 
 def holding_closes(holdings: pd.DataFrame, marks: pd.DataFrame) -> dict[str, dict[str, float]]:
     """Sparse split-only prices for charts. Limit the export to actual held dates."""
-    selected = marks.where(holdings > 0.01)
+    selected = marks.where(holdings > 0)
     selected.index = selected.index.strftime("%Y-%m-%d")
     return {sym: selected[sym].dropna().to_dict() for sym in holdings}
 

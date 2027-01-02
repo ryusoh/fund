@@ -39,6 +39,8 @@ ACTIVE_SHARE_TOLERANCE = Decimal('0.0001')
 AVERAGE_COST_ABS_TOLERANCE = Decimal('0.0001')
 AVERAGE_COST_REL_TOLERANCE = Decimal('1e-8')
 REPLAY_DECIMAL_PRECISION = 50
+# Pro-rata sales divide a 50-digit pool among many lots. Reserve ten guard digits.
+REPLAY_ROUNDOFF = Decimal(1).scaleb(10 - REPLAY_DECIMAL_PRECISION)
 
 BASELINE_VERSION = 1
 AGGREGATE_LOT_ID = 'LEGACY_AGGREGATE'
@@ -500,6 +502,15 @@ def _add_buy_lot(transaction: Transaction, position: Position, occurrence: int) 
         raise LotReplayError(
             f'Row {transaction.row_number}: duplicate Lot ID {lot_id!r} for {transaction.security}'
         )
+    # A closed pro-rata pool can retain a tiny negative quantity. Keep the
+    # disposal in the audit trail but never transfer its cost into a new buy.
+    if position.cost_quality == 'ESTIMATED' and all(
+        lot.quantity <= REPLAY_ROUNDOFF for lot in position.lots.values()
+    ):
+        residual = sum((lot.quantity for lot in position.lots.values()), Decimal('0'))
+        if -POSITION_DUST_SHARES <= residual < -REPLAY_ROUNDOFF:
+            position.lots.clear()
+            position.cost_quality = 'EXACT'
     principal = transaction.reinvestment_amount or transaction.quantity * transaction.executed_price
     total_cost = principal + transaction.fee
     position.lots[lot_id] = OpenLot(
@@ -652,7 +663,7 @@ def compare_holdings(
         replayed = positions.get(ticker, Position())
         expected = holdings.get(ticker)
         if expected is None:
-            if replayed.shares > POSITION_DUST_SHARES:
+            if replayed.shares > REPLAY_ROUNDOFF:
                 issues.append(
                     Issue('EXTRA_POSITION', ticker, 'Replayed position is not in holdings_details')
                 )
@@ -663,8 +674,8 @@ def compare_holdings(
             continue
 
         expected_shares = expected['shares']
-        if expected_shares > POSITION_DUST_SHARES:
-            if replayed.shares <= POSITION_DUST_SHARES:
+        if expected_shares > REPLAY_ROUNDOFF:
+            if replayed.shares <= REPLAY_ROUNDOFF:
                 issues.append(
                     Issue('MISSING_POSITION', ticker, 'Holdings position has no replayed shares')
                 )
@@ -696,7 +707,7 @@ def compare_holdings(
                             f'({replayed.cost_quality})',
                         )
                     )
-        elif abs(replayed.shares) > POSITION_DUST_SHARES:
+        elif not -POSITION_DUST_SHARES <= replayed.shares <= REPLAY_ROUNDOFF:
             issues.append(
                 Issue('MISSING_POSITION', ticker, 'Holdings position has no replayed shares')
             )
@@ -1016,11 +1027,11 @@ def compare_baseline(positions: Dict[str, Position], baseline: Baseline) -> List
     expected: Dict[str, Dict[str, Decimal]] = {}
     for ticker, position in baseline_positions(baseline).items():
         average = position.average_price
-        if position.shares > POSITION_DUST_SHARES and average is not None:
+        if position.shares > REPLAY_ROUNDOFF and average is not None:
             expected[ticker] = {'shares': position.shares, 'average_price': average}
     issues = compare_holdings(positions, expected)
     for ticker, lot in sorted(baseline.lots.items()):
-        if lot.quantity > POSITION_DUST_SHARES and lot.total_cost == 0:
+        if lot.quantity > REPLAY_ROUNDOFF and lot.total_cost == 0:
             issues.append(
                 Issue(
                     'INDETERMINATE_LEGACY_COST',
@@ -1051,7 +1062,7 @@ def render_text(report: ReconciliationReport, *, summary: bool = False) -> str:
     lines = ['HOLDINGS RECONCILIATION', '=' * 24]
     omitted = 0
     for ticker, position in sorted(report.positions.items()):
-        if summary and abs(position.shares) <= POSITION_DUST_SHARES:
+        if summary and -POSITION_DUST_SHARES <= position.shares <= REPLAY_ROUNDOFF:
             omitted += 1
             continue
         average = position.average_price

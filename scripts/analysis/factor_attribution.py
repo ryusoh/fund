@@ -24,7 +24,11 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.utils.market_sessions import session_on_or_after  # noqa: E402
+from scripts.utils.market_sessions import (  # noqa: E402
+    US_PRICE_INDICES,
+    session_on_or_after,
+    session_on_or_before,
+)
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 DEFAULT_PERF_PATH = ROOT / "data" / "output" / "performance_series.json"
@@ -236,7 +240,26 @@ def load_portfolio_monthly_returns(
     ]
     if not all(complete[:-1]):
         raise ValueError("Missing month-end portfolio close")
-    levels = endings.loc[complete, "value"].resample("ME").last()
+    endings = endings.loc[complete]
+    # The daily US series can include weekend copies after the last scheduled close.
+    # Monthly portfolio exports also support calendar month-end labels.
+    if series_key in US_PRICE_INDICES or series_key == "^LZ":
+        monthly_labels = df.index[
+            df.index.is_month_end & ~df.index.to_period("M").duplicated(keep=False)
+        ]
+        closes = [
+            (
+                stamp.date()
+                if series_key == "^LZ" and stamp in monthly_labels
+                else session_on_or_before(stamp.date())
+            )
+            for stamp in endings.index
+        ]
+        endings = df.reindex(pd.DatetimeIndex(closes))
+    for flag in ("carried", "provisional"):
+        if flag in endings and endings[flag].eq(True).any():
+            raise ValueError("Unobserved month-end portfolio close")
+    levels = endings["value"].resample("ME").last()
     if not np.isfinite(levels).all() or (levels <= 0).any():
         raise ValueError("Missing or invalid month-end portfolio value")
     monthly = levels.pct_change(fill_method=None).dropna()
@@ -313,16 +336,25 @@ def alpha_interval(annual: float, se: float, family_size: int = 1) -> list[float
 def _newey_west_se(
     X: np.ndarray, resid: np.ndarray, xtx_inv: np.ndarray, *, lag_count: int | None = None
 ) -> np.ndarray:
-    n, k_plus_1 = X.shape
+    """Reuse a supplied inverse only when its influence weights form a left inverse."""
+    weights = X @ xtx_inv
+    if not np.allclose(weights.T @ X, np.eye(X.shape[1]), rtol=1e-9, atol=1e-9):
+        weights = np.linalg.pinv(X).T
+    return _hac_errors(weights, resid, lag_count)
+
+
+def _hac_errors(weights: np.ndarray, resid: np.ndarray, lag_count: int | None = None) -> np.ndarray:
+    """Accumulate the Bartlett covariance directly in coefficient space."""
+    n, k_plus_1 = weights.shape
     dof = n - k_plus_1
-    scores = X * resid[:, None]
+    scores = weights * resid[:, None]
     meat = scores.T @ scores
     max_lag = _bandwidth(n) if lag_count is None else min(lag_count, n - 2)
     for lag in range(1, max_lag + 1):
         weight = 1.0 - lag / (max_lag + 1.0)
         gamma = scores[lag:].T @ scores[:-lag]
         meat = meat + weight * (gamma + gamma.T)
-    cov_hac = (n / dof) * (xtx_inv @ meat @ xtx_inv)
+    cov_hac = (n / dof) * meat
     return np.asarray(np.sqrt(np.maximum(np.diag(cov_hac), 0.0)), dtype=float)
 
 
@@ -337,7 +369,7 @@ def _validate_design_rank(
     F: np.ndarray,
     factor_names: list[str],
 ) -> None:
-    """Reject constant or collinear factor columns before inverting X.T @ X."""
+    """Reject constant or collinear factor columns before fitting the model."""
     rank = int(np.linalg.matrix_rank(X))
     if rank >= X.shape[1]:
         return
@@ -379,19 +411,15 @@ def run_factor_regression(
         raise ValueError("Non-finite factor observations")
     X = np.column_stack([np.ones(n, dtype=float), F])
     _validate_design_rank(X, F, factor_names)
-    coef, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
+    # SVD on X avoids squaring the design condition number in the normal equations.
+    weights = np.linalg.pinv(X).T
+    coef = weights.T @ y
     resid = y - X @ coef
     dof = n - (k + 1)
 
-    try:
-        xtx_inv = np.linalg.inv(X.T @ X)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError(
-            f"Singular factor covariance matrix for {', '.join(factor_names)}"
-        ) from exc
     s2 = float(resid @ resid) / dof
-    se_ols = np.sqrt(np.maximum(np.diag(s2 * xtx_inv), 0.0))
-    se_hac = _newey_west_se(X, resid, xtx_inv)
+    se_ols = np.linalg.norm(weights, axis=0) * math.sqrt(s2)
+    se_hac = _hac_errors(weights, resid)
 
     y_centered = y - float(np.mean(y))
     tss = float(y_centered @ y_centered)

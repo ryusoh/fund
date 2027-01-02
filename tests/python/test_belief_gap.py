@@ -1033,3 +1033,97 @@ def test_balance_adjusted_round_trip_and_geo_guard() -> None:
     )
     prefs["dilutionRate"] = -1
     assert belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {})["valuation"] is None
+
+
+@pytest.mark.parametrize(
+    "alias", ["multiple", "precomputedMultiple", "scenarioCagr", "precomputedCagr"]
+)
+@pytest.mark.parametrize("bad", [0.5, "1.6", True])
+def test_conflicting_cached_returns_disable_valuation_and_sizing(alias, bad):
+    cfg = _make_config(horizon=1, eps=4, dividend_yield=0)
+    cfg["scenarios"] = [
+        dict(id="base", prob=1, growth={"epsCagr": 0}, valuation={"exitPe": 40}, **{alias: bad})
+    ]
+    report = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {})
+    assert report["valuation"] is None
+    assert report["kellyInversion"] is None
+    assert report["priceInversions"] == []
+    assert report["horizonSensitivity"] == []
+
+
+def test_valid_cache_is_checked_before_counterfactual_repricing():
+    cfg = _make_config(horizon=1, eps=4, dividend_yield=0)
+    case = dict(
+        id="base",
+        prob=1,
+        growth={"epsCagr": 0},
+        valuation={"exitPe": 40},
+        multiple=1.6,
+        precomputedMultiple=1.6,
+        scenarioCagr=0.6,
+        precomputedCagr=0.6,
+    )
+    cfg["scenarios"] = [case]
+    args = ("TST", {"TST": cfg}, {}, {})
+    assert belief_gap.analyze_ticker_gap(*args)["valuation"]["expectedMultiple"] == pytest.approx(
+        1.6
+    )
+    adjusted = belief_gap.analyze_ticker_gap(*args, price_override=80, eps_override=5)
+    assert adjusted["valuation"]["expectedMultiple"] == pytest.approx(2.5)
+    assert len(adjusted["horizonSensitivity"]) == 3
+    assert case["precomputedMultiple"] == 1.6
+    case["scenarioCagr"] = 0.5
+    assert belief_gap.analyze_ticker_gap(*args, price_override=80)["valuation"] is None
+
+
+def test_unpriced_holdings_never_inflate_other_positions():
+    configs = {sym: _make_config(sym, shares=1) for sym in ("TST", "OTH")}
+    positions = {sym: {"shares": "1"} for sym in configs}
+    assert belief_gap.analyze_ticker_gap("TST", configs, {}, positions)["currentWeight"] == 0.5
+    configs["OTH"]["market"]["price"] = None
+    for holdings in (positions, {}):
+        with pytest.raises(ValueError, match="OTH"):
+            belief_gap.analyze_ticker_gap(
+                "TST", configs, {"OTH": 100}, holdings, snapshot_only=True
+            )
+    del configs["OTH"]
+    with pytest.raises(ValueError, match="OTH"):
+        belief_gap.analyze_ticker_gap("TST", configs, {}, positions)
+    positions["OTH"]["shares"] = "0"
+    assert belief_gap.analyze_ticker_gap("TST", configs, {}, positions)["currentWeight"] == 1
+
+
+@pytest.mark.parametrize("shares", [None, -1, True, "NaN", "bad", "1e308"])
+def test_invalid_holdings_do_not_disappear_from_weights(shares):
+    cfg = _make_config()
+    with pytest.raises(ValueError, match="TST"):
+        belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {"TST": {"shares": shares}})
+
+
+def test_cached_return_must_match_current_mark_without_mutating_snapshot():
+    cfg = _make_config(horizon=1, eps=4, dividend_yield=0)
+    cfg["scenarios"] = [
+        dict(
+            id="base",
+            prob=1,
+            growth={"epsCagr": 0},
+            valuation={"exitPe": 40},
+            precomputedMultiple=1.6,
+        )
+    ]
+    args = ("TST", {"TST": cfg}, {"TST": 80}, {})
+    assert belief_gap.analyze_ticker_gap(*args)["valuation"] is None
+    assert belief_gap.analyze_ticker_gap(*args, snapshot_only=True)["valuation"] is not None
+    assert cfg["market"]["price"] == 100
+
+
+def test_weights_reject_duplicate_names_and_overflowing_total():
+    configs = {sym: _make_config(sym, price=1e308) for sym in ("TST", "OTH")}
+    with pytest.raises(ValueError, match="Duplicate"):
+        belief_gap._compute_portfolio_weights(
+            configs, {}, {"TST": {"shares": 1}, "tst": {"shares": 1}}, True
+        )
+    with pytest.raises(ValueError, match="portfolio market value"):
+        belief_gap._compute_portfolio_weights(
+            configs, {}, {s: {"shares": 1} for s in configs}, True
+        )

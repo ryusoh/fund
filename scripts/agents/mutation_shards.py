@@ -74,7 +74,14 @@ def prepare(filters: list[str]) -> None:
         }
         for path, data in files.items()
     }
-    PLAN.write_text(json.dumps({"files": plan, "uncovered": uncovered}), encoding="utf-8")
+    # Function-level mapping identifies a sole candidate, without claiming it killed a mutant.
+    functions = {mm.mangled_name_from_mutant_name(key) for key in costs}
+    single = {
+        name: next(iter(ids)) for name, ids in tests.items() if name in functions and len(ids) == 1
+    }
+    PLAN.write_text(
+        json.dumps({"files": plan, "uncovered": uncovered, "singleTests": single}), encoding="utf-8"
+    )
     print(f"Selected {len(costs)} mutants across {count} shards")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         print(f"shards={json.dumps(list(range(count)))}", file=output)

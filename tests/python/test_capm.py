@@ -444,3 +444,34 @@ def test_hac_inverse_failure_does_not_publish_partial_capm(monkeypatch):
     fit = ratios._matched_model(2 * market, market, 0)
     assert fit["beta"] is fit["alpha"] is fit["alpha95"] is None
     assert fit["info_ratio"] == pytest.approx(0.005 / np.std(market, ddof=1) * np.sqrt(252))
+
+
+@pytest.mark.parametrize("index", [-1, -10])
+def test_capm_includes_total_loss_without_dividing_by_zero(index):
+    portfolio, raw, market, active = _fixture()
+    portfolio[index]["value"] = 0.0
+    active[index] = -1.0
+    matched = np.ones(len(market), dtype=bool)
+    if index != -1:
+        matched[index + 1] = False
+    beta, alpha = np.polyfit(market[matched], active[matched], 1)
+    report = ratios.benchmark_comparison(portfolio, raw, 0)
+    assert report["end"] == portfolio[-1]["date"]
+    assert report["endLevel"] == portfolio[-1]["value"]
+    fit = report["relative"]["^LZ"]
+    assert fit["n"] == matched.sum()
+    assert fit["beta"] == pytest.approx(beta)
+    assert fit["alpha"] == pytest.approx(252 * alpha)
+    raw["SPY"][portfolio[index]["date"]] = 0.0
+    assert ratios.benchmark_comparison(portfolio, raw, 0)["n"] == matched.sum() - 1
+
+
+@pytest.mark.parametrize("bad", [False, True, None, float("inf")])
+def test_malformed_mark_cannot_be_a_total_loss(bad):
+    portfolio, raw, _, _ = _fixture()
+    portfolio[-1]["value"] = bad
+    assert ratios.benchmark_comparison(portfolio, raw, 0)["n"] == 108
+    assert ratios._compute_weekday_daily_returns(portfolio, wealth=True).size == 108
+    assert ratios.compute_cagr(portfolio, 1, wealth=True) is None
+    assert "N/A" in ratios.calculate_cagr({"^LZ": portfolio})
+    assert "-100.00%" not in ratios.calculate_annual_returns({"^LZ": portfolio})
