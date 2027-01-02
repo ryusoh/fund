@@ -141,3 +141,26 @@ def test_invalid_observation_age_stops_the_calendar(age):
     f["CNY_AGE"] = age
     with pytest.raises(ValueError, match="FX"):
         pnl.daily_report(v, c, f, t)
+
+
+def test_income_uses_payment_session_fx_and_never_becomes_external_funding():
+    values, flows, fx, index = fixture()
+    fx.loc[values.index[4] :, "CNY"] = 8
+    report = pnl.daily_report(values, flows, fx, index)
+    # Prior 200 * 7, closing (105 + 100 withdrawn + 5 gross distribution) * 8.
+    assert report.pnl_cny.iloc[4] == 280
+    assert report.return_cny.iloc[4] == pytest.approx(0.2)
+    assert report.net_funding_usd.iloc[4] == -100
+
+
+def test_linked_wealth_uses_local_opening_capital_even_on_a_deposit_day():
+    values, flows, fx, index = fixture()
+    fx.loc[values.index[3] :, "CNY"] = 8
+    report = pnl.daily_report(values, flows, fx, index)
+    points = [{"date": str(d.date()), "value": v} for d, v in index.items()]
+    pnl.attach_local_wealth(points, report, fx)
+    assert points[3]["wealth"]["CNY"] == pytest.approx(1600 / 1500)
+    assert points[-1]["wealth"] == pytest.approx({"CNY": 1.12, "JPY": 1.05, "KRW": 1.05})
+    assert points[-1]["closingFx"] == {"CNY": 8, "JPY": 100, "KRW": 1300}
+    with pytest.raises(ValueError, match="dates"):
+        pnl.attach_local_wealth(points[::-1], report, fx)

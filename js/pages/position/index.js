@@ -27,13 +27,24 @@ import {
 import { triggerCenterToggle, hoverSliceByTicker } from '@charts/allocationChartManager.js';
 import { checkAndToggleVerticalScroll, alignToggleWithChartMobile } from '@ui/responsive.js';
 import { getBlueColorForSlice, hexToRgba } from '@utils/colors.js';
+import { liveFxRates } from '@utils/fxObservation.js';
+import { getEffectiveTradingDate, toLocalIsoDate } from '@utils/date.js';
 import { logger } from '@utils/logger.js';
 import { TABLE_GLASS_EFFECT, DONUT_REFRACTION } from '@js/config.js';
 import { TableGlassEffect } from '@ui/tableGlassEffect.js';
 import { LiquidGlassRefraction } from '@ui/liquidGlassRefraction.js';
 
 let currentSelectedCurrency = 'USD'; // Default currency
-let exchangeRates = { USD: 1.0 }; // Default rates, will be updated
+let fxSnapshot = null;
+
+function displayPortfolio() {
+    const rates = liveFxRates(fxSnapshot, toLocalIsoDate(getEffectiveTradingDate()));
+    if (!rates[currentSelectedCurrency]) {
+        currentSelectedCurrency = 'USD';
+        applyCurrencySelection('USD', { emitEvent: false, persist: false });
+    }
+    return loadAndDisplayPortfolioData(currentSelectedCurrency, rates, CURRENCY_SYMBOLS);
+}
 
 // Make glass effect config globally available for Chart.js
 function cloneGlassEffectConfig(config) {
@@ -86,9 +97,8 @@ function _updateDatasetOpacity(dataset, opacity) {
     if (!dataset || !Array.isArray(dataset.backgroundColor) || typeof opacity !== 'number') {
         return false;
     }
-    const len = dataset.backgroundColor.length;
     dataset.backgroundColor = dataset.backgroundColor.map((_, index) => {
-        const baseColor = getBlueColorForSlice(index, len);
+        const baseColor = getBlueColorForSlice(index);
         return hexToRgba(baseColor, opacity);
     });
     return true;
@@ -185,11 +195,10 @@ async function startApp() {
         if (!fxResponse.ok) {
             throw new Error('Failed to load FX data');
         }
-        const fxData = await fxResponse.json();
-        exchangeRates = fxData.rates || { USD: 1.0 };
+        fxSnapshot = await fxResponse.json();
     } catch (error) {
         logger.error('Error loading exchange rates:', error);
-        // Keep default exchangeRates if loading fails
+        fxSnapshot = null;
     }
 
     if (typeof Chart !== 'undefined') {
@@ -238,11 +247,7 @@ async function startApp() {
 
         try {
             // Load data, render chart (which also calls checkAndToggleVerticalScroll)
-            await loadAndDisplayPortfolioData(
-                currentSelectedCurrency,
-                exchangeRates,
-                CURRENCY_SYMBOLS
-            );
+            await displayPortfolio();
             // Now that chart is rendered and initial scroll check is done:
             alignToggleWithChartMobile(); // Align toggle based on the rendered chart
 
@@ -305,7 +310,7 @@ window.addEventListener('keydown', (e) => {
         (active.tagName === 'INPUT' ||
             active.tagName === 'TEXTAREA' ||
             active.tagName === 'SELECT' ||
-            active.isContentEditable)
+            /** @type {HTMLElement} */ (active).isContentEditable)
     ) {
         return;
     }
@@ -322,12 +327,12 @@ window.addEventListener('keydown', (e) => {
 
 // Listen for global currency changes from the toggle
 document.addEventListener('currencyChangedGlobal', async (event) => {
-    currentSelectedCurrency = event.detail.currency;
+    currentSelectedCurrency = /** @type {CustomEvent} */ (event).detail.currency;
     logger.log(
         `Global currency selected: ${currentSelectedCurrency}. Portfolio display will update.`
     );
     try {
-        await loadAndDisplayPortfolioData(currentSelectedCurrency, exchangeRates, CURRENCY_SYMBOLS);
+        await displayPortfolio();
         // After chart update, re-align the toggle
         alignToggleWithChartMobile();
     } catch (error) {
@@ -340,7 +345,7 @@ setInterval(async () => {
         if (typeof document !== 'undefined' && document.hidden) {
             return; // Skip updates when page is not visible
         }
-        await loadAndDisplayPortfolioData(currentSelectedCurrency, exchangeRates, CURRENCY_SYMBOLS);
+        await displayPortfolio();
         alignToggleWithChartMobile();
     } catch (error) {
         logger.error('Error during scheduled portfolio data update:', error);
@@ -349,7 +354,7 @@ setInterval(async () => {
 
 async function refreshPortfolioData() {
     try {
-        await loadAndDisplayPortfolioData(currentSelectedCurrency, exchangeRates, CURRENCY_SYMBOLS);
+        await displayPortfolio();
         alignToggleWithChartMobile();
     } catch (error) {
         logger.error('Error updating portfolio on visibility change:', error);

@@ -7,6 +7,12 @@ and a missing value degrades **silently** (trailing-only, no error) — so read 
 before touching forward-PE in either `scripts/figures/generate_pe_data.py` or
 `js/services/dataService.js`.
 
+Live trailing and forward P/E each use the market value of the holdings
+with positive, finite multiples for that measure. An absent or null forward
+multiple can use the sidecar. With no eligible holdings the result is
+unavailable. A partial universe must never add unpriced earnings to the
+denominator or missing holdings to the numerator.
+
 ## Data flow
 
 [`write_pe_outputs`](../../scripts/figures/generate_pe_data.py) publishes two

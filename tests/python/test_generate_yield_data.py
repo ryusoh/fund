@@ -128,7 +128,7 @@ def test_calculate_yield_data(mock_dirs):
     generate_yield_data.HOLDINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     generate_yield_data.PRICES_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    dates = pd.date_range(start='2020-01-01', periods=3)
+    dates = pd.date_range(start='2020-01-06', periods=3)
     holdings_df = pd.DataFrame(
         {'AAPL': [10, 10, 10], 'TSLA': [0, 5, 5], 'ERR': [0, 0, 0], 'date': dates}, index=dates
     )
@@ -145,7 +145,7 @@ def test_calculate_yield_data(mock_dirs):
     ):
 
         mock_load.return_value = {}
-        mock_fetch.return_value = {'AAPL': [['2020-01-02', 1.0]], 'TSLA': [], 'ERR': []}
+        mock_fetch.return_value = {'AAPL': [['2020-01-07', 1.0]], 'TSLA': [], 'ERR': []}
 
         generate_yield_data.calculate_yield_data()
 
@@ -155,12 +155,12 @@ def test_calculate_yield_data(mock_dirs):
 
         assert len(data) == 3
         # First day: AAPL div TTM=0, TSLA price=nan
-        assert data[0]['date'] == '2020-01-01'
+        assert data[0]['date'] == '2020-01-06'
         assert data[0]['market_value'] == 1010.0  # $101 before the $1 distribution
         assert data[0]['ttm_income'] == 0.0
 
-        # Second day: AAPL div event on 2020-01-02
-        assert data[1]['date'] == '2020-01-02'
+        # Second day: AAPL div event on 2020-01-07
+        assert data[1]['date'] == '2020-01-07'
         assert data[1]['ttm_income'] == 10.0  # 10 shares * 1.0
         assert data[1]['market_value'] == 2000.0  # AAPL(100*10) + TSLA(200*5)
         assert data[1]['daily_dividend'] == 10.0  # 10 shares * $1.0 on ex-date
@@ -237,7 +237,7 @@ def test_daily_dividend_on_ex_date(mock_dirs):
     generate_yield_data.HOLDINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     generate_yield_data.PRICES_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    dates = pd.date_range(start='2020-01-01', periods=2)
+    dates = pd.date_range(start='2020-01-06', periods=2)
     holdings_df = pd.DataFrame({'AAPL': [10, 10], 'date': dates}, index=dates)
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
@@ -249,14 +249,14 @@ def test_daily_dividend_on_ex_date(mock_dirs):
         patch('scripts.figures.generate_yield_data.fetch_dividends') as mock_fetch,
     ):
         mock_load.return_value = {}
-        mock_fetch.return_value = {'AAPL': [['2020-01-02', 1.0]]}
+        mock_fetch.return_value = {'AAPL': [['2020-01-07', 1.0]]}
 
         generate_yield_data.calculate_yield_data()
 
         with open(generate_yield_data.OUTPUT_FILE, 'r') as f:
             data = json.load(f)
 
-        assert data[0]['daily_dividend'] == 0  # No dividend on 2020-01-01
+        assert data[0]['daily_dividend'] == 0  # No dividend on 2020-01-06
         assert data[1]['daily_dividend'] == 10.0  # 10 shares * $1.0
 
 
@@ -265,7 +265,7 @@ def test_daily_dividend_multiple_tickers(mock_dirs):
     generate_yield_data.HOLDINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     generate_yield_data.PRICES_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    dates = pd.date_range(start='2020-01-01', periods=2)
+    dates = pd.date_range(start='2020-01-06', periods=2)
     holdings_df = pd.DataFrame({'AAPL': [10, 10], 'TSLA': [5, 5], 'date': dates}, index=dates)
     holdings_df.to_parquet(generate_yield_data.HOLDINGS_PATH)
 
@@ -278,8 +278,8 @@ def test_daily_dividend_multiple_tickers(mock_dirs):
     ):
         mock_load.return_value = {}
         mock_fetch.return_value = {
-            'AAPL': [['2020-01-02', 1.0]],
-            'TSLA': [['2020-01-02', 2.0]],
+            'AAPL': [['2020-01-07', 1.0]],
+            'TSLA': [['2020-01-07', 2.0]],
         }
 
         generate_yield_data.calculate_yield_data()

@@ -40,7 +40,17 @@ layered checks. Its recommendations below include later implementation notes.
 - **Complexity and imports.** ESLint and Xenon check complexity.
   Dependency Cruiser checks the JavaScript module boundaries.
 - **Test sensitivity.** [Mutation testing](../../.github/workflows/mutation-testing.yml)
-  runs weekly or on demand. It is outside the local precommit gate.
+  runs weekly or on demand. A scheduled Stryker run adds one unchanged
+  [financial module](../../scripts/agents/mutation_diff_scope.py) in UTC week
+  order when available. Manual scopes stay exact. The full precommit gate runs
+  [financial mutations](../../tests/financial_mutations.py) with
+  `make financial-mutations`. Each run checks the original numeric assertions
+  first and changes one expression per isolated trial. A surviving error,
+  missing target, timeout or test infrastructure failure blocks the gate.
+  When refactoring a target, update its fault and confirm the designated
+  assertion still detects it. The browser gate also runs the
+  [ledger replay](../../tests/browser/financial_replay.test.mjs) against the
+  calendar and terminal using the same external deposit and FX path.
 - **Agent behavior.** The [historical pilot](../research/agent-harness-review-design.md#historical-pilot-at-56f72a69d)
   showed why a green result still needs scrutiny. An independent reviewer
   found a defect in a reference fix that passed the original grader.

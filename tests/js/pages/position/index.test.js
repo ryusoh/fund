@@ -1,3 +1,4 @@
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 import { initCurrencyToggle } from '@ui/currencyToggleManager.js';
 import { loadAndDisplayPortfolioData } from '@services/dataService.js';
 import { initFooterToggle } from '@ui/footerToggle.js';
@@ -30,16 +31,23 @@ describe('position page entry point', () => {
     const documentEventListeners = {};
     const windowEventListeners = {};
     let setIntervalCallback;
+    let mockFx;
 
     beforeEach(() => {
         jest.clearAllMocks();
         document.body.innerHTML = '<div id="fundPieChartContainer"></div>';
-        global.Chart = { register: jest.fn() };
+        global.Chart = /** @type {typeof Chart} */ (
+            Object.assign(jest.fn(), { register: jest.fn(), getChart: jest.fn() })
+        );
         global.ChartDataLabels = {};
-        global.fetch = jest.fn(() =>
+        mockFx = mockGlobalFetch(async () =>
             Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({ rates: { USD: 1.0, JPY: 110.0 } }),
+                json: () =>
+                    Promise.resolve({
+                        last_updated: new Date(Date.now() - 86400000).toISOString(),
+                        rates: { USD: 1.0, JPY: 110.0 },
+                    }),
             })
         );
         console.error = jest.fn();
@@ -63,6 +71,7 @@ describe('position page entry point', () => {
 
         jest.spyOn(window, 'setInterval').mockImplementation((callback) => {
             setIntervalCallback = callback;
+            return /** @type {ReturnType<typeof setInterval>} */ (/** @type {unknown} */ (1));
         });
     });
 
@@ -97,8 +106,42 @@ describe('position page entry point', () => {
         );
     });
 
+    it('drops an expired FX observation when the same tab enters the next session', async () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-01-04T20:30:00-05:00'));
+        try {
+            mockFx.mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    last_updated: '2025-12-31T12:00:00Z',
+                    rates: { USD: 1, JPY: 110 },
+                    observations: { JPY: { date: '2025-12-31' } },
+                }),
+            });
+            await import('@pages/position/index.js');
+            await documentEventListeners.DOMContentLoaded();
+            expect(loadAndDisplayPortfolioData).toHaveBeenLastCalledWith(
+                'USD',
+                { USD: 1, JPY: 110 },
+                expect.any(Object)
+            );
+            jest.setSystemTime(new Date('2026-01-04T21:01:00-05:00'));
+            await documentEventListeners.currencyChangedGlobal({ detail: { currency: 'JPY' } });
+            expect(
+                require('@ui/currencyToggleManager.js').applyCurrencySelection
+            ).toHaveBeenLastCalledWith('USD', { emitEvent: false, persist: false });
+            expect(loadAndDisplayPortfolioData).toHaveBeenLastCalledWith(
+                'USD',
+                { USD: 1 },
+                expect.any(Object)
+            );
+        } finally {
+            jest.useRealTimers();
+            await documentEventListeners.currencyChangedGlobal({ detail: { currency: 'USD' } });
+        }
+    });
+
     it('should handle failed FX data fetch with ok:false', async () => {
-        jest.mocked(global.fetch).mockImplementationOnce(() => Promise.resolve({ ok: false }));
+        mockFx.mockImplementationOnce(() => Promise.resolve({ ok: false }));
         await import('@pages/position/index.js');
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
@@ -110,7 +153,7 @@ describe('position page entry point', () => {
     });
 
     it('should handle failed FX data fetch with no rates', async () => {
-        jest.mocked(global.fetch).mockImplementationOnce(() =>
+        mockFx.mockImplementationOnce(() =>
             Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
         );
         await import('@pages/position/index.js');
@@ -125,9 +168,7 @@ describe('position page entry point', () => {
     });
 
     it('should handle failed FX data fetch', async () => {
-        jest.mocked(global.fetch).mockImplementationOnce(() =>
-            Promise.reject(new Error('Network error'))
-        );
+        mockFx.mockImplementationOnce(() => Promise.reject(new Error('Network error')));
         await import('@pages/position/index.js');
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
@@ -217,7 +258,11 @@ describe('position page entry point', () => {
         const canvas = document.createElement('canvas');
         canvas.id = 'fundPieChart';
         document.body.appendChild(canvas);
-        global.Chart.getChart = jest.fn((c) => (c === canvas ? mockChart : null));
+        global.Chart.getChart = jest.fn((c) =>
+            c === canvas
+                ? /** @type {ChartInstance} */ (/** @type {unknown} */ (mockChart))
+                : undefined
+        );
 
         window.innerWidth = UI_BREAKPOINTS.MOBILE - 1;
         windowEventListeners.resize();
@@ -597,7 +642,7 @@ describe('position page entry point', () => {
         }
 
         // The update should NOT be called because _updateDatasetOpacity returns false
-        expect(window.Chart.getChart().update).not.toHaveBeenCalled();
+        expect(window.Chart.getChart(canvas).update).not.toHaveBeenCalled();
 
         window.Chart.getChart = originalGetChart;
         canvas.remove();

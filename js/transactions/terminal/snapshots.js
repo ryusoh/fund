@@ -1,3 +1,4 @@
+import { performancePoints } from '../performanceCurrency.js';
 import {
     transactionState,
     getCompositionFilterTickers,
@@ -24,7 +25,6 @@ import {
 } from '../dataLoader.js'; // Adjust path if needed
 import {
     formatCurrency as formatValueWithCurrency,
-    convertBetweenCurrencies,
     convertValueToCurrency,
     formatCurrencyInline,
 } from '../utils.js';
@@ -297,15 +297,10 @@ function _getAbsoluteDrawdownSnapshot(selectedCurrency, filterFrom, filterTo) {
 function _convertPerformancePoints(rawPoints, key, selectedCurrency) {
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
     const convertedPoints = [];
-    for (const point of rawPoints) {
+    for (const point of performancePoints(rawPoints, sourceCurrency, selectedCurrency)) {
         const dateObj = parseDateSafe(point.date);
         if (dateObj) {
-            const convertedValue = convertBetweenCurrencies(
-                point.value,
-                sourceCurrency,
-                point.date,
-                selectedCurrency
-            );
+            const convertedValue = point.value;
             if (Number.isFinite(convertedValue)) {
                 convertedPoints.push({ date: dateObj, value: convertedValue });
             }
@@ -457,19 +452,12 @@ function _normalizePerformancePointsForSnapshot(
     filterTo
 ) {
     const normalizedPoints = [];
-    for (let i = 0; i < rawPoints.length; i++) {
-        const point = rawPoints[i];
+    for (const point of performancePoints(rawPoints, sourceCurrency, selectedCurrency)) {
         const dateObj = parseDateSafe(point.date);
         if (!dateObj) {
             continue;
         }
-        const convertedValue = convertBetweenCurrencies(
-            point.value,
-            sourceCurrency,
-            point.date,
-            selectedCurrency
-        );
-        const value = Number.isFinite(convertedValue) ? convertedValue : null;
+        const value = point.value;
         if (
             value !== null &&
             Number.isFinite(value) &&
@@ -753,8 +741,8 @@ export function getVolatilitySnapshotLine({ includeHidden = false } = {}) {
         }
 
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-        const rolling = rollingVolatility(rawPoints, (value, date) =>
-            convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+        const rolling = rollingVolatility(
+            performancePoints(rawPoints, sourceCurrency, selectedCurrency)
         );
         const visible = rolling.filter((point) => {
             const date = parseLocalDate(point.date);
@@ -1475,12 +1463,14 @@ export function getRollingSnapshotLine({ includeHidden = false } = {}) {
             return;
         }
 
-        const rawPoints = publishedPoints(performanceSeries[key]);
-        if (rawPoints.length === 0) {
+        const rawPoints = performancePoints(
+            publishedPoints(performanceSeries[key]),
+            PERFORMANCE_SERIES_CURRENCY[key] || 'USD',
+            selectedCurrency
+        );
+        if (!rawPoints.length) {
             return;
         }
-
-        const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
         const latestPoint = rawPoints[rawPoints.length - 1];
         const latestDate = new Date(latestPoint.date);
 
@@ -1506,20 +1496,7 @@ export function getRollingSnapshotLine({ includeHidden = false } = {}) {
         }
 
         if (startPoint && endPoint && startPoint.value !== 0) {
-            const startVal = convertBetweenCurrencies(
-                Number(startPoint.value),
-                sourceCurrency,
-                startPoint.date,
-                selectedCurrency
-            );
-            const endVal = convertBetweenCurrencies(
-                Number(endPoint.value),
-                sourceCurrency,
-                endPoint.date,
-                selectedCurrency
-            );
-
-            const rollingReturn = (endVal / startVal - 1) * 100;
+            const rollingReturn = (endPoint.value / startPoint.value - 1) * 100;
             snapshots.push(`${key} ${formatPercentInline(rollingReturn)}`);
         }
     });

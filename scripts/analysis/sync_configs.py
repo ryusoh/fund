@@ -1363,7 +1363,7 @@ def compute_iso_cagr_bands_from_config(
     if metrics is None:
         return None
 
-    expected_multiple, _, _ = metrics
+    expected_multiple, _, returns = metrics
     prefs = normalized['model']['preferences']
     overrides = prefs.get('overrides', {})
     market = normalized['market']
@@ -1388,9 +1388,17 @@ def compute_iso_cagr_bands_from_config(
     ettv = expected_multiple * float(price)
     if not math.isfinite(ettv) or ettv <= 0:
         return None
+    strong_buy = ettv / (1.0 + strong_val) ** horizon_val
+    buy = ettv / (1.0 + target_val) ** horizon_val
+    if overrides.get('epsBasis') == 'taxedOperating':
+        # States are annualized total returns, including reinvested distributions.
+        gross = math.prod((1.0 + ret) ** prob for prob, ret in returns if prob)
+        geometric = float(price) * gross**horizon_val
+        strong_buy = min(strong_buy, geometric / (1.0 + target_val) ** horizon_val)
+        buy = min(buy, geometric / (1.0 + bench_val) ** horizon_val)
     return {
-        "strongBuy": round(ettv / (1.0 + strong_val) ** horizon_val, 4),
-        "buy": round(ettv / (1.0 + target_val) ** horizon_val, 4),
+        "strongBuy": round(strong_buy, 4),
+        "buy": round(buy, 4),
         "fair": round(ettv / (1.0 + bench_val) ** horizon_val, 4),
         "sell": round(ettv / (1.0 + rf_val) ** horizon_val, 4),
         "eps": round(float(eps), 4),

@@ -15,8 +15,8 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
-import { rollingVolatility } from '../../sessionReturns.js';
-import { convertBetweenCurrencies } from '../../utils.js';
+import { publishedPoints, rollingVolatility } from '../../sessionReturns.js';
+import { performancePoints } from '../../performanceCurrency.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
     getChartColors,
@@ -61,8 +61,8 @@ function ensureVolatilityVisibilityDefaults(orderedKeys) {
 function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency) {
     const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-    return rollingVolatility(points, (value, date) =>
-        convertBetweenCurrencies(value, sourceCurrency, date, selectedCurrency)
+    return rollingVolatility(
+        performancePoints(publishedPoints(points), sourceCurrency, selectedCurrency)
     );
 }
 

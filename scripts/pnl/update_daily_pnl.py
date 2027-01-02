@@ -60,6 +60,18 @@ def daily_report(
     return report.rename_axis("date")
 
 
+def attach_local_wealth(points: list[dict], report: pd.DataFrame, rates: pd.DataFrame) -> None:
+    """Publish the same daily link used by the calendar, not a converted USD index."""
+    if not points or [p["date"] for p in points] != report.index.strftime("%Y-%m-%d").tolist():
+        raise ValueError("Performance dates differ from ledger dates")
+    levels = pd.DataFrame(
+        {code: (1 + report["return_" + code.lower()]).cumprod() for code in CURRENCIES[1:]}
+    )
+    for point, values in zip(points, levels.to_dict("records"), strict=True):
+        point["wealth"] = values
+    points[-1]["closingFx"] = {code: float(rates[code].iloc[-1]) for code in CURRENCIES[1:]}
+
+
 def from_ledger(data: Path) -> pd.DataFrame:
     return daily_report(
         pd.read_parquet(data / "daily_market_value.parquet"),

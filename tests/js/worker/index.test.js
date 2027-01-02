@@ -32,7 +32,7 @@ function makeEnv({ cacheGet = null, lkgGet = null } = {}) {
                     return Promise.resolve(CACHED_CRUMB);
                 }
                 if (key.endsWith(':lkg')) {
-                    return Promise.resolve(lkgGet);
+                    return Promise.resolve(lkgGet && { storedAt: Date.now(), data: lkgGet });
                 }
                 return Promise.resolve(cacheGet);
             }),
@@ -376,6 +376,219 @@ describe('KV cache', () => {
         expect(mockFetch).toHaveBeenCalledTimes(1);
         expect(res.headers.get('X-Cache')).toBe('MISS');
         expect(ctx.waitUntil).toHaveBeenCalledTimes(1);
+    });
+});
+
+// Reuse one expiring KV across requests, including waitUntil writes.
+function sessionClient(endpoint) {
+    const env = makeEnv();
+    const entries = new Map();
+    const checkKey = (key) => {
+        const bytes = new globalThis.TextEncoder().encode(key).byteLength;
+        if (bytes > 512) {
+            throw new Error(`KV key exceeds 512 bytes (${bytes})`);
+        }
+    };
+    env.PRICE_CACHE.get.mockImplementation(async (key, options) => {
+        checkKey(key);
+        if (key === 'yahoo:crumb:v1') {
+            return CACHED_CRUMB;
+        }
+        const entry = entries.get(key);
+        if (!entry || entry.expires <= Date.now()) {
+            return null;
+        }
+        return options?.type === 'json' ? JSON.parse(entry.value) : entry.value;
+    });
+    env.PRICE_CACHE.put.mockImplementation(async (key, value, { expirationTtl }) => {
+        checkKey(key);
+        entries.set(key, { value, expires: Date.now() + expirationTtl * 1000 });
+    });
+    return async (time, symbols = 'VT') => {
+        jest.setSystemTime(new Date(time));
+        const ctx = makeCtx();
+        const url = `https://api.lyeutsaon.com/${endpoint}?symbols=${symbols}&t=${Date.now()}`;
+        const response = await worker.fetch(new Request(url), env, ctx);
+        await Promise.all(ctx.waitUntil.mock.calls.map(([promise]) => promise));
+        const body = await response.json();
+        return {
+            status: response.status,
+            cache: response.headers.get('X-Cache'),
+            session: response.headers.get('X-Cache-Session'),
+            storedAt: response.headers.get('X-Cache-Stored-At'),
+            price: endpoint === 'prices' ? body.VT : body.VT?.price,
+            other: endpoint === 'prices' ? body.ANET : body.ANET?.price,
+            body,
+        };
+    };
+}
+
+function servePrices(prices, tradeTime = null) {
+    mockFetch.mockImplementation(async (url) => {
+        const observed = tradeTime ? new Date(tradeTime) : new Date();
+        if (url.includes('alpaca.markets')) {
+            const snapshots = {};
+            for (const [symbol, p] of Object.entries(prices)) {
+                snapshots[symbol] = { latestTrade: { p, t: observed.toISOString() } };
+            }
+            return { ok: true, json: async () => ({ snapshots }) };
+        }
+        const symbols = new URL(url).searchParams.get('symbols').split(',');
+        return yahooOk(
+            symbols
+                .filter((symbol) => prices[symbol])
+                .map((symbol) => ({
+                    symbol,
+                    regularMarketPrice: prices[symbol],
+                    regularMarketTime: observed.getTime() / 1000,
+                }))
+        );
+    });
+}
+
+describe.each(['prices', 'quotes'])('/%s across trading sessions', (endpoint) => {
+    beforeEach(() => {
+        jest.restoreAllMocks();
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it.each([96, 97, 100])('fits both KV keys for %i four-letter symbols', async (count) => {
+        const request = sessionClient(endpoint);
+        const symbols = Array.from(
+            { length: count },
+            (_, i) => 'AB' + String.fromCharCode(65 + Math.floor(i / 10), 65 + (i % 10))
+        );
+        servePrices(Object.fromEntries(symbols.map((symbol, i) => [symbol, i + 1])));
+        const live = await request('2026-01-05T11:00:00-05:00', symbols.join(','));
+        expect(live.cache).toBe('MISS');
+        expect(Object.keys(live.body)).toHaveLength(count);
+        mockFetch.mockRejectedValue(new Error('timeout'));
+        const reversed = symbols.reverse().join(',');
+        const cached = await request('2026-01-05T11:00:01-05:00', reversed);
+        expect(cached.cache).toBe('HIT');
+        expect(cached.body).toEqual(live.body);
+        const fallback = await request('2026-01-05T11:01:01-05:00', reversed);
+        expect(fallback.cache).toBe('STALE');
+        expect(fallback.body).toEqual(live.body);
+    });
+
+    it.each([
+        ['2026-01-02', '2026-01-03'],
+        ['2026-01-03', '2026-01-04'],
+    ])('keeps the same weekend closure across midnight after %s', async (from, to) => {
+        const request = sessionClient(endpoint);
+        servePrices({ VT: 100 }, '2026-01-02T16:00:00-05:00');
+        await request(`${from}T23:59:58-05:00`);
+        mockFetch.mockRejectedValue(new Error('timeout'));
+        expect(await request(`${to}T00:00:01-05:00`)).toMatchObject({
+            status: 200,
+            cache: 'HIT',
+            price: 100,
+        });
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces the Friday close on Sunday reopening while the old TTL is still live', async () => {
+        const request = sessionClient(endpoint);
+        servePrices({ VT: 100 }, '2026-01-02T16:00:00-05:00');
+        expect(await request('2026-01-04T20:59:50-05:00')).toMatchObject({
+            cache: 'MISS',
+            price: 100,
+        });
+        expect(await request('2026-01-04T20:59:59-05:00')).toMatchObject({
+            cache: 'HIT',
+            price: 100,
+        });
+
+        servePrices({ VT: 115 }, '2026-01-04T21:29:20-05:00');
+        const live = await request('2026-01-04T21:29:50-05:00');
+        expect(live).toMatchObject({ cache: 'MISS', price: 115 });
+        expect(live.price * 10).toBe(1150);
+        expect((live.price - 100) * 10).toBe(150);
+        if (endpoint === 'prices') {
+            expect(mockFetch.mock.calls[1][0]).toContain('feed=overnight');
+        } else {
+            expect(live.body.VT).toMatchObject({
+                date: '2026-01-04',
+                marketTime: Date.parse('2026-01-05T02:29:20Z') / 1000,
+            });
+        }
+        expect((await request('2026-01-04T21:30:00-05:00')).cache).toBe('HIT');
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects prior-session fallback, preserves same-session age and recovers after errors', async () => {
+        const request = sessionClient(endpoint);
+        servePrices({ VT: 100 });
+        await request('2026-07-06T09:29:50-04:00');
+        mockFetch.mockRejectedValue(new Error('timeout'));
+        expect((await request('2026-07-06T09:30:00-04:00')).status).toBe(502);
+        servePrices({ VT: 112 });
+        expect(await request('2026-07-06T09:30:01-04:00')).toMatchObject({
+            cache: 'MISS',
+            price: 112,
+        });
+        mockFetch.mockRejectedValue(new Error('timeout'));
+        expect(await request('2026-07-06T09:31:02-04:00')).toMatchObject({
+            cache: 'STALE',
+            price: 112,
+            session: '2026-07-06:regular',
+            storedAt: '2026-07-06T13:30:01.000Z',
+        });
+        servePrices({ VT: 117 });
+        expect(await request('2026-07-06T09:31:03-04:00')).toMatchObject({
+            cache: 'MISS',
+            price: 117,
+        });
+    });
+
+    it('does not backfill across sessions or recache a partially stale basket', async () => {
+        const request = sessionClient(endpoint);
+        servePrices({ VT: 100, ANET: 80 });
+        await request('2026-01-05T15:59:55-05:00', 'ANET,VT');
+        servePrices({ VT: 105 });
+        const partial = await request('2026-01-05T16:00:00-05:00', 'VT,ANET');
+        expect(partial.price).toBe(105);
+        expect(partial.other).toBeUndefined();
+
+        servePrices({ VT: 110, ANET: 85 });
+        await request('2026-01-05T16:00:10-05:00', 'VT,ANET');
+        servePrices({ VT: 115 });
+        expect(await request('2026-01-05T16:05:11-05:00', 'ANET,VT')).toMatchObject({
+            cache: 'STALE',
+            price: 115,
+            other: 85,
+            session: '2026-01-05:post',
+            storedAt: '2026-01-05T21:00:10.000Z',
+        });
+        servePrices({ VT: 115, ANET: 88 });
+        expect(await request('2026-01-05T16:05:12-05:00', 'VT,ANET')).toMatchObject({
+            cache: 'MISS',
+            price: 115,
+            other: 88,
+        });
+    });
+
+    it('keeps the same overnight session across ET midnight', async () => {
+        const request = sessionClient(endpoint);
+        servePrices({ VT: 99 });
+        await request('2026-07-06T23:59:59-04:00');
+        expect(await request('2026-07-07T00:00:01-04:00')).toMatchObject({
+            cache: 'HIT',
+            price: 99,
+        });
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        mockFetch.mockRejectedValue(new Error('timeout'));
+        expect(await request('2026-07-07T00:05:00-04:00')).toMatchObject({
+            cache: 'STALE',
+            session: '2026-07-07:overnight',
+            storedAt: '2026-07-07T03:59:59.000Z',
+        });
+        expect((await request('2026-07-07T00:59:59-04:00')).status).toBe(502);
     });
 });
 

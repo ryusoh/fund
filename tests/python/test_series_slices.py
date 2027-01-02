@@ -61,17 +61,29 @@ def test_pipeline_refreshes_all_transports(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "fx_daily_rates.csv").write_text(
         "date,USD,CNY,JPY,KRW\n2024-01-01,1,7,143,1300\n", encoding="utf-8"
     )
-    balance = pd.DataFrame({"market_value": [42.0]}, index=pd.to_datetime(["2024-01-01"]))
+    balance = pd.DataFrame(
+        {"market_value": [42.0], "income": [0.0]}, index=pd.to_datetime(["2024-01-01"])
+    )
     (tmp_path / "historical_prices.json").write_text("{}", encoding="utf-8")
     transactions = pd.DataFrame(
         columns=["trade_date", "order_type", "security", "quantity", "executed_price"]
     )
     inputs = {
         "daily_market_value.parquet": balance,
+        "daily_cash_flow.parquet": pd.DataFrame(
+            {
+                "cashflow": [-42.0],
+                "contribution": [42.0],
+                "withdrawal": [0.0],
+                "internal_cash": [0.0],
+            },
+            index=balance.index,
+        ),
+        "twrr_series.parquet": pd.DataFrame({"twrr": [1.0]}, index=balance.index),
         "transactions_with_splits.parquet": transactions,
     }
     monkeypatch.setattr(pd, "read_parquet", lambda path: inputs[path.name])
-    history = {"^LZ": [{"date": "2024-01-01", "value": 1.01}]}
+    history = {"^LZ": [{"date": "2024-01-01", "value": 1.0}]}
     monkeypatch.setattr(pipeline, "get_performance_series", lambda: history)
     for name in ("calculate_stats", "calculate_holdings"):
         monkeypatch.setattr(pipeline, name, lambda rates, dated_funding=None: ("", {}))
@@ -83,6 +95,9 @@ def test_pipeline_refreshes_all_transports(tmp_path: Path, monkeypatch) -> None:
     assert json.loads((output / "capm.json").read_text())["status"] == "unavailable"
     assert json.loads((output / "contribution_series.json").read_text())["USD"] == []
     sources = [output / "performance_series.json", output / "fx_daily_rates.json"]
+    point = json.loads(sources[0].read_bytes())["^LZ"][0]
+    assert point["wealth"] == {"CNY": 1, "JPY": 1, "KRW": 1}
+    assert point["closingFx"] == {"CNY": 7, "JPY": 143, "KRW": 1300}
     sources.extend((output / "series").glob("*.json"))
     assert len(sources) == 10
     for source in sources:

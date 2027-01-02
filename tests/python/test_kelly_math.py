@@ -173,7 +173,7 @@ def test_brb_zero_rf_gh7_and_negative_rf_and_flat_return_edge_cases() -> None:
 
     assert (
         solve_brb_kelly([(0.5, 0.2), (0.5, -0.1)], 0.2, risk_free_rate=-0.02, excess_only=False)
-        == 0.0
+        is None
     )
     assert (
         compute_brb_drawdown_bound([(1.0, 0.0)], 0.0, 1.0, risk_free_rate=0.0, max_drawdown=0.5)
@@ -227,3 +227,21 @@ def test_gh7_matches_arithmetic_variance_and_rejects_excessive_sigma() -> None:
     assert solve_gh7_kelly([(1.0, 1e-160)], 0.5, 0.0) == 0
     assert solve_gh7_kelly([(1.0, 0.04)], 0.5, 0.04) == 0
     assert solve_brb_kelly([(1.0, 0.1)], 51.0) is None
+
+
+def test_negative_cash_rate_requires_a_feasible_brb_interval() -> None:
+    states = [(0.5, 0.5), (0.5, -0.2)]
+    lam = math.log(0.05) / math.log(0.7)
+
+    def moment(f: float) -> float:
+        return (math.pow(0.99 + 0.51 * f, -lam) + math.pow(0.99 - 0.19 * f, -lam)) / 2
+
+    assert moment(0) > 1 and moment(0.15) < 1 and moment(1) > 1
+    result = solve_brb_kelly(states, 0, -0.01)
+    assert result is not None
+    assert result == pytest.approx(0.21450394840382747, abs=1e-10)
+    assert moment(result) <= 1 + 1e-14 < moment(result + 1e-7)
+    assert solve_brb_kelly(states, 0, -0.01, cap=0.15) == 0.15
+    assert solve_brb_kelly(states, 0, -0.01, cap=0.05) is None
+    assert solve_brb_kelly([(1, -0.1)], 0, -0.01) is None
+    assert solve_brb_kelly([(1, -0.1)], 0, -0.01, excess_only=True) == 0

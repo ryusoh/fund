@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { nextSessionAfter } from '../../../../../js/transactions/sessionReturns.js';
 import {
     getCagrText,
     getAnnualReturnText,
@@ -300,6 +301,92 @@ describe('static stats', () => {
             buildAnnualReturnTextFromSeries(history)
         );
         expect(buildRatioTextFromSeries(live)).toEqual(buildRatioTextFromSeries(history));
+    });
+
+    it.each([3, 30, 265])('withholds zero-variance ratios over %i sessions', (count) => {
+        const points = [{ date: '2025-01-02', value: 1 }];
+        for (let i = 0; i < count; i++) {
+            points.push({ date: nextSessionAfter(points[i].date), value: 1 });
+        }
+        const result = buildRatioTextFromSeries({ '^LZ': points, '^GSPC': points }, null, '^GSPC');
+        const row = result.split('\n').find((line) => line.includes('^LZ'));
+        expect(
+            row
+                .split('|')
+                .slice(2, -1)
+                .map((v) => v.trim())
+        ).toEqual(['N/A', '-15.875', 'N/A', 'N/A', 'N/A', 'N/A']);
+    });
+
+    it('withholds ill-conditioned CAPM fits without losing the information ratio', () => {
+        const prices = [{ date: '2025-01-02', value: 1 }];
+        for (let i = 0; i < 30; i++) {
+            const rate = i % 2 === 0 ? 0.0005 : 0.0005 + 3e-12;
+            prices.push({
+                date: nextSessionAfter(prices[i].date),
+                value: prices[i].value * (1 + rate),
+            });
+        }
+        const portfolio = prices.map(({ date }) => ({ date, value: 1 }));
+        const table = buildRatioTextFromSeries(
+            { '^LZ': portfolio, '^GSPC': prices },
+            null,
+            '^GSPC'
+        );
+        const row = table
+            .split('\n')
+            .find((line) => line.includes('^LZ'))
+            .split('|');
+        expect(row.slice(5, 7).map((v) => v.trim())).toEqual(['N/A', 'N/A']);
+        expect(Number(row[7])).toBeLessThan(0);
+    });
+
+    it.each([
+        ['2023-12-28', '2023-12-31', '2024-01-02'],
+        ['2024-12-27', '2024-12-30', '2025-01-02'],
+    ])('requires the last scheduled US session after %s', (first, last, next) => {
+        const points = [
+            { date: first, value: 1 },
+            { date: last, value: 1 },
+            { date: next, value: 1.2 },
+        ];
+        const table = buildAnnualReturnTextFromSeries({ '^GSPC': points, '^N225': points });
+        expect(table.match(/N\/A/g)).toHaveLength(2);
+        expect(table).toContain('20.00%');
+    });
+
+    it.each([true, false])('uses observed US year-end closes with carried=%s', (carried) => {
+        const days = ['2024-12-27', '2024-12-30', '2024-12-31', '2025-01-02'];
+        const points = days.map((date, i) => ({
+            date,
+            value: [1, 1.1, 1.1, 1.32][i],
+            carried: carried && i === 2,
+        }));
+        const result = buildAnnualReturnTextFromSeries({ '^GSPC': points, '^N225': points });
+        const rows = result.split('\n').filter((r) => r.includes('202'));
+        expect(
+            rows.map((r) =>
+                r
+                    .split('|')
+                    .slice(1, -1)
+                    .map((v) => v.trim())
+            )
+        ).toEqual([
+            ['2024', carried ? 'N/A' : '10.00%', '10.00%'],
+            ['2025', carried ? 'N/A' : '20.00%', '20.00%'],
+        ]);
+    });
+
+    it('keeps a missing US close unavailable through weekend padding and recovers', () => {
+        const days = ['2023-12-28', '2023-12-29', '2023-12-31', '2024-12-31', '2025-01-02'];
+        const points = days.map((date, i) => ({
+            date,
+            value: [1, 1, 1, 1.2, 1.32][i],
+            carried: i === 1,
+        }));
+        const result = buildAnnualReturnTextFromSeries({ '^IXIC': points });
+        expect(result.match(/N\/A/g)).toHaveLength(2);
+        expect(result).toContain('10.00%');
     });
 
     describe('parity with Python-generated output files', () => {

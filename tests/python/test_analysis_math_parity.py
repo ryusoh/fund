@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -28,11 +29,13 @@ DECISION_JS = ROOT / "js" / "pages" / "analysis" / "decision.js"
 def _run_js_metrics(configs: list[dict]) -> list[dict]:
     script = (
         'import fs from "node:fs";\n'
-        f"import {{ computeMetrics }} from {json.dumps(DECISION_JS.as_uri())};\n"
+        f"import {{ computeMetrics, evaluateTickerDecision }} from {json.dumps(DECISION_JS.as_uri())};\n"
         'const configs = JSON.parse(fs.readFileSync(0, "utf8"));\n'
         "const out = configs.map((cfg) => {\n"
         "  const m = computeMetrics(cfg);\n"
+        "  const d = evaluateTickerDecision(cfg, m, { nowMs: Date.now() });\n"
         "  return {\n"
+        "    bands: d.bands, zone: d.zone,\n"
         "    symbol: cfg.symbol || null,\n"
         "    expectedMultiple: m.expectedMultiple,\n"
         "    expectedCagr: m.expectedCagr,\n"
@@ -382,3 +385,85 @@ def test_python_js_math_parity_with_optional_adjustments() -> None:
     js_results = _run_js_metrics([cfg])
     assert len(js_results) == 1
     _assert_config_parity(cfg, js_results[0])
+
+
+@pytest.mark.parametrize("operating", [False, True])
+def test_history_bands_match_decision_and_independent_hurdles(operating: bool) -> None:
+    cfg = {
+        "meta": {"asOf": "2026-02-02"},
+        "market": {"price": 80, "eps": 4},
+        "model": {
+            "preferences": {
+                "horizon": 1,
+                "targetCagr": 0.12,
+                "benchmark": 0.065,
+                "overrides": {"epsBasis": "taxedOperating"} if operating else {},
+            }
+        },
+        "scenarios": [
+            {"prob": 0.5, "growth": {"epsCagr": 0}, "valuation": {"exitPe": pe}} for pe in (10, 40)
+        ],
+    }
+    # Terminal values 40 and 160 give mean 100 and geometric mean 80.
+    expected = {
+        "strongBuy": 80 / 1.12 if operating else 100 / 1.17,
+        "buy": 80 / 1.065 if operating else 100 / 1.12,
+        "fair": 100 / 1.065,
+        "sell": 100 / 1.04,
+    }
+    js = _run_js_metrics([cfg])[0]
+    assert js["bands"] == pytest.approx(expected)
+    assert js["zone"] == "FAIR"
+    (row,) = sync_configs.build_valuation_history("TEST", cfg, include_git=False)
+    assert {k: row[k] for k in expected} == pytest.approx(js["bands"], abs=5e-5)
+    if operating:
+        assert row["buy"] < 80 <= row["fair"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"multiple": 1.5},
+        {"multiple": 0.8, "precomputedMultiple": 1.5},
+        {"precomputedMultiple": 0.8, "precomputedCagr": 0.5},
+        {"precomputedCagr": -0.2, "scenarioCagr": 0.5},
+        {"multiple": "bad"},
+    ],
+)
+def test_conflicting_scenario_returns_block_both_engines(extra: dict) -> None:
+    cfg = {
+        "market": {"price": 100, "eps": 4},
+        "model": {"preferences": {"horizon": 1}},
+        "risk": {"volatility": 0},
+        "scenarios": [{"prob": 1, "growth": {"epsCagr": 0}, "valuation": {"exitPe": 20}, **extra}],
+    }
+    js = _run_js_metrics([cfg])[0]
+    assert js["bands"] is None
+    assert sync_configs._compute_scenario_metrics(cfg) is None
+    assert sync_configs.compute_iso_cagr_bands_from_config(cfg) is None
+    _assert_config_parity(cfg, js)
+
+
+def test_matching_cached_returns_are_checks_not_replacements() -> None:
+    cfg: dict[str, Any] = {
+        "market": {"price": 100, "eps": 4},
+        "model": {"preferences": {"horizon": 1}},
+        "risk": {"volatility": 0},
+        "scenarios": [
+            {
+                "prob": 1,
+                "growth": {"epsCagr": 0},
+                "valuation": {"exitPe": 20},
+                "multiple": 0.8,
+                "precomputedCagr": -0.2,
+            }
+        ],
+    }
+    js = _run_js_metrics([cfg])[0]
+    _assert_config_parity(cfg, js)
+    assert js["expectedCagr"] == pytest.approx(-0.2)
+    assert js["fullKelly"] == 0
+    cfg["market"]["price"] = 200
+    js = _run_js_metrics([cfg])[0]
+    assert js["expectedCagr"] is None
+    _assert_config_parity(cfg, js)

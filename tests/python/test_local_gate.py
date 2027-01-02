@@ -171,6 +171,8 @@ def test_full_targets_keep_coverage_and_ci_settings(target, monkeypatch):
         assert f"-m pytest {shared} -n 2 --dist=loadfile" in ci
         assert "--cov-report=xml:scratch/coverage.xml" in ci
         assert ci.count("--maxWorkers=50%") == 3
+        for command in (local, ci):
+            assert command.count("tests/financial_mutations.py") == 1
 
 
 def test_readonly_alias_has_only_known_source_readers():
@@ -196,7 +198,19 @@ def test_readonly_alias_has_only_known_source_readers():
 
 
 @pytest.mark.parametrize(
-    "failure", ["none", "fixer", "reader", "jest", "pytest", "schema", "thinking", "ticker", "ci"]
+    "failure",
+    [
+        "none",
+        "mutations",
+        "fixer",
+        "reader",
+        "jest",
+        "pytest",
+        "schema",
+        "thinking",
+        "ticker",
+        "ci",
+    ],
 )
 def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypatch, failure):
     """Drive the real Make targets and pre-commit selector with offline fixture hooks."""
@@ -244,6 +258,7 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
         (root / "Makefile").read_text() + "\n"
         'hooks fmt-check reconcile-holdings docs-check bot-pr-check '
         'sync-check verify-calendar-build: ; @true\n'
+        'financial-mutations: ; @test "$$FAIL" != mutations || exit 1\n'
         'schema-check: ; @sh probe schema\n'
         'ticker-coverage: ; @sh probe ticker\n'
         'thinking-check: ; @sh probe thinking\n'
@@ -260,6 +275,9 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
         timeout=20,
         check=False,
     )
+    if failure == "mutations":
+        assert result.returncode != 0 and not Path("calls").exists()
+        return
     calls = Path("calls").read_text().splitlines()
     preflight = {"schema", "thinking", "ticker"}
     if failure in preflight:

@@ -121,6 +121,48 @@ def test_stale_archive_cannot_supply_a_closed_day_or_hide_wrong_dividend():
         equity_ledger(h, prices * 0, dividends, quoted_closes=actual)
 
 
+def test_off_session_price_does_not_move_live_or_delisted_holdings():
+    days = pd.date_range("2026-01-09", periods=4)
+    prices = pd.DataFrame({"AAA": [10, 15, None, 11], "OLD": [10, 15, None, 11]}, index=days)
+    holdings = pd.DataFrame(1, index=days, columns=prices.columns)
+    marks, _ = equity_ledger(holdings, prices, holdings * 0, delisted=frozenset({"OLD"}))
+    assert marks.AAA.tolist() == [10, 10, 10, 11]
+    assert marks.OLD.tolist() == [10, 10, 10, 11]
+
+
+def test_frozen_opening_is_bound_to_the_first_trade_quote_and_date():
+    days = pd.date_range("2023-12-17", periods=3)
+    holdings = pd.DataFrame({"LLAP": [5, 5, 6]}, index=days)
+    quotes = pd.DataFrame({"LLAP": [0.86, 0.88, 0.90]}, index=days)
+    closes = pd.DataFrame({"LLAP": [5, 0.88, 0.90]}, index=days)
+    frozen = frozenset({"LLAP"})
+    marks, _ = equity_ledger(holdings, quotes, holdings * 0, quoted_closes=closes, delisted=frozen)
+    assert marks.LLAP.tolist() == [0.86, 0.88, 0.90]
+    with pytest.raises(ValueError, match="LLAP.*2023-12-17"):
+        equity_ledger(holdings, quotes, holdings * 0)
+    quotes.iloc[0, 0] = 1.50
+    with pytest.raises(ValueError, match="LLAP.*2023-12-17"):
+        equity_ledger(holdings, quotes, holdings * 0, delisted=frozen)
+
+
+@pytest.mark.parametrize("bad", [0, -1, np.inf])
+def test_session_filter_still_rejects_invalid_observed_prices(bad):
+    days = pd.date_range("2026-01-09", periods=2)
+    holdings = pd.DataFrame({"AAA": [1, 1]}, index=days)
+    prices = pd.DataFrame({"AAA": [100, bad]}, index=days)
+    with pytest.raises(ValueError, match="Invalid observed price for AAA"):
+        equity_ledger(holdings, prices, holdings * 0)
+
+
+@pytest.mark.parametrize("delisted", [frozenset(), frozenset({"AAA"})])
+def test_no_opening_mark_from_weekend_quote_or_later_session(delisted):
+    days = pd.date_range("2026-01-10", periods=3)
+    holdings = pd.DataFrame({"AAA": [1, 1, 1]}, index=days)
+    prices = pd.DataFrame({"AAA": [150, None, 100]}, index=days)
+    with pytest.raises(ValueError, match="AAA.*2026-01-10"):
+        equity_ledger(holdings, prices, holdings * 0, delisted=delisted)
+
+
 @pytest.mark.parametrize("closing", [0, 1])
 def test_missing_session_fails_even_when_index_quote_is_also_missing(closing):
     days = pd.date_range("2026-01-16", "2026-01-20")

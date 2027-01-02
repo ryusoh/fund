@@ -3,16 +3,17 @@
 Usage: python scripts/agents/mutation_diff_scope.py --base BASE --head HEAD
 
 Outputs comma-separated Stryker ``file.js:start-end`` ranges so the weekly
-mutation-testing workflow mutates only lines touched in the diff window rather
-than every line in every modified file.
+mutation-testing workflow can combine the diff with one rotating financial module.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+from datetime import date, datetime, timezone
 
 HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -74,12 +75,33 @@ def js_scope_from_git(base: str, head: str = "HEAD") -> str:
     return ",".join(parse_js_diff_ranges(diff))
 
 
+FINANCIAL_ROTATION = (
+    "js/transactions/performanceCurrency.js",
+    "js/utils/fxObservation.js",
+    "js/transactions/realtimeData.js",
+    "js/transactions/terminal/stats/holdings.js",
+)
+
+
+def rotate_financial(scope: str, today: date) -> str:
+    """Add one unchanged financial module to the scheduled Stryker run."""
+    touched = {entry.partition(":")[0] for entry in scope.split(",")}
+    start = ((today.toordinal() - 1) // 7) % len(FINANCIAL_ROTATION)
+    for path in FINANCIAL_ROTATION[start:] + FINANCIAL_ROTATION[:start]:
+        if path not in touched:
+            return f"{scope},{path}" if scope else path
+    return scope
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Base git ref/SHA")
     parser.add_argument("--head", default="HEAD", help="Head git ref/SHA")
     args = parser.parse_args(argv)
-    print(js_scope_from_git(args.base, args.head))
+    scope = js_scope_from_git(args.base, args.head)
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        scope = rotate_financial(scope, datetime.now(timezone.utc).date())
+    print(scope)
     return 0
 
 

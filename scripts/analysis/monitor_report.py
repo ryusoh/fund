@@ -92,15 +92,13 @@ def _period_return(
     if len(pts) < 2:
         return None
     latest_val = pts[-1][1]
-    base_val: float | None = None
-    for dt, val in pts:
+    for dt, val in reversed(pts):
         if dt < cutoff_exclusive:
-            base_val = val
-        else:
-            break
-    if base_val is None or base_val <= 0:
-        return None
-    return (latest_val / base_val) - 1.0
+            # Missing the last scheduled close also invalidates the period base.
+            if val <= 0 or session_on_or_after(dt + datetime.timedelta(days=1)) < cutoff_exclusive:
+                return None
+            return latest_val / val - 1.0
+    return None
 
 
 def _compute_series_metrics(pts: list[tuple[datetime.date, float]]) -> dict[str, Any]:
@@ -174,6 +172,8 @@ def build_performance_summary(
     if not lz:
         return {}
     gspc = _compute_series_metrics(visible(benchmark))
+    if gspc.get("asOf") != lz["asOf"]:
+        gspc = {}
     # A table covering later observations cannot stand in for historical ratios.
     future = any(day > cutoff for day, _ in lz_pts + benchmark)
     parsed_ratios = {} if future else _parse_ratios_by_series(ratios_path)

@@ -513,3 +513,34 @@ def test_build_valuation_history_applies_valuation_restatements() -> None:
     assert by_day["2026-11-19"]["buy"] == pytest.approx(90.5734 * (8.89 / 9.07), abs=0.05)
     assert by_day["2026-12-11"]["buy"] == pytest.approx(90.5734, abs=0.05)
     assert by_day["2026-12-14"]["buy"] == pytest.approx(90.5734, abs=0.05)
+
+
+def test_operating_hurdles_keep_frozen_history_and_use_total_wealth() -> None:
+    cfg: dict[str, Any] = {
+        "meta": {"asOf": "2026-01-02"},
+        "market": {"price": 100, "eps": 4, "dividendYield": 2},
+        "model": {
+            "preferences": {
+                "horizon": 2,
+                "targetCagr": 0.12,
+                "benchmark": 0.065,
+                "overrides": {"epsBasis": "taxedOperating"},
+            }
+        },
+        "scenarios": [
+            {"prob": 0.75, "growth": {"epsCagr": 0}, "valuation": {"exitPe": 10}},
+            {"prob": 0.25, "growth": {"epsCagr": 0}, "valuation": {"exitPe": 160}},
+        ],
+    }
+    old = {"d": "2026-01-01", "strongBuy": 11, "buy": 12, "fair": 13, "sell": 14}
+    history = {"valuationHistoryFrozen": True, "valuationHistory": [dict(old)]}
+    prior, current = sync_configs.build_valuation_history("TEST", cfg, existing_history=history)
+    assert prior == old
+    # 40^(3/4) * 640^(1/4) = 80 before reinvestment.
+    assert current["buy"] == pytest.approx(80 * (1.02 / 1.065) ** 2, abs=5e-5)
+    assert current["strongBuy"] == pytest.approx(80 * (1.02 / 1.12) ** 2, abs=5e-5)
+    cfg["scenarios"][1]["valuation"]["exitPe"] = 10
+    bands = sync_configs.compute_iso_cagr_bands_from_config(cfg)
+    assert bands is not None
+    assert bands["buy"] == pytest.approx(40 * (1.02 / 1.12) ** 2, abs=5e-5)
+    assert bands["strongBuy"] == pytest.approx(40 * (1.02 / 1.17) ** 2, abs=5e-5)

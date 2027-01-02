@@ -15,7 +15,7 @@ import {
 } from '../interaction.js';
 import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
-import { convertBetweenCurrencies } from '../../utils.js';
+import { performancePoints } from '../../performanceCurrency.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import {
     getChartColors,
@@ -75,20 +75,19 @@ function buildVisiblePerformanceSeries(
         const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
         const data = getCachedSeriesData('performance', key, points, selectedCurrency, fxRef, () =>
-            points.map((point) => ({
-                date: point.date,
-                time: parseLocalDate(point.date).getTime(),
-                value: convertBetweenCurrencies(
-                    Number(point.value),
-                    sourceCurrency,
-                    point.date,
-                    selectedCurrency
-                ),
+            performancePoints(points, sourceCurrency, selectedCurrency).map(({ date, value }) => ({
+                date,
+                time: parseLocalDate(date).getTime(),
+                value,
             }))
         );
         visibleSeries.push({
             key,
-            name: points[points.length - 1]?.provisional ? key + ' (price est.)' : key,
+            name:
+                points[points.length - 1]?.provisional &&
+                data[data.length - 1]?.date === points[points.length - 1].date
+                    ? key + ' (price est.)'
+                    : key,
             data,
         });
     }

@@ -11,6 +11,10 @@ import pandas as pd
 from scripts.portfolio.reconcile_holdings import REINVESTMENT_LIMIT
 from scripts.utils.market_sessions import is_session
 
+# This Sunday posting predates LLAP's first session bar. The price is pinned to
+# the opening observation in historical_prices_overrides.parquet.
+_FROZEN_OPENINGS = {"LLAP": (pd.Timestamp("2023-12-17"), 0.86)}
+
 
 def distributions(cache: dict[str, Any], symbols: pd.Index) -> pd.DataFrame:
     """One non-negative, split-adjusted cash distribution per symbol and ex-date."""
@@ -49,17 +53,36 @@ def legacy_closes(adjusted: pd.Series, dividend: pd.Series) -> pd.Series:
     return adjusted * (1.0 + future)
 
 
-def _check_quotes(
-    symbol: str, quotes: pd.Series, held: pd.Series, sessions: pd.Series, frozen: bool
-) -> None:
+def _session_quotes(
+    symbol: str,
+    quotes: pd.Series,
+    held: pd.Series,
+    sessions: pd.Series,
+    income: pd.Series,
+    frozen: bool,
+) -> pd.Series:
     if (held & quotes.notna() & (~np.isfinite(quotes) | quotes.le(0))).any():
         raise ValueError(f"Invalid observed price for {symbol}")
-    missing = held & quotes.isna() & (sessions | quotes.ffill().isna())
+    # Filter before dividend restoration, which uses the previous observed price.
+    observed = quotes.where(sessions)
+    if (income.gt(0) & observed.isna()).any():
+        raise ValueError(f"Missing ex-date price for {symbol}")
+    if frozen and symbol in _FROZEN_OPENINGS:
+        day, price = _FROZEN_OPENINGS[symbol]
+        if (
+            quotes.first_valid_index() == day == held[held].first_valid_index()
+            and quotes.at[day] == price
+        ):
+            observed.at[day] = price
+
+    unpriced = held & observed.ffill().isna()
+    missing = unpriced | (held & sessions & observed.isna())
     if missing.any():
         detail = f"{symbol} is missing {int(missing.sum())} held session quotes starting {missing.idxmax().date()}"
-        if not frozen:
+        if not frozen or unpriced.any():
             raise ValueError(detail)
         logging.warning("%s. Using prior marks for the delisted position.", detail)
+    return observed
 
 
 def equity_ledger(
@@ -82,18 +105,17 @@ def equity_ledger(
     income = daily * opening
     marks: dict[str, pd.Series] = {}
     for symbol in holdings:
-        quotes = panel[symbol]
-        if (income[symbol].gt(0) & quotes.isna()).any():
-            raise ValueError(f"Missing ex-date price for {symbol}")
         active = (holdings[symbol] > 0.01) | opening[symbol].gt(0)
-        _check_quotes(symbol, quotes, active, sessions, symbol in delisted)
+        quotes = _session_quotes(
+            symbol, panel[symbol], active, sessions, income[symbol], symbol in delisted
+        )
         # Exclude events beyond a closed listing's last archived observation.
         inside = quotes.notna().cummax() & quotes.notna()[::-1].cummax()[::-1]
         dividend = daily[symbol].where(inside, 0.0)
         # The legacy step-03 feed stored Close for symbols ending in X.
         restored = quotes if symbol.endswith("X") else legacy_closes(quotes, dividend)
         if quoted_closes is not None and symbol in quoted_closes:
-            actual = quoted_closes[symbol].reindex(quotes.index).where(quotes.notna())
+            actual = quoted_closes[symbol].reindex(quotes.index).where(sessions & quotes.notna())
             if (actual.notna() & (~np.isfinite(actual) | actual.le(0))).any():
                 raise ValueError(f"Invalid nominal price for {symbol}")
             ratio = quotes.div(actual).dropna()

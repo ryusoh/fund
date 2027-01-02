@@ -1,3 +1,4 @@
+import { liveFxRates } from '@utils/fxObservation.js';
 import { logger } from '@utils/logger.js';
 import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 import {
@@ -28,33 +29,6 @@ function _calculatePortfolioPE(weightSum, yieldSum) {
 }
 
 /**
- * Computes trailing and forward yield delta for a holding.
- * @param {Object} ratioSnapshot
- * @param {number} price
- * @param {number} value
- * @returns {Object}
- */
-function _computeHoldingYields(ratioSnapshot, price, value) {
-    let yieldDelta = 0;
-    let fwdYieldDelta = 0;
-    let peValue = null;
-
-    if (ratioSnapshot) {
-        const { trailingValue, forwardValue } = _calculateDynamicPeValues(ratioSnapshot, price);
-
-        if (Number.isFinite(trailingValue) && trailingValue > 0) {
-            peValue = trailingValue;
-            yieldDelta = value / trailingValue;
-        }
-        if (Number.isFinite(forwardValue) && forwardValue > 0) {
-            fwdYieldDelta = value / forwardValue;
-        }
-    }
-
-    return { yieldDelta, fwdYieldDelta, peValue };
-}
-
-/**
  * Processes holdings to compute metrics
  * @param {string[]} tickers
  * @param {Object} holdings
@@ -63,7 +37,8 @@ function _computeHoldingYields(ratioSnapshot, price, value) {
  * @returns {Object}
  */
 function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
-    let weightSum = 0;
+    let trailingWeight = 0;
+    let forwardWeight = 0;
     let weightedYieldSum = 0;
     let weightedFwdYieldSum = 0;
     let balanceDelta = 0;
@@ -85,27 +60,29 @@ function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
             });
 
             const ratioSnapshot = marketRatiosByTicker.get(ticker);
-            const { yieldDelta, fwdYieldDelta, peValue } = _computeHoldingYields(
-                ratioSnapshot,
-                price,
-                value
-            );
-
-            if (peValue !== null) {
-                tickerPEs[ticker] = peValue;
+            // Each harmonic mean covers the holdings with its own positive multiple.
+            if (ratioSnapshot) {
+                const { trailingValue, forwardValue } = _calculateDynamicPeValues(
+                    ratioSnapshot,
+                    price
+                );
+                if (Number.isFinite(trailingValue) && trailingValue > 0) {
+                    tickerPEs[ticker] = trailingValue;
+                    trailingWeight += value;
+                    weightedYieldSum += value / trailingValue;
+                }
+                if (Number.isFinite(forwardValue) && forwardValue > 0) {
+                    forwardWeight += value;
+                    weightedFwdYieldSum += value / forwardValue;
+                }
             }
-            weightedYieldSum += yieldDelta;
-            weightedFwdYieldSum += fwdYieldDelta;
-
             tickerWeights[ticker] = value;
-            weightSum += value;
         }
     }
 
     return {
-        weightSum,
-        weightedYieldSum,
-        weightedFwdYieldSum,
+        pe: _calculatePortfolioPE(trailingWeight, weightedYieldSum),
+        forwardPe: _calculatePortfolioPE(forwardWeight, weightedFwdYieldSum),
         tickerPEs,
         tickerWeights,
         balanceDelta,
@@ -141,7 +118,9 @@ export function fetchRealtimeBenchmarks() {
  *   date: string,
  *   balance: number,
  *   composition: Array<{ticker: string, value: number, percent: number}>,
- *   fxRates: Object,
+ *   fxRates: Record<string, number>,
+ *   fxObservations?: Record<string, {date?: string}>,
+ *   fxObservedAt: string | null,
  *   pe: number | null,
  *   forwardPe: number | null,
  *   tickerPEs: Object,
@@ -170,7 +149,10 @@ async function fetchRealTimeDataUncached() {
 
         const [{ holdingsDetails: holdings, prices, quotes }, fx] = await Promise.all([
             fetchPortfolioData(dateStr),
-            fetchJSON(FX_DATA_URL),
+            fetchJSON(FX_DATA_URL).catch((error) => {
+                logger.warn('Live FX unavailable:', error);
+                return null;
+            }),
         ]);
 
         if (!holdings || !prices) {
@@ -197,21 +179,11 @@ async function fetchRealTimeDataUncached() {
         }
         const marketRatiosByTicker = await fetchMarketRatiosForTickers(tickers);
 
-        const {
-            weightSum,
-            weightedYieldSum,
-            weightedFwdYieldSum,
-            tickerPEs,
-            tickerWeights,
-            balanceDelta,
-            newCompositionItems,
-        } = _processHoldings(tickers, holdings, prices, marketRatiosByTicker);
+        const { pe, forwardPe, tickerPEs, tickerWeights, balanceDelta, newCompositionItems } =
+            _processHoldings(tickers, holdings, prices, marketRatiosByTicker);
 
         totalBalanceUSD += balanceDelta;
         composition.push(...newCompositionItems);
-
-        const portfolioPE = _calculatePortfolioPE(weightSum, weightedYieldSum);
-        const portfolioFwdPE = _calculatePortfolioPE(weightSum, weightedFwdYieldSum);
 
         // 2. Add Composition Percentages
         if (totalBalanceUSD > 0) {
@@ -227,12 +199,13 @@ async function fetchRealTimeDataUncached() {
             date: dateStr,
             quotes,
             retrievedAt: new Date().toISOString(),
-            fxObservedAt: fx.last_updated ?? null,
+            fxObservedAt: fx?.last_updated ?? null,
+            fxObservations: fx?.observations,
             balance: totalBalanceUSD,
             composition,
-            fxRates: fx.rates || { USD: 1.0 },
-            pe: portfolioPE,
-            forwardPe: portfolioFwdPE,
+            fxRates: liveFxRates(fx, dateStr),
+            pe,
+            forwardPe,
             tickerPEs,
             tickerWeights,
             holdings,

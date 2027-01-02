@@ -3,7 +3,7 @@
 
 import json
 import sys
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
@@ -15,12 +15,18 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from scripts.pnl.update_daily_pnl import attach_local_wealth, from_ledger  # noqa: E402
 from scripts.portfolio.equity_ledger import transaction_flows  # noqa: E402
 from scripts.portfolio.reconcile_holdings import REPLAY_DECIMAL_PRECISION, load_splits  # noqa: E402
 from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.twrr.benchmarks import index_growth, read_price_indices  # noqa: E402
 from scripts.utils.fx_history import align_fx  # noqa: E402
-from scripts.utils.market_sessions import is_session, session_returns, sessions  # noqa: E402
+from scripts.utils.market_sessions import (  # noqa: E402
+    is_session,
+    session_on_or_before,
+    session_returns,
+    sessions,
+)
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 PORTFOLIO_SERIES_KEY = '^LZ'
@@ -29,6 +35,8 @@ CAPM_MARKETS = (BENCHMARK_SERIES_KEY, 'IVV', 'VOO', '^GSPC')
 HAC_LAGS = 21
 DEFAULT_RISK_FREE_RATE = 0.04
 TRADING_DAYS_PER_YEAR = 252
+MIN_EXCESS_STD = 1e-12
+US_PRICE_INDICES = frozenset({"^GSPC", "^IXIC", "^DJI"})
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -246,7 +254,8 @@ def calculate_stats(
         price = trade_value / qty if qty else 0.0
         order_type_str = str(order_type).strip().lower()
 
-        if qty <= 0 or price <= 0:
+        # Fees can exhaust the proceeds of a sale without changing shares disposed.
+        if qty <= 0:
             continue
 
         lots = lots_by_security.setdefault(security, deque())
@@ -617,45 +626,39 @@ def compute_returns(points, period='daily'):
 
 
 def calculate_annual_returns(series_map):
-    def annual_returns_for_series(points):
+    def annual_returns_for_series(name, points):
         if not points or len(points) < 2:
             return {}
 
         df = pd.DataFrame(points)
         df['date'] = pd.to_datetime(df['date'])
         df = df.sort_values('date')
-        df = df[pd.to_numeric(df['value'], errors='coerce') > 0]
+        df['value'] = pd.to_numeric(df['value'], errors='coerce')
+        df = df[np.isfinite(df['value']) & df['value'].gt(0)]
         if df.empty:
             return {}
 
-        year_end = df.set_index('date').resample('YE').last()
+        # A missing US closing session also invalidates its weekend padding.
+        us_index = name in US_PRICE_INDICES
+        if us_index and "carried" in df:
+            df.loc[df["carried"].eq(True), "value"] = np.nan
+        levels = dict(zip(df["date"].dt.date, df["value"], strict=True))
+        ends = {day.year: day for day in levels}
+        last_year = max(ends)
         result = {}
-        prev_value = None
-        first_value = df.iloc[0]['value']
-
-        for row in year_end.itertuples(index=True):
-            idx = row.Index
-            value = row.value
-            if not np.isfinite(value) or value <= 0:
-                continue
-
-            year_str = str(idx.year)
-            if prev_value is None:
-                # Use the first observation within the same calendar year if available
-                same_year = df[df['date'].dt.year == idx.year]
-                base = same_year.iloc[0]['value'] if not same_year.empty else first_value
-                if not np.isfinite(base) or base <= 0:
-                    prev_value = value
-                    continue
-                result[year_str] = (value / base) - 1
-            else:
-                result[year_str] = (value / prev_value) - 1
-
-            prev_value = value
-
+        base = df["value"].iloc[0]
+        for year, day in ends.items():
+            if us_index:
+                cutoff = date(year, 12, 31) if year < last_year else day
+                day = session_on_or_before(cutoff)
+            value = levels.get(day, np.nan)
+            result[str(year)] = value / base - 1
+            base = value
         return result
 
-    annual_data = {name: annual_returns_for_series(points) for name, points in series_map.items()}
+    annual_data = {
+        name: annual_returns_for_series(name, points) for name, points in series_map.items()
+    }
 
     all_years = sorted(
         list(set(year for returns in annual_data.values() for year in returns.keys()))
@@ -748,7 +751,13 @@ def _compute_relative_metrics(
     bench_excess_daily = aligned['m'] - rf_daily
 
     bench_var = float(bench_excess_daily.var())
-    beta = float(port_excess_daily.cov(bench_excess_daily) / bench_var) if bench_var > 0 else None
+    # For [1, market], det(X.T @ X / n) is the population variance.
+    # A determinant below roundoff relative to trace² cannot support the HAC inverse.
+    pop_var = bench_var * (len(aligned) - 1) / len(aligned)
+    trace = 1 + float(bench_excess_daily.mean()) ** 2 + pop_var
+    beta: Optional[float] = None
+    if pop_var > 2 * np.finfo(float).eps * trace**2:
+        beta = float(port_excess_daily.cov(bench_excess_daily) / bench_var)
     alpha: Optional[float] = None
     if beta is not None:
         port_excess_ann = float(port_excess_daily.mean()) * TRADING_DAYS_PER_YEAR
@@ -783,10 +792,12 @@ def _matched_model(returns: pd.Series, market: pd.Series, rf: Any) -> dict[str, 
     x = (market - daily).to_numpy(dtype=float)
     y = (returns - daily).to_numpy(dtype=float)
     design = np.column_stack((np.ones(len(x)), x))
-    if np.linalg.matrix_rank(design) < 2:
-        return result
     residual = y - (alpha / TRADING_DAYS_PER_YEAR + beta * x)
-    se = _newey_west_se(design, residual, np.linalg.inv(design.T @ design), lag_count=HAC_LAGS)
+    try:
+        inverse = np.linalg.inv(design.T @ design)
+    except np.linalg.LinAlgError:
+        return {**result, "beta": None, "alpha": None}
+    se = _newey_west_se(design, residual, inverse, lag_count=HAC_LAGS)
     radius = 1.96 * float(se[0]) * TRADING_DAYS_PER_YEAR
     result["alpha95"] = [alpha - radius, alpha + radius]
     return result
@@ -882,7 +893,7 @@ def _compute_series_ratios(
     excess_std = float(excess_daily.std())
     sharpe = (
         excess_return / (excess_std * float(np.sqrt(TRADING_DAYS_PER_YEAR)))
-        if excess_std > 0
+        if excess_std > MIN_EXCESS_STD
         else None
     )
 
@@ -1160,6 +1171,7 @@ def main() -> None:
     latest_rates = get_latest_rates(fx_df)
 
     perf_series = get_performance_series()
+    attach_local_wealth(perf_series[PORTFOLIO_SERIES_KEY], from_ledger(DATA_DIR), daily_rates)
     with open(OUTPUT_DIR / 'performance_series.json', 'w') as f:
         json.dump(perf_series, f)
     write_compressed_series(OUTPUT_DIR / 'performance_series.json')

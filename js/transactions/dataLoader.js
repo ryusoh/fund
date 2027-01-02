@@ -1,4 +1,6 @@
+import { liveWealth } from './performanceCurrency.js';
 import { matchesLiveSession } from '@services/dataService.js';
+import { liveFxRates } from '@utils/fxObservation.js';
 import { nextSessionAfter } from './sessionReturns.js';
 import { logger } from '@utils/logger.js';
 import { fetchSeriesJson } from './seriesTransport.js';
@@ -460,6 +462,7 @@ export async function loadTransactionData() {
 import { fetchRealTimeData, fetchRealtimeBenchmarks } from './realtimeData.js';
 import {
     transactionState,
+    setFxRatesByCurrency,
     setHistoricalPrices,
     hasActiveTransactionFilters,
     setPerformanceSeries,
@@ -701,6 +704,17 @@ export async function loadHistoricalPrices(transactions) {
     return transactionState.historicalPrices;
 }
 
+function ratesForSession(realtime) {
+    return liveFxRates(
+        {
+            rates: realtime.fxRates,
+            observations: realtime.fxObservations,
+            last_updated: realtime.fxObservedAt,
+        },
+        realtime.date
+    );
+}
+
 /**
  * Append the realtime balance point into a per-currency series map. Pure: the
  * caller owns the stored map. Only currencies already present are touched, so a
@@ -723,15 +737,8 @@ export function mergeRealtimeIntoPortfolioSeries(seriesMap, realtime) {
         }
     };
 
-    if (result.USD) {
-        mergePoint(result.USD, usdBalance);
-    }
-    if (realtime.fxRates) {
-        // Bolt: Replaced Object.entries().forEach with standard for...of loop
-        for (const [code, rate] of Object.entries(realtime.fxRates)) {
-            if (code === 'USD' || !result[code]) {
-                continue;
-            }
+    for (const [code, rate] of Object.entries(ratesForSession(realtime))) {
+        if (result[code]) {
             mergePoint(result[code], usdBalance * rate);
         }
     }
@@ -869,6 +876,9 @@ export function _parsePerformancePayload(payload) {
                     date: point.date,
                     value: Number(point.value),
                     ...(point.carried === true ? { carried: true } : {}),
+                    ...(rawKey === '^LZ' && point.wealth
+                        ? { wealth: point.wealth, closingFx: point.closingFx }
+                        : {}),
                     ...(point.closingWeights ? { closingWeights: point.closingWeights } : {}),
                     ...(point.closingPrices ? { closingPrices: point.closingPrices } : {}),
                 });
@@ -970,7 +980,12 @@ export async function _estimateRealtimePerformance(seriesMap, realtime) {
         // Use the same quote snapshot as the basket, even across a session rollover.
         const factor = livePriceFactor(realtime, base, opening);
         if (factor !== null && Number.isFinite(base.value * factor) && series.at(-1) === base) {
-            series.push({ date: realtime.date, value: base.value * factor, provisional: true });
+            series.push({
+                date: realtime.date,
+                value: base.value * factor,
+                provisional: true,
+                ...liveWealth(base, factor, ratesForSession(realtime)),
+            });
         }
     } catch (error) {
         logger.warn('Data loading failed:', error);
@@ -1147,7 +1162,7 @@ export function ensurePerformanceSeries() {
  * Clears the FX lookup cache and returns a new top-level map reference when any rate changes
  * so memoized derived series (getCachedSeriesData) recompute for non-USD currencies.
  * @param {Record<string, {map: Map<string, number>, sorted: Array<{date: string, ts: number}>}>} fxRatesByCurrency
- * @param {{date?: string, fxRates?: Record<string, number>} | null} realtime
+ * @param {{date?: string, fxRates?: Record<string, number>, fxObservedAt?: string | null, fxObservations?: Record<string, {date?: string}>} | null} realtime
  */
 export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
     if (!fxRatesByCurrency || !realtime || !realtime.fxRates || !realtime.date) {
@@ -1158,11 +1173,9 @@ export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
         return fxRatesByCurrency;
     }
     let mutated = false;
-    for (const [rawCode, rawRate] of Object.entries(realtime.fxRates)) {
-        const code = rawCode.toUpperCase();
-        const rate = Number(rawRate);
+    for (const [code, rate] of Object.entries(ratesForSession(realtime))) {
         const entry = fxRatesByCurrency[code];
-        if (!entry || !Number.isFinite(rate) || rate <= 0) {
+        if (!entry) {
             continue;
         }
         const lastSorted = entry.sorted[entry.sorted.length - 1];
@@ -1279,6 +1292,21 @@ function mergeRealtimeComposition(data, realtime) {
 
 const compositionRealtimeState = { realtimePromise: null, onUpdate: null };
 
+// A single snapshot backs all currency selections, including later switches.
+function prepareSnapshotFx(realtime) {
+    const rates = ratesForSession(realtime);
+    const history = transactionState.fxRatesByCurrency;
+    const required = ['CNY', 'JPY', 'KRW'];
+    if (!required.every((code) => rates[code] > 0 && history[code]?.map && history[code]?.sorted)) {
+        return false;
+    }
+    const merged = mergeRealtimeIntoFxRates(history, realtime);
+    if (merged !== history) {
+        setFxRatesByCurrency(merged);
+    }
+    return required.every((code) => merged[code].map.get(realtime.date) === rates[code]);
+}
+
 function scheduleRealtimeSnapshotMerge(data, mergeFn, onRealtimeUpdate, state) {
     if (!data) {
         return null;
@@ -1289,11 +1317,12 @@ function scheduleRealtimeSnapshotMerge(data, mergeFn, onRealtimeUpdate, state) {
     if (!state.realtimePromise) {
         state.realtimePromise = fetchRealTimeData()
             .then(async (realtime) => {
-                if (
-                    realtime &&
-                    (await mergeFn(data, realtime)) &&
-                    typeof state.onUpdate === 'function'
-                ) {
+                if (!realtime || !prepareSnapshotFx(realtime)) {
+                    // Retry on the next request after FX or the initial map load recovers.
+                    state.realtimePromise = null;
+                    return data;
+                }
+                if ((await mergeFn(data, realtime)) && typeof state.onUpdate === 'function') {
                     state.onUpdate(data);
                 }
                 return data;
